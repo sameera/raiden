@@ -12,3 +12,7 @@ Raiden is a self-hostable Chrome extension designed to bring sprint goals and an
 
 From the repo root, run `nx run raiden:dev` and open
 <http://localhost:4210>. The target builds the web app before serving it.
+
+After editing, restart the target and reload the page. To verify the loaded build,
+compare the terminal's `Raiden build` fingerprint with the `raiden-build` meta tag
+in DevTools Elements and the `Raiden build` message in DevTools Console.
