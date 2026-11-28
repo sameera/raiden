@@ -2,7 +2,7 @@
 title: Grooming Sync
 aliases: [sprint sync, milestone sync, raiden records, repository partition, sync source, origin marker]
 touches: [grooming-sprint-bands, github-client, github-sign-in, sprint-goals, grooming-sprint-assignments]
-last_updated_by: "#83"
+last_updated_by: "#127"
 status: active
 verification: verified
 ---
@@ -49,3 +49,6 @@ The page reads sprint goals only from the sync's answer, which already returns t
 
 ### 2026-11-28 — #83 — Reciprocal link from grooming-sprint-assignments
 The sync's answer now also carries every sprint assignment for the repository, which grooming-sprint-assignments records. Invariant 3 already keeps the sync away from records keyed to an issue.
+
+### 2026-11-28 — #127 — The sync answer names the sprint field
+The progress read needs the sprint field's name to ask GitHub for only the current sprint's items. The sync already reads that field from GitHub, so its answer now also carries the field's name. The name comes from that live read each time and is never stored, so a renamed field causes no write. Refuted alternative: the browser reads the field name before the progress read. It needs no backend change, but it adds one request before every progress read.
