@@ -4,6 +4,7 @@ import { act } from "preact/test-utils";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { GitHubRequest } from "@raiden/shared";
 import { mountApp, type PreferenceStore } from "./mount.tsx";
+import { showAllBands } from "./testing/prefs.ts";
 import { createRepoStore, type Repo } from "./repo.tsx";
 import { createSignInController } from "./signin.ts";
 import { fakeGitHub, idOf, type FakeGitHub, type FakeIssue } from "./testing/fakegraph.ts";
@@ -31,7 +32,7 @@ beforeEach(() => {
     vi.setSystemTime(new Date(2026, 10, 20, 12, 0, 0));
     root = document.createElement("div");
     document.body.appendChild(root);
-    const stored: Record<string, unknown> = {};
+    const stored: Record<string, unknown> = showAllBands();
     prefs = { get: async (k: string) => stored[k], set: async (k: string, v: unknown) => void (stored[k] = v) };
 });
 afterEach(() => {

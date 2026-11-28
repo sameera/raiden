@@ -69,6 +69,33 @@ export function placeSprints(sprints: Sprint[], milestones: Milestone[]): BandEn
     return out;
 }
 
+export interface BandFilters {
+    // A completed sprint ended before today.
+    hideCompleted: boolean;
+    // An empty sprint holds no rows, whatever the text filter shows.
+    hideEmpty: boolean;
+}
+
+export const DEFAULT_BAND_FILTERS: BandFilters = { hideCompleted: true, hideEmpty: true };
+
+// A stored value as band filters. A missing or malformed field takes its default.
+export function readBandFilters(value: unknown): BandFilters {
+    const v: Record<string, unknown> = typeof value === "object" && value !== null ? (value as Record<string, unknown>) : {};
+    return {
+        hideCompleted: typeof v.hideCompleted === "boolean" ? v.hideCompleted : DEFAULT_BAND_FILTERS.hideCompleted,
+        hideEmpty: typeof v.hideEmpty === "boolean" ? v.hideEmpty : DEFAULT_BAND_FILTERS.hideEmpty,
+    };
+}
+
+// The entries left after the band filters. A milestone header whose sprints are all hidden goes
+// too; a header that never held sprints stays. `occupied` holds the ids of sprints with rows. The
+// current sprint shows even when empty, so it stays a drop target.
+export function filterEntries(entries: BandEntry[], filters: BandFilters, today: string, occupied: Set<string>, current: string | null): BandEntry[] {
+    const empty = (s: Sprint): boolean => !occupied.has(s.id) && s.id !== current;
+    const shows = (s: Sprint): boolean => !(filters.hideCompleted && s.end < today) && !(filters.hideEmpty && empty(s));
+    return entries.filter((e: BandEntry) => (e.kind === "sprint" ? shows(e.sprint) : e.sprints.length === 0 || e.sprints.some(shows)));
+}
+
 export function formatDate(date: string): string {
     return new Date(`${date}T00:00:00Z`).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric", timeZone: "UTC" });
 }
@@ -381,6 +408,9 @@ interface BandPageProps {
     // The lead's preferred backlog width. Unset, the backlog takes its default share (D18).
     backlogWidth?: number;
     onBacklogWidth?: (value: number, final: boolean) => void;
+    // The band filters the page opens with, and where a change goes to be remembered.
+    bandFilters?: BandFilters;
+    onBandFilters?: (value: BandFilters) => void;
 }
 
 // Below this page width the two columns stack (D11).
@@ -391,10 +421,15 @@ const DIVIDER_W: number = 16;
 
 const EMPTY_SPRINT: SprintInput = { name: "", start: "", end: "" };
 
-export function BandPage({ live, backlogWidth, onBacklogWidth }: BandPageProps): VNode {
+export function BandPage({ live, backlogWidth, onBacklogWidth, bandFilters: initialFilters, onBandFilters }: BandPageProps): VNode {
     const repo: Repo | null = useRepo();
     const [attempt, setAttempt] = useState<number>(0);
     const [filter, setFilter] = useState<string>("");
+    const [bandFilters, setFilters] = useState<BandFilters>(initialFilters ?? DEFAULT_BAND_FILTERS);
+    const setBandFilters = (value: BandFilters): void => {
+        setFilters(value);
+        onBandFilters?.(value);
+    };
     const { state, sync, progress, addSprint } = useGroomingLoad(live, repo, attempt);
     // The sprint form for a new sprint, open or closed (story #122).
     const [creating, setCreating] = useState<boolean>(false);
@@ -428,11 +463,7 @@ export function BandPage({ live, backlogWidth, onBacklogWidth }: BandPageProps):
     const defaultWidth: number = space > 0 ? Math.round(space * (1 - GOAL_SHARE)) - DIVIDER_W : DEFAULT_BACKLOG_WIDTH;
     const shownWidth: number = fit(backlogWidth ?? defaultWidth, space);
     const { min, max } = limits(space);
-    const entries: BandEntry[] = sync?.ok ? placeSprints(sync.sprints, sync.milestones) : [];
-    // The sprints after every due date have no header. When a milestone comes before them, a break
-    // marks where they start, so the first one does not read as under that milestone (AC5, G30).
-    const firstLoose: number = entries.findIndex((e: BandEntry) => e.kind === "sprint" && e.milestone === null);
-    const loose: number = firstLoose > 0 ? firstLoose : -1;
+    const placed: BandEntry[] = sync?.ok ? placeSprints(sync.sprints, sync.milestones) : [];
     const issues: LiveIssue[] = state?.ok ? state.issues : [];
     // Each row's GitHub sprint, and its band as loaded: Raiden's sprint when it holds one, else
     // GitHub's (stories #114, #115, D4, D7).
@@ -492,6 +523,15 @@ export function BandPage({ live, backlogWidth, onBacklogWidth }: BandPageProps):
         }
         return out;
     }, [assigned, github, sync]);
+    const occupied: Set<string> = useMemo(
+        () => new Set([...assigned.values()].filter((band: string | null): band is string => band !== null)),
+        [assigned],
+    );
+    const entries: BandEntry[] = filterEntries(placed, bandFilters, localToday(), occupied, sync?.ok ? (sync.current?.id ?? null) : null);
+    // The sprints after every due date have no header. When a milestone comes before them, a break
+    // marks where they start, so the first one does not read as under that milestone (AC5, G30).
+    const firstLoose: number = entries.findIndex((e: BandEntry) => e.kind === "sprint" && e.milestone === null);
+    const loose: number = firstLoose > 0 ? firstLoose : -1;
     // A dropped row lands at the top of its new band (D8).
     const moveTo = (id: string, to: string | null): void => {
         if (move(id, to)) {
@@ -568,6 +608,26 @@ export function BandPage({ live, backlogWidth, onBacklogWidth }: BandPageProps):
                     value={filter}
                     onInput={(e) => setFilter((e.currentTarget as HTMLInputElement).value)}
                 />
+                <label class="rd-switch">
+                    <input
+                        class="rd-switch__input"
+                        type="checkbox"
+                        role="switch"
+                        checked={bandFilters.hideCompleted}
+                        onChange={(e) => setBandFilters({ ...bandFilters, hideCompleted: (e.currentTarget as HTMLInputElement).checked })}
+                    />
+                    Hide completed iterations
+                </label>
+                <label class="rd-switch">
+                    <input
+                        class="rd-switch__input"
+                        type="checkbox"
+                        role="switch"
+                        checked={bandFilters.hideEmpty}
+                        onChange={(e) => setBandFilters({ ...bandFilters, hideEmpty: (e.currentTarget as HTMLInputElement).checked })}
+                    />
+                    Hide empty iterations
+                </label>
                 {state?.ok && <span class="rd-panel__sub">{`${count} ${count === 1 ? "issue" : "issues"}`}</span>}
                 {state?.ok && notice !== null && (
                     <p class="rd-bands__notice rd-text-small" role="status">

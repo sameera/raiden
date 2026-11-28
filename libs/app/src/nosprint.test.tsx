@@ -3,6 +3,7 @@
 import { act } from "preact/test-utils";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { mountApp, type PreferenceStore } from "./mount.tsx";
+import { showAllBands } from "./testing/prefs.ts";
 import { createRepoStore, type Repo } from "./repo.tsx";
 import { createSignInController } from "./signin.ts";
 import { fakeGitHub, type FakeIssue, type FakeSync } from "./testing/fakegraph.ts";
@@ -18,7 +19,7 @@ const flush = (): Promise<void> => act(async () => void (await new Promise((r) =
 beforeEach(() => {
     root = document.createElement("div");
     document.body.appendChild(root);
-    stored = {};
+    stored = showAllBands();
     prefs = { get: async (k: string) => stored[k], set: async (k: string, v: unknown) => void (stored[k] = v) };
 });
 afterEach(() => {

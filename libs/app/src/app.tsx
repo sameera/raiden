@@ -7,6 +7,7 @@ import { Banner } from "./banner.tsx";
 import { RepoMenu } from "./repomenu.tsx";
 import { AccountMenu } from "./accountmenu.tsx";
 import { GroomingPage } from "./grooming.tsx";
+import type { BandFilters } from "./bands.tsx";
 import { PlaceholderPage } from "./pages.tsx";
 import { RepoContext, useRepo, useRepoStore, type RepoStore } from "./repo.tsx";
 import { useRepoList } from "./repolist.ts";
@@ -21,6 +22,8 @@ export interface AppProps {
     onSidebarCollapsed?: (value: boolean) => void;
     backlogWidth?: number;
     onBacklogWidth?: (value: number) => void;
+    bandFilters?: BandFilters;
+    onBandFilters?: (value: BandFilters) => void;
     // When set, the shell draws the banner above the sidebar and the page. The extension never sets it.
     banner?: { icon: string };
     signInLogo?: string;
@@ -36,6 +39,8 @@ function Shell({
     onSidebarCollapsed,
     backlogWidth: initialWidth,
     onBacklogWidth,
+    bandFilters: initialFilters,
+    onBandFilters,
     banner,
     signInLogo,
     signIn,
@@ -43,6 +48,7 @@ function Shell({
     prefs,
 }: Omit<AppProps, "repo">): VNode {
     const [backlogWidth, setBacklogWidth] = useState<number | undefined>(initialWidth);
+    const [bandFilters, setBandFilters] = useState<BandFilters | undefined>(initialFilters);
     const [collapsed, setCollapsed] = useState<boolean>(sidebarCollapsed);
     const [page, setPage] = useState<PageId>("grooming");
     // The one banner menu open, if any: opening one closes the other (G16).
@@ -118,6 +124,11 @@ function Shell({
                             if (final) {
                                 onBacklogWidth?.(value);
                             }
+                        }}
+                        bandFilters={bandFilters}
+                        onBandFilters={(value: BandFilters) => {
+                            setBandFilters(value);
+                            onBandFilters?.(value);
                         }}
                     />
                 ) : (
