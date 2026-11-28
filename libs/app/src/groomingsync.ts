@@ -72,7 +72,7 @@ function causeOf(result: GitHubResult & { ok: false }): SyncCause {
 
 const str = (v: unknown): v is string => typeof v === "string";
 
-function readSprint(v: unknown): Sprint | null {
+export function readSprint(v: unknown): Sprint | null {
     if (!isRecord(v) || !str(v.id) || !str(v.name) || !str(v.start) || !str(v.end)) {
         return null;
     }
