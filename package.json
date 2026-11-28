@@ -6,8 +6,9 @@
   "packageManager": "pnpm@12.23.0",
   "scripts": {
     "build": "nx run-many -t build",
-    "typecheck": "nx run-many -t typecheck",
-    "test": "nx run-many -t test",
+    "release": "node scripts/release.ts",
+    "typecheck": "nx run-many -t typecheck && tsc --noEmit -p scripts/tsconfig.json",
+    "test": "nx run-many -t test && node --test scripts/release.test.ts",
     "affected": "nx affected -t typecheck test build",
     "aws:setup": "nx run infra:setup",
     "aws:settings": "nx run infra:settings",
