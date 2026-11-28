@@ -63,9 +63,9 @@ type fakeIteration struct {
 }
 
 type fakeField struct {
-	ID, Created string
-	Iterations  []fakeIteration
-	Completed   []fakeIteration
+	ID, Created, Name string
+	Iterations        []fakeIteration
+	Completed         []fakeIteration
 }
 
 type fakeProject struct {
@@ -217,7 +217,7 @@ func (g *graphGitHub) server(t *testing.T) *httptest.Server {
 			for _, p := range g.projects {
 				for _, f := range p.Fields {
 					if f.ID == id {
-						write(map[string]any{"data": map[string]any{"node": map[string]any{"id": f.ID, "configuration": map[string]any{
+						write(map[string]any{"data": map[string]any{"node": map[string]any{"id": f.ID, "name": f.Name, "configuration": map[string]any{
 							"iterations": iterJSON(f.Iterations), "completedIterations": iterJSON(f.Completed),
 						}}}})
 						return
@@ -263,8 +263,9 @@ const widgets = `{"owner":"acme","name":"widgets"}`
 type syncAnswer struct {
 	Repository int `json:"repository"`
 	Source     *struct {
-		Project string `json:"project"`
-		Field   string `json:"field"`
+		Project   string `json:"project"`
+		Field     string `json:"field"`
+		FieldName string `json:"fieldName"`
 	} `json:"source"`
 	Sprints []struct {
 		ID        string `json:"id"`
@@ -315,7 +316,7 @@ func twoProjects() []fakeProject {
 		{ID: "PVT_none", Created: "2024-01-01T00:00:00Z"},
 		{ID: "PVT_early", Created: "2025-01-01T00:00:00Z", Fields: []fakeField{
 			{ID: "F_second", Created: "2025-03-01T00:00:00Z", Iterations: []fakeIteration{{ID: "y1", Title: "Wrong too", Start: "2026-01-01", Duration: 7}}},
-			{ID: "F_first", Created: "2025-02-01T00:00:00Z",
+			{ID: "F_first", Created: "2025-02-01T00:00:00Z", Name: "Iteration",
 				Iterations: []fakeIteration{{ID: "a2", Title: "Sprint 2", Start: "2026-11-16", Duration: 14}, {ID: "a3", Title: "Sprint 3", Start: "2026-11-30", Duration: 14}},
 				Completed:  []fakeIteration{{ID: "a1", Title: "Sprint 1", Start: "2026-11-02", Duration: 14}}},
 		}},
@@ -443,6 +444,30 @@ func TestSyncHoldsOneSprintPerIteration(t *testing.T) {
 	}
 	if s.calls != before+1 {
 		t.Fatalf("an unchanged sync wrote records: %d calls", s.calls-before)
+	}
+}
+
+// The answer names the source field as GitHub names it now, read with its iterations. The name is
+// never stored, so a renamed field shows its new name and the sync writes nothing for it.
+func TestSyncAnswersSourceFieldName(t *testing.T) {
+	g := &graphGitHub{databaseID: 7, projects: twoProjects()}
+	s := newMemStore()
+	h := syncHandler(t, g, s)
+	_, a := runSync(t, h, syncReq(webOrigin, secretToken, widgets))
+	if a.Source == nil || a.Source.FieldName != "Iteration" {
+		t.Fatalf("source %+v", a.Source)
+	}
+	if _, ok := s.parts["repo#7"]["source"].Attrs["fieldName"]; ok {
+		t.Fatalf("field name stored: %v", s.parts["repo#7"]["source"].Attrs)
+	}
+	g.projects[2].Fields[1].Name = "Sprint"
+	before := s.calls
+	_, b := runSync(t, h, syncReq(webOrigin, secretToken, widgets))
+	if b.Source == nil || b.Source.FieldName != "Sprint" || b.Source.Field != "F_first" {
+		t.Fatalf("after rename %+v", b.Source)
+	}
+	if s.calls != before+1 {
+		t.Fatalf("a field rename wrote records: %d calls", s.calls-before)
 	}
 }
 

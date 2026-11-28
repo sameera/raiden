@@ -3,6 +3,7 @@
 import type { GitHubResult } from "@raiden/shared";
 import type { GitHubGateway } from "./gateway.ts";
 import type { Repo } from "./repo.tsx";
+import { logTiming, span, timingMode } from "./timing.ts";
 
 // The fixed backlog query. A later Settings page replaces this text only. Raiden adds the
 // repository part itself (G3).
@@ -48,14 +49,18 @@ export type BacklogLoad =
     | { ok: true; issues: LiveIssue[]; hidden: number }
     | { ok: false; cause: BacklogCause };
 
-// The fields read for each issue, and its ancestor chain to the inline depth: three full levels,
-// then the next parent's identity only.
+// The fields read for each issue. A parent read by identity is read in full with its ancestor
+// chain to the inline depth: three full levels, then the next parent's identity only.
 const FIELDS: string = "id number title state issueType { name } labels(first: 50) { nodes { name } } repository { nameWithOwner }";
 export const INLINE_DEPTH: number = 3;
 function chain(levels: number): string {
     return levels === 0 ? "parent { id }" : `parent { ${FIELDS} ${chain(levels - 1)} }`;
 }
 export const ISSUE_SELECTION: string = `${FIELDS} ${chain(INLINE_DEPTH)}`;
+// A query issue names its parent by identity only. Most parents are query issues themselves, so
+// a full chain on every query issue would read the same ancestors again and again. The parents
+// still unknown after the last page are read in full with ISSUE_SELECTION.
+export const QUERY_SELECTION: string = `${FIELDS} ${chain(0)}`;
 // Each query issue's iteration values, read in the same answer (D6). GitHub reports whether more
 // project items or values exist; then the load fails, so no issue lands in the wrong band (G24).
 const VALUES: number = 50;
@@ -76,14 +81,20 @@ const MAX_ROUNDS: number = 100;
 // real GitHub on 2026-11-26). So the chain simply ends at the last issue the lead can read, and
 // any error, at a parent or anywhere else, is a failed request (G13).
 
-const SEARCH: string = `query Backlog($owner: String!, $name: String!, $q: String!, $cursor: String) {
+function searchQuery(selection: string): string {
+    return `query Backlog($owner: String!, $name: String!, $q: String!, $cursor: String) {
   repository(owner: $owner, name: $name) { id }
   search(type: ISSUE, query: $q, first: ${PAGE}, after: $cursor) {
     issueCount
     pageInfo { hasNextPage endCursor }
-    nodes { ... on Issue { ${ISSUE_SELECTION} ${SPRINT_SELECTION} } }
+    nodes { ... on Issue { ${selection} ${SPRINT_SELECTION} } }
   }
 }`;
+}
+const SEARCH: string = searchQuery(QUERY_SELECTION);
+// The search as it was before, with the full chain on every query issue. Used only when timing
+// asks for it, to compare the two on a real repository.
+const DEEP_SEARCH: string = searchQuery(ISSUE_SELECTION);
 
 export function isRecord(value: unknown): value is Record<string, unknown> {
     return typeof value === "object" && value !== null;
@@ -230,12 +241,20 @@ export async function loadBacklog(gateway: GitHubGateway, repo: Repo): Promise<B
     const issues: Map<string, LiveIssue> = new Map();
     const unknown: Set<string> = new Set();
     const q: string = `repo:${repo.owner}/${repo.name} ${BACKLOG_QUERY}`;
+    const deep: boolean = timingMode() === "deep";
+    const searchText: string = deep ? DEEP_SEARCH : SEARCH;
+    const loadDone: () => number = span("backlog");
+    const searching: () => number = span("backlog search");
+    const pageTimes: number[] = [];
+    const rounds: AncestorRound[] = [];
     try {
         let cursor: string | null = null;
         let read: number = 0;
         let total: number = 0;
         for (let page = 0; page < SEARCH_CAP / PAGE; page++) {
-            const { data } = await graphql(gateway, SEARCH, { owner: repo.owner, name: repo.name, q, cursor });
+            const pageDone: () => number = span(`backlog page ${page + 1}`);
+            const { data } = await graphql(gateway, searchText, { owner: repo.owner, name: repo.name, q, cursor });
+            pageTimes.push(pageDone());
             if (data.repository === null) {
                 return { ok: false, cause: "cannot-read" };
             }
@@ -260,17 +279,46 @@ export async function loadBacklog(gateway: GitHubGateway, repo: Repo): Promise<B
             }
             cursor = next;
         }
-        await readAncestors(gateway, issues, unknown);
+        const searchMs: number = searching();
+        const ancestors: () => number = span("backlog ancestors");
+        const missing: number = unknown.size;
+        await readAncestors(gateway, issues, unknown, rounds);
+        const ancestorMs: number = ancestors();
         const shown: number = [...issues.values()].filter((i) => i.inQuery).length;
+        logTiming("backlog", {
+            search: deep ? "deep" : "light",
+            totalMs: loadDone(),
+            searchMs,
+            pageMs: pageTimes,
+            ancestorMs,
+            missingParents: missing,
+            ancestorRounds: rounds,
+            queryIssues: shown,
+            allIssues: issues.size,
+        });
         return { ok: true, issues: [...issues.values()], hidden: total > SEARCH_CAP ? Math.max(0, total - shown) : 0 };
     } catch (error) {
-        return { ok: false, cause: error instanceof LoadFailed ? error.cause : "other" };
+        const cause: BacklogCause = error instanceof LoadFailed ? error.cause : "other";
+        logTiming("backlog failed", { cause, totalMs: loadDone(), pageMs: pageTimes, ancestorRounds: rounds });
+        return { ok: false, cause };
     }
 }
 
-// Reads every ancestor still unknown, all together, one level at a time, until every chain ends.
-// The visited set ends the rounds when GitHub reports a loop of parents (D2, G14).
-async function readAncestors(gateway: GitHubGateway, issues: Map<string, LiveIssue>, unknown: Set<string>): Promise<void> {
+interface AncestorRound {
+    ids: number;
+    requests: number;
+    ms: number;
+}
+
+// Reads every ancestor still unknown, all together, until every chain ends. Each round reads the
+// ids found by the one before it, in batches sent at once. The visited set ends the rounds when
+// GitHub reports a loop of parents (D2, G14).
+async function readAncestors(
+    gateway: GitHubGateway,
+    issues: Map<string, LiveIssue>,
+    unknown: Set<string>,
+    rounds: AncestorRound[],
+): Promise<void> {
     const visited: Set<string> = new Set();
     for (let round = 0; unknown.size > 0; round++) {
         if (round >= MAX_ROUNDS) {
@@ -279,14 +327,22 @@ async function readAncestors(gateway: GitHubGateway, issues: Map<string, LiveIss
         const ids: string[] = [...unknown].filter((id) => !visited.has(id) && !issues.has(id));
         unknown.clear();
         ids.forEach((id) => visited.add(id));
+        const batches: string[][] = [];
         for (let at = 0; at < ids.length; at += PAGE) {
-            const batch: string[] = ids.slice(at, at + PAGE);
-            const { data } = await graphql(gateway, ANCESTORS, { ids: batch });
-            if (!Array.isArray(data.nodes) || data.nodes.length !== batch.length) {
+            batches.push(ids.slice(at, at + PAGE));
+        }
+        const roundDone: () => number = span(`backlog ancestor round ${round + 1}`);
+        const answers = await Promise.all(batches.map((batch) => graphql(gateway, ANCESTORS, { ids: batch })));
+        if (ids.length > 0) {
+            rounds.push({ ids: ids.length, requests: batches.length, ms: roundDone() });
+        }
+        // Read in batch order once all have arrived, so the result does not depend on timing.
+        answers.forEach(({ data }, i) => {
+            if (!Array.isArray(data.nodes) || data.nodes.length !== batches[i]!.length) {
                 throw new LoadFailed("other");
             }
             data.nodes.forEach((node: unknown) => readIssue(node, false, issues, unknown));
-        }
+        });
         for (const id of [...unknown]) {
             if (visited.has(id) || issues.has(id)) {
                 unknown.delete(id);

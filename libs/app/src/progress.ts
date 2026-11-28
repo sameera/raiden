@@ -26,10 +26,10 @@ export function currentSprint(sprints: Sprint[], today: string): Sprint | null {
     return open[0] ?? null;
 }
 
-const PROGRESS: string = `query Progress($project: ID!, $cursor: String) {
+const PROGRESS: string = `query Progress($project: ID!, $cursor: String, $filter: String) {
   node(id: $project) {
     ... on ProjectV2 {
-      items(first: 100, after: $cursor) {
+      items(first: 100, after: $cursor, query: $filter) {
         pageInfo { hasNextPage endCursor }
         nodes {
           content { ... on Issue { state repository { nameWithOwner } } }
@@ -44,19 +44,36 @@ const PROGRESS: string = `query Progress($project: ID!, $cursor: String) {
 }`;
 const MAX_PAGES: number = 200;
 
+// GitHub's own filter for the project's items, as in the project's views: this repository's items
+// in the sprint, by the field's name and the sprint's name. It only narrows the read; every item
+// is still checked below by repository, field and iteration identity. A key GitHub does not know
+// matches no item, so the filter is used only when both names are plain enough to write safely,
+// and the read falls back to every item otherwise. Checked on real GitHub on 2026-11-28: the
+// filter returned exactly the items the full read counts.
+const SIMPLE_FIELD: RegExp = /^[A-Za-z0-9_-]+$/;
+const SAFE_VALUE: RegExp = /^[^"\\\n]+$/;
+export function progressFilter(repo: Repo, source: SyncSource, sprint: Sprint): string | null {
+    const field: string | undefined = source.fieldName;
+    if (!field || !SIMPLE_FIELD.test(field) || !SAFE_VALUE.test(sprint.name)) {
+        return null;
+    }
+    return `repo:${repo.owner}/${repo.name} ${field.toLowerCase()}:"${sprint.name}"`;
+}
+
 export type ProgressLoad = { ok: true; progress: Progress } | { ok: false; cause: BacklogCause };
 
 export async function loadProgress(gateway: GitHubGateway, repo: Repo, source: SyncSource, sprint: Sprint): Promise<ProgressLoad> {
     const name: string = `${repo.owner}/${repo.name}`.toLowerCase();
     let closed: number = 0;
     let total: number = 0;
+    const filter: string | null = progressFilter(repo, source, sprint);
     try {
         let cursor: string | null = null;
         for (let page = 0; ; page++) {
             if (page >= MAX_PAGES) {
                 throw new LoadFailed("other");
             }
-            const { data } = await graphql(gateway, PROGRESS, { project: source.project, cursor });
+            const { data } = await graphql(gateway, PROGRESS, { project: source.project, cursor, filter });
             const items: unknown = isRecord(data.node) ? data.node.items : undefined;
             if (!isRecord(items) || !isRecord(items.pageInfo) || !Array.isArray(items.nodes)) {
                 throw new LoadFailed(data.node === null ? "cannot-read" : "other");

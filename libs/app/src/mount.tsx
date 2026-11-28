@@ -3,6 +3,7 @@ import { App } from "./app.tsx";
 import type { GitHubGateway } from "./gateway.ts";
 import type { SignInController } from "./signin.ts";
 import { createRepoStore, repoFromUrl, type RepoStore } from "./repo.tsx";
+import { appStarted } from "./timing.ts";
 
 // A small key-value store for UI preferences that last across reloads. The host supplies it, so
 // this library holds no extension-only code.
@@ -38,6 +39,7 @@ const BACKLOG_WIDTH: string = "groomBacklogWidth";
 // before the first render, so the page never flashes the wrong state. Returns a function that
 // removes the app.
 export async function mountApp(root: ShadowRoot | HTMLElement, options: AppOptions = {}): Promise<() => void> {
+    appStarted();
     const [storedCollapsed, storedWidth]: unknown[] = await Promise.all([
         options.prefs?.get(SIDEBAR_COLLAPSED),
         options.prefs?.get(BACKLOG_WIDTH),

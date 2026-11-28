@@ -37,6 +37,8 @@ export interface Milestone {
 export interface SyncSource {
     project: string;
     field: string;
+    // The field's name as GitHub shows it now, when the backend sent one.
+    fieldName?: string;
 }
 
 export type SyncCause = "signed-out" | "cannot-read" | "rate-limit" | "cannot-read-project" | "backend-unavailable" | "other";
@@ -126,7 +128,11 @@ export async function syncGrooming(gateway: GitHubGateway, repo: Repo): Promise<
         if (!str(body.source.project) || !str(body.source.field)) {
             return { ok: false, cause: "other" };
         }
-        source = { project: body.source.project, field: body.source.field };
+        const fieldName: unknown = body.source.fieldName;
+        if (fieldName !== undefined && !str(fieldName)) {
+            return { ok: false, cause: "other" };
+        }
+        source = { project: body.source.project, field: body.source.field, ...(fieldName ? { fieldName } : {}) };
     } else if (body.source !== null && body.source !== undefined) {
         return { ok: false, cause: "other" };
     }

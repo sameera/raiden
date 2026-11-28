@@ -12,7 +12,8 @@ import { DEFAULT_BACKLOG_WIDTH, Divider, fit, limits } from "./grooming.tsx";
 import { assignBands, bandIds, BandRows, shownBands } from "./bandrows.tsx";
 import { MOVE_MARKER, onlyMarker, useMoves } from "./moves.ts";
 import { currentSprint, loadProgress, localToday, type Progress } from "./progress.ts";
-import { buildTree, filterTree, type LiveIssue } from "./backlogload.ts";
+import { buildTree, filterTree, type BacklogCause, type LiveIssue } from "./backlogload.ts";
+import { loadShown, loadStarted, logTiming, span } from "./timing.ts";
 import { SprintGoal } from "./goalcard.tsx";
 
 export type BandEntry =
@@ -93,11 +94,18 @@ function MilestoneHeader({ entry, repo }: { entry: BandEntry & { kind: "mileston
     );
 }
 
+// The current sprint's progress read. It runs after the sync and never holds back the bands: the
+// card shows the read running, its bar, or its failure with a Try again of its own.
+export type SprintProgress =
+    | { status: "loading" }
+    | { status: "ready"; progress: Progress }
+    | { status: "failed"; cause: BacklogCause; retry: () => void };
+
 interface CardProps {
     name: string;
     detail: string;
     // Set for the current sprint only: its card alone carries the glow and the bar (G31, G32).
-    progress?: Progress | null;
+    progress?: SprintProgress | null;
     // The sprint's goal; the no-sprint band has none (D8, G9).
     goal?: VNode | null;
 }
@@ -121,6 +129,37 @@ function ProgressBar({ progress }: { progress: Progress }): VNode {
 
 // A sprint card in the goal column: the sprint's name and dates, its goal, and the progress bar of
 // the current sprint (D17, story #103).
+const PROGRESS_FAILED: Record<BacklogCause, string> = {
+    "signed-out": "Sign in to GitHub to see it.",
+    "cannot-read": "You cannot read the GitHub project that supplies this sprint.",
+    "rate-limit": "GitHub's rate limit was reached. Wait a few minutes.",
+    other: "Something went wrong reading it.",
+};
+
+function ProgressState({ progress }: { progress: SprintProgress }): VNode {
+    if (progress.status === "ready") {
+        return <ProgressBar progress={progress.progress} />;
+    }
+    if (progress.status === "loading") {
+        return (
+            <p class="rd-band__progress rd-band__progress-state rd-text-small" role="status">
+                Reading progress from GitHub…
+            </p>
+        );
+    }
+    // A failed or incomplete read shows no bar, only why (D10).
+    return (
+        <div class="rd-band__progress rd-band__progress-failed">
+            <p class="rd-band__progress-state rd-text-small" role="alert">
+                {`Progress could not load. ${PROGRESS_FAILED[progress.cause]}`}
+            </p>
+            <button type="button" class="rd-btn rd-btn--sm" onClick={progress.retry}>
+                Try again
+            </button>
+        </div>
+    );
+}
+
 function SprintCard({ name, detail, progress, goal }: CardProps): VNode {
     return (
         <div class={`rd-band__card${progress ? " is-current" : ""}`}>
@@ -129,7 +168,7 @@ function SprintCard({ name, detail, progress, goal }: CardProps): VNode {
                 <span class="rd-band__dates rd-text-small">{detail}</span>
             </div>
             {goal}
-            {progress && <ProgressBar progress={progress} />}
+            {progress && <ProgressState progress={progress} />}
         </div>
     );
 }
@@ -200,35 +239,30 @@ function Band({ band, label, children, drop, ...card }: BandProps): VNode {
     );
 }
 
-// Runs the Grooming sync for the current repository and person. An answer kept for an earlier
-// repository, person or attempt reads as loading (G20).
-type SyncWithProgress = (SyncLoad & { ok: false }) | (SyncLoad & { ok: true; current: Sprint | null; progress: Progress | null });
+// Runs the Grooming sync for the current repository and person, and finds the current sprint. An
+// answer kept for an earlier repository, person or attempt reads as loading (G20).
+type SyncWithCurrent = (SyncLoad & { ok: false }) | (SyncLoad & { ok: true; current: Sprint | null });
 
-async function syncAndProgress(live: LiveSource, repo: Repo): Promise<SyncWithProgress> {
+async function syncAndCurrent(live: LiveSource, repo: Repo): Promise<SyncWithCurrent> {
+    const syncing: () => number = span("sync");
     const sync: SyncLoad = await syncGrooming(live.gateway, repo);
+    logTiming(sync.ok ? "sync" : "sync failed", { syncMs: syncing() });
     if (!sync.ok) {
         return sync;
     }
-    const current: Sprint | null = currentSprint(sync.sprints, localToday());
-    if (!current) {
-        return { ...sync, current, progress: null };
-    }
-    if (!current.synced || !sync.source || current.field !== sync.source.field) {
-        return { ...sync, current, progress: { sprint: current.id, closed: 0, total: 0 } };
-    }
-    const read = await loadProgress(live.gateway, repo, sync.source, current);
-    return read.ok ? { ...sync, current, progress: read.progress } : { ok: false, cause: read.cause };
+    return { ...sync, current: currentSprint(sync.sprints, localToday()) };
 }
 
-function useGroomingSync(live: LiveSource, repo: Repo | null, attempt: number): SyncWithProgress | null {
+function useGroomingSync(live: LiveSource, repo: Repo | null, attempt: number): SyncWithCurrent | null {
     const key: string = JSON.stringify([live.login, repo?.owner, repo?.name, repo?.url, attempt]);
-    const [state, setState] = useState<{ key: string; load: SyncWithProgress } | null>(null);
+    const [state, setState] = useState<{ key: string; load: SyncWithCurrent } | null>(null);
     useEffect(() => {
         if (!repo) {
             return;
         }
         let current = true;
-        void syncAndProgress(live, repo).then((load: SyncWithProgress) => {
+        loadStarted();
+        void syncAndCurrent(live, repo).then((load: SyncWithCurrent) => {
             if (current) {
                 setState({ key, load });
             }
@@ -240,21 +274,67 @@ function useGroomingSync(live: LiveSource, repo: Repo | null, attempt: number): 
     return state !== null && state.key === key ? state.load : null;
 }
 
+// The current sprint's progress, read once the sync has named the sprint. A sprint that is not from
+// the sync source counts nothing. The answer is kept with the sync answer and retry it was read
+// for, so a later load never shows an earlier sprint's bar (G20).
+function useSprintProgress(live: LiveSource, repo: Repo | null, sync: SyncWithCurrent | null): { sprint: string; progress: SprintProgress } | null {
+    const [retries, setRetries] = useState<number>(0);
+    const [state, setState] = useState<{ for: SyncWithCurrent; retries: number; progress: SprintProgress } | null>(null);
+    const current: Sprint | null = sync?.ok ? sync.current : null;
+    const counted: boolean = current !== null && sync?.ok === true && current.synced && sync.source !== null && current.field === sync.source.field;
+    useEffect(() => {
+        if (!repo || !sync?.ok || !current || !counted || !sync.source) {
+            return;
+        }
+        let active = true;
+        const reading: () => number = span("progress");
+        void loadProgress(live.gateway, repo, sync.source, current).then((read) => {
+            logTiming(read.ok ? "progress" : "progress failed", { progressMs: reading() });
+            if (active) {
+                const retry = (): void => setRetries((n: number) => n + 1);
+                setState({ for: sync, retries, progress: read.ok ? { status: "ready", progress: read.progress } : { status: "failed", cause: read.cause, retry } });
+            }
+        });
+        return () => {
+            active = false;
+        };
+    }, [sync, retries]);
+    if (!current) {
+        return null;
+    }
+    if (!counted) {
+        return { sprint: current.id, progress: { status: "ready", progress: { sprint: current.id, closed: 0, total: 0 } } };
+    }
+    if (state === null || state.for !== sync || state.retries !== retries) {
+        return { sprint: current.id, progress: { status: "loading" } };
+    }
+    return { sprint: current.id, progress: state.progress };
+}
+
 // The two reads of a Grooming load, started together, as one state: loading until both answered,
-// then the first failure, else the backlog (D5, G18).
-function useGroomingLoad(live: LiveSource, repo: Repo | null, attempt: number): { state: LoadState; sync: SyncWithProgress | null } {
-    const sync: SyncWithProgress | null = useGroomingSync(live, repo, attempt);
+// then the first failure, else the backlog (D5, G18). The current sprint's progress follows on its
+// own and never holds the bands back.
+interface GroomingLoad {
+    state: LoadState;
+    sync: SyncWithCurrent | null;
+    progress: { sprint: string; progress: SprintProgress } | null;
+}
+
+function useGroomingLoad(live: LiveSource, repo: Repo | null, attempt: number): GroomingLoad {
+    const sync: SyncWithCurrent | null = useGroomingSync(live, repo, attempt);
     const backlog = useBacklogLoad(live, repo, attempt);
+    // Starts as soon as the sync answers, while the backlog may still be loading.
+    const progress = useSprintProgress(live, repo, sync);
     if (sync === null || backlog === null) {
-        return { state: null, sync: null };
+        return { state: null, sync: null, progress: null };
     }
     if (!backlog.ok) {
-        return { state: backlog, sync: null };
+        return { state: backlog, sync: null, progress: null };
     }
     if (!sync.ok) {
-        return { state: { ok: false, cause: sync.cause }, sync: null };
+        return { state: { ok: false, cause: sync.cause }, sync: null, progress: null };
     }
-    return { state: backlog, sync };
+    return { state: backlog, sync, progress };
 }
 
 interface BandPageProps {
@@ -274,7 +354,13 @@ export function BandPage({ live, backlogWidth, onBacklogWidth }: BandPageProps):
     const repo: Repo | null = useRepo();
     const [attempt, setAttempt] = useState<number>(0);
     const [filter, setFilter] = useState<string>("");
-    const { state, sync } = useGroomingLoad(live, repo, attempt);
+    const { state, sync, progress } = useGroomingLoad(live, repo, attempt);
+    // Effects run after the browser paints, so this marks when the bands or the failure are on screen.
+    useEffect(() => {
+        if (state !== null) {
+            loadShown(state.ok);
+        }
+    }, [state]);
     const bandsRef = useRef<HTMLDivElement>(null);
     const [space, setSpace] = useState<number>(0);
     const [stacked, setStacked] = useState<boolean>(window.innerWidth < STACK_BELOW);
@@ -487,10 +573,10 @@ export function BandPage({ live, backlogWidth, onBacklogWidth }: BandPageProps):
                                     <Band
                                         band={{ sprint: entry.sprint.id }}
                                         drop={dropFor(entry.sprint.id)}
-                                        label={sync?.ok && sync.progress?.sprint === entry.sprint.id ? `${entry.sprint.name}, current sprint` : entry.sprint.name}
+                                        label={progress?.sprint === entry.sprint.id ? `${entry.sprint.name}, current sprint` : entry.sprint.name}
                                         name={entry.sprint.name}
                                         detail={`${formatDate(entry.sprint.start)} – ${formatDate(entry.sprint.end)}`}
-                                        progress={sync?.ok && sync.progress?.sprint === entry.sprint.id ? sync.progress : null}
+                                        progress={progress?.sprint === entry.sprint.id ? progress.progress : null}
                                         goal={
                                             sync?.ok && repo ? (
                                                 <SprintGoal

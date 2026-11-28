@@ -145,6 +145,11 @@
 /* The current sprint (story #91): its card carries the page's one glow, and its progress bar. */
 .rd-band__card.is-current { box-shadow: var(--rd-shadow-glow); }
 .rd-band__progress { margin: var(--rd-space-2) 0 0; }
+/* The progress read runs after the bands show: its card says so, or says why it failed. */
+.rd-band__progress-state { margin: 0; color: var(--rd-fg-muted); }
+.rd-band__progress.rd-band__progress-state { margin: var(--rd-space-2) 0 0; }
+.rd-band__progress-failed { display: flex; flex-wrap: wrap; align-items: center; gap: var(--rd-space-2); }
+.rd-band__progress-failed .rd-band__progress-state { color: var(--rd-danger); }
 /* The sprint goal on its card (story #103): plain text for readers, a one-line field that grows
    and wraps for goal editors (D7). */
 .rd-band__goal { margin: var(--rd-space-2) 0 0; color: var(--rd-fg); white-space: pre-wrap; overflow-wrap: anywhere; }

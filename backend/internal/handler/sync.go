@@ -203,6 +203,7 @@ const iterationsQuery = `query Iterations($id: ID!) {
   node(id: $id) {
     ... on ProjectV2IterationField {
       id
+      name
       configuration {
         iterations { id title startDate duration }
         completedIterations { id title startDate duration }
@@ -324,10 +325,13 @@ func (p linkedProject) iterationFields() []string {
 	return out
 }
 
-// syncSource is the project and iteration field that supply sprints (D3).
+// syncSource is the project and iteration field that supply sprints (D3). FieldName is the
+// field's current name, read live with its iterations and never stored, so the page can filter
+// the project's items by sprint.
 type syncSource struct {
-	Project string `json:"project"`
-	Field   string `json:"field"`
+	Project   string `json:"project"`
+	Field     string `json:"field"`
+	FieldName string `json:"fieldName,omitempty"`
 }
 
 // pickSource takes the earliest-created linked project the caller can read that has an iteration
@@ -371,11 +375,13 @@ func lastDay(start string, days int) (string, bool) {
 	return t.AddDate(0, 0, days-1).Format("2006-01-02"), true
 }
 
-// readSprints reads every active and completed iteration of the source field as sprint records.
+// readSprints reads every active and completed iteration of the source field as sprint records,
+// and sets the source's field name from the same read.
 func readSprints(ctx context.Context, gh *graphClient, src *syncSource) ([]store.Item, *syncError) {
 	var data struct {
 		Node *struct {
 			ID            string `json:"id"`
+			Name          string `json:"name"`
 			Configuration struct {
 				Iterations          []iteration `json:"iterations"`
 				CompletedIterations []iteration `json:"completedIterations"`
@@ -389,6 +395,7 @@ func readSprints(ctx context.Context, gh *graphClient, src *syncSource) ([]store
 	if len(errs) > 0 || data.Node == nil || data.Node.ID != src.Field {
 		return nil, errGitHub
 	}
+	src.FieldName = data.Node.Name
 	var out []store.Item
 	all := append(append([]iteration{}, data.Node.Configuration.CompletedIterations...), data.Node.Configuration.Iterations...)
 	for _, it := range all {
