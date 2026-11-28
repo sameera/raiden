@@ -1,6 +1,6 @@
 ---
 concept: grooming-sprint-bands
-source_sha: 69fd5732a8929b3f15e7bf13e14e6f568fd3266b
+source_sha: c9769354f6e9ce6edae7c0f5a3c5ac8ab931530f
 generated: 2026-11-28
 ---
 
@@ -9,14 +9,14 @@ generated: 2026-11-28
 
 # Code Anchors: Grooming Sprint Bands
 
-- `libs/app/src/bands.tsx` — the band view: placing sprints under milestones, headers, cards with their goal, current sprint, stacked layout, combined load
+- `libs/app/src/bands.tsx` — the band view: placing sprints under milestones, headers, cards with their goal, current sprint, stacked layout, combined load, progress loading and failure on the current card
 - `libs/app/src/bandrows.tsx` — one band's issue rows
-- `libs/app/src/progress.ts` — current sprint and its progress over all its issues
+- `libs/app/src/progress.ts` — current sprint and its progress over all its issues, filtered to the repository and sprint when the field name allows
 - `libs/app/src/grooming.tsx` — shows the band view for a live connection and the sign-in note otherwise
 - `libs/app/src/app.css` — band, card, header, glow, progress and stacking styles
 - `libs/app/src/bands.test.tsx` — banding, placement, headers and load gating
 - `libs/app/src/columns.test.tsx` — two columns, goal column left, card contents
-- `libs/app/src/current.test.tsx` — current sprint glow and progress
+- `libs/app/src/current.test.tsx` — current sprint glow, progress, its loading and failure states, and the progress filter
 - `libs/app/src/nosprint.test.tsx` — the no-sprint band
 - `libs/app/src/stack.test.tsx` — stacking below 760 pixels and focus order
 - `libs/app/src/removal.test.tsx` — no sample page, the sign-in note without a live connection, one goal card per sprint

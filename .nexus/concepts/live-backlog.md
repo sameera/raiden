@@ -2,7 +2,7 @@
 title: Live Backlog
 aliases: [live backlog, backlog query, backlog load, sprint values]
 touches: [grooming-backlog-view, raiden-app-shell, github-client, repository-context, grooming-sprint-bands, live-backlog-rows]
-last_updated_by: "#82"
+last_updated_by: "#127"
 status: active
 verification: verified
 ---
@@ -48,3 +48,6 @@ The backlog load now also reads each issue's iteration values, in the same answe
 
 ### 2026-11-28 — #82 — The grooming-plan edge goes with the sample page
 The sample Grooming page and its plan counts are deleted, so the live backlog is the only backlog and the shell has no counts to hide. The grooming-plan page is retired, so its edge is dropped. Refuted alternative: none.
+
+### 2026-11-28 — #127 — Each search answer carries only a parent's identity
+The Grooming page took about 10.5 seconds to show its bands, and every backlog page repeated a three-level parent chain with labels for each issue. Each search answer now carries only the identity of an issue's parent. The full chain is read only for parents that are not open issues in the query, such as closed epics or parents in another repository, and the batches of one round are read at the same time. A lead can also turn on timing logs in the browser to see how long each part of the load takes. Refuted alternative: keep the three-level chain in the search. It needs fewer rounds when many parents are closed, but every page pays for chains that the other open issues already supply.

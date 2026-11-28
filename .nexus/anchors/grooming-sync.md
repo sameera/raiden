@@ -1,6 +1,6 @@
 ---
 concept: grooming-sync
-source_sha: 69fd5732a8929b3f15e7bf13e14e6f568fd3266b
+source_sha: c9769354f6e9ce6edae7c0f5a3c5ac8ab931530f
 generated: 2026-11-28
 ---
 
@@ -9,13 +9,13 @@ generated: 2026-11-28
 
 # Code Anchors: Grooming Sync
 
-- `backend/internal/handler/sync.go` — the Grooming sync: origin and token checks, GitHub reads as the caller, source pick, synced-record reconcile, partition answer with goals and the may-edit flag
-- `backend/internal/handler/sync_test.go` — sync tests: refusals, source pick and keep, synced-only writes, rename and removal
+- `backend/internal/handler/sync.go` — the Grooming sync: origin and token checks, GitHub reads as the caller, source pick, synced-record reconcile, partition answer with goals, the may-edit flag and the sprint field's name
+- `backend/internal/handler/sync_test.go` — sync tests: refusals, source pick and keep, synced-only writes, rename and removal, the sprint field's name
 - `backend/internal/store/store.go` — repository partition reads, writes and deletes in the single table
 - `backend/internal/handler/handler.go` — routes the sync request when sign-in and the store are configured
 - `backend/cmd/lambda/main.go` — gives the handler the table store
 - `backend/cmd/local/main.go` — gives the local server the table store
-- `libs/app/src/groomingsync.ts` — sends the sync through the gateway and reads the answer into sprints, milestones, goals, the may-edit flag and a named cause
+- `libs/app/src/groomingsync.ts` — sends the sync through the gateway and reads the answer into sprints, milestones, goals, the may-edit flag, the sprint field's name and a named cause
 - `libs/app/src/groomingsync.test.tsx` — sync answer reading and cause naming
 - `docs/setup/github-app.md` — deploying the backend's data path: table, permissions, cross-origin rule
 - `docs/system/standards/standards.md` — Raiden owns its milestone and sprint records, synced from GitHub

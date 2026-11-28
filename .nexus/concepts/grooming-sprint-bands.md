@@ -2,7 +2,7 @@
 title: Grooming Sprint Bands
 aliases: [band view, sprint bands, milestone headers, sprint card, goal column, backlog column, no-sprint band, current sprint, sprint progress]
 touches: [live-backlog, grooming-backlog-view, grooming-sync, grooming-github-links, live-backlog-rows, sprint-goals, raiden-app-shell, grooming-sprint-assignments]
-last_updated_by: "#83"
+last_updated_by: "#127"
 status: active
 verification: verified
 ---
@@ -52,3 +52,6 @@ Each sprint card now shows its sprint's goal, because the goal belongs beside th
 
 ### 2026-11-28 — #83 — Raiden's sprint decides the band
 Epic #83 lets the lead move an issue to another sprint in Raiden, and Raiden's sprint wins over GitHub's iteration. So a row goes in the band of its usable Raiden sprint and follows GitHub only when Raiden holds none. Invariant 2 moves to grooming-sprint-assignments, which now holds the placement rule. The no-sprint card no longer says "in GitHub", because an issue can be there by Raiden's choice. The progress bar still counts the sprint's issues in GitHub. The new grooming-sprint-assignments page names this page as a neighbour, so this page names it back. Refuted alternative: the backend returns each issue's band. It lost because the backend would have to read every issue's iteration from GitHub again.
+
+### 2026-11-28 — #127 — The bands no longer wait for the progress read
+The bands waited about 9 seconds for the progress read, which paged through every item in the source project. The bands now show once the backlog and the sync answer. The current sprint's card shows that progress is loading, then the bar, or a failure with a Try again that rereads only progress. Progress now asks GitHub for only this repository's items in the current sprint, and falls back to reading every item when the field or sprint name cannot be used in GitHub's filter. Refuted alternative: keep progress inside the complete load. A progress failure would still fail the whole page, but every load would wait on the slowest read.

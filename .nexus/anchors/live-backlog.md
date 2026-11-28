@@ -1,6 +1,6 @@
 ---
 concept: live-backlog
-source_sha: c1cde6af5ae8bfde02668a639d73d3a357d9a25a
+source_sha: c9769354f6e9ce6edae7c0f5a3c5ac8ab931530f
 generated: 2026-11-28
 ---
 
@@ -9,7 +9,9 @@ generated: 2026-11-28
 
 # Code Anchors: Live Backlog
 
-- `libs/app/src/backlogload.ts` — reads the query, ancestor chains and each issue's sprint values, names failure causes, builds and filters the tree
+- `libs/app/src/backlogload.ts` — reads the query with each issue's parent identity, reads missing ancestor chains in parallel batches, reads each issue's sprint values, names failure causes, builds and filters the tree
 - `libs/app/src/livebacklog.tsx` — load state, named failures and Try again, and the shared row list
 - `libs/app/src/livebacklog.test.tsx` — load and failure states, stale answers
+- `libs/app/src/timing.ts` — opt-in timing logs and performance marks for the load
+- `libs/app/src/outsideparents.test.tsx` — parents outside the query, read by ancestor rounds
 - `libs/app/src/testing/fakegraph.ts` — a fake GitHub GraphQL endpoint for the backlog tests
