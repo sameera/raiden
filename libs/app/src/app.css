@@ -182,3 +182,16 @@
 .rd-bands__notice { margin: 0; color: var(--rd-fg-muted); }
 /* The unsynced-with-GitHub flag: a worded attention pill at the row's end (story #115, G14). */
 .rd-lb-flag { flex: none; white-space: nowrap; }
+
+/* The sprint form (story #122). */
+.rd-sprint-form { margin: 0 0 var(--rd-space-3); padding: var(--rd-space-4); border: 1px solid var(--rd-border); border-radius: var(--rd-radius-md); background: var(--rd-canvas-subtle); display: flex; flex-direction: column; gap: var(--rd-space-3); }
+.rd-sprint-form__title { margin: 0; color: var(--rd-fg-muted); }
+.rd-sprint-form__fields { display: flex; flex-wrap: wrap; gap: var(--rd-space-3); }
+.rd-sprint-form__field { display: flex; flex-direction: column; gap: var(--rd-space-1); flex: 1 1 160px; }
+.rd-sprint-form__field:first-child { flex-basis: 240px; }
+.rd-sprint-form__label { color: var(--rd-fg-muted); }
+.rd-sprint-form__field .rd-input[aria-invalid="true"] { border-color: var(--rd-danger); }
+.rd-sprint-form__error { margin: 0; color: var(--rd-danger); }
+.rd-sprint-form__actions { display: flex; gap: var(--rd-space-2); }
+.rd-band__edit { margin-left: auto; }
+.rd-band__card .rd-sprint-form { margin: 0; padding: 0; border: 0; background: none; }
