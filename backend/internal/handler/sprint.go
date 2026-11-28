@@ -18,8 +18,8 @@ import (
 	"github.com/raiden/raiden/backend/internal/store"
 )
 
-// The sprint write (story #122, D1, D3, D4, D6, D8). It creates a Raiden sprint in the repository's
-// partition. It reads GitHub only to learn the repository's identity and the caller's role, with
+// The sprint write (stories #122 and #123, D1-D6, D8). It creates a Raiden sprint in the
+// repository's partition, or changes one Raiden sprint's name and dates. It reads GitHub only to learn the repository's identity and the caller's role, with
 // the caller's token, and never writes to GitHub (G19, G20).
 
 const (
@@ -103,19 +103,21 @@ func (h *Handler) groomingSprint(ctx context.Context, req events.APIGatewayV2HTT
 	if token == "" {
 		return failWith(errTokenRequired, cors)
 	}
+	// A body with an identity edits that sprint; one without creates a sprint.
 	var in struct {
-		Owner string `json:"owner"`
-		Name  string `json:"name"`
-		Title string `json:"title"`
-		Start string `json:"start"`
-		End   string `json:"end"`
+		Owner string  `json:"owner"`
+		Name  string  `json:"name"`
+		ID    *string `json:"id"`
+		Title string  `json:"title"`
+		Start string  `json:"start"`
+		End   string  `json:"end"`
 	}
 	// JSON decoding would turn bytes that are not text into U+FFFD, so the raw body is checked first.
 	if !utf8.ValidString(req.Body) {
 		return failWith(errBadRequest, cors)
 	}
 	if err := json.Unmarshal([]byte(req.Body), &in); err != nil || !namePart.MatchString(in.Owner) || !namePart.MatchString(in.Name) ||
-		in.Name == ".." || in.Owner == ".." {
+		in.Name == ".." || in.Owner == ".." || (in.ID != nil && *in.ID == "") {
 		return failWith(errBadRequest, cors)
 	}
 	fields, ok := checkSprint(in.Title, in.Start, in.End)
@@ -123,7 +125,13 @@ func (h *Handler) groomingSprint(ctx context.Context, req events.APIGatewayV2HTT
 		return failWith(errBadRequest, cors)
 	}
 	gh := &graphClient{api: h.Auth.apiURL(), http: h.Auth.client(), token: token}
-	record, err := createSprint(ctx, gh, h.Store, in.Owner, in.Name, fields)
+	var record map[string]string
+	var err *syncError
+	if in.ID != nil {
+		record, err = editSprint(ctx, gh, h.Store, in.Owner, in.Name, *in.ID, fields)
+	} else {
+		record, err = createSprint(ctx, gh, h.Store, in.Owner, in.Name, fields)
+	}
 	if err != nil {
 		slog.InfoContext(ctx, "sprint write failed", "request_id", req.RequestContext.RequestID, "cause", err.cause)
 		return failWith(err, cors)
@@ -181,6 +189,42 @@ func createSprint(ctx context.Context, gh *graphClient, records store.Records, o
 		return nil, errStore
 	}
 	attrs := map[string]string{"origin": originRaiden, "name": f.name, "start": f.start, "end": f.end}
+	if err := records.Put(ctx, pk, store.Item{SK: sprintPrefix + id, Attrs: attrs}); err != nil {
+		slog.ErrorContext(ctx, "failed to write sprint record")
+		return nil, errStore
+	}
+	return sprintRecord(id, f), nil
+}
+
+// editSprint rewrites the name, start and end of one Raiden sprint of this partition under the same
+// identity. A synced sprint, or one this partition does not hold, is refused. The sync source is not
+// checked, so a Raiden sprint stays editable after a project is linked (D2, D4, D5, G6, G13). Goal and
+// assignment records point at the identity, so they stay with the sprint untouched (G12).
+func editSprint(ctx context.Context, gh *graphClient, records store.Records, owner, name, id string, f sprintFields) (map[string]string, *syncError) {
+	pk, fail := editorPartition(ctx, gh, owner, name)
+	if fail != nil {
+		return nil, fail
+	}
+	items, err := records.Query(ctx, pk)
+	if err != nil {
+		slog.ErrorContext(ctx, "failed to read repository partition")
+		return nil, errStore
+	}
+	var existing *store.Item
+	for i := range items {
+		if items[i].SK == sprintPrefix+id {
+			existing = &items[i]
+			break
+		}
+	}
+	if existing == nil || existing.Attrs["origin"] != originRaiden {
+		return nil, errUnknownSprint
+	}
+	attrs := map[string]string{}
+	for k, v := range existing.Attrs {
+		attrs[k] = v
+	}
+	attrs["name"], attrs["start"], attrs["end"] = f.name, f.start, f.end
 	if err := records.Put(ctx, pk, store.Item{SK: sprintPrefix + id, Attrs: attrs}); err != nil {
 		slog.ErrorContext(ctx, "failed to write sprint record")
 		return nil, errStore

@@ -1,5 +1,6 @@
-// The sprint write (story #122, D1, D6, D7). Raiden's backend creates a sprint in its own store,
-// beside the sprints GitHub supplies. Nothing is written to GitHub (G19).
+// The sprint write (stories #122 and #123, D1, D2, D6, D7). Raiden's backend creates a sprint in
+// its own store, beside the sprints GitHub supplies, or changes a Raiden sprint's name and dates.
+// Nothing is written to GitHub (G19).
 import type { GitHubResult } from "@raiden/shared";
 import type { GitHubGateway } from "./gateway.ts";
 import type { Repo } from "./repo.tsx";
@@ -71,16 +72,24 @@ function causeOf(result: GitHubResult & { ok: false }): SprintCause {
     }
 }
 
-// Sends one sprint write and returns the saved record. The repository is fixed when the write
-// starts, so it lands where it was typed.
-export async function saveSprint(gateway: GitHubGateway, repo: Repo, input: SprintInput): Promise<SprintSave> {
+// Sends one sprint write and returns the saved record. With an identity it edits that Raiden
+// sprint, which keeps the identity, so its goal and issues stay with it (D2). The repository is
+// fixed when the write starts, so it lands where it was typed.
+export async function saveSprint(gateway: GitHubGateway, repo: Repo, input: SprintInput, id?: string): Promise<SprintSave> {
     let result: GitHubResult;
     try {
         result = await gateway.request({
             to: "backend",
             path: SPRINT_PATH,
             method: "POST",
-            body: { owner: repo.owner, name: repo.name, title: normalizeSprintName(input.name), start: input.start, end: input.end },
+            body: {
+                owner: repo.owner,
+                name: repo.name,
+                ...(id === undefined ? {} : { id }),
+                title: normalizeSprintName(input.name),
+                start: input.start,
+                end: input.end,
+            },
         });
     } catch {
         return { ok: false, cause: "backend-unavailable" };

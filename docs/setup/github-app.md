@@ -94,7 +94,9 @@ to Raiden's table only, never to GitHub.
 When a lead creates a sprint in a repository with no linked project that supplies sprints, Grooming sends
 `POST /grooming/sprint` with the sprint's name and dates. The backend asks GitHub for the user's role on the repository,
 and saves the sprint only for the maintain or admin role and only while the last sync recorded no linked project. It
-writes the sprint to Raiden's table only, never to GitHub, and a later sync never changes or deletes it.
+writes the sprint to Raiden's table only, never to GitHub, and a later sync never changes or deletes it. When a lead
+edits a sprint made in Raiden, Grooming sends the same request with the sprint's identity. The backend changes only that
+sprint's name and dates, and refuses an edit of a sprint synced from GitHub.
 
 **The table.** The backend keeps Raiden's records in one DynamoDB table. Name it in `RAIDEN_TABLE` (default `raiden`).
 It has a string partition key `pk` and a string sort key `sk`, as in `backend/local/table.json`. Each repository's

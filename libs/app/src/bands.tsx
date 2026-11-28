@@ -110,6 +110,11 @@ interface CardProps {
     progress?: SprintProgress | null;
     // The sprint's goal; the no-sprint band has none (D8, G9).
     goal?: VNode | null;
+    // Opens the sprint form for this sprint: set only on a Raiden sprint's card for an editor
+    // (story #123, D5).
+    onEdit?: () => void;
+    // The open sprint form, shown in place of the name and dates while the lead edits them.
+    form?: VNode | null;
 }
 
 function ProgressBar({ progress }: { progress: Progress }): VNode {
@@ -162,13 +167,20 @@ function ProgressState({ progress }: { progress: SprintProgress }): VNode {
     );
 }
 
-function SprintCard({ name, detail, progress, goal }: CardProps): VNode {
+function SprintCard({ name, detail, progress, goal, onEdit, form }: CardProps): VNode {
     return (
         <div class={`rd-band__card${progress ? " is-current" : ""}`}>
-            <div class="rd-band__label">
-                <b class="rd-band__name">{name}</b>
-                <span class="rd-band__dates rd-text-small">{detail}</span>
-            </div>
+            {form ?? (
+                <div class="rd-band__label">
+                    <b class="rd-band__name">{name}</b>
+                    <span class="rd-band__dates rd-text-small">{detail}</span>
+                    {onEdit && (
+                        <button type="button" class="rd-btn rd-btn--ghost rd-btn--sm rd-band__edit" aria-label={`Edit sprint ${name}`} onClick={onEdit}>
+                            Edit
+                        </button>
+                    )}
+                </div>
+            )}
             {goal}
             {progress && <ProgressState progress={progress} />}
         </div>
@@ -386,6 +398,8 @@ export function BandPage({ live, backlogWidth, onBacklogWidth }: BandPageProps):
     const { state, sync, progress, addSprint } = useGroomingLoad(live, repo, attempt);
     // The sprint form for a new sprint, open or closed (story #122).
     const [creating, setCreating] = useState<boolean>(false);
+    // The Raiden sprint whose form is open for an edit, if any (story #123).
+    const [editing, setEditing] = useState<string | null>(null);
     // Effects run after the browser paints, so this marks when the bands or the failure are on screen.
     useEffect(() => {
         if (state !== null) {
@@ -629,6 +643,22 @@ export function BandPage({ live, backlogWidth, onBacklogWidth }: BandPageProps):
                                         name={entry.sprint.name}
                                         detail={`${formatDate(entry.sprint.start)} – ${formatDate(entry.sprint.end)}`}
                                         progress={progress?.sprint === entry.sprint.id ? progress.progress : null}
+                                        onEdit={mayEdit && !entry.sprint.synced ? () => setEditing(entry.sprint.id) : undefined}
+                                        form={
+                                            mayEdit && !entry.sprint.synced && editing === entry.sprint.id && repo ? (
+                                                <SprintForm
+                                                    key={`${repo.owner}/${repo.name}#${entry.sprint.id}`}
+                                                    title="Edit sprint"
+                                                    initial={{ name: entry.sprint.name, start: entry.sprint.start, end: entry.sprint.end }}
+                                                    save={(input: SprintInput) => saveSprint(live.gateway, repo, input, entry.sprint.id)}
+                                                    onSaved={(sprint: Sprint) => {
+                                                        addSprint(sprint);
+                                                        setEditing(null);
+                                                    }}
+                                                    onCancel={() => setEditing(null)}
+                                                />
+                                            ) : null
+                                        }
                                         goal={
                                             sync?.ok && repo ? (
                                                 <SprintGoal

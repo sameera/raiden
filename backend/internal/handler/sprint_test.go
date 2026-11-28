@@ -363,3 +363,112 @@ func TestSprintTokenStaysInRequest(t *testing.T) {
 		}
 	}
 }
+
+// Story #123: the lead edits the name and dates of a sprint made in Raiden (D2, D5).
+
+func editBody(id, title, start, end string) string {
+	b, _ := json.Marshal(map[string]string{"owner": "acme", "name": "widgets", "id": id, "title": title, "start": start, "end": end})
+	return string(b)
+}
+
+// withRaidenSprint is the unlinked partition with one Raiden sprint, its goal and one issue
+// assigned to it.
+func withRaidenSprint() *memStore {
+	s := unlinked()
+	s.parts["repo#7"]["sprint#raiden:own"] = store.Item{SK: "sprint#raiden:own", Attrs: map[string]string{"origin": "raiden", "name": "Own", "start": "2026-12-01", "end": "2026-12-14"}}
+	s.parts["repo#7"]["goal#sprint#raiden:own"] = store.Item{SK: "goal#sprint#raiden:own", Attrs: map[string]string{"text": "Ship it"}}
+	s.parts["repo#7"]["assign#I_1"] = store.Item{SK: "assign#I_1", Attrs: map[string]string{"sprint": "raiden:own"}}
+	return s
+}
+
+// AC1, AC2, AC3, G11, G12, D2: an edit keeps the identity, rewrites only the name, start and end,
+// returns the saved record, and leaves the goal, the issues and every other record alone.
+func TestSprintEdit(t *testing.T) {
+	for _, role := range []string{"ADMIN", "MAINTAIN"} {
+		t.Run(role, func(t *testing.T) {
+			g := &graphGitHub{databaseID: 7, permission: role}
+			s := withRaidenSprint()
+			h := syncHandler(t, g, s)
+			before := snapshot(s)
+			res, a := runSprint(t, h, sprintReq(webOrigin, secretToken, editBody("raiden:own", " Renamed ", "2026-12-08", "2026-12-21")))
+			if res.StatusCode != 200 {
+				t.Fatalf("status %d body %s", res.StatusCode, res.Body)
+			}
+			if a.ID != "raiden:own" || a.Name != "Renamed" || a.Start != "2026-12-08" || a.End != "2026-12-21" || a.Origin != "raiden" {
+				t.Fatalf("answer %+v", a)
+			}
+			after := snapshot(s)
+			want := map[string]string{"origin": "raiden", "name": "Renamed", "start": "2026-12-08", "end": "2026-12-21"}
+			if got := after["repo#7"]["sprint#raiden:own"].Attrs; !reflect.DeepEqual(got, want) {
+				t.Fatalf("record %v", got)
+			}
+			delete(after["repo#7"], "sprint#raiden:own")
+			delete(before["repo#7"], "sprint#raiden:own")
+			if !reflect.DeepEqual(before, after) {
+				t.Fatalf("other records changed:\n%v\n%v", before, after)
+			}
+			_, sync := runSync(t, h, syncReq(webOrigin, secretToken, widgets))
+			if len(sync.Sprints) != 1 || sync.Sprints[0].ID != "raiden:own" || sync.Sprints[0].Name != "Renamed" ||
+				len(sync.Goals) != 1 || sync.Goals[0].Sprint != "raiden:own" || len(sync.Assignments) != 1 || *sync.Assignments[0].Sprint != "raiden:own" {
+				t.Fatalf("sync %+v", sync)
+			}
+		})
+	}
+}
+
+// G6, D4: a Raiden sprint stays editable after the repository gains a linked project.
+func TestSprintEditWithSyncSource(t *testing.T) {
+	s := withRaidenSprint()
+	s.parts["repo#7"]["source"] = store.Item{SK: "source", Attrs: map[string]string{"origin": "github", "project": "P", "field": "F"}}
+	res, a := runSprint(t, syncHandler(t, &graphGitHub{databaseID: 7, permission: "ADMIN"}, s),
+		sprintReq(webOrigin, secretToken, editBody("raiden:own", "Still mine", "2026-12-01", "2026-12-14")))
+	if res.StatusCode != 200 || a.Name != "Still mine" || s.parts["repo#7"]["sprint#raiden:own"].Attrs["name"] != "Still mine" {
+		t.Fatalf("status %d answer %+v", res.StatusCode, a)
+	}
+}
+
+// G13, D5: an edit of a synced sprint, of another repository's sprint, or of an unknown identity
+// is refused, and nothing is written.
+func TestSprintEditRefusesOtherSprints(t *testing.T) {
+	s := withRaidenSprint()
+	s.parts["repo#7"]["sprint#F#a1"] = store.Item{SK: "sprint#F#a1", Attrs: map[string]string{"origin": "github", "field": "F", "iteration": "a1", "name": "Synced", "start": "2026-11-02", "end": "2026-11-15"}}
+	for _, id := range []string{"F#a1", "raiden:other", "raiden:missing", "M_1"} {
+		t.Run(id, func(t *testing.T) {
+			before := snapshot(s)
+			res, a := runSprint(t, syncHandler(t, &graphGitHub{databaseID: 7, permission: "ADMIN"}, s),
+				sprintReq(webOrigin, secretToken, editBody(id, "Taken", "2026-12-01", "2026-12-14")))
+			if res.StatusCode != 409 || a.Error != "unknown-sprint" {
+				t.Fatalf("status %d error %q", res.StatusCode, a.Error)
+			}
+			if !reflect.DeepEqual(before, snapshot(s)) {
+				t.Fatal("store changed")
+			}
+		})
+	}
+}
+
+// G1, G15, G16: an edit from a caller below maintain, or with bad input, is refused and the sprint
+// keeps its previous values.
+func TestSprintEditRefusesNonEditorsAndBadInput(t *testing.T) {
+	cases := []struct {
+		name string
+		g    *graphGitHub
+		body string
+		want int
+	}{
+		{"write role", &graphGitHub{databaseID: 7, permission: "WRITE"}, editBody("raiden:own", "X", "2026-12-01", "2026-12-14"), 403},
+		{"empty name", &graphGitHub{databaseID: 7, permission: "ADMIN"}, editBody("raiden:own", " ", "2026-12-01", "2026-12-14"), 400},
+		{"end before start", &graphGitHub{databaseID: 7, permission: "ADMIN"}, editBody("raiden:own", "X", "2026-12-14", "2026-12-01"), 400},
+		{"empty identity", &graphGitHub{databaseID: 7, permission: "ADMIN"}, editBody("", "X", "2026-12-01", "2026-12-14"), 400},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			s := withRaidenSprint()
+			before := snapshot(s)
+			res, _ := runSync(t, syncHandler(t, c.g, s), sprintReq(webOrigin, secretToken, c.body))
+			if res.StatusCode != c.want || !reflect.DeepEqual(before, snapshot(s)) {
+				t.Fatalf("status %d, want %d; store changed %v", res.StatusCode, c.want, !reflect.DeepEqual(before, snapshot(s)))
+			}
+		})
+	}
+}
