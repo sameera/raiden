@@ -1,13 +1,15 @@
 import type { VNode } from "preact";
 import { useRef } from "preact/hooks";
 import type { LiveSource } from "./livebacklog.tsx";
-import { BandPage } from "./bands.tsx";
+import { BandPage, type BandFilters } from "./bands.tsx";
 
 interface GroomingProps {
     backlogWidth?: number;
     onBacklogWidth?: (value: number, final: boolean) => void;
     // Set when the host can read GitHub as a signed-in person.
     live?: LiveSource;
+    bandFilters?: BandFilters;
+    onBandFilters?: (value: BandFilters) => void;
 }
 
 export const DEFAULT_BACKLOG_WIDTH: number = 360;
@@ -97,9 +99,9 @@ export function Divider({ width, min, max, side = "left", defaultWidth = DEFAULT
 
 // For a signed-in lead with a live GitHub connection, Grooming is the band view. A host with no
 // live connection shows only a note: there is no sample page (story #104, D10, G18, G23).
-export function GroomingPage({ live, backlogWidth, onBacklogWidth }: GroomingProps): VNode {
+export function GroomingPage({ live, backlogWidth, onBacklogWidth, bandFilters, onBandFilters }: GroomingProps): VNode {
     return live ? (
-        <BandPage live={live} backlogWidth={backlogWidth} onBacklogWidth={onBacklogWidth} />
+        <BandPage live={live} backlogWidth={backlogWidth} onBacklogWidth={onBacklogWidth} bandFilters={bandFilters} onBandFilters={onBandFilters} />
     ) : (
         <section class="rd-groom" aria-labelledby="rd-groom-title">
             <header class="rd-groom__header">

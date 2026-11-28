@@ -4,6 +4,7 @@ import { act } from "preact/test-utils";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import type { GitHubRequest, GitHubResult } from "@raiden/shared";
 import { mountApp, type PreferenceStore } from "./mount.tsx";
+import { showAllBands } from "./testing/prefs.ts";
 import { createRepoStore, type Repo, type RepoStore } from "./repo.tsx";
 import { createSignInController } from "./signin.ts";
 import { fakeGitHub, type FakeGitHub, type FakeOptions } from "./testing/fakegraph.ts";
@@ -28,7 +29,7 @@ async function settle(): Promise<void> {
 beforeEach(() => {
     root = document.createElement("div");
     document.body.appendChild(root);
-    const stored: Record<string, unknown> = {};
+    const stored: Record<string, unknown> = showAllBands();
     prefs = { get: async (k: string) => stored[k], set: async (k: string, v: unknown) => void (stored[k] = v) };
 });
 afterEach(() => {

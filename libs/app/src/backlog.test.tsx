@@ -4,6 +4,7 @@
 import { act } from "preact/test-utils";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { mountApp, type PreferenceStore } from "./mount.tsx";
+import { showAllBands } from "./testing/prefs.ts";
 import { createRepoStore } from "./repo.tsx";
 import { createSignInController } from "./signin.ts";
 import { fakeGitHub } from "./testing/fakegraph.ts";
@@ -42,7 +43,7 @@ async function key(el: HTMLElement, k: string, init: KeyboardEventInit = {}): Pr
 beforeEach(() => {
     root = document.createElement("div");
     document.body.append(root);
-    stored = {};
+    stored = showAllBands();
     prefs = { get: async (k: string) => stored[k], set: async (k: string, v: unknown) => void (stored[k] = v) };
 });
 afterEach(() => {

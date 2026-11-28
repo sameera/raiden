@@ -4,6 +4,7 @@ import type { GitHubGateway } from "./gateway.ts";
 import type { SignInController } from "./signin.ts";
 import { createRepoStore, repoFromUrl, type RepoStore } from "./repo.tsx";
 import { appStarted } from "./timing.ts";
+import { readBandFilters, type BandFilters } from "./bands.tsx";
 
 // A small key-value store for UI preferences that last across reloads. The host supplies it, so
 // this library holds no extension-only code.
@@ -34,16 +35,19 @@ export interface AppOptions {
 
 const SIDEBAR_COLLAPSED: string = "sidebarCollapsed";
 const BACKLOG_WIDTH: string = "groomBacklogWidth";
+export const BAND_FILTERS: string = "groomBandFilters";
 
 // Mounts the Raiden app into a shadow root (or any element). The stored preferences are read
 // before the first render, so the page never flashes the wrong state. Returns a function that
 // removes the app.
 export async function mountApp(root: ShadowRoot | HTMLElement, options: AppOptions = {}): Promise<() => void> {
     appStarted();
-    const [storedCollapsed, storedWidth]: unknown[] = await Promise.all([
+    const [storedCollapsed, storedWidth, storedFilters]: unknown[] = await Promise.all([
         options.prefs?.get(SIDEBAR_COLLAPSED),
         options.prefs?.get(BACKLOG_WIDTH),
+        options.prefs?.get(BAND_FILTERS),
     ]);
+    const bandFilters: BandFilters = readBandFilters(storedFilters);
     const collapsed: boolean = typeof storedCollapsed === "boolean" ? storedCollapsed : false;
     const backlogWidth: number | undefined =
         typeof storedWidth === "number" && Number.isFinite(storedWidth) ? storedWidth : undefined;
@@ -76,6 +80,8 @@ export async function mountApp(root: ShadowRoot | HTMLElement, options: AppOptio
             onSidebarCollapsed={(value: boolean) => void options.prefs?.set(SIDEBAR_COLLAPSED, value)}
             backlogWidth={backlogWidth}
             onBacklogWidth={(value: number) => void options.prefs?.set(BACKLOG_WIDTH, value)}
+            bandFilters={bandFilters}
+            onBandFilters={(value: BandFilters) => void options.prefs?.set(BAND_FILTERS, value)}
         />,
         container,
     );
