@@ -1,0 +1,31 @@
+---
+title: Grooming Sync Source
+aliases: [sync source, source pick, linked project pick, iteration field pick, unreadable project]
+touches: [grooming-sync, raiden-sprints]
+last_updated_by: "#84"
+status: active
+verification: verified
+---
+
+# Grooming Sync Source
+
+The sync source is the one linked project and the one iteration field the Grooming sync takes synced sprints from. The backend picks it once, records it in the repository's partition and keeps it, so every lead gets sprints from the same project. A repository with no recorded sync source has no linked project that supplies sprints.
+
+## How It Works
+
+When no sync source is recorded, the backend picks the earliest-created readable linked project that has an iteration field, and its earliest-created iteration field, and records the pick. A lead who cannot read the recorded project changes nothing and gets a failure that names the project as unreadable. The pick is cleared and made again only when a lead who can read the project finds it unlinked or without the field.
+
+## Key Invariants
+
+1. Two leads who load one after the other, with GitHub unchanged, get sprints from the same project.
+2. A lead who cannot read the recorded project deletes no sprint and changes no pick.
+
+## Integration Points
+
+- [grooming-sync](grooming-sync.md) — the sync reads sprints from the recorded source, and keeps its records unchanged when the lead cannot read it.
+- [raiden-sprints](raiden-sprints.md) — a create is refused while a sync source is recorded, and an edit ignores it.
+
+## Decision Log
+
+### 2026-11-28 — #84 — split from grooming-sync
+The grooming-sync page passed the 400-word cap when epic #84 added sprints made in Raiden, so the sync source pick moved here with its two invariants. The pick is its own concept, because the sprint write reads the recorded source to decide whether a lead may create a sprint, without running a sync. The source is picked once and kept, because goals and assignments key on sprint identity, and a source that changed between loads or between leads would leave them behind.

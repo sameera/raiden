@@ -41,6 +41,9 @@ export interface FakeOptions {
     // What Raiden's backend answers to a move write, when it returns a result. Otherwise the move
     // is saved in `assignments`, which every later sync answer of this fake returns (story #114).
     move?: (request: GitHubRequest) => GitHubResult | undefined | Promise<GitHubResult | undefined>;
+    // What Raiden's backend answers to a sprint write, when it returns a result. Otherwise the
+    // sprint is saved in `sprints`, which every later sync answer of this fake returns (story #122).
+    sprint?: (request: GitHubRequest) => GitHubResult | undefined | Promise<GitHubResult | undefined>;
 }
 
 export interface FakeSync {
@@ -63,6 +66,8 @@ export interface FakeGitHub extends GitHubGateway {
     goals: Record<string, string>;
     // The sprint assignments the fake backend holds, by issue identity.
     assignments: Record<string, string | null>;
+    // The Raiden sprints the fake backend's sprint write saved, in the sync answer's form.
+    sprints: Record<string, unknown>[];
 }
 
 // How many ancestor levels the query asks for in full: one less than its `parent {` selections,
@@ -136,6 +141,7 @@ export function fakeGitHub(o: FakeOptions): FakeGitHub {
         backend: [],
         goals: typeof o.sync === "object" ? { ...(o.sync.goals ?? {}) } : {},
         assignments: typeof o.sync === "object" ? { ...(o.sync.assignments ?? {}) } : {},
+        sprints: [],
         async request(request: GitHubRequest): Promise<GitHubResult> {
             if (request.to === "backend") {
                 gateway.backend.push(request);
@@ -161,6 +167,17 @@ export function fakeGitHub(o: FakeOptions): FakeGitHub {
                     gateway.assignments[b.issue] = b.sprint;
                     return { ok: true, status: 200, body: { issue: b.issue, sprint: b.sprint } };
                 }
+                if (request.path === "/grooming/sprint") {
+                    const forced = await o.sprint?.(request);
+                    if (forced) {
+                        return forced;
+                    }
+                    const b = request.body as { id?: string; title: string; start: string; end: string };
+                    const id: string = b.id ?? `raiden:${gateway.sprints.length + 1}`;
+                    const record = { id, field: "", iteration: "", name: b.title, start: b.start, end: b.end, origin: "raiden" };
+                    gateway.sprints = [...gateway.sprints.filter((x) => x.id !== id), record];
+                    return { ok: true, status: 200, body: record };
+                }
                 if (typeof o.sync === "function") {
                     return o.sync(request);
                 }
@@ -171,7 +188,7 @@ export function fakeGitHub(o: FakeOptions): FakeGitHub {
                     body: {
                         repository: 1,
                         source: sync.source ?? null,
-                        sprints: sync.sprints ?? [],
+                        sprints: [...(sync.sprints ?? []), ...gateway.sprints],
                         milestones: sync.milestones ?? [],
                         goals: Object.entries(gateway.goals).map(([sprint, text]) => ({ sprint, text })),
                         assignments: Object.entries(gateway.assignments).map(([issue, sprint]) => ({ issue, sprint })),

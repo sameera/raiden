@@ -15,6 +15,8 @@ import { currentSprint, loadProgress, localToday, type Progress } from "./progre
 import { buildTree, filterTree, type BacklogCause, type LiveIssue } from "./backlogload.ts";
 import { loadShown, loadStarted, logTiming, span } from "./timing.ts";
 import { SprintGoal } from "./goalcard.tsx";
+import { SprintForm } from "./sprintform.tsx";
+import { saveSprint, type SprintInput } from "./sprints.ts";
 
 export type BandEntry =
     | { kind: "milestone"; milestone: Milestone; sprints: Sprint[]; start: string | null }
@@ -135,6 +137,11 @@ interface CardProps {
     progress?: SprintProgress | null;
     // The sprint's goal; the no-sprint band has none (D8, G9).
     goal?: VNode | null;
+    // Opens the sprint form for this sprint: set only on a Raiden sprint's card for an editor
+    // (story #123, D5).
+    onEdit?: () => void;
+    // The open sprint form, shown in place of the name and dates while the lead edits them.
+    form?: VNode | null;
 }
 
 function ProgressBar({ progress }: { progress: Progress }): VNode {
@@ -187,13 +194,20 @@ function ProgressState({ progress }: { progress: SprintProgress }): VNode {
     );
 }
 
-function SprintCard({ name, detail, progress, goal }: CardProps): VNode {
+function SprintCard({ name, detail, progress, goal, onEdit, form }: CardProps): VNode {
     return (
         <div class={`rd-band__card${progress ? " is-current" : ""}`}>
-            <div class="rd-band__label">
-                <b class="rd-band__name">{name}</b>
-                <span class="rd-band__dates rd-text-small">{detail}</span>
-            </div>
+            {form ?? (
+                <div class="rd-band__label">
+                    <b class="rd-band__name">{name}</b>
+                    <span class="rd-band__dates rd-text-small">{detail}</span>
+                    {onEdit && (
+                        <button type="button" class="rd-btn rd-btn--ghost rd-btn--sm rd-band__edit" aria-label={`Edit sprint ${name}`} onClick={onEdit}>
+                            Edit
+                        </button>
+                    )}
+                </div>
+            )}
             {goal}
             {progress && <ProgressState progress={progress} />}
         </div>
@@ -345,23 +359,48 @@ interface GroomingLoad {
     state: LoadState;
     sync: SyncWithCurrent | null;
     progress: { sprint: string; progress: SprintProgress } | null;
+    // Puts a sprint the lead just saved into the loaded sprints, in place of the record with its
+    // identity, so its band appears or moves without a new sync (story #122, D7).
+    addSprint: (sprint: Sprint) => void;
+}
+
+const NO_SPRINTS: Sprint[] = [];
+
+// The loaded sync with the sprints saved since it answered. The current sprint is found again over
+// the whole list, so the earliest start still wins (G24).
+function withSaved(sync: SyncWithCurrent | null, saved: Sprint[]): SyncWithCurrent | null {
+    if (!sync?.ok || saved.length === 0) {
+        return sync;
+    }
+    const ids: Set<string> = new Set(saved.map((s: Sprint) => s.id));
+    const sprints: Sprint[] = [...sync.sprints.filter((s: Sprint) => !ids.has(s.id)), ...saved];
+    return { ...sync, sprints, current: currentSprint(sprints, localToday()) };
 }
 
 function useGroomingLoad(live: LiveSource, repo: Repo | null, attempt: number): GroomingLoad {
-    const sync: SyncWithCurrent | null = useGroomingSync(live, repo, attempt);
+    const loaded: SyncWithCurrent | null = useGroomingSync(live, repo, attempt);
+    // Saved sprints belong to the sync answer they were saved over; a new load returns them itself.
+    const [saved, setSaved] = useState<{ for: SyncWithCurrent | null; list: Sprint[] }>({ for: null, list: NO_SPRINTS });
+    const list: Sprint[] = saved.for === loaded ? saved.list : NO_SPRINTS;
+    const sync: SyncWithCurrent | null = useMemo(() => withSaved(loaded, list), [loaded, list]);
+    const addSprint = (sprint: Sprint): void =>
+        setSaved((prev) => {
+            const kept: Sprint[] = prev.for === loaded ? prev.list.filter((s: Sprint) => s.id !== sprint.id) : [];
+            return { for: loaded, list: [...kept, sprint] };
+        });
     const backlog = useBacklogLoad(live, repo, attempt);
     // Starts as soon as the sync answers, while the backlog may still be loading.
     const progress = useSprintProgress(live, repo, sync);
     if (sync === null || backlog === null) {
-        return { state: null, sync: null, progress: null };
+        return { state: null, sync: null, progress: null, addSprint };
     }
     if (!backlog.ok) {
-        return { state: backlog, sync: null, progress: null };
+        return { state: backlog, sync: null, progress: null, addSprint };
     }
     if (!sync.ok) {
-        return { state: { ok: false, cause: sync.cause }, sync: null, progress: null };
+        return { state: { ok: false, cause: sync.cause }, sync: null, progress: null, addSprint };
     }
-    return { state: backlog, sync, progress };
+    return { state: backlog, sync, progress, addSprint };
 }
 
 interface BandPageProps {
@@ -380,6 +419,8 @@ export const STACK_BELOW: number = 760;
 export const GOAL_SHARE: number = 0.25;
 const DIVIDER_W: number = 16;
 
+const EMPTY_SPRINT: SprintInput = { name: "", start: "", end: "" };
+
 export function BandPage({ live, backlogWidth, onBacklogWidth, bandFilters: initialFilters, onBandFilters }: BandPageProps): VNode {
     const repo: Repo | null = useRepo();
     const [attempt, setAttempt] = useState<number>(0);
@@ -389,7 +430,11 @@ export function BandPage({ live, backlogWidth, onBacklogWidth, bandFilters: init
         setFilters(value);
         onBandFilters?.(value);
     };
-    const { state, sync, progress } = useGroomingLoad(live, repo, attempt);
+    const { state, sync, progress, addSprint } = useGroomingLoad(live, repo, attempt);
+    // The sprint form for a new sprint, open or closed (story #122).
+    const [creating, setCreating] = useState<boolean>(false);
+    // The Raiden sprint whose form is open for an edit, if any (story #123).
+    const [editing, setEditing] = useState<string | null>(null);
     // Effects run after the browser paints, so this marks when the bands or the failure are on screen.
     useEffect(() => {
         if (state !== null) {
@@ -440,6 +485,9 @@ export function BandPage({ live, backlogWidth, onBacklogWidth, bandFilters: init
     const [refocus, setRefocus] = useState<string | null>(null);
     // Sprint moves, saved one at a time per row in Raiden's records (story #114, D6).
     const mayEdit: boolean = sync?.ok === true && sync.mayEdit;
+    // New sprint is offered only to a sprint editor, and only when no linked project supplies
+    // sprints (D3, D4, G2, G4).
+    const mayCreate: boolean = mayEdit && sync?.ok === true && sync.source === null;
     const { bands: assigned, move, notice } = useMoves({
         gateway: live.gateway,
         repo,
@@ -586,12 +634,30 @@ export function BandPage({ live, backlogWidth, onBacklogWidth, bandFilters: init
                         {notice}
                     </p>
                 )}
+                {state?.ok && mayCreate && !creating && (
+                    <button type="button" class="rd-btn rd-btn--sm rd-bands__new-sprint" onClick={() => setCreating(true)}>
+                        New sprint
+                    </button>
+                )}
                 {newInitiative !== null && (
                     <ExternalLink class="rd-backlog__new rd-text-small" href={newInitiative}>
                         New initiative in GitHub
                     </ExternalLink>
                 )}
             </div>
+            {state?.ok && mayCreate && creating && repo && (
+                <SprintForm
+                    key={`${repo.owner}/${repo.name}`}
+                    title="New sprint"
+                    initial={EMPTY_SPRINT}
+                    save={(input: SprintInput) => saveSprint(live.gateway, repo, input)}
+                    onSaved={(sprint: Sprint) => {
+                        addSprint(sprint);
+                        setCreating(false);
+                    }}
+                    onCancel={() => setCreating(false)}
+                />
+            )}
             <div
                 class={`rd-bands${stacked ? " rd-bands--stacked" : ""}`}
                 ref={bandsRef}
@@ -637,6 +703,22 @@ export function BandPage({ live, backlogWidth, onBacklogWidth, bandFilters: init
                                         name={entry.sprint.name}
                                         detail={`${formatDate(entry.sprint.start)} – ${formatDate(entry.sprint.end)}`}
                                         progress={progress?.sprint === entry.sprint.id ? progress.progress : null}
+                                        onEdit={mayEdit && !entry.sprint.synced ? () => setEditing(entry.sprint.id) : undefined}
+                                        form={
+                                            mayEdit && !entry.sprint.synced && editing === entry.sprint.id && repo ? (
+                                                <SprintForm
+                                                    key={`${repo.owner}/${repo.name}#${entry.sprint.id}`}
+                                                    title="Edit sprint"
+                                                    initial={{ name: entry.sprint.name, start: entry.sprint.start, end: entry.sprint.end }}
+                                                    save={(input: SprintInput) => saveSprint(live.gateway, repo, input, entry.sprint.id)}
+                                                    onSaved={(sprint: Sprint) => {
+                                                        addSprint(sprint);
+                                                        setEditing(null);
+                                                    }}
+                                                    onCancel={() => setEditing(null)}
+                                                />
+                                            ) : null
+                                        }
                                         goal={
                                             sync?.ok && repo ? (
                                                 <SprintGoal

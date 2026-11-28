@@ -1,8 +1,8 @@
 ---
 title: Grooming Sprint Bands
 aliases: [band view, sprint bands, milestone headers, sprint card, goal column, backlog column, no-sprint band, current sprint, sprint progress]
-touches: [live-backlog, grooming-backlog-view, grooming-sync, grooming-github-links, live-backlog-rows, sprint-goals, raiden-app-shell, grooming-sprint-assignments]
-last_updated_by: "#127"
+touches: [live-backlog, grooming-backlog-view, grooming-sync, grooming-github-links, live-backlog-rows, sprint-goals, raiden-app-shell, grooming-sprint-assignments, raiden-sprints]
+last_updated_by: "#84"
 status: active
 verification: verified
 ---
@@ -41,6 +41,7 @@ Below 760 pixels, each band stacks its card above its rows, and the divider hide
 - [sprint-goals](sprint-goals.md) — each sprint card holds its sprint's goal, as a goal field for a goal editor and as text for everyone else.
 - [raiden-app-shell](raiden-app-shell.md) — the shell shows Grooming first and gives it the gateway, the signed-in person and the backlog width.
 - [grooming-sprint-assignments](grooming-sprint-assignments.md) — a saved sprint move decides a row's band, and every sprint band and the no-sprint band accept a drop.
+- [raiden-sprints](raiden-sprints.md) — a sprint made in Raiden gets a band like any sprint, and its card holds an edit action for an editor.
 
 ## Decision Log
 
@@ -55,3 +56,6 @@ Epic #83 lets the lead move an issue to another sprint in Raiden, and Raiden's s
 
 ### 2026-11-28 — #127 — The bands no longer wait for the progress read
 The bands waited about 9 seconds for the progress read, which paged through every item in the source project. The bands now show once the backlog and the sync answer. The current sprint's card shows that progress is loading, then the bar, or a failure with a Try again that rereads only progress. Progress now asks GitHub for only this repository's items in the current sprint, and falls back to reading every item when the field or sprint name cannot be used in GitHub's filter. Refuted alternative: keep progress inside the complete load. A progress failure would still fail the whole page, but every load would wait on the slowest read.
+
+### 2026-11-28 — #84 — Reciprocal link from raiden-sprints
+A sprint a lead makes in Raiden gets a band in date order under its milestone, and a saved one is placed without a new sync, which raiden-sprints records.

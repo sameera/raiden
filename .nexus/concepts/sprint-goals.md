@@ -1,8 +1,8 @@
 ---
 title: Sprint Goals
 aliases: [sprint goal, goal field, goal editor, goal save, may-edit flag, goal cap, not saved]
-touches: [grooming-sprint-bands, grooming-sync, github-client, grooming-sprint-assignments]
-last_updated_by: "#83"
+touches: [grooming-sprint-bands, grooming-sync, github-client, grooming-sprint-assignments, raiden-sprints]
+last_updated_by: "#84"
 status: active
 verification: verified
 ---
@@ -35,6 +35,7 @@ On each write the backend asks GitHub for the caller's role, with the caller's t
 - [grooming-sync](grooming-sync.md) — the sync answer carries every goal record and the may-edit flag, and a sync never changes a goal.
 - [github-client](github-client.md) — the goal write goes through the shared client to the team's backend, with the same token renewal and failure kinds.
 - [grooming-sprint-assignments](grooming-sprint-assignments.md) — the may-edit flag that gives goal fields also gives row drags and Alt+Shift moves.
+- [raiden-sprints](raiden-sprints.md) — a sprint made in Raiden can take a goal, and the same may-edit flag gives New sprint and the edit action.
 
 ## Decision Log
 
@@ -43,3 +44,6 @@ The lead needs the sprint goal beside the sprint's issues, and GitHub iterations
 
 ### 2026-11-28 — #83 — Reciprocal link from grooming-sprint-assignments
 The may-edit flag that gives a goal editor the goal fields now also lets that person move issues between sprints, which grooming-sprint-assignments records.
+
+### 2026-11-28 — #84 — Reciprocal link from raiden-sprints
+A sprint a lead makes in Raiden is a sprint record like a synced one, so it can take a goal, and the may-edit flag that gives goal fields also gives New sprint and the sprint edit action, which raiden-sprints records.
