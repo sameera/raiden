@@ -174,6 +174,27 @@ RAIDEN_BACKEND_URL=<backend address> RAIDEN_GITHUB_CLIENT_ID=<client ID> pnpm bu
 
 Add the extension's origin and return address with `pnpm aws:settings`.
 
+## Release
+
+Run a release from a clean, up-to-date `main` checkout after the AWS deployment and GitHub App
+settings are configured. Set `RAIDEN_EXTENSION_KEY` in `.env.frontend.local` or the environment so
+the release extension keeps its ID. The command fetches tags, chooses the next patch version
+(`v0.0.1` when no release tag exists), updates `package.json` and the extension manifest, and
+commits the version. To choose a version explicitly, use
+`node scripts/release.mjs --version 1.2.3`.
+
+```sh
+pnpm release
+```
+
+It runs typechecks, tests, and builds before deploying the backend and web view. It then rebuilds
+`dist/apps/extension` using the deployed backend address and stored GitHub App client ID. Only
+after those steps succeed does it create and push an annotated tag and push the release commit.
+The extension folder is the release artifact; publishing it to a browser store is separate.
+If a build or deployment fails, resolve the failure and rerun the command; it resumes an untagged
+release commit on `main`. A failed deployment can leave the new backend or web view live. If pushing
+the tag fails after it is created locally, push the release commit and tag manually.
+
 ## Removing a deployment
 
 Removal is not automated. The table has deletion protection on and is kept when its stack is deleted, so removing it

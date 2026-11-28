@@ -23,34 +23,31 @@ function git(args: string): string {
     return execSync(`git ${args}`, { encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] }).trim();
 }
 
-// Chrome's `version` allows only integers, so the build number is the count of first-parent
-// commits on HEAD: it rises by one per merge to main. `version_name` is free text and is what
-// chrome://extensions shows; it carries the commit, the latest merged PR, and a dirty flag.
-// Without git (e.g. a source tarball) the manifest's own version is kept.
+// The manifest version is the release version. Before the first release, 0.0.0 is a placeholder;
+// use the commit count so development builds have a valid Chrome version. `version_name` adds
+// the commit, latest merged PR, and dirty flag for chrome://extensions.
 async function stampedManifest(): Promise<Record<string, unknown>> {
     const manifest = teamManifest(JSON.parse(await readFile("apps/extension/manifest.json", "utf8")), {
         backendUrl: team.backendUrl,
         extensionKey,
     });
-    let build: string;
     let sha: string;
     let dirty: boolean;
     let subjects: string;
     try {
-        build = git("rev-list --count --first-parent HEAD");
         sha = git("rev-parse --short HEAD");
         dirty = git("status --porcelain") !== "";
         subjects = git("log --first-parent --format=%s -n 200");
     } catch {
         return manifest;
     }
-    const [major, minor] = String(manifest.version).split(".");
-    const version = `${major ?? 0}.${minor ?? 0}.${build}`;
+    const version = String(manifest.version);
+    const chromeVersion = version === "0.0.0" ? `0.0.${git("rev-list --count --first-parent HEAD")}` : version;
     // Merge commits read "Merge pull request #N"; squash merges end with "(#N)".
     const pr = /Merge pull request #(\d+)|\(#(\d+)\)$/m.exec(subjects);
     const prNumber = pr?.[1] ?? pr?.[2];
     const details = [`${sha}${dirty ? "-dirty" : ""}`, prNumber ? `PR #${prNumber}` : null].filter(Boolean);
-    return { ...manifest, version, version_name: `${version} (${details.join(", ")})` };
+    return { ...manifest, version: chromeVersion, version_name: `${chromeVersion} (${details.join(", ")})` };
 }
 
 await rm(out, { recursive: true, force: true });
