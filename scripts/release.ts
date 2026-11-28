@@ -5,27 +5,34 @@ import { fileURLToPath } from "node:url";
 
 const VERSION = /^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$/;
 const VERSION_FILES = ["package.json", "apps/extension/manifest.json"];
+type Version = [number, number, number];
+type ReleaseIO = {
+    run?: (command: string, args: string[], capture?: boolean) => string;
+    read?: (path: string) => string;
+    write?: (path: string, content: string) => void;
+    log?: (message: string) => void;
+};
 
-export function parseVersion(value) {
+export function parseVersion(value: string): Version {
     const match = VERSION.exec(value);
     if (!match || match.slice(1).some((part) => Number(part) > 65535)) {
         throw new Error(`Invalid release version: ${value}. Use major.minor.patch, with each number from 0 to 65535.`);
     }
-    return match.slice(1).map(Number);
+    return match.slice(1).map(Number) as Version;
 }
 
-export function compareVersions(a, b) {
+export function compareVersions(a: Version, b: Version) {
     for (let i = 0; i < 3; i++) {
         if (a[i] !== b[i]) return a[i] - b[i];
     }
     return 0;
 }
 
-export function selectVersion(tags, explicit) {
+export function selectVersion(tags: string[], explicit?: string) {
     const previous = tags.filter((tag) => /^v\d+\.\d+\.\d+$/.test(tag))
         .map((tag) => ({ tag, parts: parseVersion(tag.slice(1)) }))
         .sort((a, b) => compareVersions(b.parts, a.parts))[0];
-    const next = explicit ? parseVersion(explicit) : previous ? [...previous.parts] : [0, 0, 0];
+    const next: Version = explicit ? parseVersion(explicit) : previous ? [...previous.parts] : [0, 0, 0];
     if (!explicit) next[2]++;
     if (next[2] > 65535 || compareVersions(next, [0, 0, 0]) === 0 ||
         (previous && compareVersions(next, previous.parts) <= 0)) {
@@ -34,23 +41,23 @@ export function selectVersion(tags, explicit) {
     return `v${next.join(".")}`;
 }
 
-export function replaceVersion(source, version) {
+export function replaceVersion(source: string, version: string) {
     if (!/"version"\s*:\s*"[^"]+"/.test(source)) throw new Error("Version field is missing.");
     return source.replace(/("version"\s*:\s*")[^"]+("\s*)/, (_, before, after) => `${before}${version}${after}`);
 }
 
-function systemRun(command, args, capture = false) {
+function systemRun(command: string, args: string[], capture = false) {
     const output = execFileSync(command, args, { encoding: "utf8", stdio: capture ? ["ignore", "pipe", "inherit"] : "inherit" });
     return capture ? output.trim() : "";
 }
 
-function parseArgs(args) {
+function parseArgs(args: string[]) {
     if (args.length === 0) return undefined;
     if (args.length === 2 && args[0] === "--version") return args[1];
     throw new Error("Usage: pnpm release [--version major.minor.patch]");
 }
 
-export function runRelease(args, io = {}) {
+export function runRelease(args: string[], io: ReleaseIO = {}) {
     const run = io.run ?? systemRun;
     const read = io.read ?? ((path) => readFileSync(path, "utf8"));
     const write = io.write ?? ((path, content) => writeFileSync(path, content));
@@ -63,15 +70,22 @@ export function runRelease(args, io = {}) {
     const head = run("git", ["rev-parse", "HEAD"], true);
     const remoteHead = run("git", ["rev-parse", "origin/main"], true);
     const tags = run("git", ["tag", "--list", "v*"], true).split("\n").filter(Boolean);
-    const tag = selectVersion(tags, explicit);
-    if (tags.includes(tag)) throw new Error(`Tag ${tag} already exists.`);
-    const version = tag.slice(1);
     const sources = VERSION_FILES.map((path) => ({ path, source: read(path) }));
     const current = sources.map(({ source }) => JSON.parse(source).version);
     if (new Set(current).size !== 1) throw new Error("Version fields do not agree.");
-    const releaseCommit = run("git", ["log", "-1", "--format=%s"], true) === `Release ${tag}`;
-    const resume = releaseCommit && current[0] === version &&
+    const subject = run("git", ["log", "-1", "--format=%s"], true);
+    const releaseTag = /^Release (v\d+\.\d+\.\d+)$/.exec(subject)?.[1];
+    const published = !!releaseTag && tags.includes(releaseTag) &&
+        run("git", ["ls-remote", "--tags", "origin", `refs/tags/${releaseTag}`], true) !== "";
+    const resume = !!releaseTag && !published && current[0] === releaseTag.slice(1) &&
         (head === remoteHead || run("git", ["rev-parse", "HEAD^"], true) === remoteHead);
+    const tag = resume && releaseTag ? releaseTag : selectVersion(tags, explicit);
+    if (explicit && resume && tag !== `v${explicit}`) throw new Error(`Release commit is ${tag}, not v${explicit}.`);
+    const tagExists = tags.includes(tag);
+    if (tagExists && (!resume || run("git", ["rev-list", "-n", "1", tag], true) !== head)) {
+        throw new Error(`Tag ${tag} already exists on another commit.`);
+    }
+    const version = tag.slice(1);
     if (!resume && head !== remoteHead) {
         throw new Error("Local main must match origin/main before releasing.");
     }
@@ -97,8 +111,8 @@ export function runRelease(args, io = {}) {
     if (JSON.parse(read("dist/apps/extension/manifest.json")).version !== version) {
         throw new Error("Deployment extension version differs from the release version.");
     }
-    run("git", ["tag", "-a", tag, "-m", `Release ${tag}`]);
     run("git", ["push", "origin", "main"]);
+    if (!tagExists) run("git", ["tag", "-a", tag, "-m", `Release ${tag}`]);
     run("git", ["push", "origin", tag]);
     log(`Released ${tag}. Extension: dist/apps/extension`);
     return tag;
