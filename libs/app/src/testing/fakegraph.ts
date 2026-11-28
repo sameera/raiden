@@ -1,6 +1,6 @@
 // A fake GitHub GraphQL endpoint for backlog tests. It answers the backlog's search and its
 // batched ancestor reads from a list of issues, the way GitHub shapes them: each issue comes with
-// its ancestor chain to three levels, and the next ancestor as an identity only.
+// its ancestor chain to the depth the query text asks for, and the next ancestor as an identity only.
 import type { GitHubRequest, GitHubResult } from "@raiden/shared";
 import type { GitHubGateway } from "../gateway.ts";
 
@@ -44,7 +44,7 @@ export interface FakeOptions {
 }
 
 export interface FakeSync {
-    source?: { project: string; field: string } | null;
+    source?: { project: string; field: string; fieldName?: string } | null;
     sprints?: Record<string, unknown>[];
     milestones?: Record<string, unknown>[];
     // Saved goals, by sprint id.
@@ -65,7 +65,11 @@ export interface FakeGitHub extends GitHubGateway {
     assignments: Record<string, string | null>;
 }
 
-const INLINE: number = 3;
+// How many ancestor levels the query asks for in full: one less than its `parent {` selections,
+// because the last one asks for the identity only.
+function inlineDepth(query: string): number {
+    return Math.max(0, (query.match(/parent \{/g) ?? []).length - 1);
+}
 
 export function idOf(repo: string, n: number): string {
     return `I_${repo}#${n}`;
@@ -89,6 +93,7 @@ export function fakeGitHub(o: FakeOptions): FakeGitHub {
         return idOf(repo!, Number(n));
     };
     const errors: unknown[] = [];
+    let inline: number = 0;
     const node = (issue: FakeIssue & { repo: string }, level: number, path: (string | number)[]): Record<string, unknown> => {
         const out: Record<string, unknown> = {
             id: idOf(issue.repo, issue.n),
@@ -116,7 +121,7 @@ export function fakeGitHub(o: FakeOptions): FakeGitHub {
             out.parent = null;
         } else if (!pid || !byId.has(pid)) {
             out.parent = null;
-        } else if (level < INLINE) {
+        } else if (level < inline) {
             out.parent = node(byId.get(pid)!, level + 1, [...path, "parent"]);
         } else {
             out.parent = { id: pid };
@@ -183,6 +188,7 @@ export function fakeGitHub(o: FakeOptions): FakeGitHub {
             errors.length = 0;
             const body = request.body as { query: string; variables: Record<string, unknown> };
             const vars = body.variables;
+            inline = inlineDepth(body.query);
             if (body.query.startsWith("query Progress")) {
                 // Every item of the project: one per issue that has a value on it, open or closed.
                 const items = [...byId.values()].flatMap((issue) =>

@@ -191,6 +191,8 @@ describe("parents in another repository (D3)", () => {
     });
 });
 
+// A query issue names its parent by identity only. A parent outside the query is then read in full
+// with its chain to the inline depth.
 describe("ancestors above the inline depth (D2)", () => {
     // A chain of closed ancestors 101 > 102 > ... above an open story.
     function chain(top: number, height: number, story: number): FakeIssue[] {
@@ -207,18 +209,26 @@ describe("ancestors above the inline depth (D2)", () => {
         await open(github);
         expect(shape()).toEqual(["101~>102~>103~>104~>105~>106~: 1", "201~>202~>203~>204~>205~: 2"]);
         const rounds: string[][] = idRounds(github);
-        expect(rounds).toHaveLength(1);
-        expect([...rounds[0]!].sort()).toEqual([idOf("acme/widgets", 103), idOf("acme/widgets", 202)].sort());
+        expect(rounds).toHaveLength(2);
+        expect([...rounds[0]!].sort()).toEqual([idOf("acme/widgets", 106), idOf("acme/widgets", 205)].sort());
+        expect([...rounds[1]!].sort()).toEqual([idOf("acme/widgets", 102), idOf("acme/widgets", 201)].sort());
         for (const request of github.requests) {
             expect(request.path).toBe("/graphql");
             expect((request.body as Body).query).not.toMatch(/mutation/i);
         }
     });
 
-    it("needs no extra round when every chain fits the inline depth", async () => {
-        const github = fakeGitHub({ issues: chain(101, 3, 1) });
+    it("needs no ancestor round when every parent is a query issue", async () => {
+        const github = fakeGitHub({ issues: [{ n: 1 }, { n: 2, parent: 1 }, { n: 3, parent: 2 }, { n: 4, parent: 3 }, { n: 5, parent: 4 }] });
         await open(github);
         expect(idRounds(github)).toHaveLength(0);
+        expect(shown()).toHaveLength(5);
+    });
+
+    it("needs one round when the missing chain fits the inline depth below its first parent", async () => {
+        const github = fakeGitHub({ issues: chain(101, 3, 1) });
+        await open(github);
+        expect(idRounds(github)).toEqual([[idOf("acme/widgets", 103)]]);
         expect(shape()).toEqual(["101~>102~>103~: 1"]);
     });
 
@@ -228,7 +238,7 @@ describe("ancestors above the inline depth (D2)", () => {
         expect(shown()).toHaveLength(11);
         const asked: string[] = idRounds(github).flat();
         expect(asked).toHaveLength(new Set(asked).size);
-        expect(idRounds(github).length).toBe(2);
+        expect(idRounds(github).length).toBe(3);
     });
 
     it("ends when GitHub reports a loop of parents, and shows every returned issue once (G14, G4)", async () => {
