@@ -1,23 +1,23 @@
 ---
 title: Grooming Sync
-aliases: [sprint sync, milestone sync, raiden records, repository partition, sync source, origin marker]
-touches: [grooming-sprint-bands, github-client, github-sign-in, sprint-goals, grooming-sprint-assignments]
-last_updated_by: "#127"
+aliases: [sprint sync, milestone sync, raiden records, repository partition, origin marker]
+touches: [grooming-sprint-bands, github-client, github-sign-in, sprint-goals, grooming-sprint-assignments, raiden-sprints, grooming-sync-source]
+last_updated_by: "#84"
 status: active
 verification: verified
 ---
 
 # Grooming Sync
 
-When Grooming opens, Raiden's backend reads the repository's milestones and sprints from GitHub as the signed-in lead, updates Raiden's own records of them, and returns every record for the repository. Raiden owns these records, and GitHub is the source they are synced from. The sync writes nothing to GitHub.
+When Grooming opens, Raiden's backend reads the repository's milestones and sprints from GitHub as the signed-in lead, updates Raiden's own records of them, and returns every record for the repository. Raiden owns these records. The sync writes nothing to GitHub.
 
 ## How It Works
 
 The browser sends the lead's token and the repository's owner and name to the backend. The backend refuses an unknown origin or a request with no token before it reads anything. It reads GitHub with the token, so it sees only what the lead can see, and it drops the token when the request ends.
 
-Records are held in one partition per repository, keyed by GitHub's permanent identity for the repository. Each milestone and sprint record is marked as synced from GitHub or as Raiden-owned. Milestones are every milestone, open and closed. Sprints are every active and completed iteration of one iteration field on one linked project.
+Records are held in one partition per repository, keyed by GitHub's permanent identity for the repository. Each milestone and sprint record is marked as synced from GitHub or as Raiden-owned. Milestones are every milestone, open and closed. Synced sprints are every active and completed iteration of one iteration field on one linked project. Sprints a lead makes in Raiden are kept beside them, marked Raiden-owned, and a sync never changes them.
 
-That project and field are the sync source. When none is recorded, the backend picks the earliest-created readable linked project that has an iteration field, and its earliest-created iteration field, and records the pick. A lead who cannot read the recorded project changes nothing and gets a failure that names the project as unreadable. The pick is cleared and made again only when a lead who can read the project finds it unlinked or without the field.
+That project and field are the sync source, which grooming-sync-source picks and keeps.
 
 A sync updates renamed or re-dated items in place and deletes items GitHub no longer has. It answers only after every write succeeded. The answer also carries every sprint goal record and the caller's may-edit flag.
 
@@ -27,9 +27,7 @@ A sync updates renamed or re-dated items in place and deletes items GitHub no lo
 2. When GitHub refuses the caller for the repository, no record of that repository is read or written.
 3. A sync creates, changes or deletes only records marked as synced. It never touches a Raiden-owned record or a record keyed to a sprint or an issue.
 4. A repository's records stay reachable after a rename or a transfer.
-5. Two leads who load one after the other, with GitHub unchanged, get sprints from the same project.
-6. A lead who cannot read the recorded project deletes no sprint and changes no pick.
-7. A sync sends no write request to GitHub.
+5. A sync sends no write request to GitHub.
 
 ## Integration Points
 
@@ -38,6 +36,8 @@ A sync updates renamed or re-dated items in place and deletes items GitHub no lo
 - [github-sign-in](github-sign-in.md) — the backend reads GitHub with the token the sign-in issued, and the App's read-only organization Projects permission lets it read organization projects.
 - [sprint-goals](sprint-goals.md) — the answer carries every goal record and the may-edit flag, and a sync never changes a goal.
 - [grooming-sprint-assignments](grooming-sprint-assignments.md) — the answer carries every sprint assignment of the repository, and a sync never changes one.
+- [raiden-sprints](raiden-sprints.md) — the answer carries Raiden sprints beside synced ones, and the recorded sync source decides whether a lead may create one.
+- [grooming-sync-source](grooming-sync-source.md) — the sync reads sprints from the recorded source, and keeps its records unchanged when the lead cannot read it.
 
 ## Decision Log
 
@@ -52,3 +52,6 @@ The sync's answer now also carries every sprint assignment for the repository, w
 
 ### 2026-11-28 — #127 — The sync answer names the sprint field
 The progress read needs the sprint field's name to ask GitHub for only the current sprint's items. The sync already reads that field from GitHub, so its answer now also carries the field's name. The name comes from that live read each time and is never stored, so a renamed field causes no write. Refuted alternative: the browser reads the field name before the progress read. It needs no backend change, but it adds one request before every progress read.
+
+### 2026-11-28 — #84 — Sprints made in Raiden sit beside synced sprints
+Epic #84 lets a lead create sprints in Raiden when no linked project supplies them. A Raiden sprint is the same kind of sprint record, kept in the same partition and marked Raiden-owned, so this page no longer says that every sprint is an iteration of the linked project. Invariant 3 already keeps a sync away from Raiden-owned records, so a sync never changes or deletes a Raiden sprint. The summary no longer says GitHub is the source of every record. With the rewritten sentence the page passed the 400-word cap, so the sync source pick, with invariants 5 and 6, moved to the new grooming-sync-source page, and invariant 7 is now invariant 5. The new raiden-sprints and grooming-sync-source pages name this page as a neighbour, so this page names them back. Refuted alternative: a separate kind of record for Raiden sprints, kept apart from the sync by its key. It lost because every reader of sprint records would have to learn a second kind of sprint.
