@@ -1,8 +1,8 @@
 ---
 title: Grooming Sprint Assignments
 aliases: [sprint assignment, move issue to sprint, unsynced with GitHub flag, sprint move, no-sprint mark]
-touches: [grooming-sprint-bands, live-backlog-rows, grooming-sync, sprint-goals]
-last_updated_by: "#83"
+touches: [grooming-sprint-bands, live-backlog-rows, grooming-sync, sprint-goals, raiden-sprints]
+last_updated_by: "#84"
 status: active
 verification: verified
 ---
@@ -35,8 +35,12 @@ A drop puts the row at the top of the target band. Alt+Shift+Down goes to the to
 - [live-backlog-rows](live-backlog-rows.md) — a live row is the thing an editor drags or moves with Alt+Shift, and it carries the flag.
 - [grooming-sync](grooming-sync.md) — assignments arrive with the sync's answer, and a sync never changes one.
 - [sprint-goals](sprint-goals.md) — the may-edit flag that gives goal fields also gives row drags and Alt+Shift moves, and both save at once with the same role check.
+- [raiden-sprints](raiden-sprints.md) — issues join a sprint made in Raiden through sprint moves, and a new sprint starts with no issues.
 
 ## Decision Log
 
 ### 2026-11-28 — #83 — One saved sprint per issue, and Raiden's sprint always wins
 Each issue gets one assignment record keyed by its permanent GitHub identity, because an issue number changes when the issue is transferred. A drop on the no-sprint band saves an explicit no-sprint mark, so the issue stays there after a reload even when GitHub gives it a sprint. A move back to GitHub's sprint is stored too, because deleting the record would hand the issue back to GitHub without telling the lead, and a deleted choice cannot be recovered. Each move has its own backend request that checks the caller's role with GitHub every time, because the backend is reachable by scripts as well as browsers. The page merges the two sprints and computes the flag, so the backend does not read every issue's iteration again. A move shows at once and rolls back on failure, so repeated key presses stay fast. The current sprint's progress bar still counts GitHub's sprint until the write-back epic. The rules that only Raiden's own row marker moves an issue and that a drag from a link moves the row come from the retired grooming-plan-moves page, where they guarded the sample plan. Refuted alternative: delete the record when a move matches GitHub's sprint, so Raiden holds only real disagreements. It lost because the issue would silently follow GitHub again.
+
+### 2026-11-28 — #84 — Reciprocal link from raiden-sprints
+A sprint a lead makes in Raiden is a sprint Raiden holds, so a move can target it, and a new sprint starts with no issues, which raiden-sprints records.

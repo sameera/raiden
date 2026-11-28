@@ -1,6 +1,6 @@
 ---
 concept: sprint-goals
-source_sha: 69fd5732a8929b3f15e7bf13e14e6f568fd3266b
+source_sha: b501a2baa005a1f43efcbacc877693fad446a90d
 generated: 2026-11-28
 ---
 
