@@ -276,7 +276,8 @@ describe("the list (D3)", () => {
     });
 
     it("gives an item moved away from its siblings its own header, and joins them again when moved back", async () => {
-        await open(fakeGitHub({ issues: CRUMB_TREE }));
+        // Epic #149, D9: reordering is offered only to an editor.
+        await open(fakeGitHub({ issues: CRUMB_TREE, sync: { mayEdit: true } }));
         await step(25, "ArrowUp");
         expect(shape()).toEqual(["10>20: 25", "5", "10>20: 30"]);
         await step(25, "ArrowDown");
@@ -284,7 +285,8 @@ describe("the list (D3)", () => {
     });
 
     it("moves an item one place with Alt+Up and Alt+Down, and keeps focus on it", async () => {
-        await open(fakeGitHub({ issues: CRUMB_TREE }));
+        // Epic #149, D9: reordering is offered only to an editor.
+        await open(fakeGitHub({ issues: CRUMB_TREE, sync: { mayEdit: true } }));
         await key(row(30).querySelector("a.rd-ref")!, "ArrowUp");
         expect(shape()).toEqual(["5", "10>20: 30 25"]);
         await key(row(5).querySelector("a.rd-ref")!, "ArrowDown");
@@ -296,7 +298,8 @@ describe("the list (D3)", () => {
     });
 
     it("keeps hidden items in place when an item moves while filtering", async () => {
-        await open(fakeGitHub({ issues: CRUMB_TREE }));
+        // Epic #149, D9: reordering is offered only to an editor.
+        await open(fakeGitHub({ issues: CRUMB_TREE, sync: { mayEdit: true } }));
         await type("story");
         await step(30, "ArrowUp");
         await type("");

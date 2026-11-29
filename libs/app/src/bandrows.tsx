@@ -68,7 +68,8 @@ interface BandRowsProps {
     assigned: Map<string, string | null>;
     filter: string;
     order: string[] | null;
-    onOrder: (ids: string[]) => void;
+    // Set for editors only: reordering is offered to nobody else (epic #149, D9, G19).
+    onOrder?: (ids: string[]) => void;
     current: Repo | null;
     // Set for editors: rows can be dragged onto another band (story #114, D8).
     onDragRow?: (id: string | null) => void;
@@ -125,11 +126,11 @@ export function BandRows({ issues, band, assigned, filter, order, onOrder, curre
         }
         return empty ?? null;
     }
-    const move = (id: string, target: string, side: Side): void => onOrder(moveItem(all, id, target, side));
+    const move = (id: string, target: string, side: Side): void => onOrder?.(moveItem(all, id, target, side));
     const step = (id: string, by: -1 | 1): void => {
         const at: number = shown.findIndex((i) => i.issue.id === id);
         const target: ListItem | undefined = shown[at + by];
-        if (at >= 0 && target) {
+        if (onOrder && at >= 0 && target) {
             move(id, target.issue.id, by < 0 ? "before" : "after");
             setRefocus(id);
         }

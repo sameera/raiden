@@ -44,6 +44,9 @@ export interface FakeOptions {
     // What Raiden's backend answers to a sprint write, when it returns a result. Otherwise the
     // sprint is saved in `sprints`, which every later sync answer of this fake returns (story #122).
     sprint?: (request: GitHubRequest) => GitHubResult | undefined | Promise<GitHubResult | undefined>;
+    // What Raiden's backend answers to a band order write, when it returns a result. Otherwise the
+    // order is saved in `orders`, which every later sync answer returns (epic #149).
+    order?: (request: GitHubRequest) => GitHubResult | undefined | Promise<GitHubResult | undefined>;
 }
 
 export interface FakeSync {
@@ -54,6 +57,8 @@ export interface FakeSync {
     goals?: Record<string, string>;
     // Saved sprint assignments, by issue identity; null is the no-sprint mark (story #114).
     assignments?: Record<string, string | null>;
+    // Saved band orders; a null band is the no-sprint band (epic #149).
+    orders?: { band: string | null; issues: string[] }[];
     mayEdit?: boolean;
 }
 
@@ -68,6 +73,8 @@ export interface FakeGitHub extends GitHubGateway {
     assignments: Record<string, string | null>;
     // The Raiden sprints the fake backend's sprint write saved, in the sync answer's form.
     sprints: Record<string, unknown>[];
+    // The band orders the fake backend holds, by band key ("" for no sprint).
+    orders: Map<string, string[]>;
 }
 
 // How many ancestor levels the query asks for in full: one less than its `parent {` selections,
@@ -142,6 +149,7 @@ export function fakeGitHub(o: FakeOptions): FakeGitHub {
         goals: typeof o.sync === "object" ? { ...(o.sync.goals ?? {}) } : {},
         assignments: typeof o.sync === "object" ? { ...(o.sync.assignments ?? {}) } : {},
         sprints: [],
+        orders: new Map((typeof o.sync === "object" ? (o.sync.orders ?? []) : []).map((x) => [x.band ?? "", x.issues])),
         async request(request: GitHubRequest): Promise<GitHubResult> {
             if (request.to === "backend") {
                 gateway.backend.push(request);
@@ -179,6 +187,15 @@ export function fakeGitHub(o: FakeOptions): FakeGitHub {
                     }
                     return { ok: true, status: 200, body: { issue: b.issue, sprint: b.sprint } };
                 }
+                if (request.path === "/grooming/order") {
+                    const forced = await o.order?.(request);
+                    if (forced) {
+                        return forced;
+                    }
+                    const b = request.body as { band: string | null; issues: string[] };
+                    gateway.orders.set(b.band ?? "", b.issues);
+                    return { ok: true, status: 200, body: b };
+                }
                 if (request.path === "/grooming/sprint") {
                     const forced = await o.sprint?.(request);
                     if (forced) {
@@ -204,6 +221,7 @@ export function fakeGitHub(o: FakeOptions): FakeGitHub {
                         milestones: sync.milestones ?? [],
                         goals: Object.entries(gateway.goals).map(([sprint, text]) => ({ sprint, text })),
                         assignments: Object.entries(gateway.assignments).map(([issue, sprint]) => ({ issue, sprint })),
+                        orders: [...gateway.orders].map(([band, issues]) => ({ band: band === "" ? null : band, issues })),
                         mayEdit: sync.mayEdit ?? false,
                     },
                 };

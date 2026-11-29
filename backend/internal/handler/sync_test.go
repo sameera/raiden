@@ -351,8 +351,15 @@ type syncAnswer struct {
 		Issue  string  `json:"issue"`
 		Sprint *string `json:"sprint"`
 	} `json:"assignments"`
+	// Epic #149: every saved band order; a nil band is the no-sprint band.
+	Orders  []orderAnswer `json:"orders"`
 	MayEdit bool   `json:"mayEdit"`
 	Error   string `json:"error"`
+}
+
+type orderAnswer struct {
+	Band   *string  `json:"band"`
+	Issues []string `json:"issues"`
 }
 
 func runSync(t *testing.T, h *Handler, r events.APIGatewayV2HTTPRequest) (events.APIGatewayV2HTTPResponse, syncAnswer) {

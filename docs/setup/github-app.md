@@ -102,6 +102,10 @@ project, a move into a project sprint sets the issue's iteration in that project
 project first when needed. A move to no sprint, or to a sprint made in Raiden, clears the issue's iteration and never
 removes the issue from the project. In a repository with no linked project, the move is written to Raiden's table only.
 
+When a lead reorders a band that is not a project sprint, Grooming sends `POST /grooming/order` with the band and its
+rows in order. The backend saves it only for the maintain or admin role, and only for a sprint made in Raiden or the
+band of issues with no sprint. It writes the order to Raiden's table only, never to GitHub.
+
 When a lead creates a sprint in a repository with no linked project that supplies sprints, Grooming sends
 `POST /grooming/sprint` with the sprint's name and dates. The backend asks GitHub for the user's role on the repository,
 and saves the sprint only for the maintain or admin role and only while the last sync recorded no linked project. It
@@ -119,11 +123,11 @@ records share one partition, keyed by GitHub's permanent identity for the reposi
 |---|---|
 | `dynamodb:DescribeTable` | The `/health` check |
 | `dynamodb:Query` | Reads a repository's records |
-| `dynamodb:PutItem` | Writes a synced sprint or milestone, a sprint made in Raiden, a sprint goal, or an issue's sprint assignment |
+| `dynamodb:PutItem` | Writes a synced sprint or milestone, a sprint made in Raiden, a sprint goal, an issue's sprint assignment, or a band order |
 | `dynamodb:DeleteItem` | Deletes a sprint or milestone that GitHub no longer has, or a cleared sprint goal |
 
 **The request header.** The browser sends the signed-in user's GitHub token on the data request, in the
-`authorization` header. The backend answers the cross-origin preflight for `/grooming/sync`, `/grooming/goal`, `/grooming/move` and `/grooming/sprint` itself, and allows the
+`authorization` header. The backend answers the cross-origin preflight for `/grooming/sync`, `/grooming/goal`, `/grooming/move`, `/grooming/order` and `/grooming/sprint` itself, and allows the
 `content-type` and `authorization` headers for the origins in `RAIDEN_ALLOWED_ORIGINS` only. If API Gateway handles
 CORS for you instead, allow the `authorization` header there too. The backend never stores, logs or returns the token.
 

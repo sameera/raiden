@@ -11,6 +11,7 @@ import { syncGrooming, type Milestone, type Sprint, type SyncLoad } from "./groo
 import { DEFAULT_BACKLOG_WIDTH, Divider, fit, limits } from "./grooming.tsx";
 import { assignBands, bandIds, BandRows, shownBands } from "./bandrows.tsx";
 import { MOVE_MARKER, onlyMarker, useMoves } from "./moves.ts";
+import { useOrderSaves, type OrderSaves } from "./bandorder.ts";
 import { currentSprint, loadProgress, localToday, type Progress } from "./progress.ts";
 import { buildTree, filterTree, type BacklogCause, type LiveIssue, type TreeNode } from "./backlogload.ts";
 import { anchorOf, parentMap, placeBlock, subtreeOf } from "./subtree.ts";
@@ -612,9 +613,18 @@ export function BandPage({ live, backlogWidth, onBacklogWidth, bandFilters: init
     // The lead's order inside each band, in page memory only, kept with the repository and person.
     const orderKey: string = JSON.stringify([live.login, repo?.owner, repo?.name]);
     const [orders, setOrders] = useState<{ key: string; bands: Record<string, string[]> }>({ key: orderKey, bands: {} });
-    const bandOrder = (band: string): string[] | null => (orders.key === orderKey ? (orders.bands[band] ?? null) : null);
-    const setBandOrder = (band: string, ids: string[]): void =>
+    // Epic #149, D8, D9: a band that is not a project sprint starts from its saved order, and each
+    // change of its order is saved. A project-sprint band keeps its order in page memory only.
+    const projectBands: Set<string> = new Set((sync?.ok ? sync.sprints : []).filter((s: Sprint) => s.synced).map((s: Sprint) => s.id));
+    const orderSaves: OrderSaves = useOrderSaves(live.gateway, repo, orderKey);
+    const bandOrder = (band: string): string[] | null =>
+        (orders.key === orderKey ? orders.bands[band] : undefined) ?? (sync?.ok && !projectBands.has(band) ? (sync.orders.get(band) ?? null) : null);
+    const setBandOrder = (band: string, ids: string[]): void => {
         setOrders((o) => ({ key: orderKey, bands: { ...(o.key === orderKey ? o.bands : {}), [band]: ids } }));
+        if (sync?.ok && sync.mayEdit && !projectBands.has(band)) {
+            orderSaves.save(band, ids);
+        }
+    };
     // The row that takes focus once the next render shows it in its new band.
     const [refocus, setRefocus] = useState<string | null>(null);
     // Sprint moves, saved one at a time per row in Raiden's records (story #114, D6).
@@ -847,9 +857,9 @@ export function BandPage({ live, backlogWidth, onBacklogWidth, bandFilters: init
                 />
                 <BandFilterMenu filters={bandFilters} onChange={setBandFilters} />
                 {state?.ok && <span class="rd-panel__sub">{`${count} ${count === 1 ? "issue" : "issues"}`}</span>}
-                {state?.ok && notice !== null && (
+                {state?.ok && (notice ?? orderSaves.notice) !== null && (
                     <p class="rd-bands__notice rd-text-small" role="status">
-                        {notice}
+                        {notice ?? orderSaves.notice}
                     </p>
                 )}
                 {state?.ok && mayCreate && !creating && (
@@ -961,7 +971,7 @@ export function BandPage({ live, backlogWidth, onBacklogWidth, bandFilters: init
                                             assigned={assigned}
                                             filter={filter}
                                             order={bandOrder(entry.sprint.id)}
-                                            onOrder={(ids: string[]) => setBandOrder(entry.sprint.id, ids)}
+                                            onOrder={mayEdit ? (ids: string[]) => setBandOrder(entry.sprint.id, ids) : undefined}
                                             current={repo}
                                             onDragRow={onDragRow}
                                             flags={flags}
@@ -985,7 +995,7 @@ export function BandPage({ live, backlogWidth, onBacklogWidth, bandFilters: init
                         assigned={assigned}
                         filter={filter}
                         order={bandOrder("")}
-                        onOrder={(ids: string[]) => setBandOrder("", ids)}
+                        onOrder={mayEdit ? (ids: string[]) => setBandOrder("", ids) : undefined}
                         current={repo}
                         onDragRow={onDragSheetRow}
                         flags={flags}

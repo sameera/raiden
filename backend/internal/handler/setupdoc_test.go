@@ -22,6 +22,7 @@ func TestSetupDocNamesTheDataPath(t *testing.T) {
 		"POST /grooming/sync",
 		"POST /grooming/goal",
 		"POST /grooming/move",
+		"POST /grooming/order",
 		"**Organization permissions**",
 	} {
 		if !strings.Contains(doc, want) {

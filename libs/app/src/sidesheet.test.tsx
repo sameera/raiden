@@ -164,15 +164,24 @@ describe("the side sheet of unplanned issues (story #137)", () => {
     });
 
     it("moves a side-sheet row one place with Alt+Up and Alt+Down, for a reader too, and sends no request (G8)", async () => {
-        const gateway = live({ mayEdit: false });
+        // Epic #149, D9: an editor's reorder of the side sheet is saved as one order write per
+        // step, and a reader is offered no reorder, so a reader's keys send nothing and move nothing.
+        const gateway = live({ mayEdit: true });
         await open(gateway);
-        const before: number = gateway.backend.length + gateway.requests.length;
+        const before: number = gateway.requests.length;
         await press(4, "ArrowUp", false);
         expect(nums(sheet())).toEqual(["2", "4", "3"]);
         expect(document.activeElement).toBe(link(4));
         await press(4, "ArrowDown", false);
         expect(nums(sheet())).toEqual(["2", "3", "4"]);
-        expect(gateway.backend.length + gateway.requests.length).toBe(before);
+        expect(gateway.requests.length).toBe(before);
+        expect(gateway.backend.filter((r) => r.path === "/grooming/order").length).toBe(2);
+        const reader = live({ mayEdit: false });
+        await open(reader);
+        const was: number = reader.backend.length + reader.requests.length;
+        await press(4, "ArrowUp", false);
+        expect(nums(sheet())).toEqual(["2", "3", "4"]);
+        expect(reader.backend.length + reader.requests.length).toBe(was);
     });
 
     it("shows no sprint goal in the side sheet (G9)", async () => {
