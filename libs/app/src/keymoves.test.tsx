@@ -66,7 +66,7 @@ function live(o: Partial<FakeOptions> & { mayEdit?: boolean } = {}): FakeGitHub 
 }
 
 const $ = <T extends Element>(sel: string): T | null => root.querySelector<T>(sel);
-const band = (key: string): HTMLElement => (key === "none" ? $<HTMLElement>('.rd-band[data-band="none"]')! : $<HTMLElement>(`.rd-band[data-sprint="${key}"]`)!);
+const band = (key: string): HTMLElement => (key === "none" ? $<HTMLElement>('.rd-sheet')! : $<HTMLElement>(`.rd-band[data-sprint="${key}"]`)!);
 const rowsIn = (key: string): string[] => Array.from(band(key).querySelectorAll<HTMLElement>(".rd-lb-row"), (r) => r.dataset.num!);
 const link = (n: number): HTMLElement => $<HTMLElement>(`.rd-lb-row[data-num="${n}"] .rd-ref`)!;
 const moves = (g: FakeGitHub): GitHubRequest[] => g.backend.filter((r) => r.path === MOVE_PATH);
@@ -121,7 +121,7 @@ describe("keyboard moves between bands (story #116)", () => {
         expect(document.activeElement).toBe(link(3));
     });
 
-    it("walks the bands in screen order, past the milestone header and the No milestone break, to the no-sprint band last (G20, D9)", async () => {
+    it("walks the bands in screen order, past the milestone header and the No milestone break, to the side sheet last (G20, D9)", async () => {
         const gateway = live();
         await open(gateway);
         await press(1, "ArrowDown", true);

@@ -1,5 +1,5 @@
 // The move write (story #114, D2, D6). Raiden's backend saves one issue's sprint in its own store:
-// a sprint's identity, or null for the band of issues with no sprint. Nothing is written to GitHub
+// a sprint's identity, or null for no sprint (the side sheet). Nothing is written to GitHub
 // (G30). The page sends only the repository, the issue's identity and the target (G29).
 import { useMemo, useRef, useState } from "preact/hooks";
 import type { GitHubResult } from "@raiden/shared";

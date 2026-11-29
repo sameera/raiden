@@ -68,7 +68,7 @@ Both files are ignored by Git. With the emulator running and its table set up as
 
 In another shell, build and serve the web view:
 
-    pnpm exec nx run raiden:dev
+    pnpm exec nx run web:dev
 
 The dev target reads its web settings directly from `.env.frontend.local` and rebuilds
 `dist/apps/web-local` each time it starts. Restart the target after changing the file.

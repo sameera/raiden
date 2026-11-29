@@ -140,7 +140,7 @@ describe("new sprint (story #122)", () => {
         await fill({ name: "Sprint 1", start: "2026-10-05", end: "2026-10-18" });
         await save();
         expect($$('.rd-band[data-sprint="raiden:1"] .rd-lb-row').length).toBe(0);
-        expect($$('.rd-band[data-band="none"] .rd-lb-row').length).toBe(1);
+        expect($$('.rd-sheet .rd-lb-row').length).toBe(1);
     });
 
     it("shows the created sprint after a reload and to another lead (AC3, G7)", async () => {

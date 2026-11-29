@@ -66,9 +66,14 @@ const sequence = (): string[] =>
     Array.from(root.querySelectorAll<HTMLElement>(".rd-milestone, .rd-band[data-sprint]"), (el) =>
         el.classList.contains("rd-milestone") ? `M:${el.dataset.title}` : `S:${el.dataset.sprint}`,
     );
-const toggle = (name: string): HTMLInputElement =>
-    Array.from(root.querySelectorAll<HTMLLabelElement>("label.rd-switch")).find((l) => l.textContent?.includes(name))!.querySelector("input")!;
+const menuButton = (): HTMLButtonElement => root.querySelector<HTMLButtonElement>(".rd-band-filters > button")!;
+const toggle = (name: string): HTMLButtonElement =>
+    Array.from(root.querySelectorAll<HTMLButtonElement>("[role=menuitemcheckbox]")).find((button) => button.textContent?.includes(name))!;
+async function openMenu(): Promise<void> {
+    await act(async () => menuButton().click());
+}
 async function click(name: string): Promise<void> {
+    await openMenu();
     await act(async () => toggle(name).click());
     await settle();
 }
@@ -80,24 +85,38 @@ const ISSUES: FakeIssue[] = [
 ];
 
 describe("Grooming band filters", () => {
-    it("hides completed and empty iterations by default, but keeps the current sprint and the no-sprint band", async () => {
+    it("hides completed and ended empty iterations by default, but keeps the current sprint, every later sprint and the side sheet (story #138, D8, G16)", async () => {
         await open(ISSUES);
-        expect(toggle("Hide completed iterations").checked).toBe(true);
-        expect(toggle("Hide empty iterations").checked).toBe(true);
+        expect(root.querySelector("[role=menuitemcheckbox]")).toBeNull();
+        await openMenu();
+        expect(toggle("Hide completed iterations").getAttribute("aria-checked")).toBe("true");
+        expect(toggle("Hide empty iterations").getAttribute("aria-checked")).toBe("true");
         // Alpha held only the past sprint, so its header goes too.
-        expect(sequence()).toEqual(["M:Beta", "S:F#now", "S:F#later"]);
-        expect(root.querySelector(".rd-band[data-band='none']")).not.toBeNull();
+        expect(sequence()).toEqual(["M:Beta", "S:F#now", "S:F#next", "S:F#later"]);
+        expect(root.querySelector(".rd-sheet")).not.toBeNull();
     });
 
     it("shows completed iterations when that filter is off", async () => {
         await open(ISSUES);
         await click("Hide completed iterations");
-        expect(sequence()).toEqual(["M:Alpha", "S:F#past", "M:Beta", "S:F#now", "S:F#later"]);
+        // "next" is empty but has not ended, so Hide empty iterations keeps it (story #138, D8).
+        expect(sequence()).toEqual(["M:Alpha", "S:F#past", "M:Beta", "S:F#now", "S:F#next", "S:F#later"]);
     });
 
     it("shows empty iterations when that filter is off", async () => {
         await open(ISSUES);
         await click("Hide empty iterations");
+        expect(sequence()).toEqual(["M:Beta", "S:F#now", "S:F#next", "S:F#later"]);
+    });
+
+    it("applies both menu choices together and restores the defaults", async () => {
+        await open(ISSUES);
+        await openMenu();
+        await act(async () => toggle("Hide completed iterations").click());
+        await act(async () => toggle("Hide empty iterations").click());
+        expect(sequence()).toEqual(["M:Alpha", "S:F#past", "M:Beta", "S:F#now", "S:F#next", "S:F#later"]);
+        await act(async () => toggle("Hide completed iterations").click());
+        await act(async () => toggle("Hide empty iterations").click());
         expect(sequence()).toEqual(["M:Beta", "S:F#now", "S:F#next", "S:F#later"]);
     });
 
@@ -107,8 +126,23 @@ describe("Grooming band filters", () => {
         expect(stored[BAND_FILTERS]).toEqual({ hideCompleted: true, hideEmpty: false });
         unmount?.();
         await open(ISSUES);
-        expect(toggle("Hide empty iterations").checked).toBe(false);
+        await openMenu();
+        expect(toggle("Hide empty iterations").getAttribute("aria-checked")).toBe("false");
         expect(sequence()).toContain("S:F#next");
+    });
+
+    it("keeps both options available while toggling and closes on Escape", async () => {
+        await open(ISSUES);
+        await openMenu();
+        expect(document.activeElement).toBe(toggle("Hide completed iterations"));
+        await act(async () => toggle("Hide completed iterations").click());
+        expect(toggle("Hide completed iterations").getAttribute("aria-checked")).toBe("false");
+        expect(toggle("Hide empty iterations")).not.toBeNull();
+        await act(async () => { toggle("Hide completed iterations").dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowDown", bubbles: true })); });
+        expect(document.activeElement).toBe(toggle("Hide empty iterations"));
+        await act(async () => { toggle("Hide empty iterations").dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true })); });
+        expect(root.querySelector("[role=menuitemcheckbox]")).toBeNull();
+        expect(document.activeElement).toBe(menuButton());
     });
 
     it("counts an iteration as empty by its rows, not by the text filter", async () => {
@@ -132,6 +166,13 @@ describe("filterEntries", () => {
 
     it("keeps everything with both filters off", () => {
         expect(ids(filterEntries(entries, { hideCompleted: false, hideEmpty: false }, "2026-11-20", new Set(), null))).toEqual(ids(entries));
+    });
+
+    it("hides an empty sprint only once it has ended (story #138, D8, G16)", () => {
+        const out = filterEntries(entries, { hideCompleted: false, hideEmpty: true }, "2026-11-20", new Set(), null);
+        expect(ids(out)).not.toContain("F#past");
+        expect(ids(out)).toEqual(expect.arrayContaining(["F#now", "F#next", "F#later"]));
+        expect(ids(filterEntries(entries, { hideCompleted: false, hideEmpty: true }, "2026-11-20", new Set(["F#past"]), null))).toContain("F#past");
     });
 
     it("treats a sprint ending today as not completed", () => {

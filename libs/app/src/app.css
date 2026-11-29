@@ -28,7 +28,7 @@
 }
 .rd-sign-in .rd-btn { justify-content: center; min-height: 40px; }
 .rd-sign-in .rd-nav__account p { margin: 0; }
-.rd-main { flex: 1; min-width: 0; padding: var(--rd-space-6); }
+.rd-main { --rd-main-padding: var(--rd-space-6); flex: 1; min-width: 0; padding: var(--rd-main-padding); }
 .rd-page__placeholder { color: var(--rd-fg-muted); max-width: 60ch; margin: var(--rd-space-2) 0 0; }
 
 /* ---------- Grooming ---------- */
@@ -79,7 +79,7 @@
 /* Issues are siblings, not sections: a dotted rule between them, and none at the list's edges. */
 .rd-lb-group + .rd-lb-group, .rd-lb-group > .rd-lb-row + .rd-lb-row { border-top: 1px dotted var(--rd-border-muted); }
 .rd-lb-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--rd-space-1); padding: 0 var(--rd-space-3); color: var(--rd-fg-muted); }
-.rd-lb-head .rd-ref { gap: var(--rd-space-1); font-size: inherit; line-height: 16px; }
+.rd-lb-head .rd-ref { gap: var(--rd-space-1); color: inherit; font-size: inherit; line-height: 16px; }
 .rd-lb-head .rd-ref__num { font-size: inherit; line-height: inherit; color: inherit; }
 .rd-lb-head .rd-ref__title { font-weight: 500; color: inherit; }
 .rd-lb-crumb { min-width: 0; }
@@ -111,21 +111,24 @@
    rows. Every row of the view shares one grid, so the columns line up (D15, D17). By default the goal
    column takes 1/4 of the view. */
 .rd-bands { --rd-divider-w: 16px; position: relative; display: flex; flex-direction: column; gap: var(--rd-space-2); }
-/* The divider sits in the header row but spans the whole view, so the lead can grab it beside any band. */
-.rd-bands__head > .rd-divider { position: absolute; top: 0; bottom: 0; right: var(--rd-backlog-w); width: var(--rd-divider-w); z-index: 1; }
+/* The divider spans the bands independently of the sticky header. */
+.rd-bands > .rd-divider { position: absolute; top: 0; bottom: 0; right: var(--rd-backlog-w); width: var(--rd-divider-w); z-index: 3; }
 /* No rule between the columns at rest: the handle shows only on hover or focus. */
-.rd-bands__head > .rd-divider:hover::after, .rd-bands__head > .rd-divider:focus-visible::after { background: var(--rd-brand); }
+.rd-bands > .rd-divider:hover::after, .rd-bands > .rd-divider:focus-visible::after { background: var(--rd-brand); }
 .rd-bands__tools { display: flex; flex-wrap: wrap; align-items: center; gap: var(--rd-space-3); margin-bottom: var(--rd-space-3); }
 .rd-bands__tools .rd-input { flex: 1 1 240px; max-width: 360px; }
+.rd-band-filters__menu { min-width: 240px; }
+.rd-band-filters__item { display: flex; align-items: center; gap: var(--rd-space-2); white-space: nowrap; }
+.rd-band-filters__check { width: 16px; flex: none; color: var(--rd-brand-fg); font-weight: 700; text-align: center; }
 .rd-bands__head, .rd-band, .rd-milestone {
     display: grid;
     grid-template-columns: minmax(0, 1fr) var(--rd-divider-w) minmax(0, var(--rd-backlog-w, calc(75% - var(--rd-divider-w))));
     align-items: stretch;
 }
-.rd-bands__head { align-items: center; }
+.rd-bands__head, .rd-sheet__head { position: sticky; top: 0; z-index: 2; }
+.rd-bands__head { align-items: center; background: var(--rd-canvas); }
 .rd-bands__col { margin: 0; }
 .rd-bands__col--goals, .rd-band__card, .rd-milestone > * { grid-column: 1; }
-.rd-bands__head > .rd-divider { grid-column: 2; }
 .rd-bands__col--backlog, .rd-band__rows { grid-column: 3; }
 /* A dotted rule between sprints; the rule after a milestone stays solid, so a milestone reads as a
    section break rather than another sibling band. */
@@ -174,7 +177,7 @@
     .rd-app { position: relative; }
     .rd-app > .rd-nav:not(.rd-nav--collapsed) { position: absolute; top: 0; bottom: 0; left: 0; z-index: 20; box-shadow: var(--rd-shadow-overlay); }
     .rd-app > .rd-nav:not(.rd-nav--collapsed) + .rd-main { margin-left: 56px; }
-    .rd-main { padding: var(--rd-space-3); }
+    .rd-main { --rd-main-padding: var(--rd-space-3); }
 }
 
 /* ---------- Sprint moves (story #114) ---------- */
@@ -182,6 +185,44 @@
 .rd-bands__notice { margin: 0; color: var(--rd-fg-muted); }
 /* The unsynced-with-GitHub flag: a worded attention pill at the row's end (story #115, G14). */
 .rd-lb-flag { flex: none; white-space: nowrap; }
+
+/* Bound Grooming to the viewport so each pane can scroll independently. */
+.rd-app:has(.rd-groom--bands) { min-height: 0; height: 100dvh; overflow: clip; }
+.rd-app--framed:has(.rd-groom--bands) { height: calc(100dvh - var(--rd-header-height)); }
+.rd-main:has(> .rd-groom--bands) { padding-bottom: 0; }
+.rd-groom--bands { display: flex; flex-direction: column; height: 100%; }
+.rd-groom__body {
+    --rd-sheet-w: 320px;
+    flex: 1 1 0;
+    min-height: 0;
+    margin-inline: calc(-1 * var(--rd-main-padding));
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) var(--rd-sheet-w);
+    grid-template-rows: minmax(0, 1fr);
+    gap: var(--rd-space-4);
+}
+.rd-bands-scroll, .rd-sheet__pane { overflow-y: auto; overscroll-behavior: contain; }
+.rd-bands-scroll, .rd-sheet__pane { scrollbar-color: transparent transparent; }
+.rd-bands-scroll:hover, .rd-sheet:hover .rd-sheet__pane { scrollbar-color: var(--rd-border-control) transparent; }
+/* Keep the goals aligned with the toolbar and make room for the current card's glow. */
+.rd-bands-scroll { padding-inline-start: var(--rd-main-padding); }
+.rd-sheet { grid-column: 2; min-width: 0; min-height: 0; border-left: 1px solid var(--rd-border); background: var(--rd-canvas-subtle); }
+.rd-sheet__pane { height: 100%; padding: 0 var(--rd-space-3) var(--rd-space-3); }
+.rd-sheet__head { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--rd-space-2); padding: var(--rd-space-3) 0 var(--rd-space-2); background: var(--rd-canvas-subtle); }
+.rd-sheet__title { margin: 0; }
+.rd-sheet__sub, .rd-sheet__empty { color: var(--rd-fg-muted); }
+.rd-sheet__empty { margin: 0; }
+.rd-sheet__rows { min-width: 0; }
+.rd-sheet .rd-ref__title, .rd-sheet .rd-lb-crumb, .rd-sheet .rd-ref { overflow-wrap: anywhere; white-space: normal; }
+.rd-sheet .rd-lb-head { display: flex; flex-wrap: wrap; }
+.rd-sheet.is-over { box-shadow: var(--rd-shadow-glow); }
+
+/* On narrow windows the sheet takes a separate row below the backlog. */
+.rd-groom__body--drawer { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) min(40dvh, 50%); }
+.rd-sheet--drawer { grid-column: 1; border-left: 0; border-top: 1px solid var(--rd-border); box-shadow: var(--rd-shadow-overlay); }
+
+/* The insertion marker of a side-sheet drag (story #138, D6): a line in the gap between two rows. */
+.rd-drop-marker { height: 2px; margin: 1px 0; border-radius: 1px; background: var(--rd-brand); pointer-events: none; }
 
 /* The sprint form (story #122). */
 .rd-sprint-form { margin: 0 0 var(--rd-space-3); padding: var(--rd-space-4); border: 1px solid var(--rd-border); border-radius: var(--rd-radius-md); background: var(--rd-canvas-subtle); display: flex; flex-direction: column; gap: var(--rd-space-3); }

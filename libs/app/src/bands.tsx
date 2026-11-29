@@ -17,6 +17,15 @@ import { loadShown, loadStarted, logTiming, span } from "./timing.ts";
 import { SprintGoal } from "./goalcard.tsx";
 import { SprintForm } from "./sprintform.tsx";
 import { saveSprint, type SprintInput } from "./sprints.ts";
+import { useEdgeScroll } from "./edgescroll.ts";
+
+// Where a sheet drag would drop: the band, the shown row the marker sits before, or the shown row it
+// sits after when it is below the last one. Both null is the top of a band with no shown rows.
+interface Insertion {
+    band: string;
+    before: string | null;
+    after: string | null;
+}
 
 export type BandEntry =
     | { kind: "milestone"; milestone: Milestone; sprints: Sprint[]; start: string | null }
@@ -88,10 +97,11 @@ export function readBandFilters(value: unknown): BandFilters {
 }
 
 // The entries left after the band filters. A milestone header whose sprints are all hidden goes
-// too; a header that never held sprints stays. `occupied` holds the ids of sprints with rows. The
-// current sprint shows even when empty, so it stays a drop target.
+// too; a header that never held sprints stays. `occupied` holds the ids of sprints with rows. An
+// empty sprint hides only once it has ended, so the current sprint and every later one stay drop
+// targets (story #138, D8, G16).
 export function filterEntries(entries: BandEntry[], filters: BandFilters, today: string, occupied: Set<string>, current: string | null): BandEntry[] {
-    const empty = (s: Sprint): boolean => !occupied.has(s.id) && s.id !== current;
+    const empty = (s: Sprint): boolean => !occupied.has(s.id) && s.id !== current && s.end < today;
     const shows = (s: Sprint): boolean => !(filters.hideCompleted && s.end < today) && !(filters.hideEmpty && empty(s));
     return entries.filter((e: BandEntry) => (e.kind === "sprint" ? shows(e.sprint) : e.sprints.length === 0 || e.sprints.some(shows)));
 }
@@ -135,7 +145,7 @@ interface CardProps {
     detail: string;
     // Set for the current sprint only: its card alone carries the glow and the bar (G31, G32).
     progress?: SprintProgress | null;
-    // The sprint's goal; the no-sprint band has none (D8, G9).
+    // The sprint's goal; the side sheet has none (D8, G9).
     goal?: VNode | null;
     // Opens the sprint form for this sprint: set only on a Raiden sprint's card for an editor
     // (story #123, D5).
@@ -218,24 +228,29 @@ function SprintCard({ name, detail, progress, goal, onEdit, form }: CardProps): 
 // row identity a drop delivers.
 interface BandDrop {
     accepts: (dt: DataTransfer | null) => boolean;
+    // Hears where an accepted drag is over the target, and the drop's own event before onDrop.
+    onPoint?: (e: DragEvent) => void;
     onDrop: (id: string) => void;
     over: boolean;
     onOver: (over: boolean) => void;
 }
 
 interface BandProps extends CardProps {
-    // The band's key: the sprint's id, or none for the no-sprint band.
-    band: { sprint: string } | { none: true };
+    // The band's key: the sprint's id.
+    band: { sprint: string };
     label: string;
     children?: VNode | null;
     drop?: BandDrop;
 }
 
-// One band: the card first, then the rows, in this order at every width (D11, G43). Its card and
-// rows take a dropped row; a milestone header and the "No milestone" break never do (G5).
-function Band({ band, label, children, drop, ...card }: BandProps): VNode {
+// The drag handlers of a drop target: a band, or the side sheet. A drop is taken only when `drop`
+// accepts the drag (D8, G6).
+function dropHandlers(drop: BandDrop | undefined): Record<string, ((e: DragEvent) => void) | undefined> {
+    if (!drop) {
+        return {};
+    }
     const allow = (e: DragEvent): boolean => {
-        if (!drop?.accepts(e.dataTransfer)) {
+        if (!drop.accepts(e.dataTransfer)) {
             return false;
         }
         e.preventDefault();
@@ -244,39 +259,83 @@ function Band({ band, label, children, drop, ...card }: BandProps): VNode {
         }
         return true;
     };
+    return {
+        onDragEnter: (e: DragEvent) => {
+            if (allow(e)) {
+                drop.onOver(true);
+                drop.onPoint?.(e);
+            }
+        },
+        onDragOver: (e: DragEvent) => {
+            if (allow(e)) {
+                if (!drop.over) {
+                    drop.onOver(true);
+                }
+                drop.onPoint?.(e);
+            }
+        },
+        onDragLeave: (e: DragEvent) => {
+            const to = e.relatedTarget as Node | null;
+            if (!to || !(e.currentTarget as HTMLElement).contains(to)) {
+                drop.onOver(false);
+            }
+        },
+        onDrop: (e: DragEvent) => {
+            drop.onOver(false);
+            if (allow(e)) {
+                drop.onPoint?.(e);
+                drop.onDrop(e.dataTransfer?.getData(MOVE_MARKER) ?? "");
+            }
+        },
+    };
+}
+
+// One band: the card first, then the rows, in this order at every width (D11, G43). Its card and
+// rows take a dropped row; a milestone header and the "No milestone" break never do (G5).
+function Band({ band, label, children, drop, ...card }: BandProps): VNode {
     return (
-        <div
-            class={`rd-band${drop?.over ? " is-over" : ""}`}
-            data-sprint={"sprint" in band ? band.sprint : undefined}
-            data-band={"none" in band ? "none" : undefined}
-            role="group"
-            aria-label={label}
-            onDragEnter={drop ? (e: DragEvent) => allow(e) && drop.onOver(true) : undefined}
-            onDragOver={drop ? (e: DragEvent) => allow(e) && !drop.over && drop.onOver(true) : undefined}
-            onDragLeave={
-                drop
-                    ? (e: DragEvent) => {
-                          const to = e.relatedTarget as Node | null;
-                          if (!to || !(e.currentTarget as HTMLElement).contains(to)) {
-                              drop.onOver(false);
-                          }
-                      }
-                    : undefined
-            }
-            onDrop={
-                drop
-                    ? (e: DragEvent) => {
-                          drop.onOver(false);
-                          if (allow(e)) {
-                              drop.onDrop(e.dataTransfer?.getData(MOVE_MARKER) ?? "");
-                          }
-                      }
-                    : undefined
-            }
-        >
+        <div class={`rd-band${drop?.over ? " is-over" : ""}`} data-sprint={band.sprint} role="group" aria-label={label} {...dropHandlers(drop)}>
             <SprintCard {...card} />
             <div class="rd-band__rows">{children}</div>
         </div>
+    );
+}
+
+interface SideSheetProps {
+    // The rows of the issues with no sprint.
+    children: VNode;
+    drop?: BandDrop;
+    // Below 760 pixels the sheet sits below the backlog.
+    drawer: boolean;
+}
+
+// What the side sheet says when it shows no row (G4, G5). `total` counts the issues with no
+// sprint, whatever the text filter shows.
+function SheetEmpty({ total }: { total: number }): VNode {
+    return <p class="rd-sheet__empty rd-text-small">{total === 0 ? "There are no unplanned issues." : "No unplanned issue matches the filter."}</p>;
+}
+
+// The side sheet (story #137, D1, D2): the issues with no sprint, in the band row list, right of
+// the bands. It has no sprint goal (G9). For an editor it is a drop target that clears a sprint.
+// Its pane scrolls on its own and stays in view: sticky below the host's header in the panel, fixed
+// to the window's bottom in the drawer. The switch only changes classes, so the pane, its rows and
+// its scroll position stay (D4, G20, G34).
+function SideSheet({ children, drop, drawer }: SideSheetProps): VNode {
+    return (
+        <aside
+            class={`rd-sheet${drawer ? " rd-sheet--drawer" : ""}${drop?.over ? " is-over" : ""}`}
+            data-band="none"
+            aria-label="Unplanned issues"
+            {...dropHandlers(drop)}
+        >
+            <div class="rd-sheet__pane">
+                <header class="rd-sheet__head">
+                    <h2 class="rd-text-axis rd-sheet__title">Unplanned</h2>
+                    <span class="rd-sheet__sub rd-text-small">Issues with no sprint</span>
+                </header>
+                <div class="rd-sheet__rows">{children}</div>
+            </div>
+        </aside>
     );
 }
 
@@ -413,13 +472,82 @@ interface BandPageProps {
     onBandFilters?: (value: BandFilters) => void;
 }
 
-// Below this page width the two columns stack (D11).
+// Below this window width the two columns stack (D11). From it up, they also stack when the width
+// beside the side sheet is under it (D3, G18).
 export const STACK_BELOW: number = 760;
 // The goal column's default share of the view. The backlog takes the rest, less the divider.
 export const GOAL_SHARE: number = 0.25;
 const DIVIDER_W: number = 16;
 
+// Whether the bands stack: below the window breakpoint, or when the band area beside the side
+// sheet is narrower than it. An unmeasured band area (0) counts as wide enough.
+export function stacks(windowWidth: number, bandArea: number): boolean {
+    return windowWidth < STACK_BELOW || (bandArea > 0 && bandArea < STACK_BELOW);
+}
+
+// The gap kept between a focused row and the drawer's top edge (G36).
+
 const EMPTY_SPRINT: SprintInput = { name: "", start: "", end: "" };
+
+function BandFilterMenu({ filters, onChange }: { filters: BandFilters; onChange: (value: BandFilters) => void }): VNode {
+    const [open, setOpen] = useState(false);
+    const wrap = useRef<HTMLDivElement>(null);
+    const trigger = useRef<HTMLButtonElement>(null);
+    const items = useRef<HTMLButtonElement[]>([]);
+    useEffect(() => {
+        if (!open) return;
+        items.current[0]?.focus();
+        const outside = (event: MouseEvent): void => {
+            if (!wrap.current?.contains(event.target as Node)) setOpen(false);
+        };
+        document.addEventListener("mousedown", outside);
+        return () => document.removeEventListener("mousedown", outside);
+    }, [open]);
+    return (
+        <div class="rd-menu-wrap rd-band-filters" ref={wrap}>
+            <button ref={trigger} type="button" class="rd-btn rd-btn--sm" aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen(!open)}>
+                Filters
+            </button>
+            {open && (
+                <div
+                    class="rd-menu rd-menu--start rd-band-filters__menu"
+                    role="menu"
+                    aria-label="Sprint filters"
+                    onKeyDown={(event: KeyboardEvent) => {
+                        const index = items.current.indexOf(document.activeElement as HTMLButtonElement);
+                        if (event.key === "Escape") {
+                            event.preventDefault();
+                            setOpen(false);
+                            trigger.current?.focus();
+                        } else if (event.key === "Tab") {
+                            setOpen(false);
+                        } else if (["ArrowDown", "ArrowUp", "Home", "End"].includes(event.key)) {
+                            event.preventDefault();
+                            const next = event.key === "Home" ? 0 : event.key === "End" ? items.current.length - 1 :
+                                (index + (event.key === "ArrowDown" ? 1 : -1) + items.current.length) % items.current.length;
+                            items.current[next]?.focus();
+                        }
+                    }}
+                >
+                    {(["hideCompleted", "hideEmpty"] as const).map((key, index) => (
+                        <button
+                            key={key}
+                            ref={(element) => { if (element) items.current[index] = element; }}
+                            type="button"
+                            role="menuitemcheckbox"
+                            aria-checked={filters[key]}
+                            class="rd-menu__item rd-band-filters__item"
+                            onClick={() => onChange({ ...filters, [key]: !filters[key] })}
+                        >
+                            <span class="rd-band-filters__check" aria-hidden="true">{filters[key] ? "✓" : ""}</span>
+                            {key === "hideCompleted" ? "Hide completed iterations" : "Hide empty iterations"}
+                        </button>
+                    ))}
+                </div>
+            )}
+        </div>
+    );
+}
 
 export function BandPage({ live, backlogWidth, onBacklogWidth, bandFilters: initialFilters, onBandFilters }: BandPageProps): VNode {
     const repo: Repo | null = useRepo();
@@ -441,13 +569,18 @@ export function BandPage({ live, backlogWidth, onBacklogWidth, bandFilters: init
             loadShown(state.ok);
         }
     }, [state]);
+    const pageRef = useRef<HTMLElement>(null);
+    // The band area: the goal column, the divider and the backlog column, without the side sheet.
     const bandsRef = useRef<HTMLDivElement>(null);
     const [space, setSpace] = useState<number>(0);
-    const [stacked, setStacked] = useState<boolean>(window.innerWidth < STACK_BELOW);
+    const [stacked, setStacked] = useState<boolean>(stacks(window.innerWidth, 0));
+    const scrollRef = useRef<HTMLDivElement>(null);
+    const [drawer, setDrawer] = useState<boolean>(window.innerWidth < STACK_BELOW);
     useEffect(() => {
         const measure = (): void => {
             setSpace(bandsRef.current?.getBoundingClientRect().width ?? 0);
-            setStacked(window.innerWidth < STACK_BELOW);
+            setStacked(stacks(window.innerWidth, bandsRef.current?.getBoundingClientRect().width ?? 0));
+            setDrawer(window.innerWidth < STACK_BELOW);
         };
         measure();
         window.addEventListener("resize", measure);
@@ -506,7 +639,7 @@ export function BandPage({ live, backlogWidth, onBacklogWidth, bandFilters: init
     // After a move between bands, focus follows the row into its new band (G16, G17).
     useEffect(() => {
         if (refocus !== null) {
-            bandsRef.current?.querySelector<HTMLElement>(`.rd-lb-row[data-id="${CSS.escape(refocus)}"] .rd-ref`)?.focus();
+            pageRef.current?.querySelector<HTMLElement>(`.rd-lb-row[data-id="${CSS.escape(refocus)}"] .rd-ref`)?.focus();
             setRefocus(null);
         }
     }, [refocus, assigned]);
@@ -539,8 +672,18 @@ export function BandPage({ live, backlogWidth, onBacklogWidth, bandFilters: init
             setBandOrder(key, [id, ...(bandOrder(key) ?? []).filter((x: string) => x !== id)]);
         }
     };
+    // A sheet drop lands at the marked point of the band's order. Rows the text filter hides keep
+    // their places, as with Alt+Up and Alt+Down (story #138, D6, G14).
+    const moveAt = (id: string, to: string, at: Insertion): void => {
+        if (!move(id, to)) {
+            return;
+        }
+        const rest: string[] = bandIds(issues, assigned, to, bandOrder(to)).filter((x: string) => x !== id);
+        const index: number = at.before !== null ? rest.indexOf(at.before) : at.after !== null ? rest.indexOf(at.after) + 1 : 0;
+        setBandOrder(to, [...rest.slice(0, Math.max(0, index)), id, ...rest.slice(Math.max(0, index))]);
+    };
     // Alt+Shift+Down moves a row to the top of the next band, Alt+Shift+Up to the bottom of the
-    // previous one, in on-screen band order: sprint bands, then the no-sprint band. Milestone
+    // previous one, in on-screen band order: sprint bands, then the side sheet (D2). Milestone
     // headers and the "No milestone" break are not bands (story #116, D9, G18, G20).
     const bandKeys: (string | null)[] = [...entries.flatMap((e: BandEntry) => (e.kind === "sprint" ? [e.sprint.id] : [])), null];
     const shiftBand = (id: string, by: -1 | 1): void => {
@@ -554,30 +697,83 @@ export function BandPage({ live, backlogWidth, onBacklogWidth, bandFilters: init
         setBandOrder(key, by > 0 ? [id, ...rest] : [...rest, id]);
         setRefocus(id);
     };
-    // The row an editor is dragging now. A drop is taken only from it, with only the marker (G6).
-    const dragging = useRef<string | null>(null);
+    // The row an editor is dragging now, and where the drag started. A drop is taken only from it,
+    // with only the marker (G6).
+    const dragging = useRef<{ id: string; from: "band" | "sheet" } | null>(null);
     const [over, setOver] = useState<string | null | undefined>(undefined);
-    const onDragRow = mayEdit
-        ? (id: string | null): void => {
-              dragging.current = id;
-              if (id === null) {
-                  setOver(undefined);
-              }
-          }
-        : undefined;
+    // The insertion marker of a sheet drag: the band, and the shown row it sits before, or the
+    // shown row it sits after when it is below the last one (story #138, D6, G12).
+    const [mark, setMark] = useState<Insertion | null>(null);
+    const markRef = useRef<Insertion | null>(null);
+    const showMark = (next: Insertion | null): void => {
+        const was: Insertion | null = markRef.current;
+        if (was === next || (was && next && was.band === next.band && was.before === next.before && was.after === next.after)) {
+            return;
+        }
+        markRef.current = next;
+        setMark(next);
+    };
+    const dragFrom =
+        (from: "band" | "sheet") =>
+        (id: string | null): void => {
+            dragging.current = id === null ? null : { id, from };
+            setDragActive(id !== null);
+            if (id === null) {
+                setOver(undefined);
+                showMark(null);
+            }
+        };
+    const onDragRow = mayEdit ? dragFrom("band") : undefined;
+    const [dragActive, setDragActive] = useState<boolean>(false);
+    useEdgeScroll(dragActive, scrollRef);
+    const onDragSheetRow = mayEdit ? dragFrom("sheet") : undefined;
+    // A sheet drag drops at the gap nearest the pointer, by row midpoints. Over the card, or over a
+    // band with no shown rows, it drops at the top of the band (D6).
+    const pointAt = (key: string, e: DragEvent): void => {
+        if (dragging.current?.from !== "sheet") {
+            return;
+        }
+        const target: Element = e.currentTarget as Element;
+        const rows: HTMLElement[] = Array.from(target.querySelectorAll<HTMLElement>(".rd-band__rows .rd-lb-row"));
+        const onCard: boolean = (e.target as Element | null)?.closest?.(".rd-band__card") != null;
+        if (onCard || rows.length === 0) {
+            showMark({ band: key, before: rows[0]?.dataset.id ?? null, after: null });
+            return;
+        }
+        const y: number = e.clientY;
+        const below: HTMLElement | undefined = rows.find((r: HTMLElement) => {
+            const box: DOMRect = r.getBoundingClientRect();
+            return y < box.top + box.height / 2;
+        });
+        showMark(below ? { band: key, before: below.dataset.id!, after: null } : { band: key, before: null, after: rows[rows.length - 1]!.dataset.id! });
+    };
     const dropFor = (key: string | null): BandDrop | undefined =>
         mayEdit
             ? {
                   accepts: (dt: DataTransfer | null) => dragging.current !== null && onlyMarker(dt),
+                  onPoint: key === null ? undefined : (e: DragEvent) => pointAt(key, e),
                   onDrop: (id: string) => {
-                      if (id !== "" && id === dragging.current) {
-                          moveTo(id, key);
+                      const drag = dragging.current;
+                      const at: Insertion | null = markRef.current;
+                      if (drag !== null && id !== "" && id === drag.id) {
+                          if (drag.from === "sheet" && key !== null && at !== null && at.band === key) {
+                              moveAt(id, key, at);
+                          } else {
+                              moveTo(id, key);
+                          }
                       }
                       dragging.current = null;
+                      setDragActive(false);
                       setOver(undefined);
+                      showMark(null);
                   },
                   over: over === key,
-                  onOver: (on: boolean) => setOver((was) => (on ? key : was === key ? undefined : was)),
+                  onOver: (on: boolean) => {
+                      setOver((was) => (on ? key : was === key ? undefined : was));
+                      if (!on && markRef.current?.band === key) {
+                          showMark(null);
+                      }
+                  },
               }
             : undefined;
     const anyQuery: boolean = issues.some((i) => i.inQuery);
@@ -588,9 +784,10 @@ export function BandPage({ live, backlogWidth, onBacklogWidth, bandFilters: init
           ? "No issues match. Clear the filter to show them all."
           : null;
     const count: number = issues.filter((i) => i.inQuery).length;
+    const unplanned: number = useMemo(() => bandIds(issues, assigned, null, null).length, [issues, assigned]);
     const newInitiative: string | null = repoPage(repo?.url, "issues/new");
     return (
-        <section class="rd-groom rd-groom--bands" aria-labelledby="rd-groom-title">
+        <section class="rd-groom rd-groom--bands" aria-labelledby="rd-groom-title" ref={pageRef}>
             <header class="rd-groom__header">
                 <div>
                     <div class="rd-text-axis rd-groom__eyebrow">{repo ? `Grooming · ${repo.owner}/${repo.name}` : "Grooming"}</div>
@@ -608,26 +805,7 @@ export function BandPage({ live, backlogWidth, onBacklogWidth, bandFilters: init
                     value={filter}
                     onInput={(e) => setFilter((e.currentTarget as HTMLInputElement).value)}
                 />
-                <label class="rd-switch">
-                    <input
-                        class="rd-switch__input"
-                        type="checkbox"
-                        role="switch"
-                        checked={bandFilters.hideCompleted}
-                        onChange={(e) => setBandFilters({ ...bandFilters, hideCompleted: (e.currentTarget as HTMLInputElement).checked })}
-                    />
-                    Hide completed iterations
-                </label>
-                <label class="rd-switch">
-                    <input
-                        class="rd-switch__input"
-                        type="checkbox"
-                        role="switch"
-                        checked={bandFilters.hideEmpty}
-                        onChange={(e) => setBandFilters({ ...bandFilters, hideEmpty: (e.currentTarget as HTMLInputElement).checked })}
-                    />
-                    Hide empty iterations
-                </label>
+                <BandFilterMenu filters={bandFilters} onChange={setBandFilters} />
                 {state?.ok && <span class="rd-panel__sub">{`${count} ${count === 1 ? "issue" : "issues"}`}</span>}
                 {state?.ok && notice !== null && (
                     <p class="rd-bands__notice rd-text-small" role="status">
@@ -658,6 +836,8 @@ export function BandPage({ live, backlogWidth, onBacklogWidth, bandFilters: init
                     onCancel={() => setCreating(false)}
                 />
             )}
+            <div class={`rd-groom__body${drawer ? " rd-groom__body--drawer" : ""}`}>
+            <div class="rd-bands-scroll" ref={scrollRef}>
             <div
                 class={`rd-bands${stacked ? " rd-bands--stacked" : ""}`}
                 ref={bandsRef}
@@ -666,15 +846,12 @@ export function BandPage({ live, backlogWidth, onBacklogWidth, bandFilters: init
                 {!state?.ok && <LoadStatus state={state} onRetry={() => setAttempt(attempt + 1)} />}
                 {state?.ok && (
                     <>
-                        {state.hidden > 0 && (
-                            <p class="rd-lb-capped rd-text-small" role="note">
-                                {`${state.hidden} ${state.hidden === 1 ? "issue is" : "issues are"} not shown. GitHub search returns at most 1,000 issues. A later Settings page will let you narrow the query.`}
-                            </p>
-                        )}
-                        {emptyText && <p class="rd-backlog__empty rd-text-small">{emptyText}</p>}
                         {!stacked && (
-                            <div class="rd-bands__head">
-                                <h2 class="rd-text-axis rd-bands__col rd-bands__col--goals">Goals</h2>
+                            <>
+                                <div class="rd-bands__head">
+                                    <h2 class="rd-text-axis rd-bands__col rd-bands__col--goals">Goals</h2>
+                                    <h2 class="rd-text-axis rd-bands__col rd-bands__col--backlog">Backlog</h2>
+                                </div>
                                 <Divider
                                     width={shownWidth}
                                     min={min}
@@ -683,9 +860,14 @@ export function BandPage({ live, backlogWidth, onBacklogWidth, bandFilters: init
                                     defaultWidth={defaultWidth}
                                     onChange={(value: number, final: boolean) => onBacklogWidth?.(value, final)}
                                 />
-                                <h2 class="rd-text-axis rd-bands__col rd-bands__col--backlog">Backlog</h2>
-                            </div>
+                            </>
                         )}
+                        {state.hidden > 0 && (
+                            <p class="rd-lb-capped rd-text-small" role="note">
+                                {`${state.hidden} ${state.hidden === 1 ? "issue is" : "issues are"} not shown. GitHub search returns at most 1,000 issues. A later Settings page will let you narrow the query.`}
+                            </p>
+                        )}
+                        {emptyText && <p class="rd-backlog__empty rd-text-small">{emptyText}</p>}
                         {entries.map((entry: BandEntry, at: number) =>
                             entry.kind === "milestone" ? (
                                 <MilestoneHeader entry={entry} repo={repo} key={`m:${entry.milestone.id}`} />
@@ -744,27 +926,33 @@ export function BandPage({ live, backlogWidth, onBacklogWidth, bandFilters: init
                                             onDragRow={onDragRow}
                                             flags={flags}
                                             onShift={mayEdit ? shiftBand : undefined}
+                                            mark={mark !== null && mark.band === entry.sprint.id ? mark.before : undefined}
                                         />
                                     </Band>
                                 </Fragment>
                             ),
                         )}
-                        <Band band={{ none: true }} label="Issues with no sprint" name="No sprint" detail="Issues that have no sprint" drop={dropFor(null)}>
-                            <BandRows
-                                issues={issues}
-                                band={null}
-                                assigned={assigned}
-                                filter={filter}
-                                order={bandOrder("")}
-                                onOrder={(ids: string[]) => setBandOrder("", ids)}
-                                current={repo}
-                                onDragRow={onDragRow}
-                                flags={flags}
-                                onShift={mayEdit ? shiftBand : undefined}
-                            />
-                        </Band>
                     </>
                 )}
+            </div>
+            </div>
+            {state?.ok && (
+                <SideSheet drop={dropFor(null)} drawer={drawer}>
+                    <BandRows
+                        issues={issues}
+                        band={null}
+                        assigned={assigned}
+                        filter={filter}
+                        order={bandOrder("")}
+                        onOrder={(ids: string[]) => setBandOrder("", ids)}
+                        current={repo}
+                        onDragRow={onDragSheetRow}
+                        flags={flags}
+                        onShift={mayEdit ? shiftBand : undefined}
+                        empty={<SheetEmpty total={unplanned} />}
+                    />
+                </SideSheet>
+            )}
             </div>
         </section>
     );

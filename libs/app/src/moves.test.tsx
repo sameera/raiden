@@ -73,7 +73,7 @@ function live(o: Partial<FakeOptions> & { mayEdit?: boolean; assignments?: Recor
 
 const $ = <T extends Element>(sel: string): T | null => root.querySelector<T>(sel);
 const $$ = <T extends Element>(sel: string): T[] => Array.from(root.querySelectorAll<T>(sel));
-const band = (key: string): HTMLElement => (key === "none" ? $<HTMLElement>('.rd-band[data-band="none"]')! : $<HTMLElement>(`.rd-band[data-sprint="${key}"]`)!);
+const band = (key: string): HTMLElement => (key === "none" ? $<HTMLElement>('.rd-sheet')! : $<HTMLElement>(`.rd-band[data-sprint="${key}"]`)!);
 const rowsIn = (key: string): string[] => Array.from(band(key).querySelectorAll<HTMLElement>(".rd-lb-row"), (r) => r.dataset.num!);
 const row = (n: number): HTMLElement => $<HTMLElement>(`.rd-lb-row[data-num="${n}"]`)!;
 const moves = (g: FakeGitHub): GitHubRequest[] => g.backend.filter((r) => r.path === MOVE_PATH);
@@ -156,7 +156,7 @@ describe("drag a row onto another sprint's band (story #114)", () => {
         expect(gateway.assignments[id(3)]).toBe("c");
     });
 
-    it("records no sprint for a row dropped on the no-sprint band, and keeps it there after a reload (AC2, G2, D1)", async () => {
+    it("records no sprint for a row dropped on the side sheet, and keeps it there after a reload (AC2, G2, D1)", async () => {
         const gateway = live();
         await open(gateway);
         await dragOnto(row(4), band("none"));
@@ -237,7 +237,7 @@ describe("drag a row onto another sprint's band (story #114)", () => {
         expect(rowsIn("a")).toEqual(["1", "2"]);
     });
 
-    it("lets every sprint band, past or future, and the no-sprint band take a drop, but never a milestone header or the No milestone break (G5)", async () => {
+    it("lets every sprint band, past or future, and the side sheet take a drop, but never a milestone header or the No milestone break (G5)", async () => {
         await open(live());
         for (const target of [band("a"), band("b"), band("c"), band("none")]) {
             const dt = new Transfer();

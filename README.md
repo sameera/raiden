@@ -10,7 +10,7 @@ Raiden is a self-hostable Chrome extension designed to bring sprint goals and an
 
 ## Run the PWA locally
 
-From the repo root, run `nx run raiden:dev` and open
+From the repo root, run `nx run web:dev` and open
 <http://localhost:4210>. The target builds the web app before serving it.
 
 After editing, restart the target and reload the page. To verify the loaded build,

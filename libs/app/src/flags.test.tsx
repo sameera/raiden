@@ -61,7 +61,7 @@ async function open(issues: FakeIssue[], assignments: Record<string, string | nu
 
 const $ = <T extends Element>(sel: string): T | null => root.querySelector<T>(sel);
 const $$ = <T extends Element>(sel: string): T[] => Array.from(root.querySelectorAll<T>(sel));
-const band = (key: string): HTMLElement => (key === "none" ? $<HTMLElement>('.rd-band[data-band="none"]')! : $<HTMLElement>(`.rd-band[data-sprint="${key}"]`)!);
+const band = (key: string): HTMLElement => (key === "none" ? $<HTMLElement>('.rd-sheet')! : $<HTMLElement>(`.rd-band[data-sprint="${key}"]`)!);
 const rowsIn = (key: string): string[] => Array.from(band(key).querySelectorAll<HTMLElement>(".rd-lb-row"), (r) => r.dataset.num!);
 const row = (n: number): HTMLElement => $<HTMLElement>(`.rd-lb-row[data-num="${n}"]`)!;
 const flag = (n: number): string | null => row(n).querySelector(".rd-lb-flag")?.textContent ?? null;
@@ -189,9 +189,9 @@ describe("Raiden's sprint wins, with an unsynced-with-GitHub flag (story #115)",
         }
     });
 
-    it("says the no-sprint band holds issues with no sprint, without 'in GitHub' (G15)", async () => {
+    it("says the side sheet holds issues with no sprint, without 'in GitHub' (G15)", async () => {
         await open([{ n: 1 }]);
-        const card: HTMLElement = band("none").querySelector<HTMLElement>(".rd-band__card")!;
+        const card: HTMLElement = band("none").querySelector<HTMLElement>(".rd-sheet__head")!;
         expect(card.textContent).toMatch(/no sprint/i);
         expect(card.textContent).not.toMatch(/in GitHub/i);
     });
