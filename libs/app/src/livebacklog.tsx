@@ -116,11 +116,18 @@ interface ListProps {
     flags?: Map<string, string>;
     // Set for an editor only: moves the row to the previous (-1) or next (1) band (story #116).
     onShift?: (id: string, by: -1 | 1) => void;
+    // The row the insertion marker of a sheet drag sits before (story #138, D6).
+    markBefore?: string;
+}
+
+// The line that marks where a dragged side-sheet row will be inserted (story #138, D6, G12).
+export function DropMarker(): VNode {
+    return <div class="rd-drop-marker" aria-hidden="true" />;
 }
 
 // The backlog list. Only an editor's rows can be dragged, to move the issue to another sprint's
 // band; Alt+Up and Alt+Down move an item one place inside its band.
-export function List({ groups, current, onStep, onDragRow, flags, onShift }: ListProps): VNode {
+export function List({ groups, current, onStep, onDragRow, flags, onShift, markBefore }: ListProps): VNode {
     return (
         <ul class="rd-lb-list">
             {groups.map((group: ListGroup) => (
@@ -140,6 +147,8 @@ export function List({ groups, current, onStep, onDragRow, flags, onShift }: Lis
                         </div>
                     )}
                     {group.items.map(({ issue, depth }) => (
+                        <Fragment key={issue.id}>
+                        {issue.id === markBefore && <DropMarker />}
                         <div
                             class="rd-bl-row rd-lb-row"
                             data-num={issue.number}
@@ -179,6 +188,7 @@ export function List({ groups, current, onStep, onDragRow, flags, onShift }: Lis
                             <LiveRef issue={issue} current={current} icon />
                             {flags?.has(issue.id) && <span class="rd-pill rd-pill--attention rd-lb-flag">{flags.get(issue.id)}</span>}
                         </div>
+                        </Fragment>
                     ))}
                 </li>
             ))}
