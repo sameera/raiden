@@ -3,3 +3,4 @@ github:
   classification: labels
   project: none
   features: labels
+  test-command: "PATH=/usr/local/go/bin:$PATH pnpm test"
