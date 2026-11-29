@@ -1,6 +1,6 @@
 ---
 concept: live-backlog-rows
-source_sha: 69fd5732a8929b3f15e7bf13e14e6f568fd3266b
+source_sha: 4c84b0688f32c33f67d1424ed09659fb4e7914f1
 generated: 2026-11-28
 ---
 
@@ -9,10 +9,11 @@ generated: 2026-11-28
 
 # Code Anchors: Live Backlog Rows
 
-- `libs/app/src/backloglist.ts` — band rows, crumbs, the lead's order and keyboard moves
+- `libs/app/src/backloglist.ts` — band rows, shared crumb groups, the lead's order and keyboard moves that keep hidden rows in place
 - `libs/app/src/livebacklog.tsx` — row list, crumbs and outside-parent labels, Alt+Up and Alt+Down
-- `libs/app/src/bandrows.tsx` — a band's rows under crumbs of parents outside the band
+- `libs/app/src/bandrows.tsx` — a band's rows under crumbs of parents outside the band, and focus after a keyboard move
 - `libs/app/src/bandrows.test.tsx` — band rows and crumbs
+- `libs/app/src/livebacklog.test.tsx` — the list, its groups and its order
 - `libs/app/src/outsideparents.test.tsx` — outside parents, deep ancestor rounds, parents in another repository, loops
 - `libs/app/src/app.css` — row depth, crumb and outside-parent styles
 - `libs/app/src/keymoves.test.tsx` — Alt+Shift band moves and Alt-only reorder
