@@ -395,7 +395,8 @@ describe("drag a row onto another sprint's band (story #114)", () => {
         await open(gateway, "ada");
         await dragOnto(row(4), band("c"));
         gateway.backend.length = 0;
-        const reader = live({ mayEdit: false });
+        // Epic #149, D3: the move went to GitHub's iteration, which the next person's load reads.
+        const reader = live({ mayEdit: false, issues: ISSUES.map((i) => (i.n === 4 ? { ...i, sprints: [["P", "F", "c"]] as [string, string, string][] } : i)) });
         reader.assignments = { ...gateway.assignments };
         await open(reader, "bob");
         expect(rowsIn("c")).toEqual(["4"]);

@@ -165,6 +165,18 @@ export function fakeGitHub(o: FakeOptions): FakeGitHub {
                     }
                     const b = request.body as { issue: string; sprint: string | null };
                     gateway.assignments[b.issue] = b.sprint;
+                    // Epic #149: with a linked project the backend writes the issue's iteration in
+                    // GitHub: set for a project sprint, cleared for any other target.
+                    const source = typeof o.sync === "object" ? o.sync.source : null;
+                    if (source) {
+                        const target = (o.sync as FakeSync).sprints?.find((x) => x.id === b.sprint && x.origin === "github");
+                        const issue = byId.get(b.issue);
+                        if (issue) {
+                            const others = (issue.sprints ?? []).filter(([p, f]) => !(p === source.project && f === source.field));
+                            issue.sprints = target ? [...others, [source.project, source.field, String(target.iteration)]] : others;
+                        }
+                        return { ok: true, status: 200, body: { issue: b.issue, sprint: b.sprint, github: target ? b.sprint : null } };
+                    }
                     return { ok: true, status: 200, body: { issue: b.issue, sprint: b.sprint } };
                 }
                 if (request.path === "/grooming/sprint") {

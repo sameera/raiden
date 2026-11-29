@@ -29,17 +29,31 @@ export function assignBands(issues: LiveIssue[], sprints: Sprint[], source: Sync
     return out;
 }
 
-// Each query issue's shown band (story #114, D1, D4, D7): Raiden's sprint when Raiden holds one,
-// the no-sprint mark included, and otherwise its GitHub sprint. An assignment to a sprint the page
-// does not hold is ignored, and the row follows GitHub.
-export function shownBands(github: Map<string, string | null>, sprints: Sprint[], assignments: Map<string, string | null>): Map<string, string | null> {
+// Each query issue's shown band (story #114, D1, D4, D7; epic #149, D3, D4). With a linked
+// project, the issue's iteration on a project sprint decides; otherwise an assignment to a Raiden
+// sprint the page holds; otherwise no sprint. Assignments to project sprints are ignored (G9).
+// With no linked project, Raiden's assignment decides, the no-sprint mark included, and an
+// assignment to a sprint the page does not hold is ignored.
+export function shownBands(
+    github: Map<string, string | null>,
+    sprints: Sprint[],
+    assignments: Map<string, string | null>,
+    linked: boolean,
+): Map<string, string | null> {
+    const raidenOwned: Set<string> = new Set(sprints.filter((s) => !s.synced).map((s) => s.id));
     const known: Set<string> = new Set(sprints.map((s) => s.id));
     const out: Map<string, string | null> = new Map(github);
     for (const id of github.keys()) {
-        if (!assignments.has(id)) {
+        const raiden: string | null | undefined = assignments.get(id);
+        if (linked) {
+            if (github.get(id) === null && raiden !== undefined && raiden !== null && raidenOwned.has(raiden)) {
+                out.set(id, raiden);
+            }
             continue;
         }
-        const raiden: string | null = assignments.get(id)!;
+        if (raiden === undefined) {
+            continue;
+        }
         if (raiden === null || known.has(raiden)) {
             out.set(id, raiden);
         }

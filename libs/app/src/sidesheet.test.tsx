@@ -150,10 +150,12 @@ describe("the side sheet of unplanned issues (story #137)", () => {
         // A parent in another band is the crumb above its child, as in a band.
         expect(row(6).closest(".rd-sheet")).not.toBeNull();
         expect(row(6).closest(".rd-lb-group")!.querySelector('.rd-lb-crumb[data-num="5"]')).not.toBeNull();
-        // Raiden says no sprint where GitHub says Sprint a: the same flag a band row carries.
-        expect(row(1).closest(".rd-sheet")).not.toBeNull();
-        expect(row(1).querySelector(".rd-lb-flag")!.textContent).toBe("In GitHub: Sprint a");
-        expect(row(1).className).toBe(row(5).className);
+        // Epic #149, D3: GitHub's Sprint a wins over Raiden's saved no-sprint mark, so issue 1 stays
+        // in a with no flag; a sheet row carries the same classes as a band row.
+        expect(row(1).closest(".rd-band")).not.toBeNull();
+        expect(row(1).querySelector(".rd-lb-flag")).toBeNull();
+        expect(row(3).closest(".rd-sheet")).not.toBeNull();
+        expect(row(3).className).toBe(row(5).className);
     });
 
     it("lists its issues in the order the no-sprint band used: issue numbers under the parent tree (G7)", async () => {
