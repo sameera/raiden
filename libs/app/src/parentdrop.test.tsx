@@ -411,3 +411,56 @@ describe("existing behaviour kept by a parent drop (story #144)", () => {
         expect(notice()).toBeNull();
     });
 });
+
+describe("a dropped leaf moves alone (story #145)", () => {
+    it("moves only the dropped leaf and saves only it (AC1, 143:G2)", async () => {
+        const gateway = live();
+        await open(gateway);
+        await dragOnto(row(3), band("c"));
+        expect(rowsIn("c")).toEqual(["3", "8"]);
+        expect(saved(gateway)).toEqual([id(3)]);
+        expect(gateway.assignments).toEqual({ [id(3)]: "c" });
+    });
+
+    it("keeps the leaf's parent and siblings in their bands (AC2, 143:G3)", async () => {
+        const gateway = live();
+        await open(gateway);
+        await dragOnto(row(4), band("b"));
+        expect(rowsIn("a")).toEqual(["1", "2", "6"]);
+        expect(rowsIn("b")).toContain("4");
+        expect(rowsIn("none")).not.toContain("4");
+        expect(saved(gateway)).toEqual([id(4)]);
+    });
+
+    it("shows the leaf under its parent path in the target band (AC3)", async () => {
+        const gateway = live();
+        await open(gateway);
+        await dragOnto(row(4), band("c"));
+        const crumbs: string[] = Array.from(band("c").querySelectorAll<HTMLElement>(".rd-lb-crumb"), (c) => c.dataset.num!);
+        expect(crumbs).toEqual(["1", "2"]);
+        const head: Element = band("c").querySelector(".rd-lb-crumb")!.closest(".rd-lb-group")!;
+        expect(head.querySelector('.rd-lb-row[data-num="4"]')).not.toBeNull();
+    });
+
+    it("lands the leaf directly under its parent when the parent shows in the target band (AC3, D6, 143:G12, 143:G13)", async () => {
+        const gateway = live({ assignments: { [id(2)]: "c" } });
+        await open(gateway);
+        await dragOnto(row(5), band("c"));
+        expect(rowsIn("c")).toEqual(["5", "2", "8"]);
+        await dragOnto(row(3), band("c"));
+        expect(rowsIn("c")).toEqual(["5", "2", "3", "8"]);
+        expect(Number(row(3).dataset.depth)).toBeGreaterThan(Number(row(2).dataset.depth));
+    });
+
+    it("moves a leaf alone with Alt+Shift, under its parent there (143:G2, 143:G21)", async () => {
+        const gateway = live({ assignments: { [id(2)]: "b" } });
+        await open(gateway);
+        await press(6, "ArrowDown");
+        expect(saved(gateway)).toEqual([id(6)]);
+        expect(rowsIn("b")).toContain("6");
+        await press(4, "ArrowUp");
+        expect(saved(gateway)).toEqual([id(6), id(4)]);
+        const rows: string[] = rowsIn("c");
+        expect(rows).toContain("4");
+    });
+});

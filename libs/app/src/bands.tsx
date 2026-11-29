@@ -686,12 +686,9 @@ export function BandPage({ live, backlogWidth, onBacklogWidth, bandFilters: init
         const rest: string[] = bandIds(issues, assigned, to, bandOrder(to ?? "")).filter((x: string) => !inBlock.has(x));
         return { block, rest, parents };
     };
-    // A parent's block lands directly under its nearest ancestor that shows in the band, when
-    // there is one (D6, G13). With Alt+Shift+Up it lands after that ancestor's own rows.
+    // A block, a lone leaf included, lands directly under its nearest ancestor that shows in the
+    // band, when there is one (D6, G13). With Alt+Shift+Up it lands after that ancestor's own rows.
     const underAnchor = (id: string, parents: Map<string, string | null>, block: string[], rest: string[], end: boolean): string[] | null => {
-        if (block.length < 2) {
-            return null;
-        }
         const anchor: string | null = anchorOf(parents, id, (x: string) => rest.includes(x));
         if (anchor === null) {
             return null;
