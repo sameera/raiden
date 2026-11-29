@@ -12,3 +12,8 @@
 - **Choice:** `libs/app/vitest.config.ts` sets `testTimeout: 15000`.
 - **Why:** The pre-existing 1,000-issue test (G15 of the live backlog) takes ~2.5s alone but over 5s when `nx run-many` runs the Go suite in parallel, failing the full suite before any epic #143 change.
 - **Refuted alternative:** Running Nx tasks serially, which slows every run.
+
+## 2026-11-29 — Sheet drop placement follows G13 (supersedes the insertion-mark stub)
+- **Choice:** A side-sheet drop lands at the top of the band or under its anchor; the insertion mark no longer picks the position.
+- **Why:** G13 is binding and allows only those two placements.
+- **Refuted alternative:** Keeping story #138's marked insertion when no anchor shows.

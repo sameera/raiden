@@ -709,22 +709,9 @@ export function BandPage({ live, backlogWidth, onBacklogWidth, bandFilters: init
             setBandOrder(to ?? "", underAnchor(id, parents, block, rest, false) ?? placeBlock(rest, block, null, () => false, false));
         }
     };
-    // A sheet drop lands at the marked point of the band's order. Rows the text filter hides keep
-    // their places, as with Alt+Up and Alt+Down (story #138, D6, G14).
-    const moveAt = (id: string, to: string, at: Insertion): void => {
-        const moved = moveBlock(id, to);
-        if (moved === null) {
-            return;
-        }
-        const { block, rest, parents } = moved;
-        const under: string[] | null = underAnchor(id, parents, block, rest, false);
-        if (under !== null) {
-            setBandOrder(to, under);
-            return;
-        }
-        const index: number = at.before !== null ? rest.indexOf(at.before) : at.after !== null ? rest.indexOf(at.after) + 1 : 0;
-        setBandOrder(to, [...rest.slice(0, Math.max(0, index)), ...block, ...rest.slice(Math.max(0, index))]);
-    };
+    // A sheet drop follows the same placement as any drop: the top of the band, or directly
+    // under the anchor (epic #143, D6, G13). The insertion marker only shows the target band.
+    const moveAt = (id: string, to: string, _at: Insertion): void => moveTo(id, to);
     // Alt+Shift+Down moves a row to the top of the next band, Alt+Shift+Up to the bottom of the
     // previous one, in on-screen band order: sprint bands, then the side sheet (D2). Milestone
     // headers and the "No milestone" break are not bands (story #116, D9, G18, G20). A parent

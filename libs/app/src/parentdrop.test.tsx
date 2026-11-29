@@ -542,3 +542,12 @@ describe("a detached parent path is muted (story #146)", () => {
         host.remove();
     });
 });
+
+describe("a side-sheet drop follows the same placement (143:G13)", () => {
+    it("lands a sheet drop at the top of the band whatever the marker points at (143:G13)", async () => {
+        const gateway = live();
+        await open(gateway);
+        await dragOnto(row(4), band("c"));
+        expect(rowsIn("c")[0]).toBe("4");
+    });
+});
