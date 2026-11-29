@@ -111,7 +111,7 @@ describe("the side sheet of unplanned issues (story #137)", () => {
         }
         // The band area comes first and the side sheet after it, so it sits on the right.
         const body: HTMLElement = $<HTMLElement>(".rd-groom__body")!;
-        expect(Array.from(body.children, (c) => c.className.split(" ")[0])).toEqual(["rd-bands", "rd-sheet"]);
+        expect(Array.from(body.children, (c) => c.className.split(" ")[0])).toEqual(["rd-bands-scroll", "rd-sheet"]);
         expect(sheet()!.getAttribute("aria-label")).toBe("Unplanned issues");
         expect(sheet()!.textContent).toMatch(/no sprint/i);
     });
