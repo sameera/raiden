@@ -205,6 +205,9 @@
     .rd-sheet { grid-column: 1; border-left: 0; border-top: 1px solid var(--rd-border); }
 }
 
+/* The insertion marker of a side-sheet drag (story #138, D6): a line in the gap between two rows. */
+.rd-drop-marker { height: 2px; margin: 1px 0; border-radius: 1px; background: var(--rd-brand); pointer-events: none; }
+
 /* The sprint form (story #122). */
 .rd-sprint-form { margin: 0 0 var(--rd-space-3); padding: var(--rd-space-4); border: 1px solid var(--rd-border); border-radius: var(--rd-radius-md); background: var(--rd-canvas-subtle); display: flex; flex-direction: column; gap: var(--rd-space-3); }
 .rd-sprint-form__title { margin: 0; color: var(--rd-fg-muted); }

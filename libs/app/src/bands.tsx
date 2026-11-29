@@ -18,6 +18,14 @@ import { SprintGoal } from "./goalcard.tsx";
 import { SprintForm } from "./sprintform.tsx";
 import { saveSprint, type SprintInput } from "./sprints.ts";
 
+// Where a sheet drag would drop: the band, the shown row the marker sits before, or the shown row it
+// sits after when it is below the last one. Both null is the top of a band with no shown rows.
+interface Insertion {
+    band: string;
+    before: string | null;
+    after: string | null;
+}
+
 export type BandEntry =
     | { kind: "milestone"; milestone: Milestone; sprints: Sprint[]; start: string | null }
     | { kind: "sprint"; sprint: Sprint; milestone: Milestone | null };
@@ -88,10 +96,11 @@ export function readBandFilters(value: unknown): BandFilters {
 }
 
 // The entries left after the band filters. A milestone header whose sprints are all hidden goes
-// too; a header that never held sprints stays. `occupied` holds the ids of sprints with rows. The
-// current sprint shows even when empty, so it stays a drop target.
+// too; a header that never held sprints stays. `occupied` holds the ids of sprints with rows. An
+// empty sprint hides only once it has ended, so the current sprint and every later one stay drop
+// targets (story #138, D8, G16).
 export function filterEntries(entries: BandEntry[], filters: BandFilters, today: string, occupied: Set<string>, current: string | null): BandEntry[] {
-    const empty = (s: Sprint): boolean => !occupied.has(s.id) && s.id !== current;
+    const empty = (s: Sprint): boolean => !occupied.has(s.id) && s.id !== current && s.end < today;
     const shows = (s: Sprint): boolean => !(filters.hideCompleted && s.end < today) && !(filters.hideEmpty && empty(s));
     return entries.filter((e: BandEntry) => (e.kind === "sprint" ? shows(e.sprint) : e.sprints.length === 0 || e.sprints.some(shows)));
 }
@@ -218,6 +227,8 @@ function SprintCard({ name, detail, progress, goal, onEdit, form }: CardProps): 
 // row identity a drop delivers.
 interface BandDrop {
     accepts: (dt: DataTransfer | null) => boolean;
+    // Hears where an accepted drag is over the target, and the drop's own event before onDrop.
+    onPoint?: (e: DragEvent) => void;
     onDrop: (id: string) => void;
     over: boolean;
     onOver: (over: boolean) => void;
@@ -248,8 +259,20 @@ function dropHandlers(drop: BandDrop | undefined): Record<string, ((e: DragEvent
         return true;
     };
     return {
-        onDragEnter: (e: DragEvent) => void (allow(e) && drop.onOver(true)),
-        onDragOver: (e: DragEvent) => void (allow(e) && !drop.over && drop.onOver(true)),
+        onDragEnter: (e: DragEvent) => {
+            if (allow(e)) {
+                drop.onOver(true);
+                drop.onPoint?.(e);
+            }
+        },
+        onDragOver: (e: DragEvent) => {
+            if (allow(e)) {
+                if (!drop.over) {
+                    drop.onOver(true);
+                }
+                drop.onPoint?.(e);
+            }
+        },
         onDragLeave: (e: DragEvent) => {
             const to = e.relatedTarget as Node | null;
             if (!to || !(e.currentTarget as HTMLElement).contains(to)) {
@@ -259,6 +282,7 @@ function dropHandlers(drop: BandDrop | undefined): Record<string, ((e: DragEvent
         onDrop: (e: DragEvent) => {
             drop.onOver(false);
             if (allow(e)) {
+                drop.onPoint?.(e);
                 drop.onDrop(e.dataTransfer?.getData(MOVE_MARKER) ?? "");
             }
         },
@@ -630,6 +654,16 @@ export function BandPage({ live, backlogWidth, onBacklogWidth, bandFilters: init
             setBandOrder(key, [id, ...(bandOrder(key) ?? []).filter((x: string) => x !== id)]);
         }
     };
+    // A sheet drop lands at the marked point of the band's order. Rows the text filter hides keep
+    // their places, as with Alt+Up and Alt+Down (story #138, D6, G14).
+    const moveAt = (id: string, to: string, at: Insertion): void => {
+        if (!move(id, to)) {
+            return;
+        }
+        const rest: string[] = bandIds(issues, assigned, to, bandOrder(to)).filter((x: string) => x !== id);
+        const index: number = at.before !== null ? rest.indexOf(at.before) : at.after !== null ? rest.indexOf(at.after) + 1 : 0;
+        setBandOrder(to, [...rest.slice(0, Math.max(0, index)), id, ...rest.slice(Math.max(0, index))]);
+    };
     // Alt+Shift+Down moves a row to the top of the next band, Alt+Shift+Up to the bottom of the
     // previous one, in on-screen band order: sprint bands, then the side sheet (D2). Milestone
     // headers and the "No milestone" break are not bands (story #116, D9, G18, G20).
@@ -645,30 +679,79 @@ export function BandPage({ live, backlogWidth, onBacklogWidth, bandFilters: init
         setBandOrder(key, by > 0 ? [id, ...rest] : [...rest, id]);
         setRefocus(id);
     };
-    // The row an editor is dragging now. A drop is taken only from it, with only the marker (G6).
-    const dragging = useRef<string | null>(null);
+    // The row an editor is dragging now, and where the drag started. A drop is taken only from it,
+    // with only the marker (G6).
+    const dragging = useRef<{ id: string; from: "band" | "sheet" } | null>(null);
     const [over, setOver] = useState<string | null | undefined>(undefined);
-    const onDragRow = mayEdit
-        ? (id: string | null): void => {
-              dragging.current = id;
-              if (id === null) {
-                  setOver(undefined);
-              }
-          }
-        : undefined;
+    // The insertion marker of a sheet drag: the band, and the shown row it sits before, or the
+    // shown row it sits after when it is below the last one (story #138, D6, G12).
+    const [mark, setMark] = useState<Insertion | null>(null);
+    const markRef = useRef<Insertion | null>(null);
+    const showMark = (next: Insertion | null): void => {
+        const was: Insertion | null = markRef.current;
+        if (was === next || (was && next && was.band === next.band && was.before === next.before && was.after === next.after)) {
+            return;
+        }
+        markRef.current = next;
+        setMark(next);
+    };
+    const dragFrom =
+        (from: "band" | "sheet") =>
+        (id: string | null): void => {
+            dragging.current = id === null ? null : { id, from };
+            if (id === null) {
+                setOver(undefined);
+                showMark(null);
+            }
+        };
+    const onDragRow = mayEdit ? dragFrom("band") : undefined;
+    const onDragSheetRow = mayEdit ? dragFrom("sheet") : undefined;
+    // A sheet drag drops at the gap nearest the pointer, by row midpoints. Over the card, or over a
+    // band with no shown rows, it drops at the top of the band (D6).
+    const pointAt = (key: string, e: DragEvent): void => {
+        if (dragging.current?.from !== "sheet") {
+            return;
+        }
+        const target: Element = e.currentTarget as Element;
+        const rows: HTMLElement[] = Array.from(target.querySelectorAll<HTMLElement>(".rd-band__rows .rd-lb-row"));
+        const onCard: boolean = (e.target as Element | null)?.closest?.(".rd-band__card") != null;
+        if (onCard || rows.length === 0) {
+            showMark({ band: key, before: rows[0]?.dataset.id ?? null, after: null });
+            return;
+        }
+        const y: number = e.clientY;
+        const below: HTMLElement | undefined = rows.find((r: HTMLElement) => {
+            const box: DOMRect = r.getBoundingClientRect();
+            return y < box.top + box.height / 2;
+        });
+        showMark(below ? { band: key, before: below.dataset.id!, after: null } : { band: key, before: null, after: rows[rows.length - 1]!.dataset.id! });
+    };
     const dropFor = (key: string | null): BandDrop | undefined =>
         mayEdit
             ? {
                   accepts: (dt: DataTransfer | null) => dragging.current !== null && onlyMarker(dt),
+                  onPoint: key === null ? undefined : (e: DragEvent) => pointAt(key, e),
                   onDrop: (id: string) => {
-                      if (id !== "" && id === dragging.current) {
-                          moveTo(id, key);
+                      const drag = dragging.current;
+                      const at: Insertion | null = markRef.current;
+                      if (drag !== null && id !== "" && id === drag.id) {
+                          if (drag.from === "sheet" && key !== null && at !== null && at.band === key) {
+                              moveAt(id, key, at);
+                          } else {
+                              moveTo(id, key);
+                          }
                       }
                       dragging.current = null;
                       setOver(undefined);
+                      showMark(null);
                   },
                   over: over === key,
-                  onOver: (on: boolean) => setOver((was) => (on ? key : was === key ? undefined : was)),
+                  onOver: (on: boolean) => {
+                      setOver((was) => (on ? key : was === key ? undefined : was));
+                      if (!on && markRef.current?.band === key) {
+                          showMark(null);
+                      }
+                  },
               }
             : undefined;
     const anyQuery: boolean = issues.some((i) => i.inQuery);
@@ -818,6 +901,7 @@ export function BandPage({ live, backlogWidth, onBacklogWidth, bandFilters: init
                                             onDragRow={onDragRow}
                                             flags={flags}
                                             onShift={mayEdit ? shiftBand : undefined}
+                                            mark={mark !== null && mark.band === entry.sprint.id ? mark.before : undefined}
                                         />
                                     </Band>
                                 </Fragment>
@@ -836,7 +920,7 @@ export function BandPage({ live, backlogWidth, onBacklogWidth, bandFilters: init
                         order={bandOrder("")}
                         onOrder={(ids: string[]) => setBandOrder("", ids)}
                         current={repo}
-                        onDragRow={onDragRow}
+                        onDragRow={onDragSheetRow}
                         flags={flags}
                         onShift={mayEdit ? shiftBand : undefined}
                         empty={<SheetEmpty total={unplanned} />}

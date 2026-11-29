@@ -3,7 +3,7 @@ import type { VNode } from "preact";
 import { useEffect, useMemo, useRef, useState } from "preact/hooks";
 import { buildTree, filterTree, type LiveIssue, type TreeNode } from "./backlogload.ts";
 import { flattenBand, groupItems, moveItem, orderItems, type ListItem } from "./backloglist.ts";
-import { List, type Side } from "./livebacklog.tsx";
+import { DropMarker, List, type Side } from "./livebacklog.tsx";
 import type { Sprint, SyncSource } from "./groomingsync.ts";
 import type { Repo } from "./repo.tsx";
 
@@ -64,6 +64,9 @@ interface BandRowsProps {
     onShift?: (id: string, by: -1 | 1) => void;
     // What shows in place of the rows when none shows. Unset, nothing shows.
     empty?: VNode;
+    // The insertion marker of a sheet drag: before this shown row, or after the last one when null.
+    // Unset, no marker shows (story #138, D6).
+    mark?: string | null;
 }
 
 // The identities of a band's rows in the order they show, without a filter.
@@ -74,7 +77,7 @@ export function bandIds(issues: LiveIssue[], assigned: Map<string, string | null
 }
 
 // One band's rows in today's list form, limited to the band's issues (D7, G21, G25).
-export function BandRows({ issues, band, assigned, filter, order, onOrder, current, onDragRow, flags, onShift, empty }: BandRowsProps): VNode | null {
+export function BandRows({ issues, band, assigned, filter, order, onOrder, current, onDragRow, flags, onShift, empty, mark }: BandRowsProps): VNode | null {
     const inBand = (issue: LiveIssue): boolean => issue.inQuery && assigned.get(issue.id) === band;
     const tree: TreeNode[] = useMemo(
         () => buildTree(issues.map((i) => (i.inQuery && !inBand(i) ? { ...i, inQuery: false, elsewhere: true } : i))),
@@ -92,6 +95,13 @@ export function BandRows({ issues, band, assigned, filter, order, onOrder, curre
         }
     }, [refocus, shown]);
     if (shown.length === 0) {
+        if (mark !== undefined) {
+            return (
+                <div class="rd-band__list">
+                    <DropMarker />
+                </div>
+            );
+        }
         return empty ?? null;
     }
     const move = (id: string, target: string, side: Side): void => onOrder(moveItem(all, id, target, side));
@@ -105,7 +115,8 @@ export function BandRows({ issues, band, assigned, filter, order, onOrder, curre
     };
     return (
         <div class="rd-band__list" ref={ref}>
-            <List groups={groupItems(shown)} current={current} onStep={step} onDragRow={onDragRow} flags={flags} onShift={onShift} />
+            <List groups={groupItems(shown)} current={current} onStep={step} onDragRow={onDragRow} flags={flags} onShift={onShift} markBefore={mark ?? undefined} />
+            {mark === null && <DropMarker />}
         </div>
     );
 }

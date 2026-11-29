@@ -85,21 +85,22 @@ const ISSUES: FakeIssue[] = [
 ];
 
 describe("Grooming band filters", () => {
-    it("hides completed and empty iterations by default, but keeps the current sprint and the side sheet", async () => {
+    it("hides completed and ended empty iterations by default, but keeps the current sprint, every later sprint and the side sheet (story #138, D8, G16)", async () => {
         await open(ISSUES);
         expect(root.querySelector("[role=menuitemcheckbox]")).toBeNull();
         await openMenu();
         expect(toggle("Hide completed iterations").getAttribute("aria-checked")).toBe("true");
         expect(toggle("Hide empty iterations").getAttribute("aria-checked")).toBe("true");
         // Alpha held only the past sprint, so its header goes too.
-        expect(sequence()).toEqual(["M:Beta", "S:F#now", "S:F#later"]);
+        expect(sequence()).toEqual(["M:Beta", "S:F#now", "S:F#next", "S:F#later"]);
         expect(root.querySelector(".rd-sheet")).not.toBeNull();
     });
 
     it("shows completed iterations when that filter is off", async () => {
         await open(ISSUES);
         await click("Hide completed iterations");
-        expect(sequence()).toEqual(["M:Alpha", "S:F#past", "M:Beta", "S:F#now", "S:F#later"]);
+        // "next" is empty but has not ended, so Hide empty iterations keeps it (story #138, D8).
+        expect(sequence()).toEqual(["M:Alpha", "S:F#past", "M:Beta", "S:F#now", "S:F#next", "S:F#later"]);
     });
 
     it("shows empty iterations when that filter is off", async () => {
@@ -116,7 +117,7 @@ describe("Grooming band filters", () => {
         expect(sequence()).toEqual(["M:Alpha", "S:F#past", "M:Beta", "S:F#now", "S:F#next", "S:F#later"]);
         await act(async () => toggle("Hide completed iterations").click());
         await act(async () => toggle("Hide empty iterations").click());
-        expect(sequence()).toEqual(["M:Beta", "S:F#now", "S:F#later"]);
+        expect(sequence()).toEqual(["M:Beta", "S:F#now", "S:F#next", "S:F#later"]);
     });
 
     it("remembers the choice and opens with it", async () => {
@@ -165,6 +166,13 @@ describe("filterEntries", () => {
 
     it("keeps everything with both filters off", () => {
         expect(ids(filterEntries(entries, { hideCompleted: false, hideEmpty: false }, "2026-11-20", new Set(), null))).toEqual(ids(entries));
+    });
+
+    it("hides an empty sprint only once it has ended (story #138, D8, G16)", () => {
+        const out = filterEntries(entries, { hideCompleted: false, hideEmpty: true }, "2026-11-20", new Set(), null);
+        expect(ids(out)).not.toContain("F#past");
+        expect(ids(out)).toEqual(expect.arrayContaining(["F#now", "F#next", "F#later"]));
+        expect(ids(filterEntries(entries, { hideCompleted: false, hideEmpty: true }, "2026-11-20", new Set(["F#past"]), null))).toContain("F#past");
     });
 
     it("treats a sprint ending today as not completed", () => {
