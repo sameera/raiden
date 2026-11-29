@@ -50,19 +50,16 @@ func TestNoSentenceForbidsRaidenRecords(t *testing.T) {
 	}
 }
 
-// Story #87 AC3: the ban on writing to GitHub and the "no issue editing" anti-goal stay, and say
-// they last until the write-back epic.
-func TestWriteBanStaysUntilWriteBack(t *testing.T) {
+// Epic #149: the ban on writing to GitHub and the "no issue editing" anti-goal stay, narrowed to
+// the one write-back Raiden owns, an issue's iteration in the linked project.
+func TestWriteBanAllowsOnlyIterationWriteBack(t *testing.T) {
 	std := read(t, standards)
-	if !regexp.MustCompile(`\*\*Never\*\* write to GitHub[^\n]*until the write-back epic`).MatchString(std) {
-		t.Error("standards lack the write ban lasting until the write-back epic")
+	if !regexp.MustCompile(`\*\*Never\*\* write to GitHub beyond the write-back Raiden owns[^\n]*iteration in the linked project`).MatchString(std) {
+		t.Error("standards lack the write ban narrowed to the iteration write-back")
 	}
 	ctx := read(t, context)
-	if !regexp.MustCompile(`\*\*No issue editing in Raiden\.\*\*[^\n]*until the write-back epic`).MatchString(ctx) {
-		t.Error("product context lacks the no-issue-editing anti-goal lasting until the write-back epic")
-	}
-	if !regexp.MustCompile(`(?i)never writes? to GitHub[^\n]*until the write-back epic`).MatchString(ctx) {
-		t.Error("product context lacks the write ban lasting until the write-back epic")
+	if !regexp.MustCompile(`\*\*No general issue editing in Raiden\.\*\*[^\n]*iteration in the linked project`).MatchString(ctx) {
+		t.Error("product context lacks the no-issue-editing anti-goal narrowed to the iteration write-back")
 	}
 }
 
