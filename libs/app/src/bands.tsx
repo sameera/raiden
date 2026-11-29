@@ -657,6 +657,11 @@ export function BandPage({ live, backlogWidth, onBacklogWidth, bandFilters: init
         }
         return out;
     }, [assigned, github, sync]);
+    // A band's shown name, for a crumb naming the band its issue sits in (epic #143, D11).
+    const bandName = useMemo(() => {
+        const names: Map<string, string> = new Map((sync?.ok ? sync.sprints : []).map((s: Sprint) => [s.id, s.name]));
+        return (band: string | null): string => (band === null ? "Issues with no sprint" : (names.get(band) ?? band));
+    }, [sync]);
     const occupied: Set<string> = useMemo(
         () => new Set([...assigned.values()].filter((band: string | null): band is string => band !== null)),
         [assigned],
@@ -969,6 +974,7 @@ export function BandPage({ live, backlogWidth, onBacklogWidth, bandFilters: init
                                             flags={flags}
                                             onShift={mayEdit ? shiftBand : undefined}
                                             mark={mark !== null && mark.band === entry.sprint.id ? mark.before : undefined}
+                                            bandName={bandName}
                                         />
                                     </Band>
                                 </Fragment>
@@ -992,6 +998,7 @@ export function BandPage({ live, backlogWidth, onBacklogWidth, bandFilters: init
                         flags={flags}
                         onShift={mayEdit ? shiftBand : undefined}
                         empty={<SheetEmpty total={unplanned} />}
+                        bandName={bandName}
                     />
                 </SideSheet>
             )}

@@ -1,6 +1,11 @@
 // @vitest-environment jsdom
 // Epic #143, story #144: a dropped parent takes its children along (D1–D9, D12).
+import { render } from "preact";
 import { act } from "preact/test-utils";
+import type { LiveIssue } from "./backlogload.ts";
+import { BandRows } from "./bandrows.tsx";
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import type { GitHubRequest, GitHubResult } from "@raiden/shared";
 import { mountApp, type PreferenceStore } from "./mount.tsx";
@@ -462,5 +467,78 @@ describe("a dropped leaf moves alone (story #145)", () => {
         expect(saved(gateway)).toEqual([id(6), id(4)]);
         const rows: string[] = rowsIn("c");
         expect(rows).toContain("4");
+    });
+});
+
+describe("a detached parent path is muted (story #146)", () => {
+    const crumb = (key: string, n: number): HTMLElement => band(key).querySelector<HTMLElement>(`.rd-lb-crumb[data-num="${n}"]`)!;
+    const css: string = readFileSync(resolve(__dirname, "app.css"), "utf8");
+
+    it("draws a parent path entry that names an issue in another band in the muted text color (AC1, 143:G14)", async () => {
+        await open(live());
+        // Story 3 sits in b; its parent 2 and grandparent 1 sit in a.
+        expect(crumb("b", 1).classList.contains("is-detached")).toBe(true);
+        expect(crumb("b", 2).classList.contains("is-detached")).toBe(true);
+        expect(css).toMatch(/\.rd-lb-crumb\.is-detached[^{]*\{[^}]*color:\s*var\(--rd-fg-muted\)/);
+    });
+
+    it("shows a parent in the same band as a row in the normal text color, with the path naming only other bands (AC2, 143:G15)", async () => {
+        await open(live());
+        // Epic 2 and initiative 1 share band a: 2 is a row under 1, not a crumb.
+        expect(rowsIn("a")).toEqual(["1", "2", "6"]);
+        expect(band("a").querySelector('.rd-lb-crumb[data-num="1"]')).toBeNull();
+        expect(band("a").querySelector('.rd-lb-crumb[data-num="2"]')).toBeNull();
+        expect(row(2).classList.contains("is-detached")).toBe(false);
+        expect(row(2).querySelector(".is-detached")).toBeNull();
+    });
+
+    it("names the band the parent sits in for screen readers and as a hover tip (AC4, 143:G16)", async () => {
+        await open(live());
+        expect(crumb("b", 2).textContent).toContain("In Sprint a");
+        expect(crumb("b", 2).getAttribute("title")).toBe("In Sprint a");
+        // Story 3 dropped on c: its parent shows in c's path naming band a.
+        await dragOnto(row(3), band("c"));
+        expect(crumb("c", 2).getAttribute("title")).toBe("In Sprint a");
+        // A parent in the side sheet is named as that band.
+        await open(live({ assignments: { [id(2)]: null } }));
+        expect(crumb("b", 2).getAttribute("title")).toBe("In Issues with no sprint");
+        expect(crumb("b", 2).querySelector(".rd-lb-outside")?.textContent).toBe(" (In Issues with no sprint)");
+    });
+
+    it("gives a detached entry no Not in the backlog query label and no lighter weight (143:G17)", async () => {
+        await open(live());
+        const c: HTMLElement = crumb("b", 2);
+        expect(c.classList.contains("is-outside")).toBe(false);
+        expect(c.textContent).not.toMatch(/Not in the backlog query/);
+        expect(css).not.toMatch(/\.rd-lb-crumb\.is-detached[^{]*\{[^}]*font-weight/);
+    });
+
+    it("keeps a parent the query did not return muted, lighter, labelled, and Parent not visible as it is (AC3, 143:G27)", async () => {
+        const list: FakeIssue[] = [...ISSUES, { n: 30, title: "Hidden-parent story", hiddenParent: true, parent: 31, sprints: [["P", "F", "b"]] }];
+        await open(live({ list }));
+        // Story 6 sits under the closed epic 7, which the query did not return.
+        const outside: HTMLElement = crumb("a", 7);
+        expect(outside.classList.contains("is-outside")).toBe(true);
+        expect(outside.classList.contains("is-detached")).toBe(false);
+        expect(outside.getAttribute("title")).toBe("Not in the backlog query, closed");
+        expect(outside.querySelector(".rd-lb-outside")?.textContent).toBe(" (Not in the backlog query, closed)");
+        expect(css).toMatch(/\.rd-lb-crumb\.is-outside[^{]*\{[^}]*var\(--rd-fg-muted\)[^}]*font-weight:\s*400/);
+        // A parent GitHub will not show keeps "Parent not visible" and its label.
+        const host: HTMLElement = document.createElement("div");
+        document.body.appendChild(host);
+        const orphan: LiveIssue = { id: "X", number: 9, title: "Orphan", state: "OPEN", repo: "acme/widgets", parentId: "ghost", inQuery: true };
+        await act(async () =>
+            render(
+                <BandRows issues={[orphan]} band="a" assigned={new Map([["X", "a"]])} filter="" order={null} onOrder={() => {}} current={WIDGETS} bandName={() => "Sprint a"} />,
+                host,
+            ),
+        );
+        const hidden: HTMLElement = host.querySelector<HTMLElement>(".rd-lb-crumb.is-hidden")!;
+        expect(hidden.textContent).toBe("Parent not visible (Not in the backlog query)");
+        expect(hidden.classList.contains("is-outside")).toBe(true);
+        expect(hidden.classList.contains("is-detached")).toBe(false);
+        expect(hidden.getAttribute("title")).toBe("Not in the backlog query");
+        render(null, host);
+        host.remove();
     });
 });

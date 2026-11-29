@@ -105,6 +105,9 @@
 /* A parent the query did not return: the muted foreground, a lighter weight than a returned
    ancestor, a tooltip and a text label (D6, G8). The subtle foreground stays for icons. */
 .rd-lb-crumb.is-outside .rd-ref__num, .rd-lb-crumb.is-outside .rd-ref__title, .rd-lb-crumb.is-outside .rd-lb-hidden { color: var(--rd-fg-muted); font-weight: 400; }
+/* An ancestor that sits in another band: the muted foreground at its normal weight, a tooltip and
+   a text label naming that band (epic #143, D10, D11). */
+.rd-lb-crumb.is-detached .rd-ref__num, .rd-lb-crumb.is-detached .rd-ref__title { color: var(--rd-fg-muted); }
 
 /* The band view (story #88): one band per sprint. The goal column is on the left and holds the
    milestone headers and each band's sprint card. The backlog column is on the right and holds only

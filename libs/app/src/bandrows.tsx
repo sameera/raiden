@@ -67,6 +67,8 @@ interface BandRowsProps {
     // The insertion marker of a sheet drag: before this shown row, or after the last one when null.
     // Unset, no marker shows (story #138, D6).
     mark?: string | null;
+    // The shown name of a band, for the crumb of an ancestor that sits there (epic #143, D11).
+    bandName?: (band: string | null) => string;
 }
 
 // The identities of a band's rows in the order they show, without a filter.
@@ -77,11 +79,16 @@ export function bandIds(issues: LiveIssue[], assigned: Map<string, string | null
 }
 
 // One band's rows in today's list form, limited to the band's issues (D7, G21, G25).
-export function BandRows({ issues, band, assigned, filter, order, onOrder, current, onDragRow, flags, onShift, empty, mark }: BandRowsProps): VNode | null {
+export function BandRows({ issues, band, assigned, filter, order, onOrder, current, onDragRow, flags, onShift, empty, mark, bandName }: BandRowsProps): VNode | null {
     const inBand = (issue: LiveIssue): boolean => issue.inQuery && assigned.get(issue.id) === band;
     const tree: TreeNode[] = useMemo(
-        () => buildTree(issues.map((i) => (i.inQuery && !inBand(i) ? { ...i, inQuery: false, elsewhere: true } : i))),
-        [issues, assigned, band],
+        () =>
+            buildTree(
+                issues.map((i) =>
+                    i.inQuery && !inBand(i) ? { ...i, inQuery: false, elsewhere: true, elsewhereBand: bandName?.(assigned.get(i.id) ?? null) } : i,
+                ),
+            ),
+        [issues, assigned, band, bandName],
     );
     const all: ListItem[] = useMemo(() => orderItems(flattenBand(tree, inBand), order), [tree, order]);
     const shown: ListItem[] = useMemo(() => orderItems(flattenBand(filterTree(tree, filter), inBand), order), [tree, filter, order]);
