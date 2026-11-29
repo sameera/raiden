@@ -50,6 +50,7 @@ function Shell({
     const [backlogWidth, setBacklogWidth] = useState<number | undefined>(initialWidth);
     const [bandFilters, setBandFilters] = useState<BandFilters | undefined>(initialFilters);
     const [collapsed, setCollapsed] = useState<boolean>(sidebarCollapsed);
+    const [alertSlot, setAlertSlot] = useState<HTMLDivElement | null>(null);
     const [page, setPage] = useState<PageId>("grooming");
     // The one banner menu open, if any: opening one closes the other (G16).
     const [menu, setMenu] = useState<"repo" | "account" | null>(null);
@@ -118,6 +119,7 @@ function Shell({
                 ) : page === "grooming" ? (
                     <GroomingPage
                         live={live}
+                        alertSlot={alertSlot}
                         backlogWidth={backlogWidth}
                         onBacklogWidth={(value: number, final: boolean) => {
                             setBacklogWidth(value);
@@ -139,6 +141,7 @@ function Shell({
     );
     const framed: VNode = banner ? (
         <div class="rd-frame">
+            <div class="rd-frame__alerts" ref={setAlertSlot} />
             <Banner
                 icon={banner.icon}
                 picker={

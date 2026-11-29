@@ -12,7 +12,12 @@ if (!local) loadFrontendEnv();
 const env = local ? parseEnv(await readFile(FRONTEND_ENV_PATH, "utf8")) : process.env;
 const out: string = local ? "dist/apps/web-local" : "dist/apps/web";
 const buildTime = new Date();
-const buildTimestamp = buildTime.toISOString();
+const offsetMinutes = -buildTime.getTimezoneOffset();
+const offsetHours = String(Math.floor(Math.abs(offsetMinutes) / 60)).padStart(2, "0");
+const offsetRemainder = String(Math.abs(offsetMinutes) % 60).padStart(2, "0");
+const offsetSign = offsetMinutes < 0 ? "-" : "+";
+const localTime = new Date(buildTime.getTime() + offsetMinutes * 60_000);
+const buildTimestamp = localTime.toISOString().slice(0, -1) + `${offsetSign}${offsetHours}:${offsetRemainder}`;
 
 // Team build settings (D10): fixed in the bundle when each team builds the web view.
 const team = {

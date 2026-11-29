@@ -3,6 +3,7 @@
 // column holds the milestone headers and each band's sprint card (D17). Bands show only after the
 // Grooming sync and the backlog load both succeeded (D5).
 import { Fragment, type VNode } from "preact";
+import { createPortal } from "preact/compat";
 import { useEffect, useMemo, useRef, useState } from "preact/hooks";
 import { ExternalLink, repoPage } from "./links.tsx";
 import { useRepo, type Repo } from "./repo.tsx";
@@ -465,6 +466,7 @@ function useGroomingLoad(live: LiveSource, repo: Repo | null, attempt: number): 
 }
 
 interface BandPageProps {
+    alertSlot?: HTMLElement | null;
     live: LiveSource;
     // The lead's preferred backlog width. Unset, the backlog takes its default share (D18).
     backlogWidth?: number;
@@ -551,7 +553,7 @@ function BandFilterMenu({ filters, onChange }: { filters: BandFilters; onChange:
     );
 }
 
-export function BandPage({ live, backlogWidth, onBacklogWidth, bandFilters: initialFilters, onBandFilters }: BandPageProps): VNode {
+export function BandPage({ live, backlogWidth, onBacklogWidth, bandFilters: initialFilters, onBandFilters, alertSlot }: BandPageProps): VNode {
     const repo: Repo | null = useRepo();
     const [attempt, setAttempt] = useState<number>(0);
     const [filter, setFilter] = useState<string>("");
@@ -635,7 +637,7 @@ export function BandPage({ live, backlogWidth, onBacklogWidth, bandFilters: init
     // Each row's GitHub sprint after a confirmed GitHub write, kept with the repository and person,
     // so the out-of-sync flag compares against it (epic #149, D6, G15).
     const [written, setWritten] = useState<{ key: string; github: Map<string, string | null> }>({ key: orderKey, github: new Map() });
-    const { bands: assigned, moveAll, notice } = useMoves({
+    const { bands: assigned, moveAll, notice, dismissError, saving } = useMoves({
         gateway: live.gateway,
         repo,
         pageKey: orderKey,
@@ -836,6 +838,24 @@ export function BandPage({ live, backlogWidth, onBacklogWidth, bandFilters: init
     const count: number = issues.filter((i) => i.inQuery).length;
     const unplanned: number = useMemo(() => bandIds(issues, assigned, null, null).length, [issues, assigned]);
     const newInitiative: string | null = repoPage(repo?.url, "issues/new");
+    const moveError = state?.ok && !saving ? notice : null;
+    const toolbarNotice = (saving ? notice : null) ?? orderSaves.notice;
+    const iterationUnavailable = state?.ok && sync?.ok && sync.source === null && sync.sprints.some((sprint) => !sprint.synced);
+    const alert = moveError !== null ? (
+        <p class="rd-move-alert rd-bands__notice rd-text-small" role="alert">
+            <span>{moveError}</span>
+            <button type="button" class="rd-move-alert__close" aria-label="Dismiss error" onClick={dismissError}>
+                <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true">
+                    <path d="M4 4l8 8M12 4l-8 8" />
+                </svg>
+            </button>
+        </p>
+    ) : iterationUnavailable ? (
+        <p class="rd-move-alert rd-bands__sync-warning rd-text-small" role="status">
+            GitHub iteration updates are unavailable. Sprint moves are saved in Raiden only. Raiden’s GitHub App requires a readable
+            organization-owned project linked to this repository and cannot access personal projects.
+        </p>
+    ) : null;
     return (
         <section class="rd-groom rd-groom--bands" aria-labelledby="rd-groom-title" ref={pageRef}>
             <header class="rd-groom__header">
@@ -846,6 +866,7 @@ export function BandPage({ live, backlogWidth, onBacklogWidth, bandFilters: init
                     </h1>
                 </div>
             </header>
+            {alertSlot && alert ? createPortal(alert, alertSlot) : alert}
             <div class="rd-bands__tools">
                 <input
                     class="rd-input"
@@ -857,9 +878,9 @@ export function BandPage({ live, backlogWidth, onBacklogWidth, bandFilters: init
                 />
                 <BandFilterMenu filters={bandFilters} onChange={setBandFilters} />
                 {state?.ok && <span class="rd-panel__sub">{`${count} ${count === 1 ? "issue" : "issues"}`}</span>}
-                {state?.ok && (notice ?? orderSaves.notice) !== null && (
+                {state?.ok && toolbarNotice !== null && (
                     <p class="rd-bands__notice rd-text-small" role="status">
-                        {notice ?? orderSaves.notice}
+                        {toolbarNotice}
                     </p>
                 )}
                 {state?.ok && mayCreate && !creating && (

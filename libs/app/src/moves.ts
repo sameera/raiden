@@ -99,6 +99,8 @@ export interface Moves {
     moveAll: (ids: string[], to: string | null) => string[];
     // The announced status: the moves still saving, else the last drop's failures, else null.
     notice: string | null;
+    dismissError: () => void;
+    saving: boolean;
 }
 
 interface MovesArgs {
@@ -210,5 +212,5 @@ export function useMoves({ gateway, repo, pageKey, loaded, mayEdit, numberOf, on
             : failure !== null && failure.book === book
               ? dropNotice(failure.failures)
               : null;
-    return { bands, move, moveAll, notice };
+    return { bands, move, moveAll, notice, dismissError: () => setFailure(null), saving: saving > 0 };
 }

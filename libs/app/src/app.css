@@ -186,6 +186,43 @@
 /* ---------- Sprint moves (story #114) ---------- */
 .rd-band.is-over { box-shadow: var(--rd-shadow-glow); border-radius: var(--rd-radius-md); }
 .rd-bands__notice { margin: 0; color: var(--rd-fg-muted); }
+.rd-move-alert {
+    margin: 0 0 var(--rd-space-3);
+    padding: var(--rd-space-2) var(--rd-space-3);
+    background: #ffa596;
+    color: #381610;
+}
+.rd-move-alert[role="alert"] {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--rd-space-3);
+}
+.rd-move-alert__close {
+    display: inline-flex;
+    flex: none;
+    padding: var(--rd-space-1) var(--rd-space-2);
+    border: 1px solid transparent;
+    border-radius: var(--rd-radius-md);
+    background: transparent;
+    color: inherit;
+    cursor: pointer;
+}
+.rd-move-alert__close:hover,
+.rd-move-alert__close:focus-visible {
+    border-color: currentColor;
+}
+.rd-frame__alerts:empty { display: none; }
+.rd-frame__alerts .rd-move-alert {
+    margin: 0;
+    padding-inline: var(--rd-header-padding);
+}
+.rd-frame:has(> .rd-frame__alerts:not(:empty)) { height: 100dvh; }
+.rd-frame:has(> .rd-frame__alerts:not(:empty)) > .rd-app--framed:has(.rd-groom--bands) {
+    flex: 1;
+    height: auto;
+    min-height: 0;
+}
 /* The unsynced-with-GitHub flag: a worded attention pill at the row's end (story #115, G14). */
 .rd-lb-flag { flex: none; white-space: nowrap; }
 
