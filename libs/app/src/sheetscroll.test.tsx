@@ -122,6 +122,9 @@ describe("the side sheet scrolls on its own (story #139, D4)", () => {
         expect(CSS_TEXT).toMatch(/\.rd-app:has\(\.rd-groom--bands\)\s*\{[^}]*height:\s*100dvh[^}]*overflow:\s*clip/);
         expect(panel().contains(row(1))).toBe(true);
         expect(panel().contains(pane())).toBe(false);
+        expect(panel().querySelector(".rd-bands")?.firstElementChild?.className).toBe("rd-bands__head");
+        expect(pane().firstElementChild?.className).toBe("rd-sheet__head");
+        expect(CSS_TEXT).toMatch(/\.rd-bands__head, \.rd-sheet__head\s*\{[^}]*position:\s*sticky[^}]*top:\s*0/);
     });
 
     it("keeps its own scroll position across re-renders and drops: its scrolling pane is never rebuilt (AC2, G20)", async () => {

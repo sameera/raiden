@@ -846,15 +846,12 @@ export function BandPage({ live, backlogWidth, onBacklogWidth, bandFilters: init
                 {!state?.ok && <LoadStatus state={state} onRetry={() => setAttempt(attempt + 1)} />}
                 {state?.ok && (
                     <>
-                        {state.hidden > 0 && (
-                            <p class="rd-lb-capped rd-text-small" role="note">
-                                {`${state.hidden} ${state.hidden === 1 ? "issue is" : "issues are"} not shown. GitHub search returns at most 1,000 issues. A later Settings page will let you narrow the query.`}
-                            </p>
-                        )}
-                        {emptyText && <p class="rd-backlog__empty rd-text-small">{emptyText}</p>}
                         {!stacked && (
-                            <div class="rd-bands__head">
-                                <h2 class="rd-text-axis rd-bands__col rd-bands__col--goals">Goals</h2>
+                            <>
+                                <div class="rd-bands__head">
+                                    <h2 class="rd-text-axis rd-bands__col rd-bands__col--goals">Goals</h2>
+                                    <h2 class="rd-text-axis rd-bands__col rd-bands__col--backlog">Backlog</h2>
+                                </div>
                                 <Divider
                                     width={shownWidth}
                                     min={min}
@@ -863,9 +860,14 @@ export function BandPage({ live, backlogWidth, onBacklogWidth, bandFilters: init
                                     defaultWidth={defaultWidth}
                                     onChange={(value: number, final: boolean) => onBacklogWidth?.(value, final)}
                                 />
-                                <h2 class="rd-text-axis rd-bands__col rd-bands__col--backlog">Backlog</h2>
-                            </div>
+                            </>
                         )}
+                        {state.hidden > 0 && (
+                            <p class="rd-lb-capped rd-text-small" role="note">
+                                {`${state.hidden} ${state.hidden === 1 ? "issue is" : "issues are"} not shown. GitHub search returns at most 1,000 issues. A later Settings page will let you narrow the query.`}
+                            </p>
+                        )}
+                        {emptyText && <p class="rd-backlog__empty rd-text-small">{emptyText}</p>}
                         {entries.map((entry: BandEntry, at: number) =>
                             entry.kind === "milestone" ? (
                                 <MilestoneHeader entry={entry} repo={repo} key={`m:${entry.milestone.id}`} />

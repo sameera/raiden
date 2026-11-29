@@ -1,6 +1,11 @@
 /* Raiden components. Every class is prefixed rd- so injected views never collide with github.com styles. */
 
 .rd-root, .rd-root * { box-sizing: border-box; }
+:where(.rd-root, .rd-root *) {
+    scrollbar-width: thin;
+    scrollbar-color: var(--rd-border-control) transparent;
+}
+
 .rd-root {
     font-family: var(--font-sans);
     font-size: 14px;

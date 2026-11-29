@@ -82,7 +82,8 @@ describe("the band view's divider (D16, D18)", () => {
         await open();
         expect(width()).toBe(shown());
         const head = Array.from(root.querySelectorAll(".rd-bands__head > *"), (el) => el.className.split(" ").find((c) => c.startsWith("rd-bands__col--") || c === "rd-divider"));
-        expect(head).toEqual(["rd-bands__col--goals", "rd-divider", "rd-bands__col--backlog"]);
+        expect(head).toEqual(["rd-bands__col--goals", "rd-bands__col--backlog"]);
+        expect(divider().parentElement).toBe(root.querySelector(".rd-bands"));
     });
 
     it("leaves the goal column 1/4 of the view by default, fitted to both minimums (G48)", async () => {

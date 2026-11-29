@@ -111,10 +111,10 @@
    rows. Every row of the view shares one grid, so the columns line up (D15, D17). By default the goal
    column takes 1/4 of the view. */
 .rd-bands { --rd-divider-w: 16px; position: relative; display: flex; flex-direction: column; gap: var(--rd-space-2); }
-/* The divider sits in the header row but spans the whole view, so the lead can grab it beside any band. */
-.rd-bands__head > .rd-divider { position: absolute; top: 0; bottom: 0; right: var(--rd-backlog-w); width: var(--rd-divider-w); z-index: 1; }
+/* The divider spans the bands independently of the sticky header. */
+.rd-bands > .rd-divider { position: absolute; top: 0; bottom: 0; right: var(--rd-backlog-w); width: var(--rd-divider-w); z-index: 3; }
 /* No rule between the columns at rest: the handle shows only on hover or focus. */
-.rd-bands__head > .rd-divider:hover::after, .rd-bands__head > .rd-divider:focus-visible::after { background: var(--rd-brand); }
+.rd-bands > .rd-divider:hover::after, .rd-bands > .rd-divider:focus-visible::after { background: var(--rd-brand); }
 .rd-bands__tools { display: flex; flex-wrap: wrap; align-items: center; gap: var(--rd-space-3); margin-bottom: var(--rd-space-3); }
 .rd-bands__tools .rd-input { flex: 1 1 240px; max-width: 360px; }
 .rd-band-filters__menu { min-width: 240px; }
@@ -125,10 +125,10 @@
     grid-template-columns: minmax(0, 1fr) var(--rd-divider-w) minmax(0, var(--rd-backlog-w, calc(75% - var(--rd-divider-w))));
     align-items: stretch;
 }
-.rd-bands__head { align-items: center; }
+.rd-bands__head, .rd-sheet__head { position: sticky; top: 0; z-index: 2; }
+.rd-bands__head { align-items: center; background: var(--rd-canvas); }
 .rd-bands__col { margin: 0; }
 .rd-bands__col--goals, .rd-band__card, .rd-milestone > * { grid-column: 1; }
-.rd-bands__head > .rd-divider { grid-column: 2; }
 .rd-bands__col--backlog, .rd-band__rows { grid-column: 3; }
 /* A dotted rule between sprints; the rule after a milestone stays solid, so a milestone reads as a
    section break rather than another sibling band. */
@@ -201,8 +201,8 @@
 }
 .rd-bands-scroll, .rd-sheet__pane { overflow-y: auto; overscroll-behavior: contain; }
 .rd-sheet { grid-column: 2; min-width: 0; min-height: 0; border-left: 1px solid var(--rd-border); background: var(--rd-canvas-subtle); }
-.rd-sheet__pane { height: 100%; padding: var(--rd-space-3); }
-.rd-sheet__head { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--rd-space-2); margin-bottom: var(--rd-space-2); }
+.rd-sheet__pane { height: 100%; padding: 0 var(--rd-space-3) var(--rd-space-3); }
+.rd-sheet__head { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--rd-space-2); padding: var(--rd-space-3) 0 var(--rd-space-2); background: var(--rd-canvas-subtle); }
 .rd-sheet__title { margin: 0; }
 .rd-sheet__sub, .rd-sheet__empty { color: var(--rd-fg-muted); }
 .rd-sheet__empty { margin: 0; }

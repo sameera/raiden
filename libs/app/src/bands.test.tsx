@@ -224,7 +224,7 @@ describe("band view (story #88)", () => {
         expect(rule(".rd-lb-group + .rd-lb-group, .rd-lb-group > .rd-lb-row + .rd-lb-row")).toMatch(/border-top:\s*1px dotted var\(--rd-border-muted\)/);
         // The divider is a drag handle only: its line is transparent at rest.
         expect(rule(".rd-divider::after")).toMatch(/background:\s*transparent/);
-        expect(CSS_TEXT).not.toMatch(/\.rd-bands__head > \.rd-divider::after\s*\{[^}]*var\(--rd-border-muted\)/);
+        expect(CSS_TEXT).not.toMatch(/\.rd-bands > \.rd-divider::after\s*\{[^}]*var\(--rd-border-muted\)/);
     });
 });
 
