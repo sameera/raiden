@@ -1,8 +1,8 @@
 ---
 title: Grooming Sprint Bands
 aliases: [band view, sprint bands, milestone headers, sprint card, goal column, backlog column, no-sprint band, current sprint, sprint progress]
-touches: [live-backlog, grooming-backlog-view, grooming-sync, grooming-github-links, live-backlog-rows, sprint-goals, raiden-app-shell, grooming-sprint-assignments, raiden-sprints]
-last_updated_by: "#84"
+touches: [live-backlog, grooming-backlog-view, grooming-sync, grooming-github-links, live-backlog-rows, sprint-goals, raiden-app-shell, grooming-sprint-assignments, raiden-sprints, grooming-parent-drops]
+last_updated_by: "#143"
 status: active
 verification: verified
 ---
@@ -42,6 +42,7 @@ Below 760 pixels, each band stacks its card above its rows, and the divider hide
 - [raiden-app-shell](raiden-app-shell.md) — the shell shows Grooming first and gives it the gateway, the signed-in person and the backlog width.
 - [grooming-sprint-assignments](grooming-sprint-assignments.md) — a saved sprint move decides a row's band, and every sprint band and the no-sprint band accept a drop.
 - [raiden-sprints](raiden-sprints.md) — a sprint made in Raiden gets a band like any sprint, and its card holds an edit action for an editor.
+- [grooming-parent-drops](grooming-parent-drops.md) — every sprint band and the no-sprint band take a parent drop under the same rules.
 
 ## Decision Log
 
@@ -59,3 +60,6 @@ The bands waited about 9 seconds for the progress read, which paged through ever
 
 ### 2026-11-28 — #84 — Reciprocal link from raiden-sprints
 A sprint a lead makes in Raiden gets a band in date order under its milestone, and a saved one is placed without a new sync, which raiden-sprints records.
+
+### 2026-11-29 — #143 — Reciprocal link from grooming-parent-drops
+Every sprint band and the no-sprint band take a parent drop, which grooming-parent-drops records.

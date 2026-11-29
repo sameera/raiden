@@ -1,8 +1,8 @@
 ---
 title: Grooming Sprint Assignments
 aliases: [sprint assignment, move issue to sprint, unsynced with GitHub flag, sprint move, no-sprint mark]
-touches: [grooming-sprint-bands, live-backlog-rows, grooming-sync, sprint-goals, raiden-sprints]
-last_updated_by: "#84"
+touches: [grooming-sprint-bands, live-backlog-rows, grooming-sync, sprint-goals, raiden-sprints, grooming-parent-drops]
+last_updated_by: "#143"
 status: active
 verification: verified
 ---
@@ -17,7 +17,7 @@ Raiden keeps at most one sprint assignment per issue for the repository, keyed b
 
 Assignments arrive with the Grooming load. A row shows in Raiden's sprint when Raiden holds one, and in its GitHub sprint otherwise. An assignment to a sprint Raiden no longer holds is ignored. The flag is worded text, such as "In GitHub: Sprint 4", and it is not a control.
 
-A drop puts the row at the top of the target band. Alt+Shift+Down goes to the top of the next band, and Alt+Shift+Up to the bottom of the previous one. A move shows at once. Each row sends one save at a time. A failed save puts the row back in its last saved band and announces why. There is no undo.
+Alt+Shift+Down and Alt+Shift+Up move to the next and previous band. A move shows at once. Each row sends one save at a time. A failed save puts the row back in its last saved band and announces why. There is no undo.
 
 ## Key Invariants
 
@@ -26,7 +26,7 @@ A drop puts the row at the top of the target band. Alt+Shift+Down goes to the to
 3. A move writes only that issue's assignment, and a sprint sync never changes an assignment.
 4. A row shows in the band of its usable Raiden sprint, or else of its iteration on the sync source, and carries the flag exactly when the two differ.
 5. Only a drag of a Raiden row moves an issue. A drag from outside Raiden, or one carrying text, files or a link, moves nothing, and a drag that starts on an issue link moves the row.
-6. A drag moves only the dragged issue. After moves that all succeed, the saved sprint is the row's last band.
+6. ~~A drag moves only the dragged issue. After moves that all succeed, the saved sprint is the row's last band.~~ A drag of a parent also moves its subtree.
 7. A move sends only the repository, the issue's identity and the target, never an issue's title.
 
 ## Integration Points
@@ -36,6 +36,7 @@ A drop puts the row at the top of the target band. Alt+Shift+Down goes to the to
 - [grooming-sync](grooming-sync.md) — assignments arrive with the sync's answer, and a sync never changes one.
 - [sprint-goals](sprint-goals.md) — the may-edit flag that gives goal fields also gives row drags and Alt+Shift moves, and both save at once with the same role check.
 - [raiden-sprints](raiden-sprints.md) — issues join a sprint made in Raiden through sprint moves, and a new sprint starts with no issues.
+- [grooming-parent-drops](grooming-parent-drops.md) — a parent drop sends this page's one-issue save once for each moved issue.
 
 ## Decision Log
 
@@ -44,3 +45,6 @@ Each issue gets one assignment record keyed by its permanent GitHub identity, be
 
 ### 2026-11-28 — #84 — Reciprocal link from raiden-sprints
 A sprint a lead makes in Raiden is a sprint Raiden holds, so a move can target it, and a new sprint starts with no issues, which raiden-sprints records.
+
+### 2026-11-29 — #143 — A drag of a parent moves its subtree
+Invariant 6 is rewritten, because epic #143 makes a parent drop move every returned issue below it. The backend does not change: each moved issue sends this page's one-issue save, so every role, repository and sprint check still runs per issue. Where a dropped or keyboard-moved row lands, and which rows move with it, now depends on its ancestors in the target band, so that rule moved to the new grooming-parent-drops page, and this page names it as a neighbour. Refuted alternative: one batched backend save for the subtree. It lost because it needs a new endpoint with its own per-issue failure reports.

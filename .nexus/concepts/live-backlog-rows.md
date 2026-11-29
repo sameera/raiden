@@ -1,21 +1,19 @@
 ---
 title: Live Backlog Rows
-aliases: [live backlog rows, outside parent, parent crumb, open issues hierarchy, backlog row order]
-touches: [live-backlog, grooming-sprint-bands, grooming-github-links, grooming-sprint-assignments]
-last_updated_by: "#78"
+aliases: [live backlog rows, open issues hierarchy, backlog row order]
+touches: [live-backlog, grooming-sprint-bands, grooming-github-links, grooming-sprint-assignments, grooming-parent-drops, live-backlog-crumbs]
+last_updated_by: "#143"
 status: active
 verification: verified
 ---
 
 # Live Backlog Rows
 
-The live backlog shows each loaded issue once as a row, under a crumb of its parent issues. A parent the query did not return shows grayed out in the crumb. Live rows have no menu or goal label. A person with the maintain or admin role can drag a row onto another sprint's band.
+The live backlog shows each loaded issue once as a row, under a crumb of its parent issues, which live-backlog-crumbs describes. Live rows have no menu or goal label. A person with the maintain or admin role can drag a row onto another sprint's band.
 
 ## How It Works
 
-Rows start in tree order, sorted by number at each level. The filter works at every level. Neighbouring rows with the same nearest parent outside the band share one crumb, so a row moved away gets its own. A row with no such parent has no crumb and is its own group. Rows cannot collapse.
-
-A parent the query did not return is muted, in a lighter weight, with a tooltip and a screen-reader label naming it outside the query and giving its state. A parent in another band is not muted. A parent in another repository shows its repository name.
+Rows start in tree order, sorted by number at each level. The filter works at every level. Rows cannot collapse.
 
 In the band view, each band lists only its own issues. A parent in the same band is a row, and its children are indented under it. A parent in another band shows only in the crumb.
 
@@ -34,6 +32,8 @@ Alt+Up and Alt+Down move a row one place inside its band, for everyone, and send
 - [grooming-sprint-bands](grooming-sprint-bands.md) — each band's backlog column lists the rows of that band's issues.
 - [grooming-github-links](grooming-github-links.md) — each row's reference links to the issue's page in the issue's own repository.
 - [grooming-sprint-assignments](grooming-sprint-assignments.md) — an editor drags a row or moves it with Alt+Shift to change its issue's sprint, and a row shows the flag when its sprints differ.
+- [grooming-parent-drops](grooming-parent-drops.md) — a parent drop moves the subtree these rows draw, and resets the lead's order of the moved rows to hierarchy order.
+- [live-backlog-crumbs](live-backlog-crumbs.md) — each row shows under the crumb of its parents outside the band, and rows sharing a nearest such parent share one crumb.
 
 ## Decision Log
 
@@ -45,3 +45,6 @@ The no-drag rule kept live rows from changing the sample plan. Epic #82 removed 
 
 ### 2026-11-28 — #78 — Live rows form a flat list under shared parent crumbs
 Pull request #78 merged before epic #81 and turned the live backlog from a tree into a list under parent crumbs, but no Decision Log entry recorded its reasons. Neighbouring rows with the same parent share one crumb, so the crumb repeats only where the lead's order separates siblings. A top-level row forms its own group, because a group exists to share a crumb and a top-level row has none. Issues the order does not name go after the named ones, so the lead's order stays intact at the top and a new issue never lands in the middle of it. A move made while filtering applies to the full list, so hidden rows keep their places. A muted parent also gets a lighter weight, a tooltip and a screen-reader label, so color is not the only signal. Collapse went, because a flat list has nothing to fold. Drag reordering and the rule that an open parent is never a row are not recorded here, because epics #81 and #83 replaced them. Refuted alternative: keep the tree with collapse. It showed the hierarchy directly, but a lead's order could not move an item away from its siblings.
+
+### 2026-11-29 — #143 — Crumbs split out, and a parent in another band is muted
+Epic #143 mutes a crumb entry for a parent in another band and names that band, which put this page over the 400-word cap. How crumbs group and how each crumb entry is shown moved to the new live-backlog-crumbs page, together with the outside-parent and parent-crumb aliases. This page keeps the rows, their order and the band view. A task about crumb looks rarely needs the keyboard order, so each half loads on its own. The new grooming-parent-drops page names this page as a neighbour, so this page names it back. Refuted alternative: split the band view out instead. It lost because the band view and the row order are read together whenever rows move.
