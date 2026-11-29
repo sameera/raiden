@@ -163,8 +163,9 @@ describe("dropping a side-sheet row at the marked point (story #138, D6)", () =>
         const dt: Transfer = await start(from);
         await hover(dt, row(2), mid(2) - 4);
         await drop(dt, from, row(2), mid(2) - 4);
+        // Epic #143, G13: a drop lands at the top of the band, or under an ancestor shown there.
         expect(nums(sheet())).toEqual(["6"]);
-        expect(nums(band("a"))).toEqual(["1", "3", "2", "5"]);
+        expect(nums(band("a"))).toEqual(["3", "1", "2", "5"]);
         expect($$(".rd-drop-marker")).toHaveLength(0);
         expect(moves(gateway)).toEqual([{ to: "backend", path: MOVE_PATH, method: "POST", body: { owner: "acme", name: "widgets", issue: id(3), sprint: "a" } }]);
     });
@@ -175,7 +176,8 @@ describe("dropping a side-sheet row at the marked point (story #138, D6)", () =>
         const dt: Transfer = await start(from);
         await hover(dt, row(5), mid(5) + 6);
         await drop(dt, from, row(5), mid(5) + 6);
-        expect(nums(band("a"))).toEqual(["1", "2", "5", "6"]);
+        // Epic #143, G13: a drop lands at the top of the band, or under an ancestor shown there.
+        expect(nums(band("a"))).toEqual(["6", "1", "2", "5"]);
     });
 
     it("keeps the sprint after a reload, at the band's default order (AC2, AC3, G15)", async () => {
@@ -199,9 +201,10 @@ describe("dropping a side-sheet row at the marked point (story #138, D6)", () =>
         const dt: Transfer = await start(from);
         await hover(dt, row(5), mid(5) - 4);
         await drop(dt, from, row(5), mid(5) - 4);
-        expect(nums(band("a"))).toEqual(["1", "3", "5"]);
+        // Epic #143, G13: a drop lands at the top of the band, or under an ancestor shown there.
+        expect(nums(band("a"))).toEqual(["3", "1", "5"]);
         await filterBy("");
-        expect(nums(band("a"))).toEqual(["1", "2", "3", "5"]);
+        expect(nums(band("a"))).toEqual(["3", "1", "2", "5"]);
     });
 
     it("returns the row to the side sheet and says the move was not saved when the save fails (AC4, G25)", async () => {
@@ -212,7 +215,8 @@ describe("dropping a side-sheet row at the marked point (story #138, D6)", () =>
         const dt: Transfer = await start(from);
         await hover(dt, row(2), mid(2) - 4);
         await drop(dt, from, row(2), mid(2) - 4);
-        expect(nums(band("a"))).toEqual(["1", "3", "2", "5"]);
+        // Epic #143, G13: a drop lands at the top of the band, or under an ancestor shown there.
+        expect(nums(band("a"))).toEqual(["3", "1", "2", "5"]);
         answer({ ok: false, kind: "network", status: 0 } as GitHubResult);
         await settle();
         expect(nums(sheet())).toEqual(["3", "6"]);

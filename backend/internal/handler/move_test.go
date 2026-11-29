@@ -286,3 +286,34 @@ func TestSyncLeavesAssignmentsAlone(t *testing.T) {
 		}
 	}
 }
+
+// Epic #143, D2: a parent drop sends one ordinary save per moved issue, and the backend checks
+// each one on its own for the caller's role, the issue's repository and the target sprint.
+func TestMoveChecksEachSaveOfADrop(t *testing.T) {
+	t.Run("143:G19 every save of a drop checks the role, the repository and the sprint", func(t *testing.T) {
+		s := seeded()
+		h := syncHandler(t, moveGitHub("ADMIN"), s)
+		for _, issue := range []string{"I_1", "I_2"} {
+			res, _ := runSync(t, h, moveReq(webOrigin, secretToken, moveBody(issue, sp("F#a1"))))
+			if res.StatusCode != 200 {
+				t.Fatalf("%s: status %d", issue, res.StatusCode)
+			}
+		}
+		res, a := runSync(t, h, moveReq(webOrigin, secretToken, moveBody("I_9", sp("F#a1"))))
+		if res.StatusCode != 409 || a.Error != "unknown-issue" {
+			t.Fatalf("foreign issue in a drop: status %d error %q", res.StatusCode, a.Error)
+		}
+		res, a = runSync(t, h, moveReq(webOrigin, secretToken, moveBody("I_2", sp("F#zz"))))
+		if res.StatusCode != 409 || a.Error != "unknown-sprint" {
+			t.Fatalf("unknown sprint in a drop: status %d error %q", res.StatusCode, a.Error)
+		}
+		w := seeded()
+		hw := syncHandler(t, moveGitHub("WRITE"), w)
+		for _, issue := range []string{"I_1", "I_2"} {
+			res, _ := runSync(t, hw, moveReq(webOrigin, secretToken, moveBody(issue, sp("F#a1"))))
+			if res.StatusCode != 403 {
+				t.Fatalf("%s by a writer: status %d", issue, res.StatusCode)
+			}
+		}
+	})
+}

@@ -215,13 +215,15 @@ describe("clearing a sprint through the side sheet (story #137, D2)", () => {
         expect(nums(sheet())).toContain("5");
     });
 
-    it("moves a side-sheet row to the bottom of the last shown sprint band with Alt+Shift+Up (G11)", async () => {
+    it("moves a side-sheet row with no anchor to the top of the last shown sprint band with Alt+Shift+Up (G11, epic #143 D6, G13)", async () => {
         const gateway = live();
         await open(gateway);
         await press(2, "ArrowUp", true);
-        expect(nums(band("b"))).toEqual(["5", "2"]);
+        // Epic #143, D9: the parent takes its child along.
+        expect(nums(band("b"))).toEqual(["2", "3", "5"]);
         expect(document.activeElement).toBe(link(2));
         expect(gateway.assignments[id(2)]).toBe("b");
+        expect(gateway.assignments[id(3)]).toBe("b");
     });
 
     it("takes no drop from a reader, and no dropped text, file or link (G22, G23)", async () => {

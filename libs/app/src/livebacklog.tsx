@@ -86,18 +86,26 @@ function LiveRef({ issue, current, icon = false }: { issue: LiveIssue; current: 
 }
 
 // One ancestor on a header row. A parent the query did not return is muted and carries a text
-// label for screen readers, so color is not the only signal (D6, G8).
+// label for screen readers, so color is not the only signal (D6, G8). An ancestor that sits in
+// another band is muted at its normal weight and names that band the same way (epic #143, D10, D11).
 function Crumb({ issue, current }: { issue: LiveIssue; current: Repo | null }): VNode {
     const outside: boolean = !issue.inQuery && !issue.elsewhere;
-    const label: string = issue.hidden ? "Not in the backlog query" : `Not in the backlog query, ${issue.state.toLowerCase()}`;
+    const detached: boolean = issue.elsewhere === true;
+    const label: string | null = outside
+        ? issue.hidden
+            ? "Not in the backlog query"
+            : `Not in the backlog query, ${issue.state.toLowerCase()}`
+        : detached && issue.elsewhereBand !== undefined
+          ? `In ${issue.elsewhereBand}`
+          : null;
     return (
         <span
-            class={`rd-lb-crumb${outside ? " is-outside" : ""}${issue.hidden ? " is-hidden" : ""}`}
+            class={`rd-lb-crumb${outside ? " is-outside" : ""}${detached ? " is-detached" : ""}${issue.hidden ? " is-hidden" : ""}`}
             data-num={issue.hidden ? "" : issue.number}
-            title={outside ? label : undefined}
+            title={label ?? undefined}
         >
             {issue.hidden ? <span class="rd-ref rd-lb-hidden">Parent not visible</span> : <LiveRef issue={issue} current={current} icon />}
-            {outside && <span class="rd-lb-outside">{` (${label})`}</span>}
+            {label !== null && <span class="rd-lb-outside">{` (${label})`}</span>}
         </span>
     );
 }
