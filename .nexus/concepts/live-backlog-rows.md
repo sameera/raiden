@@ -1,8 +1,8 @@
 ---
 title: Live Backlog Rows
 aliases: [live backlog rows, outside parent, parent crumb, open issues hierarchy, backlog row order]
-touches: [live-backlog, grooming-sprint-bands, grooming-github-links, grooming-sprint-assignments]
-last_updated_by: "#78"
+touches: [live-backlog, grooming-sprint-bands, grooming-github-links, grooming-sprint-assignments, grooming-band-order]
+last_updated_by: "#149"
 status: active
 verification: verified
 ---
@@ -19,14 +19,14 @@ A parent the query did not return is muted, in a lighter weight, with a tooltip 
 
 In the band view, each band lists only its own issues. A parent in the same band is a row, and its children are indented under it. A parent in another band shows only in the crumb.
 
-Alt+Up and Alt+Down move a row one place inside its band, for everyone, and send no request. Focus follows the moved row. The lead's order stays in page memory, kept with the repository and the person it was made for, and it never plans an item. Issues the order does not name follow the named ones, in tree order.
+For an editor, Alt+Up and Alt+Down move a row one place inside its band, and focus follows it. grooming-band-order saves the order outside project-sprint bands. A project-sprint band keeps it in page memory. Unnamed issues follow, in tree order.
 
 ## Key Invariants
 
 1. Every issue the query returns appears exactly once as a row, in the band of its sprint, under the chain of parents GitHub records for it. A parent in another band or outside the query shows only as a crumb.
 2. An issue that is neither returned by the query nor above a returned issue never appears.
 3. ~~A live backlog row can be neither dragged, given an item menu, nor labelled with a goal.~~ A live backlog row can be dragged only by a person with the maintain or admin role, and only to move the issue to another sprint's band. It is never given an item menu or labelled with a goal.
-4. A keyboard move changes only the moved row's place. Every other row keeps its place, even one the filter hides.
+4. Only an editor gets a keyboard move inside a band, and it changes only the moved row's place. Every other row keeps its place, even one the filter hides.
 
 ## Integration Points
 
@@ -34,6 +34,7 @@ Alt+Up and Alt+Down move a row one place inside its band, for everyone, and send
 - [grooming-sprint-bands](grooming-sprint-bands.md) — each band's backlog column lists the rows of that band's issues.
 - [grooming-github-links](grooming-github-links.md) — each row's reference links to the issue's page in the issue's own repository.
 - [grooming-sprint-assignments](grooming-sprint-assignments.md) — an editor drags a row or moves it with Alt+Shift to change its issue's sprint, and a row shows the flag when its sprints differ.
+- [grooming-band-order](grooming-band-order.md) — an editor's Alt+Up and Alt+Down moves inside a Raiden sprint band or the no-sprint band are saved as that band's order.
 
 ## Decision Log
 
@@ -45,3 +46,6 @@ The no-drag rule kept live rows from changing the sample plan. Epic #82 removed 
 
 ### 2026-11-28 — #78 — Live rows form a flat list under shared parent crumbs
 Pull request #78 merged before epic #81 and turned the live backlog from a tree into a list under parent crumbs, but no Decision Log entry recorded its reasons. Neighbouring rows with the same parent share one crumb, so the crumb repeats only where the lead's order separates siblings. A top-level row forms its own group, because a group exists to share a crumb and a top-level row has none. Issues the order does not name go after the named ones, so the lead's order stays intact at the top and a new issue never lands in the middle of it. A move made while filtering applies to the full list, so hidden rows keep their places. A muted parent also gets a lighter weight, a tooltip and a screen-reader label, so color is not the only signal. Collapse went, because a flat list has nothing to fold. Drag reordering and the rule that an open parent is never a row are not recorded here, because epics #81 and #83 replaced them. Refuted alternative: keep the tree with collapse. It showed the hierarchy directly, but a lead's order could not move an item away from its siblings.
+
+### 2026-11-29 — #149 — Only editors reorder, and the order is saved outside project sprints
+Epic #149 saves the order of every band that is not a project sprint, so a reorder is now shared team data. The page offers Alt+Up and Alt+Down only to a lead with the maintain or admin role, so nobody else sees an order that vanishes on reload. Order inside a project-sprint band stays in page memory until its own epic ships. The new grooming-band-order page holds the saved order and is a neighbour. Refuted alternative: save the order once after a pause in editing. It makes fewer writes, but closing the page during the pause loses the order.

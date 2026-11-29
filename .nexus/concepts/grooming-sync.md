@@ -1,8 +1,8 @@
 ---
 title: Grooming Sync
 aliases: [sprint sync, milestone sync, raiden records, repository partition, origin marker]
-touches: [grooming-sprint-bands, github-client, github-sign-in, sprint-goals, grooming-sprint-assignments, raiden-sprints, grooming-sync-source]
-last_updated_by: "#84"
+touches: [grooming-sprint-bands, github-client, github-sign-in, sprint-goals, grooming-sprint-assignments, raiden-sprints, grooming-sync-source, grooming-band-order]
+last_updated_by: "#149"
 status: active
 verification: verified
 ---
@@ -19,7 +19,7 @@ Records are held in one partition per repository, keyed by GitHub's permanent id
 
 That project and field are the sync source, which grooming-sync-source picks and keeps.
 
-A sync updates renamed or re-dated items in place and deletes items GitHub no longer has. It answers only after every write succeeded. The answer also carries every sprint goal record and the caller's may-edit flag.
+A sync updates renamed or re-dated items in place and deletes items GitHub no longer has. It answers only after every write succeeded. The answer also carries every sprint goal record, every saved band order and the caller's may-edit flag.
 
 ## Key Invariants
 
@@ -33,11 +33,12 @@ A sync updates renamed or re-dated items in place and deletes items GitHub no lo
 
 - [grooming-sprint-bands](grooming-sprint-bands.md) — the band view shows bands only after this sync succeeded, and draws its bands and milestone headers from the returned records.
 - [github-client](github-client.md) — the sync request goes through the shared client to the team's configured backend, with the token and the same renewal and failure kinds.
-- [github-sign-in](github-sign-in.md) — the backend reads GitHub with the token the sign-in issued, and the App's read-only organization Projects permission lets it read organization projects.
+- [github-sign-in](github-sign-in.md) — the backend reads GitHub with the token the sign-in issued, and the App's organization Projects permission lets it read organization projects.
 - [sprint-goals](sprint-goals.md) — the answer carries every goal record and the may-edit flag, and a sync never changes a goal.
 - [grooming-sprint-assignments](grooming-sprint-assignments.md) — the answer carries every sprint assignment of the repository, and a sync never changes one.
 - [raiden-sprints](raiden-sprints.md) — the answer carries Raiden sprints beside synced ones, and the recorded sync source decides whether a lead may create one.
 - [grooming-sync-source](grooming-sync-source.md) — the sync reads sprints from the recorded source, and keeps its records unchanged when the lead cannot read it.
+- [grooming-band-order](grooming-band-order.md) — the answer carries every saved band order, and a sync never changes or deletes one.
 
 ## Decision Log
 
@@ -55,3 +56,6 @@ The progress read needs the sprint field's name to ask GitHub for only the curre
 
 ### 2026-11-28 — #84 — Sprints made in Raiden sit beside synced sprints
 Epic #84 lets a lead create sprints in Raiden when no linked project supplies them. A Raiden sprint is the same kind of sprint record, kept in the same partition and marked Raiden-owned, so this page no longer says that every sprint is an iteration of the linked project. Invariant 3 already keeps a sync away from Raiden-owned records, so a sync never changes or deletes a Raiden sprint. The summary no longer says GitHub is the source of every record. With the rewritten sentence the page passed the 400-word cap, so the sync source pick, with invariants 5 and 6, moved to the new grooming-sync-source page, and invariant 7 is now invariant 5. The new raiden-sprints and grooming-sync-source pages name this page as a neighbour, so this page names them back. Refuted alternative: a separate kind of record for Raiden sprints, kept apart from the sync by its key. It lost because every reader of sprint records would have to learn a second kind of sprint.
+
+### 2026-11-29 — #149 — The answer carries every saved band order
+Epic #149 saves the order of every band that is not a project sprint in the repository's records. The sync returns those order records with the rest, so each band starts from its saved order, and a sync never changes or deletes one, as it treats goals and assignments. The App's organization Projects permission is now read and write, so the github-sign-in bullet no longer calls it read-only. The new grooming-band-order page is a neighbour. Refuted alternative: none.
