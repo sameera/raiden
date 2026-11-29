@@ -5,6 +5,7 @@ import { useMemo, useRef, useState } from "preact/hooks";
 import type { GitHubResult } from "@raiden/shared";
 import type { GitHubGateway } from "./gateway.ts";
 import type { Repo } from "./repo.tsx";
+import { createLimiter, dropNotice, type DropFailure, type Limiter } from "./subtree.ts";
 
 export const MOVE_PATH: string = "/grooming/move";
 // The private data a Raiden row drag carries. It is the only thing a drop accepts (D8, G6).
@@ -53,20 +54,32 @@ export function onlyMarker(dt: DataTransfer | null | undefined): boolean {
 }
 
 // One page load's moves: per row, the last band Raiden confirmed and the band the lead last put
-// it in, and at most one write in flight with the newest waiting target (D6).
+// it in, and at most one write pending with the newest waiting target (D6). A write counts as
+// pending from the moment it waits for the save limit (epic #143, G25).
 interface MoveBook {
     saved: Map<string, string | null>;
     targets: Map<string, string | null>;
     inFlight: Set<string>;
-    queued: Map<string, string | null>;
+    queued: Map<string, { to: string | null; drop: Drop }>;
 }
+
+// One drop or keyboard move: the failures its saves collect for the drop notice (D5).
+interface Drop {
+    failures: DropFailure[];
+}
+
+// The most saves the page runs at once (epic #143, D3, G8).
+export const SAVE_LIMIT: number = 4;
 
 export interface Moves {
     // Each query issue's shown band, with the lead's moves applied.
     bands: Map<string, string | null>;
     // Moves the row to the band, shows it there at once and saves it. False when nothing moved.
     move: (id: string, to: string | null) => boolean;
-    // The announced message of the last failed move on this page, or null.
+    // Moves every listed row to the band as one drop. Rows already there are not saved. Returns
+    // the rows whose band changed (epic #143, D2, D7).
+    moveAll: (ids: string[], to: string | null) => string[];
+    // The announced status: the moves still saving, else the last drop's failures, else null.
     notice: string | null;
 }
 
@@ -88,8 +101,10 @@ export function useMoves({ gateway, repo, pageKey, loaded, mayEdit, numberOf, on
     const book: MoveBook = useMemo(() => ({ saved: new Map(), targets: new Map(), inFlight: new Set(), queued: new Map() }), [pageKey, loaded]);
     const current = useRef<MoveBook>(book);
     current.current = book;
+    // The save limit holds across books, so a page change never lets more than four run (G8).
+    const limiter = useRef<Limiter>(createLimiter(SAVE_LIMIT));
     const [version, setVersion] = useState<number>(0);
-    const [failure, setFailure] = useState<{ book: MoveBook; text: string } | null>(null);
+    const [failure, setFailure] = useState<{ book: MoveBook; drop: Drop; failures: DropFailure[] } | null>(null);
     const bump = (): void => setVersion((v: number) => v + 1);
     const bands: Map<string, string | null> = useMemo(() => {
         const out: Map<string, string | null> = new Map(loaded);
@@ -103,23 +118,22 @@ export function useMoves({ gateway, repo, pageKey, loaded, mayEdit, numberOf, on
         return out;
     }, [loaded, book, version]);
 
-    const send = (id: string, to: string | null): void => {
-        if (!repo) {
-            return;
-        }
+    // The repository is fixed when the move is made, so a waiting save still lands where the drop
+    // was made, even after the page changed (G9, G23).
+    const send = (at: Repo, id: string, to: string | null, drop: Drop): void => {
         book.inFlight.add(id);
-        void saveMove(gateway, repo, id, to).then((result: MoveSave) => {
+        void limiter.current.run(() => saveMove(gateway, at, id, to)).then((result: MoveSave) => {
             book.inFlight.delete(id);
             // A write for an earlier repository, person or load lands, but its result is not shown (G23).
             if (current.current !== book) {
                 return;
             }
-            const next: string | null | undefined = book.queued.get(id);
+            const next: { to: string | null; drop: Drop } | undefined = book.queued.get(id);
             book.queued.delete(id);
             if (result.ok) {
                 book.saved.set(id, to);
-                if (next !== undefined && next !== to) {
-                    send(id, next);
+                if (next !== undefined && next.to !== to) {
+                    send(at, id, next.to, next.drop);
                 }
                 bump();
                 return;
@@ -128,8 +142,9 @@ export function useMoves({ gateway, repo, pageKey, loaded, mayEdit, numberOf, on
             book.targets.delete(id);
             bump();
             onRollback?.(id);
-            const n: number | null = numberOf(id);
-            setFailure({ book, text: `The move of ${n === null ? "the issue" : `#${n}`} was not saved. ${MOVE_CAUSE_TEXT[result.cause]}` });
+            const failed: DropFailure = { number: numberOf(id), cause: result.cause };
+            // Failures of one drop add up; a failure of a later drop replaces the notice (D5).
+            setFailure((was) => (was !== null && was.book === book && was.drop === drop ? { ...was, failures: [...was.failures, failed] } : { book, drop, failures: [failed] }));
         });
     };
 
@@ -137,19 +152,35 @@ export function useMoves({ gateway, repo, pageKey, loaded, mayEdit, numberOf, on
     const shownOf = (id: string): string | null | undefined =>
         book.targets.has(id) ? book.targets.get(id) : book.saved.has(id) ? book.saved.get(id) : loaded.get(id);
 
-    const move = (id: string, to: string | null): boolean => {
-        if (!mayEdit || !loaded.has(id) || shownOf(id) === to) {
-            return false;
+    const moveAll = (ids: string[], to: string | null): string[] => {
+        if (!mayEdit || !repo) {
+            return [];
         }
-        book.targets.set(id, to);
-        bump();
-        if (book.inFlight.has(id)) {
-            book.queued.set(id, to);
-        } else {
-            send(id, to);
+        const at: Repo = repo;
+        const drop: Drop = { failures: [] };
+        const changed: string[] = ids.filter((id: string, i: number) => loaded.has(id) && shownOf(id) !== to && ids.indexOf(id) === i);
+        for (const id of changed) {
+            book.targets.set(id, to);
+            if (book.inFlight.has(id)) {
+                book.queued.set(id, { to, drop });
+            } else {
+                send(at, id, to, drop);
+            }
         }
-        return true;
+        if (changed.length > 0) {
+            bump();
+        }
+        return changed;
     };
 
-    return { bands, move, notice: failure !== null && failure.book === book ? failure.text : null };
+    const move = (id: string, to: string | null): boolean => moveAll([id], to).length > 0;
+
+    const saving: number = book.inFlight.size;
+    const notice: string | null =
+        saving > 0
+            ? `Saving ${saving} ${saving === 1 ? "move" : "moves"}…`
+            : failure !== null && failure.book === book
+              ? dropNotice(failure.failures)
+              : null;
+    return { bands, move, moveAll, notice };
 }

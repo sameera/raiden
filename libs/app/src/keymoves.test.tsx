@@ -127,14 +127,15 @@ describe("keyboard moves between bands (story #116)", () => {
         await press(1, "ArrowDown", true);
         expect(rowsIn("b")[0]).toBe("1");
         await press(1, "ArrowDown", true);
-        expect(rowsIn("c")).toEqual(["1"]);
+        // Epic #143, D9: the parent takes its child along on every band move.
+        expect(rowsIn("c")).toEqual(["1", "2"]);
         await press(1, "ArrowDown", true);
         expect(rowsIn("none")[0]).toBe("1");
         await press(1, "ArrowUp", true);
         await press(1, "ArrowUp", true);
         await press(1, "ArrowUp", true);
         expect(rowsIn("a")).toContain("1");
-        expect(targets(gateway)).toEqual(["b", "c", null, "c", "b", "a"]);
+        expect(targets(gateway)).toEqual(["b", "b", "c", "c", null, null, "c", "c", "b", "b", "a", "a"]);
         expect(document.activeElement).toBe(link(1));
     });
 

@@ -139,13 +139,18 @@ describe("drag a row onto another sprint's band (story #114)", () => {
         const gateway = live();
         await open(gateway);
         expect(rowsIn("a")).toEqual(["1", "2"]);
+        // Epic #143, D1: the dropped parent takes its child along.
         await dragOnto(row(1), band("b"));
-        expect(rowsIn("b")).toEqual(["1", "4"]);
-        expect(rowsIn("a")).toEqual(["2"]);
-        expect(moves(gateway)).toEqual([{ to: "backend", path: MOVE_PATH, method: "POST", body: { owner: "acme", name: "widgets", issue: id(1), sprint: "b" } }]);
+        expect(rowsIn("b")).toEqual(["1", "2", "4"]);
+        expect(rowsIn("a")).toEqual([]);
+        expect(moves(gateway)).toEqual([
+            { to: "backend", path: MOVE_PATH, method: "POST", body: { owner: "acme", name: "widgets", issue: id(1), sprint: "b" } },
+            { to: "backend", path: MOVE_PATH, method: "POST", body: { owner: "acme", name: "widgets", issue: id(2), sprint: "b" } },
+        ]);
         await open(gateway);
         expect(rowsIn("b")).toContain("1");
-        expect(rowsIn("a")).toEqual(["2"]);
+        expect(rowsIn("b")).toContain("2");
+        expect(rowsIn("a")).toEqual([]);
     });
 
     it("accepts a drop on the band's card as well as its rows (D8)", async () => {
@@ -181,20 +186,32 @@ describe("drag a row onto another sprint's band (story #114)", () => {
         expect(Object.keys(moves(gateway)[0]!.body as object).sort()).toEqual(["issue", "name", "owner", "sprint"]);
     });
 
-    it("moves only the dragged issue; its child keeps its own sprint (AC4, G3)", async () => {
+    it("moves the dragged parent with its child, as epic #143 replaced AC4 (143:G1, G3)", async () => {
         const gateway = live();
         await open(gateway);
         await dragOnto(row(1), band("c"));
-        expect(rowsIn("c")).toEqual(["1"]);
-        expect(rowsIn("a")).toEqual(["2"]);
-        // The child shows under the moved parent's crumb.
-        expect(band("a").querySelector(".rd-lb-crumb")?.getAttribute("data-num")).toBe("1");
-        expect(moves(gateway)).toHaveLength(1);
+        expect(rowsIn("c")).toEqual(["1", "2"]);
+        expect(rowsIn("a")).toEqual([]);
+        expect(moves(gateway)).toHaveLength(2);
         await open(gateway);
-        expect(rowsIn("a")).toEqual(["2"]);
-        expect(rowsIn("c")).toEqual(["1"]);
+        expect(rowsIn("a")).toEqual([]);
+        expect(rowsIn("c")).toEqual(["1", "2"]);
         // G36: every query issue is a row in exactly one band.
         expect($$<HTMLElement>(".rd-lb-row").map((r) => r.dataset.num).sort()).toEqual(["1", "2", "3", "4"]);
+    });
+
+    it("moves only the dragged child; its parent keeps its own sprint (AC4, G3, 143:G3)", async () => {
+        const gateway = live();
+        await open(gateway);
+        await dragOnto(row(2), band("c"));
+        expect(rowsIn("c")).toEqual(["2"]);
+        expect(rowsIn("a")).toEqual(["1"]);
+        // The moved child shows under its parent's crumb.
+        expect(band("c").querySelector(".rd-lb-crumb")?.getAttribute("data-num")).toBe("1");
+        expect(moves(gateway)).toHaveLength(1);
+        await open(gateway);
+        expect(rowsIn("a")).toEqual(["1"]);
+        expect(rowsIn("c")).toEqual(["2"]);
     });
 
     it("returns the row to its band and says the move was not saved when the save fails (AC5, G21, G24)", async () => {
