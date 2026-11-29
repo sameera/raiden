@@ -29,6 +29,16 @@ func moveBody(issue string, sprint *string) string {
 
 func sp(id string) *string { return &id }
 
+// unlink makes repository 7 one with no linked project: its sprints are Raiden's (epic #149).
+func unlink(s *memStore) {
+	delete(s.parts["repo#7"], "source")
+	for sk, it := range s.parts["repo#7"] {
+		if strings.HasPrefix(sk, "sprint#") {
+			delete(it.Attrs, "origin")
+		}
+	}
+}
+
 // moveGitHub is GitHub for repository 7, where I_1 and I_2 live; I_9 lives in repository 8.
 func moveGitHub(role string) *graphGitHub {
 	return &graphGitHub{databaseID: 7, permission: role, issueRepos: map[string]int{"I_1": 7, "I_2": 7, "I_9": 8}}
@@ -89,6 +99,8 @@ func TestMoveSavesOneRecordPerIssue(t *testing.T) {
 	for _, role := range []string{"ADMIN", "MAINTAIN"} {
 		t.Run(role, func(t *testing.T) {
 			s := seeded()
+			// Epic #149: saved assignments are the record only without a linked project.
+			unlink(s)
 			h := syncHandler(t, moveGitHub(role), s)
 			res, _ := runSync(t, h, moveReq(webOrigin, secretToken, moveBody("I_1", sp("F#a1"))))
 			if res.StatusCode != 200 {
@@ -218,6 +230,8 @@ func TestMoveTouchesOneRecord(t *testing.T) {
 	t.Cleanup(func() { slog.SetDefault(prev) })
 	g := moveGitHub("MAINTAIN")
 	s := seeded()
+	// Epic #149: without a linked project a move makes no GitHub write.
+	unlink(s)
 	s.parts["repo#7"]["assign#I_2"] = store.Item{SK: "assign#I_2", Attrs: map[string]string{"sprint": "F#a2"}}
 	before := snapshot(s)
 	res, _ := runSync(t, syncHandler(t, g, s), moveReq(webOrigin, secretToken, moveBody("I_1", sp("F#a1"))))
@@ -251,7 +265,9 @@ func TestSyncReturnsAssignments(t *testing.T) {
 	s := newMemStore()
 	h := syncHandler(t, g, s)
 	runSync(t, h, syncReq(webOrigin, secretToken, widgets))
-	if res, _ := runSync(t, h, moveReq(webOrigin, secretToken, `{"owner":"acme","name":"widgets","issue":"I_1","sprint":"F_first#a1"}`)); res.StatusCode != 200 {
+	// Epic #149: a move into a project sprint saves no assignment, so this one targets a Raiden sprint.
+	s.parts["repo#7"]["sprint#raiden:1"] = store.Item{SK: "sprint#raiden:1", Attrs: map[string]string{"name": "Old"}}
+	if res, _ := runSync(t, h, moveReq(webOrigin, secretToken, `{"owner":"acme","name":"widgets","issue":"I_1","sprint":"raiden:1"}`)); res.StatusCode != 200 {
 		t.Fatalf("move %d %s", res.StatusCode, res.Body)
 	}
 	if res, _ := runSync(t, h, moveReq(webOrigin, secretToken, `{"owner":"acme","name":"widgets","issue":"I_2","sprint":null}`)); res.StatusCode != 200 {
@@ -259,7 +275,7 @@ func TestSyncReturnsAssignments(t *testing.T) {
 	}
 	g.permission = "READ"
 	_, a := runSync(t, h, syncReq(extOrigin, "reader_token", widgets))
-	if len(a.Assignments) != 2 || a.Assignments[0].Issue != "I_1" || a.Assignments[0].Sprint == nil || *a.Assignments[0].Sprint != "F_first#a1" ||
+	if len(a.Assignments) != 2 || a.Assignments[0].Issue != "I_1" || a.Assignments[0].Sprint == nil || *a.Assignments[0].Sprint != "raiden:1" ||
 		a.Assignments[1].Issue != "I_2" || a.Assignments[1].Sprint != nil {
 		t.Fatalf("assignments %+v", a.Assignments)
 	}

@@ -79,6 +79,12 @@ func (h *Handler) Handle(ctx context.Context, req events.APIGatewayV2HTTPRequest
 			return h.groomingMove(ctx, req), nil
 		}
 		return respond(http.StatusNotFound, map[string]string{"error": "not found"}), nil
+	case "POST /grooming/order", "OPTIONS /grooming/order":
+		route = routeKey
+		if h.Auth != nil && h.Store != nil {
+			return h.groomingOrder(ctx, req), nil
+		}
+		return respond(http.StatusNotFound, map[string]string{"error": "not found"}), nil
 	case "POST /grooming/sprint", "OPTIONS /grooming/sprint":
 		route = routeKey
 		if h.Auth != nil && h.Store != nil {

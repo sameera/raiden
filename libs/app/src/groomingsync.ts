@@ -54,6 +54,8 @@ export type SyncLoad =
           mayEdit: boolean;
           // Saved sprint assignments by issue identity; null is the no-sprint mark (story #114, D3).
           assignments: Map<string, string | null>;
+          // Saved band orders by band key: a Raiden sprint's id, or "" for no sprint (epic #149, D8).
+          orders: Map<string, string[]>;
       }
     | { ok: false; cause: SyncCause };
 
@@ -165,10 +167,23 @@ export async function syncGrooming(gateway: GitHubGateway, repo: Repo): Promise<
             assignments.set(a.issue, a.sprint);
         }
     }
+    const orders: Map<string, string[]> = new Map();
+    if (body.orders !== undefined) {
+        if (!Array.isArray(body.orders)) {
+            return { ok: false, cause: "other" };
+        }
+        for (const o of body.orders) {
+            if (!isRecord(o) || (o.band !== null && !str(o.band)) || !Array.isArray(o.issues) || !o.issues.every(str)) {
+                return { ok: false, cause: "other" };
+            }
+            orders.set(o.band === null ? "" : (o.band as string), o.issues as string[]);
+        }
+    }
     return {
         ok: true,
         source,
         assignments,
+        orders,
         sprints: sprints as Sprint[],
         milestones: milestones as Milestone[],
         goals,

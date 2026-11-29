@@ -11,6 +11,7 @@ import { syncGrooming, type Milestone, type Sprint, type SyncLoad } from "./groo
 import { DEFAULT_BACKLOG_WIDTH, Divider, fit, limits } from "./grooming.tsx";
 import { assignBands, bandIds, BandRows, shownBands } from "./bandrows.tsx";
 import { MOVE_MARKER, onlyMarker, useMoves } from "./moves.ts";
+import { useOrderSaves, type OrderSaves } from "./bandorder.ts";
 import { currentSprint, loadProgress, localToday, type Progress } from "./progress.ts";
 import { buildTree, filterTree, type BacklogCause, type LiveIssue, type TreeNode } from "./backlogload.ts";
 import { anchorOf, parentMap, placeBlock, subtreeOf } from "./subtree.ts";
@@ -606,15 +607,24 @@ export function BandPage({ live, backlogWidth, onBacklogWidth, bandFilters: init
         [issues, sync],
     );
     const loaded: Map<string, string | null> = useMemo(
-        () => (sync?.ok ? shownBands(github, sync.sprints, sync.assignments) : new Map()),
+        () => (sync?.ok ? shownBands(github, sync.sprints, sync.assignments, sync.source !== null) : new Map()),
         [github, sync],
     );
     // The lead's order inside each band, in page memory only, kept with the repository and person.
     const orderKey: string = JSON.stringify([live.login, repo?.owner, repo?.name]);
     const [orders, setOrders] = useState<{ key: string; bands: Record<string, string[]> }>({ key: orderKey, bands: {} });
-    const bandOrder = (band: string): string[] | null => (orders.key === orderKey ? (orders.bands[band] ?? null) : null);
-    const setBandOrder = (band: string, ids: string[]): void =>
+    // Epic #149, D8, D9: a band that is not a project sprint starts from its saved order, and each
+    // change of its order is saved. A project-sprint band keeps its order in page memory only.
+    const projectBands: Set<string> = new Set((sync?.ok ? sync.sprints : []).filter((s: Sprint) => s.synced).map((s: Sprint) => s.id));
+    const orderSaves: OrderSaves = useOrderSaves(live.gateway, repo, orderKey);
+    const bandOrder = (band: string): string[] | null =>
+        (orders.key === orderKey ? orders.bands[band] : undefined) ?? (sync?.ok && !projectBands.has(band) ? (sync.orders.get(band) ?? null) : null);
+    const setBandOrder = (band: string, ids: string[]): void => {
         setOrders((o) => ({ key: orderKey, bands: { ...(o.key === orderKey ? o.bands : {}), [band]: ids } }));
+        if (sync?.ok && sync.mayEdit && !projectBands.has(band)) {
+            orderSaves.save(band, ids);
+        }
+    };
     // The row that takes focus once the next render shows it in its new band.
     const [refocus, setRefocus] = useState<string | null>(null);
     // Sprint moves, saved one at a time per row in Raiden's records (story #114, D6).
@@ -622,6 +632,9 @@ export function BandPage({ live, backlogWidth, onBacklogWidth, bandFilters: init
     // New sprint is offered only to a sprint editor, and only when no linked project supplies
     // sprints (D3, D4, G2, G4).
     const mayCreate: boolean = mayEdit && sync?.ok === true && sync.source === null;
+    // Each row's GitHub sprint after a confirmed GitHub write, kept with the repository and person,
+    // so the out-of-sync flag compares against it (epic #149, D6, G15).
+    const [written, setWritten] = useState<{ key: string; github: Map<string, string | null> }>({ key: orderKey, github: new Map() });
     const { bands: assigned, moveAll, notice } = useMoves({
         gateway: live.gateway,
         repo,
@@ -629,6 +642,8 @@ export function BandPage({ live, backlogWidth, onBacklogWidth, bandFilters: init
         loaded,
         mayEdit,
         numberOf: (id: string) => issues.find((i) => i.id === id)?.number ?? null,
+        onGitHub: (key: string, id: string, sprint: string | null) =>
+            setWritten((w) => ({ key, github: new Map(w.key === key ? w.github : []).set(id, sprint) })),
         // Focus stays on the row wherever it shows, also after a rollback took it from the lead (D6).
         onRollback: (id: string) => {
             const active: Element | null = document.activeElement;
@@ -649,14 +664,15 @@ export function BandPage({ live, backlogWidth, onBacklogWidth, bandFilters: init
     const flags: Map<string, string> = useMemo(() => {
         const names: Map<string, string> = new Map((sync?.ok ? sync.sprints : []).map((s: Sprint) => [s.id, s.name]));
         const out: Map<string, string> = new Map();
+        const confirmed: Map<string, string | null> = written.key === orderKey ? written.github : new Map();
         for (const [id, band] of assigned) {
-            const theirs: string | null = github.get(id) ?? null;
+            const theirs: string | null = confirmed.has(id) ? confirmed.get(id)! : (github.get(id) ?? null);
             if (band !== theirs) {
                 out.set(id, theirs === null ? "In GitHub: no sprint" : `In GitHub: ${names.get(theirs) ?? theirs}`);
             }
         }
         return out;
-    }, [assigned, github, sync]);
+    }, [assigned, github, sync, written, orderKey]);
     // A band's shown name, for a crumb naming the band its issue sits in (epic #143, D11).
     const bandName = useMemo(() => {
         const names: Map<string, string> = new Map((sync?.ok ? sync.sprints : []).map((s: Sprint) => [s.id, s.name]));
@@ -841,9 +857,9 @@ export function BandPage({ live, backlogWidth, onBacklogWidth, bandFilters: init
                 />
                 <BandFilterMenu filters={bandFilters} onChange={setBandFilters} />
                 {state?.ok && <span class="rd-panel__sub">{`${count} ${count === 1 ? "issue" : "issues"}`}</span>}
-                {state?.ok && notice !== null && (
+                {state?.ok && (notice ?? orderSaves.notice) !== null && (
                     <p class="rd-bands__notice rd-text-small" role="status">
-                        {notice}
+                        {notice ?? orderSaves.notice}
                     </p>
                 )}
                 {state?.ok && mayCreate && !creating && (
@@ -955,7 +971,7 @@ export function BandPage({ live, backlogWidth, onBacklogWidth, bandFilters: init
                                             assigned={assigned}
                                             filter={filter}
                                             order={bandOrder(entry.sprint.id)}
-                                            onOrder={(ids: string[]) => setBandOrder(entry.sprint.id, ids)}
+                                            onOrder={mayEdit ? (ids: string[]) => setBandOrder(entry.sprint.id, ids) : undefined}
                                             current={repo}
                                             onDragRow={onDragRow}
                                             flags={flags}
@@ -979,7 +995,7 @@ export function BandPage({ live, backlogWidth, onBacklogWidth, bandFilters: init
                         assigned={assigned}
                         filter={filter}
                         order={bandOrder("")}
-                        onOrder={(ids: string[]) => setBandOrder("", ids)}
+                        onOrder={mayEdit ? (ids: string[]) => setBandOrder("", ids) : undefined}
                         current={repo}
                         onDragRow={onDragSheetRow}
                         flags={flags}
