@@ -235,12 +235,12 @@ describe("sprint goals (story #103)", () => {
         expect(goal.querySelector("b, img")).toBeNull();
     });
 
-    it("gives each sprint card at most one goal, and the no-sprint band none (G9, D8)", async () => {
+    it("gives each sprint card at most one goal, and the side sheet none (G9, D8)", async () => {
         await open(live({ goals: { a: "Past goal" } }));
         for (const id of ["a", "b"]) {
             expect(card(id).querySelectorAll("textarea, .rd-band__goal")).toHaveLength(1);
         }
-        const none = $<HTMLElement>('.rd-band[data-band="none"] .rd-band__card')!;
+        const none = $<HTMLElement>(".rd-sheet")!;
         expect(none.querySelectorAll("textarea, .rd-band__goal")).toHaveLength(0);
     });
 

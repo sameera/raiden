@@ -62,6 +62,8 @@ interface BandRowsProps {
     flags?: Map<string, string>;
     // Set for editors: Alt+Shift moves a row to the neighbouring band (story #116).
     onShift?: (id: string, by: -1 | 1) => void;
+    // What shows in place of the rows when none shows. Unset, nothing shows.
+    empty?: VNode;
 }
 
 // The identities of a band's rows in the order they show, without a filter.
@@ -72,7 +74,7 @@ export function bandIds(issues: LiveIssue[], assigned: Map<string, string | null
 }
 
 // One band's rows in today's list form, limited to the band's issues (D7, G21, G25).
-export function BandRows({ issues, band, assigned, filter, order, onOrder, current, onDragRow, flags, onShift }: BandRowsProps): VNode | null {
+export function BandRows({ issues, band, assigned, filter, order, onOrder, current, onDragRow, flags, onShift, empty }: BandRowsProps): VNode | null {
     const inBand = (issue: LiveIssue): boolean => issue.inQuery && assigned.get(issue.id) === band;
     const tree: TreeNode[] = useMemo(
         () => buildTree(issues.map((i) => (i.inQuery && !inBand(i) ? { ...i, inQuery: false, elsewhere: true } : i))),
@@ -90,7 +92,7 @@ export function BandRows({ issues, band, assigned, filter, order, onOrder, curre
         }
     }, [refocus, shown]);
     if (shown.length === 0) {
-        return null;
+        return empty ?? null;
     }
     const move = (id: string, target: string, side: Side): void => onOrder(moveItem(all, id, target, side));
     const step = (id: string, by: -1 | 1): void => {

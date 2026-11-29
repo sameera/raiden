@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-// Story #90: issues with no sprint sit in a last band (D6, G21, G23).
+// Story #90: issues with no sprint sit together, since story #137 in the side sheet (D6, G21, G23).
 import { act } from "preact/test-utils";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { mountApp, type PreferenceStore } from "./mount.tsx";
@@ -43,17 +43,17 @@ async function open(issues: FakeIssue[], sync: FakeSync): Promise<void> {
     }
 }
 
-const last = (): HTMLElement | null => root.querySelector<HTMLElement>('.rd-band[data-band="none"]');
+const last = (): HTMLElement | null => root.querySelector<HTMLElement>('.rd-sheet');
 const rowsIn = (el: Element | null): string[] => Array.from(el?.querySelectorAll<HTMLElement>(".rd-lb-row") ?? [], (r) => r.dataset.num!);
 
-describe("the no-sprint band (story #90)", () => {
-    it("puts an issue with no sprint, or one that matches no sprint, in a band after every sprint band (AC1, G23)", async () => {
+describe("issues with no sprint (story #90, story #137)", () => {
+    it("puts an issue with no sprint, or one that matches no sprint, in the side sheet after the band area (AC1, G23)", async () => {
         await open(
             [{ n: 1, sprints: [["P", "F", "a"]] }, { n: 2 }, { n: 3, sprints: [["P", "F", "gone"]] }, { n: 4, sprints: [["Q", "F", "a"]] }],
             { source: { project: "P", field: "F" }, sprints: [sprint("a", "2026-11-02")], milestones: [{ id: "M", number: 1, title: "Someday", due: "", description: "", state: "OPEN", origin: "github" }] },
         );
-        const bands = Array.from(root.querySelectorAll<HTMLElement>(".rd-band, .rd-milestone"));
-        expect(bands[bands.length - 1]).toBe(last());
+        const body = Array.from(root.querySelector(".rd-groom__body")!.children);
+        expect(body[body.length - 1]).toBe(last());
         expect(rowsIn(last())).toEqual(["2", "3", "4"]);
         expect(rowsIn(root.querySelector('.rd-band[data-sprint="F#a"]'))).toEqual(["1"]);
     });
@@ -65,10 +65,10 @@ describe("the no-sprint band (story #90)", () => {
         expect(root.querySelectorAll(".rd-lb-row")).toHaveLength(3);
     });
 
-    it("labels the band as holding issues with no sprint (AC3)", async () => {
+    it("labels the side sheet as holding issues with no sprint (AC3)", async () => {
         await open([{ n: 1 }], { source: null, sprints: [] });
-        expect(last()!.querySelector(".rd-band__name")!.textContent).toBe("No sprint");
-        expect(last()!.getAttribute("aria-label")).toBe("Issues with no sprint");
+        expect(last()!.querySelector(".rd-sheet__sub")!.textContent).toBe("Issues with no sprint");
+        expect(last()!.getAttribute("aria-label")).toBe("Unplanned issues");
     });
 
     it("still says the repository has no open issues when the query returns none", async () => {

@@ -186,6 +186,25 @@
 /* The unsynced-with-GitHub flag: a worded attention pill at the row's end (story #115, G14). */
 .rd-lb-flag { flex: none; white-space: nowrap; }
 
+/* The side sheet (story #137, D1, D3): the issues with no sprint. From 760px of window width up it
+   is a fixed-width column right of the band area, as tall as the Grooming tab, and the band area
+   takes the width that is left. */
+.rd-groom__body { --rd-sheet-w: 320px; display: grid; grid-template-columns: minmax(0, 1fr) var(--rd-sheet-w); gap: var(--rd-space-4); align-items: stretch; }
+.rd-groom__body > .rd-bands { grid-column: 1; min-width: 0; }
+.rd-sheet { grid-column: 2; min-width: 0; display: flex; flex-direction: column; gap: var(--rd-space-2); padding: var(--rd-space-3); border-left: 1px solid var(--rd-border); background: var(--rd-canvas-subtle); }
+.rd-sheet__head { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--rd-space-2); }
+.rd-sheet__title { margin: 0; }
+.rd-sheet__sub, .rd-sheet__empty { color: var(--rd-fg-muted); }
+.rd-sheet__empty { margin: 0; }
+.rd-sheet__rows { min-width: 0; }
+.rd-sheet .rd-ref__title, .rd-sheet .rd-lb-crumb, .rd-sheet .rd-ref { overflow-wrap: anywhere; white-space: normal; }
+.rd-sheet .rd-lb-head { display: flex; flex-wrap: wrap; }
+.rd-sheet.is-over { box-shadow: var(--rd-shadow-glow); }
+@media (max-width: 759.98px) {
+    .rd-groom__body { grid-template-columns: minmax(0, 1fr); }
+    .rd-sheet { grid-column: 1; border-left: 0; border-top: 1px solid var(--rd-border); }
+}
+
 /* The sprint form (story #122). */
 .rd-sprint-form { margin: 0 0 var(--rd-space-3); padding: var(--rd-space-4); border: 1px solid var(--rd-border); border-radius: var(--rd-radius-md); background: var(--rd-canvas-subtle); display: flex; flex-direction: column; gap: var(--rd-space-3); }
 .rd-sprint-form__title { margin: 0; color: var(--rd-fg-muted); }

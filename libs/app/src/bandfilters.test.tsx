@@ -85,7 +85,7 @@ const ISSUES: FakeIssue[] = [
 ];
 
 describe("Grooming band filters", () => {
-    it("hides completed and empty iterations by default, but keeps the current sprint and the no-sprint band", async () => {
+    it("hides completed and empty iterations by default, but keeps the current sprint and the side sheet", async () => {
         await open(ISSUES);
         expect(root.querySelector("[role=menuitemcheckbox]")).toBeNull();
         await openMenu();
@@ -93,7 +93,7 @@ describe("Grooming band filters", () => {
         expect(toggle("Hide empty iterations").getAttribute("aria-checked")).toBe("true");
         // Alpha held only the past sprint, so its header goes too.
         expect(sequence()).toEqual(["M:Beta", "S:F#now", "S:F#later"]);
-        expect(root.querySelector(".rd-band[data-band='none']")).not.toBeNull();
+        expect(root.querySelector(".rd-sheet")).not.toBeNull();
     });
 
     it("shows completed iterations when that filter is off", async () => {

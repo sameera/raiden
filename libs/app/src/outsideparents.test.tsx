@@ -32,10 +32,10 @@ async function open(gateway: FakeGitHub): Promise<void> {
 
 const $ = <T extends Element>(sel: string): T => root.querySelector<T>(sel)!;
 const $$ = <T extends Element>(sel: string): T[] => Array.from(root.querySelectorAll<T>(sel));
-const rows = (): HTMLElement[] => $$<HTMLElement>(".rd-bands .rd-lb-row");
+const rows = (): HTMLElement[] => $$<HTMLElement>(".rd-groom__body .rd-lb-row");
 // Each list item as "<header numbers>: <item numbers>". "~" marks a parent the query did not return.
 const shape = (): string[] =>
-    $$<HTMLElement>(".rd-bands .rd-lb-group").map((g) => {
+    $$<HTMLElement>(".rd-groom__body .rd-lb-group").map((g) => {
         const head: string = Array.from(
             g.querySelectorAll<HTMLElement>(".rd-lb-crumb"),
             (c) => `${c.dataset.num}${c.classList.contains("is-outside") ? "~" : ""}`,
@@ -45,7 +45,7 @@ const shape = (): string[] =>
     });
 // An issue on screen: an item, or an ancestor on a header.
 const row = (num: number | string): HTMLElement => $(`.rd-lb-row[data-num="${num}"], .rd-lb-crumb[data-num="${num}"]`);
-const shown = (): string[] => $$<HTMLElement>(".rd-bands .rd-lb-crumb, .rd-bands .rd-lb-row").map((r) => r.dataset.num!);
+const shown = (): string[] => $$<HTMLElement>(".rd-groom__body .rd-lb-crumb, .rd-groom__body .rd-lb-row").map((r) => r.dataset.num!);
 const status = (): string => $(".rd-bands .rd-lb-status")?.textContent ?? "";
 async function type(value: string): Promise<void> {
     const input: HTMLInputElement = $('input[aria-label="Filter backlog"]');

@@ -139,9 +139,10 @@ describe("the band view's divider (D16, D18)", () => {
 
     it("keeps one preferred width, fits it to the view and never overwrites it (G39, G45)", async () => {
         stored["groomBacklogWidth"] = 900;
-        space.w = 700;
+        // 800 beside the side sheet keeps the columns side by side (story #137, G18).
+        space.w = 800;
         await open();
-        expect(shown()).toBe(324);
+        expect(shown()).toBe(424);
         expect(stored["groomBacklogWidth"]).toBe(900);
         space.w = 2000;
         await act(() => void window.dispatchEvent(new Event("resize")));

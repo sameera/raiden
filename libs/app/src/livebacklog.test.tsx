@@ -53,10 +53,10 @@ async function open(gateway: FakeGitHub, repo: RepoStore = createRepoStore(WIDGE
 
 const $ = <T extends Element>(sel: string): T => root.querySelector<T>(sel)!;
 const $$ = <T extends Element>(sel: string): T[] => Array.from(root.querySelectorAll<T>(sel));
-const rows = (): HTMLElement[] => $$<HTMLElement>(".rd-bands .rd-lb-row");
+const rows = (): HTMLElement[] => $$<HTMLElement>(".rd-groom__body .rd-lb-row");
 // Each list item as "<header numbers>: <item numbers>", or the item numbers alone with no header.
 const shape = (): string[] =>
-    $$<HTMLElement>(".rd-bands .rd-lb-group").map((g) => {
+    $$<HTMLElement>(".rd-groom__body .rd-lb-group").map((g) => {
         const head: string = Array.from(g.querySelectorAll<HTMLElement>(".rd-lb-crumb"), (c) => c.dataset.num).join(">");
         const items: string = Array.from(g.querySelectorAll<HTMLElement>(".rd-lb-row"), (r) => r.dataset.num).join(" ");
         return head ? `${head}: ${items}` : items;
@@ -140,9 +140,9 @@ describe("reading the backlog from GitHub (D1)", () => {
     it("lists the issues the fixed query returns for the current repository", async () => {
         const github = fakeGitHub({ issues: TREE });
         await open(github);
-        const nums: string[] = $$<HTMLElement>(".rd-bands [data-num]").map((r) => r.dataset.num!);
+        const nums: string[] = $$<HTMLElement>(".rd-groom__body [data-num]").map((r) => r.dataset.num!);
         expect([...new Set(nums)].sort()).toEqual(["10", "20", "25", "30", "5"]);
-        expect($(".rd-bands").textContent).toContain("Story eleven");
+        expect($(".rd-groom__body").textContent).toContain("Story eleven");
     });
 
     it("asks GitHub's GraphQL search, confined by Raiden to the current repository, and only reads (G1, G2, G3)", async () => {
@@ -190,7 +190,7 @@ describe("the list (D3)", () => {
 
     it("shows each returned issue exactly once (G4)", async () => {
         await open(fakeGitHub({ issues: TREE }));
-        const nums: string[] = $$<HTMLElement>(".rd-bands .rd-lb-crumb, .rd-bands .rd-lb-row").map((r) => r.dataset.num!);
+        const nums: string[] = $$<HTMLElement>(".rd-groom__body .rd-lb-crumb, .rd-groom__body .rd-lb-row").map((r) => r.dataset.num!);
         expect(new Set(nums).size).toBe(nums.length);
         expect(nums).toHaveLength(5);
     });
@@ -246,7 +246,7 @@ describe("the list (D3)", () => {
         expect(shape()).toEqual(["10>20: 25 30"]);
         await type("nothing matches this");
         expect(rows()).toHaveLength(0);
-        expect($(".rd-bands").textContent).toContain("No issues match");
+        expect($(".rd-groom__body").textContent).toContain("No issues match");
     });
 
     // Story #104, D10: the plan is gone, so filtering is checked to send nothing and change no goal.
@@ -450,7 +450,7 @@ describe("loading and failure (D4)", () => {
         release();
         await settle();
         expect(rows().map((r) => r.dataset.num)).toEqual(["7"]);
-        expect($(".rd-bands").textContent).not.toContain("Widget issue");
+        expect($(".rd-groom__body").textContent).not.toContain("Widget issue");
     });
 
     it("never paints the earlier repository's backlog, even for one render, after a repository change (G12)", async () => {
@@ -464,14 +464,14 @@ describe("loading and failure (D4)", () => {
                     : undefined,
         });
         const repo = await open(github);
-        expect($(".rd-bands").textContent).toContain("Widget issue");
+        expect($(".rd-groom__body").textContent).toContain("Widget issue");
         // What the backlog shows each time it finishes a render, including the first one after the
         // change, which Preact paints before it runs any effect.
         const painted: string[] = [];
         const before = options.diffed;
         options.diffed = (vnode: VNode) => {
             if (vnode.type === BandPage) {
-                painted.push($(".rd-bands").textContent ?? "");
+                painted.push($(".rd-groom__body").textContent ?? "");
             }
             before?.(vnode);
         };
