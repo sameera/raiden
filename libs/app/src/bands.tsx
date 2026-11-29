@@ -2,7 +2,7 @@
 // the backlog column on the right, under the milestone that contains it (D8, D9, D15). The goal
 // column holds the milestone headers and each band's sprint card (D17). Bands show only after the
 // Grooming sync and the backlog load both succeeded (D5).
-import { Fragment, type VNode } from "preact";
+import { Fragment, type Ref, type VNode } from "preact";
 import { useEffect, useMemo, useRef, useState } from "preact/hooks";
 import { ExternalLink, repoPage } from "./links.tsx";
 import { useRepo, type Repo } from "./repo.tsx";
@@ -17,6 +17,7 @@ import { loadShown, loadStarted, logTiming, span } from "./timing.ts";
 import { SprintGoal } from "./goalcard.tsx";
 import { SprintForm } from "./sprintform.tsx";
 import { saveSprint, type SprintInput } from "./sprints.ts";
+import { hostTop, useEdgeScroll } from "./edgescroll.ts";
 
 // Where a sheet drag would drop: the band, the shown row the marker sits before, or the shown row it
 // sits after when it is below the last one. Both null is the top of a band with no shown rows.
@@ -304,6 +305,10 @@ interface SideSheetProps {
     // The rows of the issues with no sprint.
     children: VNode;
     drop?: BandDrop;
+    // Below 760 pixels it is a drawer along the bottom of the window, from `left` (D9).
+    drawer: boolean;
+    left: number;
+    sheetRef: Ref<HTMLElement>;
 }
 
 // What the side sheet says when it shows no row (G4, G5). `total` counts the issues with no
@@ -314,14 +319,26 @@ function SheetEmpty({ total }: { total: number }): VNode {
 
 // The side sheet (story #137, D1, D2): the issues with no sprint, in the band row list, right of
 // the bands. It has no sprint goal (G9). For an editor it is a drop target that clears a sprint.
-function SideSheet({ children, drop }: SideSheetProps): VNode {
+// Its pane scrolls on its own and stays in view: sticky below the host's header in the panel, fixed
+// to the window's bottom in the drawer. The switch only changes classes, so the pane, its rows and
+// its scroll position stay (D4, G20, G34).
+function SideSheet({ children, drop, drawer, left, sheetRef }: SideSheetProps): VNode {
     return (
-        <aside class={`rd-sheet${drop?.over ? " is-over" : ""}`} data-band="none" aria-label="Unplanned issues" {...dropHandlers(drop)}>
-            <header class="rd-sheet__head">
-                <h2 class="rd-text-axis rd-sheet__title">Unplanned</h2>
-                <span class="rd-sheet__sub rd-text-small">Issues with no sprint</span>
-            </header>
-            <div class="rd-sheet__rows">{children}</div>
+        <aside
+            class={`rd-sheet${drawer ? " rd-sheet--drawer" : ""}${drop?.over ? " is-over" : ""}`}
+            data-band="none"
+            aria-label="Unplanned issues"
+            ref={sheetRef}
+            style={drawer ? { left: `${left}px` } : undefined}
+            {...dropHandlers(drop)}
+        >
+            <div class="rd-sheet__pane">
+                <header class="rd-sheet__head">
+                    <h2 class="rd-text-axis rd-sheet__title">Unplanned</h2>
+                    <span class="rd-sheet__sub rd-text-small">Issues with no sprint</span>
+                </header>
+                <div class="rd-sheet__rows">{children}</div>
+            </div>
         </aside>
     );
 }
@@ -472,6 +489,9 @@ export function stacks(windowWidth: number, bandArea: number): boolean {
     return windowWidth < STACK_BELOW || (bandArea > 0 && bandArea < STACK_BELOW);
 }
 
+// The gap kept between a focused row and the drawer's top edge (G36).
+const FOCUS_GAP: number = 8;
+
 const EMPTY_SPRINT: SprintInput = { name: "", start: "", end: "" };
 
 function BandFilterMenu({ filters, onChange }: { filters: BandFilters; onChange: (value: BandFilters) => void }): VNode {
@@ -559,10 +579,19 @@ export function BandPage({ live, backlogWidth, onBacklogWidth, bandFilters: init
     const bandsRef = useRef<HTMLDivElement>(null);
     const [space, setSpace] = useState<number>(0);
     const [stacked, setStacked] = useState<boolean>(stacks(window.innerWidth, 0));
+    // The side sheet's layout: a drawer below the window breakpoint, from the main area's left edge,
+    // and otherwise a panel sticky below the host's header (D4, D9).
+    const sheetRef = useRef<HTMLElement>(null);
+    const [drawer, setDrawer] = useState<boolean>(window.innerWidth < STACK_BELOW);
+    const [drawerLeft, setDrawerLeft] = useState<number>(0);
+    const [sheetTop, setSheetTop] = useState<number>(0);
     useEffect(() => {
         const measure = (): void => {
             setSpace(bandsRef.current?.getBoundingClientRect().width ?? 0);
             setStacked(stacks(window.innerWidth, bandsRef.current?.getBoundingClientRect().width ?? 0));
+            setDrawer(window.innerWidth < STACK_BELOW);
+            setDrawerLeft(Math.max(0, Math.round(pageRef.current?.closest(".rd-main")?.getBoundingClientRect().left ?? 0)));
+            setSheetTop(hostTop(pageRef.current));
         };
         measure();
         window.addEventListener("resize", measure);
@@ -625,6 +654,26 @@ export function BandPage({ live, backlogWidth, onBacklogWidth, bandFilters: init
             setRefocus(null);
         }
     }, [refocus, assigned]);
+    // Below 760 pixels, a band row that takes focus is scrolled to show fully above the drawer (D4, G36).
+    useEffect(() => {
+        const area: HTMLDivElement | null = bandsRef.current;
+        if (!drawer || !area) {
+            return;
+        }
+        const onFocus = (e: FocusEvent): void => {
+            const at: Element | null = (e.target as Element | null)?.closest?.(".rd-lb-row") ?? null;
+            if (!at) {
+                return;
+            }
+            const edge: number = sheetRef.current?.getBoundingClientRect().top ?? window.innerHeight;
+            const bottom: number = at.getBoundingClientRect().bottom;
+            if (bottom > edge) {
+                window.scrollBy(0, Math.ceil(bottom - edge) + FOCUS_GAP);
+            }
+        };
+        area.addEventListener("focusin", onFocus);
+        return () => area.removeEventListener("focusin", onFocus);
+    }, [drawer]);
     // The unsynced-with-GitHub flag: a row whose shown band differs from its GitHub sprint names
     // that sprint, or says GitHub has none. Rows that agree carry no flag (story #115, D4, G9).
     const flags: Map<string, string> = useMemo(() => {
@@ -699,12 +748,23 @@ export function BandPage({ live, backlogWidth, onBacklogWidth, bandFilters: init
         (from: "band" | "sheet") =>
         (id: string | null): void => {
             dragging.current = id === null ? null : { id, from };
+            setDragActive(id !== null);
+            if (id !== null) {
+                setSheetTop(hostTop(pageRef.current));
+            }
             if (id === null) {
                 setOver(undefined);
                 showMark(null);
             }
         };
     const onDragRow = mayEdit ? dragFrom("band") : undefined;
+    // Holding any Raiden row drag near the top of the visible backlog, below the host's header, or
+    // near its bottom, above the drawer when there is one, scrolls the page (D5, G21, G37).
+    const [dragActive, setDragActive] = useState<boolean>(false);
+    useEdgeScroll(dragActive, () => ({
+        top: sheetTop,
+        bottom: drawer ? (sheetRef.current?.getBoundingClientRect().top ?? window.innerHeight) : window.innerHeight,
+    }));
     const onDragSheetRow = mayEdit ? dragFrom("sheet") : undefined;
     // A sheet drag drops at the gap nearest the pointer, by row midpoints. Over the card, or over a
     // band with no shown rows, it drops at the top of the band (D6).
@@ -742,6 +802,7 @@ export function BandPage({ live, backlogWidth, onBacklogWidth, bandFilters: init
                           }
                       }
                       dragging.current = null;
+                      setDragActive(false);
                       setOver(undefined);
                       showMark(null);
                   },
@@ -814,7 +875,7 @@ export function BandPage({ live, backlogWidth, onBacklogWidth, bandFilters: init
                     onCancel={() => setCreating(false)}
                 />
             )}
-            <div class="rd-groom__body">
+            <div class={`rd-groom__body${drawer ? " rd-groom__body--drawer" : ""}`} style={{ "--rd-sheet-top": `${sheetTop}px` }}>
             <div
                 class={`rd-bands${stacked ? " rd-bands--stacked" : ""}`}
                 ref={bandsRef}
@@ -911,7 +972,7 @@ export function BandPage({ live, backlogWidth, onBacklogWidth, bandFilters: init
                 )}
             </div>
             {state?.ok && (
-                <SideSheet drop={dropFor(null)}>
+                <SideSheet drop={dropFor(null)} drawer={drawer} left={drawerLeft} sheetRef={sheetRef}>
                     <BandRows
                         issues={issues}
                         band={null}

@@ -189,9 +189,12 @@
 /* The side sheet (story #137, D1, D3): the issues with no sprint. From 760px of window width up it
    is a fixed-width column right of the band area, as tall as the Grooming tab, and the band area
    takes the width that is left. */
-.rd-groom__body { --rd-sheet-w: 320px; display: grid; grid-template-columns: minmax(0, 1fr) var(--rd-sheet-w); gap: var(--rd-space-4); align-items: stretch; }
+.rd-groom__body { --rd-sheet-w: 320px; --rd-drawer-h: 40vh; display: grid; grid-template-columns: minmax(0, 1fr) var(--rd-sheet-w); gap: var(--rd-space-4); align-items: stretch; }
 .rd-groom__body > .rd-bands { grid-column: 1; min-width: 0; }
-.rd-sheet { grid-column: 2; min-width: 0; display: flex; flex-direction: column; gap: var(--rd-space-2); padding: var(--rd-space-3); border-left: 1px solid var(--rd-border); background: var(--rd-canvas-subtle); }
+.rd-sheet { grid-column: 2; min-width: 0; border-left: 1px solid var(--rd-border); background: var(--rd-canvas-subtle); }
+/* Its pane scrolls on its own and stays in view while the page scrolls the backlog (story #139, D4):
+   sticky below the host's header and no taller than the window. */
+.rd-sheet__pane { position: sticky; top: var(--rd-sheet-top, 0px); max-height: calc(100vh - var(--rd-sheet-top, 0px)); overflow-y: auto; overscroll-behavior: contain; box-sizing: border-box; display: flex; flex-direction: column; gap: var(--rd-space-2); padding: var(--rd-space-3); }
 .rd-sheet__head { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--rd-space-2); }
 .rd-sheet__title { margin: 0; }
 .rd-sheet__sub, .rd-sheet__empty { color: var(--rd-fg-muted); }
@@ -200,10 +203,14 @@
 .rd-sheet .rd-ref__title, .rd-sheet .rd-lb-crumb, .rd-sheet .rd-ref { overflow-wrap: anywhere; white-space: normal; }
 .rd-sheet .rd-lb-head { display: flex; flex-wrap: wrap; }
 .rd-sheet.is-over { box-shadow: var(--rd-shadow-glow); }
-@media (max-width: 759.98px) {
-    .rd-groom__body { grid-template-columns: minmax(0, 1fr); }
-    .rd-sheet { grid-column: 1; border-left: 0; border-top: 1px solid var(--rd-border); }
-}
+/* Below 760px of window width (story #139, D9): the side sheet is a drawer fixed along the bottom of
+   the window, 40% of its height, from the main area's left edge (set inline) to the window's right
+   edge. It sits under the expanded sidebar's overlay. The bands take the full width, with space
+   after the last band equal to the drawer's height (G35). */
+.rd-groom__body--drawer { grid-template-columns: minmax(0, 1fr); }
+.rd-groom__body--drawer > .rd-bands { padding-bottom: var(--rd-drawer-h); }
+.rd-sheet--drawer { position: fixed; bottom: 0; right: 0; height: var(--rd-drawer-h); z-index: 10; border-left: 0; border-top: 1px solid var(--rd-border); box-shadow: var(--rd-shadow-overlay); }
+.rd-sheet--drawer .rd-sheet__pane { position: static; height: 100%; max-height: none; }
 
 /* The insertion marker of a side-sheet drag (story #138, D6): a line in the gap between two rows. */
 .rd-drop-marker { height: 2px; margin: 1px 0; border-radius: 1px; background: var(--rd-brand); pointer-events: none; }

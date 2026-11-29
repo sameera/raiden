@@ -12,3 +12,13 @@
 - **Choice:** The marker records the shown row it sits before, or the last shown row it sits after, and the drop inserts relative to that row in the band's full page-memory order.
 - **Why:** Rows hidden by the text filter then keep their places, the same rule Alt+Up and Alt+Down follow (G14).
 - **Refuted alternative:** Record a numeric index into the shown rows and map it back to the full order at drop time.
+
+## 2026-11-28 — Host header found by hit-testing the window's top edge
+- **Choice:** The sticky pane's top and the top edge zone come from the bottom of the fixed or sticky host element found by `elementFromPoint` at the window's top centre, or 0 when there is none.
+- **Why:** One rule serves github.com and the web view without a per-host constant or a GitHub selector that can drift.
+- **Refuted alternative:** Hard-code GitHub's header height in the extension host and pass it down.
+
+## 2026-11-28 — Edge-scroll hold measured on a fixed tick
+- **Choice:** A 16 ms interval starts when the pointer enters a zone and scrolls only after 300 ms in that zone; leaving the zone, a drop or drag end clears it.
+- **Why:** HTML drag-and-drop fires no event while the pointer rests, so a timer is needed for a held scroll, and the hold keeps a drawer-to-band crossing still (G37).
+- **Refuted alternative:** Scroll on each `dragover` event, whose rate the browser decides.
