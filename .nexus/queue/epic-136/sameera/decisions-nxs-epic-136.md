@@ -22,3 +22,8 @@
 - **Choice:** A 16 ms interval starts when the pointer enters a zone and scrolls only after 300 ms in that zone; leaving the zone, a drop or drag end clears it.
 - **Why:** HTML drag-and-drop fires no event while the pointer rests, so a timer is needed for a held scroll, and the hold keeps a drawer-to-band crossing still (G37).
 - **Refuted alternative:** Scroll on each `dragover` event, whose rate the browser decides.
+
+## 2026-11-29 — No body-level second mount after the R1 check
+- **Choice:** Keep the side sheet in the main Raiden mount, and pin Raiden's own boxes above it with a CSS test.
+- **Why:** The R1 check on github.com and in the web view, at both layouts, found the panel and the drawer in place and no clipping, transform, filter or containment above them.
+- **Refuted alternative:** Build the second Raiden mount in the page body anyway, which R1 makes conditional on a failed check.

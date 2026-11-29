@@ -193,7 +193,12 @@
 .rd-groom__body > .rd-bands { grid-column: 1; min-width: 0; }
 .rd-sheet { grid-column: 2; min-width: 0; border-left: 1px solid var(--rd-border); background: var(--rd-canvas-subtle); }
 /* Its pane scrolls on its own and stays in view while the page scrolls the backlog (story #139, D4):
-   sticky below the host's header and no taller than the window. */
+   sticky below the host's header and no taller than the window.
+   R1 check, 2026-11-29: on github.com (Raiden address, host placed after the repo content frame)
+   and in the web view (host in the page body), at 1280 and 600 pixels of width, after a 2000-pixel
+   page scroll the panel stayed at the window's top and the drawer on its bottom edge. No box above
+   the sheet clips overflow or uses a transform, a filter or containment, so there is no second,
+   body-level Raiden mount. sheetscroll.test.tsx pins Raiden's own boxes. */
 .rd-sheet__pane { position: sticky; top: var(--rd-sheet-top, 0px); max-height: calc(100vh - var(--rd-sheet-top, 0px)); overflow-y: auto; overscroll-behavior: contain; box-sizing: border-box; display: flex; flex-direction: column; gap: var(--rd-space-2); padding: var(--rd-space-3); }
 .rd-sheet__head { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--rd-space-2); }
 .rd-sheet__title { margin: 0; }

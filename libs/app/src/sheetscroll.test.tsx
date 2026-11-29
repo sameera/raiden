@@ -388,3 +388,45 @@ describe("edge scroll during a drag (story #139, D5)", () => {
         expect(document.activeElement).toBe(link(2));
     });
 });
+
+// R1: the panel stays in place only while no box above it clips overflow, and the drawer only while
+// no box above it uses a transform, a filter or containment. The github.com and web-view check found
+// no such box in either host's page; this pins the same for Raiden's own boxes above the side sheet.
+describe("nothing in Raiden above the side sheet moves the panel or the drawer (story #139, R1)", () => {
+    const read = (path: string): string => readFileSync(fileURLToPath(new NodeURL(path, import.meta.url)), "utf8");
+    const ABOVE_SHEET: RegExp = /(?:\.(?:rd-app|rd-main|rd-groom|rd-groom__body|rd-groom__body--drawer|rd-sheet)(?![\w-])|:host)/;
+    const BREAKS: [string, string][] = [
+        ["overflow", "visible"], ["overflow-x", "visible"], ["overflow-y", "visible"],
+        ["transform", "none"], ["filter", "none"], ["backdrop-filter", "none"], ["perspective", "none"],
+        ["contain", "none"], ["container-type", "normal"], ["will-change", "auto"],
+    ];
+
+    function rulesOf(list: CSSRuleList): CSSStyleRule[] {
+        return Array.from(list).flatMap((rule: CSSRule): CSSStyleRule[] =>
+            "selectorText" in rule ? [rule as CSSStyleRule] : "cssRules" in rule ? rulesOf((rule as CSSGroupingRule).cssRules) : [],
+        );
+    }
+
+    it("gives no box above the sheet a style that clips the panel or captures the drawer", () => {
+        const style: HTMLStyleElement = document.createElement("style");
+        style.textContent = ["../../design-system/tokens.css", "../../design-system/components.css", "./app.css"].map(read).join("\n");
+        document.head.append(style);
+        const found: string[] = [];
+        for (const rule of rulesOf(style.sheet!.cssRules)) {
+            const targets: boolean = rule.selectorText
+                .split(",")
+                .some((selector: string) => ABOVE_SHEET.test(selector.trim().split(/\s*[\s>+~]\s*/).pop()!));
+            if (!targets) {
+                continue;
+            }
+            for (const [property, harmless] of BREAKS) {
+                const value: string = rule.style.getPropertyValue(property).trim();
+                if (value && value !== harmless) {
+                    found.push(`${rule.selectorText} { ${property}: ${value} }`);
+                }
+            }
+        }
+        style.remove();
+        expect(found).toEqual([]);
+    });
+});
