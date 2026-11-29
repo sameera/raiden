@@ -610,7 +610,7 @@ func partitionAnswer(repoID int64, source *syncSource, items map[string]store.It
 		}
 	}
 	answer := map[string]any{"repository": repoID, "source": nil, "sprints": sprints, "milestones": milestones, "goals": goals,
-		"assignments": assignmentsAnswer(keys, items)}
+		"assignments": assignmentsAnswer(keys, items), "orders": ordersAnswer(items)}
 	if source != nil {
 		answer["source"] = source
 	}

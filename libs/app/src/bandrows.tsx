@@ -29,17 +29,31 @@ export function assignBands(issues: LiveIssue[], sprints: Sprint[], source: Sync
     return out;
 }
 
-// Each query issue's shown band (story #114, D1, D4, D7): Raiden's sprint when Raiden holds one,
-// the no-sprint mark included, and otherwise its GitHub sprint. An assignment to a sprint the page
-// does not hold is ignored, and the row follows GitHub.
-export function shownBands(github: Map<string, string | null>, sprints: Sprint[], assignments: Map<string, string | null>): Map<string, string | null> {
+// Each query issue's shown band (story #114, D1, D4, D7; epic #149, D3, D4). With a linked
+// project, the issue's iteration on a project sprint decides; otherwise an assignment to a Raiden
+// sprint the page holds; otherwise no sprint. Assignments to project sprints are ignored (G9).
+// With no linked project, Raiden's assignment decides, the no-sprint mark included, and an
+// assignment to a sprint the page does not hold is ignored.
+export function shownBands(
+    github: Map<string, string | null>,
+    sprints: Sprint[],
+    assignments: Map<string, string | null>,
+    linked: boolean,
+): Map<string, string | null> {
+    const raidenOwned: Set<string> = new Set(sprints.filter((s) => !s.synced).map((s) => s.id));
     const known: Set<string> = new Set(sprints.map((s) => s.id));
     const out: Map<string, string | null> = new Map(github);
     for (const id of github.keys()) {
-        if (!assignments.has(id)) {
+        const raiden: string | null | undefined = assignments.get(id);
+        if (linked) {
+            if (github.get(id) === null && raiden !== undefined && raiden !== null && raidenOwned.has(raiden)) {
+                out.set(id, raiden);
+            }
             continue;
         }
-        const raiden: string | null = assignments.get(id)!;
+        if (raiden === undefined) {
+            continue;
+        }
         if (raiden === null || known.has(raiden)) {
             out.set(id, raiden);
         }
@@ -54,7 +68,8 @@ interface BandRowsProps {
     assigned: Map<string, string | null>;
     filter: string;
     order: string[] | null;
-    onOrder: (ids: string[]) => void;
+    // Set for editors only: reordering is offered to nobody else (epic #149, D9, G19).
+    onOrder?: (ids: string[]) => void;
     current: Repo | null;
     // Set for editors: rows can be dragged onto another band (story #114, D8).
     onDragRow?: (id: string | null) => void;
@@ -67,6 +82,8 @@ interface BandRowsProps {
     // The insertion marker of a sheet drag: before this shown row, or after the last one when null.
     // Unset, no marker shows (story #138, D6).
     mark?: string | null;
+    // The shown name of a band, for the crumb of an ancestor that sits there (epic #143, D11).
+    bandName?: (band: string | null) => string;
 }
 
 // The identities of a band's rows in the order they show, without a filter.
@@ -77,11 +94,16 @@ export function bandIds(issues: LiveIssue[], assigned: Map<string, string | null
 }
 
 // One band's rows in today's list form, limited to the band's issues (D7, G21, G25).
-export function BandRows({ issues, band, assigned, filter, order, onOrder, current, onDragRow, flags, onShift, empty, mark }: BandRowsProps): VNode | null {
+export function BandRows({ issues, band, assigned, filter, order, onOrder, current, onDragRow, flags, onShift, empty, mark, bandName }: BandRowsProps): VNode | null {
     const inBand = (issue: LiveIssue): boolean => issue.inQuery && assigned.get(issue.id) === band;
     const tree: TreeNode[] = useMemo(
-        () => buildTree(issues.map((i) => (i.inQuery && !inBand(i) ? { ...i, inQuery: false, elsewhere: true } : i))),
-        [issues, assigned, band],
+        () =>
+            buildTree(
+                issues.map((i) =>
+                    i.inQuery && !inBand(i) ? { ...i, inQuery: false, elsewhere: true, elsewhereBand: bandName?.(assigned.get(i.id) ?? null) } : i,
+                ),
+            ),
+        [issues, assigned, band, bandName],
     );
     const all: ListItem[] = useMemo(() => orderItems(flattenBand(tree, inBand), order), [tree, order]);
     const shown: ListItem[] = useMemo(() => orderItems(flattenBand(filterTree(tree, filter), inBand), order), [tree, filter, order]);
@@ -104,11 +126,11 @@ export function BandRows({ issues, band, assigned, filter, order, onOrder, curre
         }
         return empty ?? null;
     }
-    const move = (id: string, target: string, side: Side): void => onOrder(moveItem(all, id, target, side));
+    const move = (id: string, target: string, side: Side): void => onOrder?.(moveItem(all, id, target, side));
     const step = (id: string, by: -1 | 1): void => {
         const at: number = shown.findIndex((i) => i.issue.id === id);
         const target: ListItem | undefined = shown[at + by];
-        if (at >= 0 && target) {
+        if (onOrder && at >= 0 && target) {
             move(id, target.issue.id, by < 0 ? "before" : "after");
             setRefocus(id);
         }

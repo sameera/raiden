@@ -35,6 +35,8 @@ export interface LiveIssue {
     hidden?: boolean;
     // A query issue shown in another band: it is in the query, but only a crumb here (D7).
     elsewhere?: boolean;
+    // The name of the band an elsewhere issue sits in, for its crumb (epic #143, D11).
+    elsewhereBand?: string;
     // A query issue's iteration values on its project items (D6). Read for query issues only.
     iterations?: IterationValue[];
 }

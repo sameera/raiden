@@ -25,6 +25,8 @@ type memStore struct {
 	parts map[string]map[string]store.Item
 	calls int
 	fail  bool
+	// Every write fails, while reads still succeed (epic #149).
+	failPut bool
 }
 
 func newMemStore() *memStore { return &memStore{parts: map[string]map[string]store.Item{}} }
@@ -44,6 +46,9 @@ func (m *memStore) Query(_ context.Context, pk string) ([]store.Item, error) {
 
 func (m *memStore) Put(_ context.Context, pk string, it store.Item) error {
 	m.calls++
+	if m.failPut {
+		return context.DeadlineExceeded
+	}
 	if m.parts[pk] == nil {
 		m.parts[pk] = map[string]store.Item{}
 	}
@@ -95,6 +100,13 @@ type graphGitHub struct {
 	// The repository each issue identity belongs to, by GitHub's databaseId. An issue not named
 	// here does not exist for the caller (story #114).
 	issueRepos map[string]int
+	// Epic #149: the project items of each issue, by project, and each item's iteration value.
+	items map[string]map[string]string
+	value map[string]string
+	// GitHub refuses every project write, as it does without the permission.
+	refuseWrite bool
+	// The variables of each mutation, in order.
+	writes []map[string]any
 	queries    []string
 	auths      []string
 	methods    []string
@@ -225,6 +237,51 @@ func (g *graphGitHub) server(t *testing.T) *httptest.Server {
 				}
 			}
 			write(map[string]any{"data": map[string]any{"node": nil}})
+		case strings.HasPrefix(in.Query, "query MoveItem"):
+			id, _ := in.Variables["issue"].(string)
+			nodes := []any{}
+			for project, item := range g.items[id] {
+				nodes = append(nodes, map[string]any{"id": item, "project": map[string]any{"id": project}})
+			}
+			write(map[string]any{"data": map[string]any{"node": map[string]any{"projectItems": map[string]any{"nodes": nodes}}}})
+		case strings.HasPrefix(in.Query, "mutation "):
+			vars := map[string]any{"op": strings.SplitN(strings.Fields(in.Query)[1], "(", 2)[0]}
+			for k, v := range in.Variables {
+				vars[k] = v
+			}
+			g.writes = append(g.writes, vars)
+			if g.refuseWrite {
+				write(map[string]any{"data": nil, "errors": []any{map[string]any{"type": "FORBIDDEN", "message": "Resource not accessible by integration " + "SECRET-DETAIL"}}})
+				return
+			}
+			switch vars["op"] {
+			case "AddItem":
+				content, _ := in.Variables["content"].(string)
+				project, _ := in.Variables["project"].(string)
+				if g.items == nil {
+					g.items = map[string]map[string]string{}
+				}
+				if g.items[content] == nil {
+					g.items[content] = map[string]string{}
+				}
+				g.items[content][project] = "IT_" + content
+				write(map[string]any{"data": map[string]any{"addProjectV2ItemById": map[string]any{"item": map[string]any{"id": "IT_" + content}}}})
+			case "SetIteration":
+				item, _ := in.Variables["item"].(string)
+				iter, _ := in.Variables["iteration"].(string)
+				if g.value == nil {
+					g.value = map[string]string{}
+				}
+				g.value[item] = iter
+				write(map[string]any{"data": map[string]any{"updateProjectV2ItemFieldValue": map[string]any{"projectV2Item": map[string]any{"id": item}}}})
+			case "ClearIteration":
+				item, _ := in.Variables["item"].(string)
+				delete(g.value, item)
+				write(map[string]any{"data": map[string]any{"clearProjectV2ItemFieldValue": map[string]any{"projectV2Item": map[string]any{"id": item}}}})
+			default:
+				t.Errorf("unexpected mutation %q", in.Query)
+				w.WriteHeader(http.StatusBadRequest)
+			}
 		default:
 			t.Errorf("unexpected query %q", in.Query)
 			w.WriteHeader(http.StatusBadRequest)
@@ -294,8 +351,15 @@ type syncAnswer struct {
 		Issue  string  `json:"issue"`
 		Sprint *string `json:"sprint"`
 	} `json:"assignments"`
+	// Epic #149: every saved band order; a nil band is the no-sprint band.
+	Orders  []orderAnswer `json:"orders"`
 	MayEdit bool   `json:"mayEdit"`
 	Error   string `json:"error"`
+}
+
+type orderAnswer struct {
+	Band   *string  `json:"band"`
+	Issues []string `json:"issues"`
 }
 
 func runSync(t *testing.T, h *Handler, r events.APIGatewayV2HTTPRequest) (events.APIGatewayV2HTTPResponse, syncAnswer) {

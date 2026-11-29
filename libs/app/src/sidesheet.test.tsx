@@ -150,10 +150,12 @@ describe("the side sheet of unplanned issues (story #137)", () => {
         // A parent in another band is the crumb above its child, as in a band.
         expect(row(6).closest(".rd-sheet")).not.toBeNull();
         expect(row(6).closest(".rd-lb-group")!.querySelector('.rd-lb-crumb[data-num="5"]')).not.toBeNull();
-        // Raiden says no sprint where GitHub says Sprint a: the same flag a band row carries.
-        expect(row(1).closest(".rd-sheet")).not.toBeNull();
-        expect(row(1).querySelector(".rd-lb-flag")!.textContent).toBe("In GitHub: Sprint a");
-        expect(row(1).className).toBe(row(5).className);
+        // Epic #149, D3: GitHub's Sprint a wins over Raiden's saved no-sprint mark, so issue 1 stays
+        // in a with no flag; a sheet row carries the same classes as a band row.
+        expect(row(1).closest(".rd-band")).not.toBeNull();
+        expect(row(1).querySelector(".rd-lb-flag")).toBeNull();
+        expect(row(3).closest(".rd-sheet")).not.toBeNull();
+        expect(row(3).className).toBe(row(5).className);
     });
 
     it("lists its issues in the order the no-sprint band used: issue numbers under the parent tree (G7)", async () => {
@@ -162,15 +164,24 @@ describe("the side sheet of unplanned issues (story #137)", () => {
     });
 
     it("moves a side-sheet row one place with Alt+Up and Alt+Down, for a reader too, and sends no request (G8)", async () => {
-        const gateway = live({ mayEdit: false });
+        // Epic #149, D9: an editor's reorder of the side sheet is saved as one order write per
+        // step, and a reader is offered no reorder, so a reader's keys send nothing and move nothing.
+        const gateway = live({ mayEdit: true });
         await open(gateway);
-        const before: number = gateway.backend.length + gateway.requests.length;
+        const before: number = gateway.requests.length;
         await press(4, "ArrowUp", false);
         expect(nums(sheet())).toEqual(["2", "4", "3"]);
         expect(document.activeElement).toBe(link(4));
         await press(4, "ArrowDown", false);
         expect(nums(sheet())).toEqual(["2", "3", "4"]);
-        expect(gateway.backend.length + gateway.requests.length).toBe(before);
+        expect(gateway.requests.length).toBe(before);
+        expect(gateway.backend.filter((r) => r.path === "/grooming/order").length).toBe(2);
+        const reader = live({ mayEdit: false });
+        await open(reader);
+        const was: number = reader.backend.length + reader.requests.length;
+        await press(4, "ArrowUp", false);
+        expect(nums(sheet())).toEqual(["2", "3", "4"]);
+        expect(reader.backend.length + reader.requests.length).toBe(was);
     });
 
     it("shows no sprint goal in the side sheet (G9)", async () => {
@@ -215,13 +226,15 @@ describe("clearing a sprint through the side sheet (story #137, D2)", () => {
         expect(nums(sheet())).toContain("5");
     });
 
-    it("moves a side-sheet row to the bottom of the last shown sprint band with Alt+Shift+Up (G11)", async () => {
+    it("moves a side-sheet row with no anchor to the top of the last shown sprint band with Alt+Shift+Up (G11, epic #143 D6, G13)", async () => {
         const gateway = live();
         await open(gateway);
         await press(2, "ArrowUp", true);
-        expect(nums(band("b"))).toEqual(["5", "2"]);
+        // Epic #143, D9: the parent takes its child along.
+        expect(nums(band("b"))).toEqual(["2", "3", "5"]);
         expect(document.activeElement).toBe(link(2));
         expect(gateway.assignments[id(2)]).toBe("b");
+        expect(gateway.assignments[id(3)]).toBe("b");
     });
 
     it("takes no drop from a reader, and no dropped text, file or link (G22, G23)", async () => {
