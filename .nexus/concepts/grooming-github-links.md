@@ -1,8 +1,8 @@
 ---
 title: Grooming GitHub Links
 aliases: [issue links, issue reference link, new initiative link, open issue on github]
-touches: [raiden-page-host, repository-context, grooming-sprint-bands, live-backlog-rows]
-last_updated_by: "#82"
+touches: [raiden-page-host, repository-context, live-backlog-rows, grooming-milestone-headers]
+last_updated_by: "#136"
 status: active
 verification: verified
 ---
@@ -32,7 +32,7 @@ Each link opens in a new tab and gives that tab no handle back to Raiden. A clic
 - [raiden-page-host](raiden-page-host.md) — the extension host reads the repository's web address from GitHub's page and writes it into the repository context.
 - [repository-context](repository-context.md) — each link reads the current repository from the shared context, and the page does not render while it is "none".
 - [live-backlog-rows](live-backlog-rows.md) — each live backlog row links to its issue, and a parent in another repository links to that repository's issue page.
-- [grooming-sprint-bands](grooming-sprint-bands.md) — each milestone header links to the milestone's edit page in GitHub, in a new tab under the same link rules.
+- [grooming-milestone-headers](grooming-milestone-headers.md) — each milestone header links to the milestone's edit page in GitHub, in a new tab under the same link rules.
 
 ## Decision Log
 
@@ -50,3 +50,6 @@ The grooming-sprint-bands page names this page as a neighbour, so this page name
 
 ### 2026-11-28 — #82 — Links sit only on backlog rows and milestone headers
 The sample goals, the plan and the sample initiatives are deleted, so issue links no longer sit in goal rows, and no sample issue number can open an unrelated issue. Invariant 3 is struck and rewritten in place as the page now stands: a link still leaves the page as it was, which now means its goals and any unsaved goal text. The grooming-plan page is retired, so its edge is dropped. Refuted alternative: none.
+
+### 2026-11-28 — #136 — Reciprocal link moves to grooming-milestone-headers
+The milestone headers split out of grooming-sprint-bands into grooming-milestone-headers. The header link is this page's only interaction with the band view, so the edge moves to the new page. The link rules are unchanged.
