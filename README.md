@@ -14,5 +14,6 @@ From the repo root, run `nx run web:dev` and open
 <http://localhost:4210>. The target builds the web app before serving it.
 
 After editing, restart the target and reload the page. To verify the loaded build,
-compare the terminal's `Raiden build` fingerprint with the `raiden-build` meta tag
-in DevTools Elements and the `Raiden build` message in DevTools Console.
+compare the terminal's `Raiden build` timestamp with the `raiden-build` meta tag
+in DevTools Elements and the `Raiden build` message in DevTools Console. All three
+show the build time in UTC with millisecond precision.
