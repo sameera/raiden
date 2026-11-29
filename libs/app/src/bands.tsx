@@ -421,6 +421,66 @@ const DIVIDER_W: number = 16;
 
 const EMPTY_SPRINT: SprintInput = { name: "", start: "", end: "" };
 
+function BandFilterMenu({ filters, onChange }: { filters: BandFilters; onChange: (value: BandFilters) => void }): VNode {
+    const [open, setOpen] = useState(false);
+    const wrap = useRef<HTMLDivElement>(null);
+    const trigger = useRef<HTMLButtonElement>(null);
+    const items = useRef<HTMLButtonElement[]>([]);
+    useEffect(() => {
+        if (!open) return;
+        items.current[0]?.focus();
+        const outside = (event: MouseEvent): void => {
+            if (!wrap.current?.contains(event.target as Node)) setOpen(false);
+        };
+        document.addEventListener("mousedown", outside);
+        return () => document.removeEventListener("mousedown", outside);
+    }, [open]);
+    return (
+        <div class="rd-menu-wrap rd-band-filters" ref={wrap}>
+            <button ref={trigger} type="button" class="rd-btn rd-btn--sm" aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen(!open)}>
+                Filters
+            </button>
+            {open && (
+                <div
+                    class="rd-menu rd-menu--start rd-band-filters__menu"
+                    role="menu"
+                    aria-label="Sprint filters"
+                    onKeyDown={(event: KeyboardEvent) => {
+                        const index = items.current.indexOf(document.activeElement as HTMLButtonElement);
+                        if (event.key === "Escape") {
+                            event.preventDefault();
+                            setOpen(false);
+                            trigger.current?.focus();
+                        } else if (event.key === "Tab") {
+                            setOpen(false);
+                        } else if (["ArrowDown", "ArrowUp", "Home", "End"].includes(event.key)) {
+                            event.preventDefault();
+                            const next = event.key === "Home" ? 0 : event.key === "End" ? items.current.length - 1 :
+                                (index + (event.key === "ArrowDown" ? 1 : -1) + items.current.length) % items.current.length;
+                            items.current[next]?.focus();
+                        }
+                    }}
+                >
+                    {(["hideCompleted", "hideEmpty"] as const).map((key, index) => (
+                        <button
+                            key={key}
+                            ref={(element) => { if (element) items.current[index] = element; }}
+                            type="button"
+                            role="menuitemcheckbox"
+                            aria-checked={filters[key]}
+                            class="rd-menu__item rd-band-filters__item"
+                            onClick={() => onChange({ ...filters, [key]: !filters[key] })}
+                        >
+                            <span class="rd-band-filters__check" aria-hidden="true">{filters[key] ? "✓" : ""}</span>
+                            {key === "hideCompleted" ? "Hide completed iterations" : "Hide empty iterations"}
+                        </button>
+                    ))}
+                </div>
+            )}
+        </div>
+    );
+}
+
 export function BandPage({ live, backlogWidth, onBacklogWidth, bandFilters: initialFilters, onBandFilters }: BandPageProps): VNode {
     const repo: Repo | null = useRepo();
     const [attempt, setAttempt] = useState<number>(0);
@@ -608,26 +668,7 @@ export function BandPage({ live, backlogWidth, onBacklogWidth, bandFilters: init
                     value={filter}
                     onInput={(e) => setFilter((e.currentTarget as HTMLInputElement).value)}
                 />
-                <label class="rd-switch">
-                    <input
-                        class="rd-switch__input"
-                        type="checkbox"
-                        role="switch"
-                        checked={bandFilters.hideCompleted}
-                        onChange={(e) => setBandFilters({ ...bandFilters, hideCompleted: (e.currentTarget as HTMLInputElement).checked })}
-                    />
-                    Hide completed iterations
-                </label>
-                <label class="rd-switch">
-                    <input
-                        class="rd-switch__input"
-                        type="checkbox"
-                        role="switch"
-                        checked={bandFilters.hideEmpty}
-                        onChange={(e) => setBandFilters({ ...bandFilters, hideEmpty: (e.currentTarget as HTMLInputElement).checked })}
-                    />
-                    Hide empty iterations
-                </label>
+                <BandFilterMenu filters={bandFilters} onChange={setBandFilters} />
                 {state?.ok && <span class="rd-panel__sub">{`${count} ${count === 1 ? "issue" : "issues"}`}</span>}
                 {state?.ok && notice !== null && (
                     <p class="rd-bands__notice rd-text-small" role="status">

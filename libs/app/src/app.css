@@ -117,6 +117,9 @@
 .rd-bands__head > .rd-divider:hover::after, .rd-bands__head > .rd-divider:focus-visible::after { background: var(--rd-brand); }
 .rd-bands__tools { display: flex; flex-wrap: wrap; align-items: center; gap: var(--rd-space-3); margin-bottom: var(--rd-space-3); }
 .rd-bands__tools .rd-input { flex: 1 1 240px; max-width: 360px; }
+.rd-band-filters__menu { min-width: 240px; }
+.rd-band-filters__item { display: flex; align-items: center; gap: var(--rd-space-2); white-space: nowrap; }
+.rd-band-filters__check { width: 16px; flex: none; color: var(--rd-brand-fg); font-weight: 700; text-align: center; }
 .rd-bands__head, .rd-band, .rd-milestone {
     display: grid;
     grid-template-columns: minmax(0, 1fr) var(--rd-divider-w) minmax(0, var(--rd-backlog-w, calc(75% - var(--rd-divider-w))));
