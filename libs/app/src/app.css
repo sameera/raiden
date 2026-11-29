@@ -79,7 +79,7 @@
 /* Issues are siblings, not sections: a dotted rule between them, and none at the list's edges. */
 .rd-lb-group + .rd-lb-group, .rd-lb-group > .rd-lb-row + .rd-lb-row { border-top: 1px dotted var(--rd-border-muted); }
 .rd-lb-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--rd-space-1); padding: 0 var(--rd-space-3); color: var(--rd-fg-muted); }
-.rd-lb-head .rd-ref { gap: var(--rd-space-1); font-size: inherit; line-height: 16px; }
+.rd-lb-head .rd-ref { gap: var(--rd-space-1); color: inherit; font-size: inherit; line-height: 16px; }
 .rd-lb-head .rd-ref__num { font-size: inherit; line-height: inherit; color: inherit; }
 .rd-lb-head .rd-ref__title { font-weight: 500; color: inherit; }
 .rd-lb-crumb { min-width: 0; }

@@ -96,7 +96,7 @@ function Crumb({ issue, current }: { issue: LiveIssue; current: Repo | null }): 
             data-num={issue.hidden ? "" : issue.number}
             title={outside ? label : undefined}
         >
-            {issue.hidden ? <span class="rd-ref rd-lb-hidden">Parent not visible</span> : <LiveRef issue={issue} current={current} />}
+            {issue.hidden ? <span class="rd-ref rd-lb-hidden">Parent not visible</span> : <LiveRef issue={issue} current={current} icon />}
             {outside && <span class="rd-lb-outside">{` (${label})`}</span>}
         </span>
     );
