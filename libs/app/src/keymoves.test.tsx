@@ -109,11 +109,11 @@ describe("keyboard moves between bands (story #116)", () => {
         expect(rowsIn("c").sort()).toEqual(["4", "5"]);
     });
 
-    it("moves a row to the bottom of the band above with Alt+Shift+Up, saves it, and keeps focus on it (AC2, G17)", async () => {
+    it("moves a row with no anchor to the top of the band above with Alt+Shift+Up, saves it, and keeps focus on it (AC2, epic #143 D6, G13)", async () => {
         const gateway = live();
         await open(gateway);
         await press(4, "ArrowUp", true);
-        expect(rowsIn("a")).toEqual(["1", "2", "4"]);
+        expect(rowsIn("a")).toEqual(["4", "1", "2"]);
         expect(targets(gateway)).toEqual(["a"]);
         expect(document.activeElement).toBe(link(4));
         await press(3, "ArrowUp", true);

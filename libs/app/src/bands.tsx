@@ -712,8 +712,8 @@ export function BandPage({ live, backlogWidth, onBacklogWidth, bandFilters: init
     // A sheet drop follows the same placement as any drop: the top of the band, or directly
     // under the anchor (epic #143, D6, G13). The insertion marker only shows the target band.
     const moveAt = (id: string, to: string, _at: Insertion): void => moveTo(id, to);
-    // Alt+Shift+Down moves a row to the top of the next band, Alt+Shift+Up to the bottom of the
-    // previous one, in on-screen band order: sprint bands, then the side sheet (D2). Milestone
+    // Alt+Shift+Down and Alt+Shift+Up move a row to the next or previous band, at its top or under
+    // its anchor (epic #143, D6, G13), in on-screen band order: sprint bands, then the side sheet (D2). Milestone
     // headers and the "No milestone" break are not bands (story #116, D9, G18, G20). A parent
     // takes its subtree, as a drop does (epic #143, D9).
     const bandKeys: (string | null)[] = [...entries.flatMap((e: BandEntry) => (e.kind === "sprint" ? [e.sprint.id] : [])), null];
@@ -728,7 +728,7 @@ export function BandPage({ live, backlogWidth, onBacklogWidth, bandFilters: init
             return;
         }
         const { block, rest, parents } = moved;
-        setBandOrder(to ?? "", underAnchor(id, parents, block, rest, by < 0) ?? placeBlock(rest, block, null, () => false, by < 0));
+        setBandOrder(to ?? "", underAnchor(id, parents, block, rest, by < 0) ?? placeBlock(rest, block, null, () => false, false));
         setRefocus(id);
     };
     // The row an editor is dragging now, and where the drag started. A drop is taken only from it,
