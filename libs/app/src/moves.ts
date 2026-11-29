@@ -124,17 +124,20 @@ export function useMoves({ gateway, repo, pageKey, loaded, mayEdit, numberOf, on
         book.inFlight.add(id);
         void limiter.current.run(() => saveMove(gateway, at, id, to)).then((result: MoveSave) => {
             book.inFlight.delete(id);
-            // A write for an earlier repository, person or load lands, but its result is not shown (G23).
-            if (current.current !== book) {
-                return;
-            }
             const next: { to: string | null; drop: Drop } | undefined = book.queued.get(id);
             book.queued.delete(id);
             if (result.ok) {
                 book.saved.set(id, to);
+                // A waiting save is sent even when the page changed since the drop (G9).
                 if (next !== undefined && next.to !== to) {
                     send(at, id, next.to, next.drop);
                 }
+            }
+            // A write for an earlier repository, person or load lands, but its result is not shown (G23).
+            if (current.current !== book) {
+                return;
+            }
+            if (result.ok) {
                 bump();
                 return;
             }

@@ -374,6 +374,22 @@ describe("drag a row onto another sprint's band (story #114)", () => {
         expect(root.textContent).not.toMatch(/not saved/);
     });
 
+    it("still sends a drop's save that waited behind an earlier save of the same issue after the repository changes (G9)", async () => {
+        const d = deferred();
+        const gateway = live({ move: d.move });
+        await open(gateway);
+        await dragOnto(row(4), band("c"));
+        await dragOnto(row(4), band("none"));
+        expect(d.pending()).toBe(1);
+        await act(async () => repos.set(GADGETS));
+        await settle();
+        await d.answer({ ok: true, status: 200, body: {} });
+        expect(moves(gateway).map((r) => r.body)).toEqual([
+            { owner: "acme", name: "widgets", issue: id(4), sprint: "c" },
+            { owner: "acme", name: "widgets", issue: id(4), sprint: null },
+        ]);
+    });
+
     it("shows a saved move to another signed-in person on their next load (G8)", async () => {
         const gateway = live();
         await open(gateway, "ada");
