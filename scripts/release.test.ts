@@ -31,8 +31,11 @@ function fakeRelease(failAt?: string, resume = false, tagged = false, tagTarget 
         if (call === "git tag --list v*") return tagged ? "v0.0.1" : "";
         if (call === "git ls-remote --tags origin refs/tags/v0.0.1") return published ? "tag-object\trefs/tags/v0.0.1" : "";
         if (call === "git rev-list -n 1 v0.0.1") return tagTarget;
-        if (call === "pnpm build" || call === "node infra/src/commands/build-extension.ts") {
-            files.set("dist/apps/extension/manifest.json", JSON.stringify({ version: JSON.parse(files.get("package.json")!).version }));
+        if (call === "pnpm build") {
+            files.set("dist/apps/extension/local/manifest.json", JSON.stringify({ version: JSON.parse(files.get("package.json")!).version }));
+        }
+        if (call === "node infra/src/commands/build-extension.ts") {
+            files.set("dist/apps/extension/prod/manifest.json", JSON.stringify({ version: JSON.parse(files.get("package.json")!).version }));
         }
         return "";
     };

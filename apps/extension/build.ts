@@ -1,15 +1,20 @@
 // Run from the repo root: node apps/extension/build.ts
 import { build } from "esbuild";
 import { execSync } from "node:child_process";
-import { loadFrontendEnv } from "../../scripts/env.ts";
+import { FRONTEND_ENV_PATH, FRONTEND_PROD_ENV_PATH, loadFrontendEnv } from "../../scripts/env.ts";
 import { teamManifest } from "./src/team.ts";
 import { cp, mkdir, readFile, rm, writeFile } from "node:fs/promises";
 
-// The team settings come from .env.frontend.local, so a build run from a bare shell still gets
-// them. Values already exported win.
-loadFrontendEnv();
+if (process.argv.length > 3 || (process.argv[2] && process.argv[2] !== "--prod")) {
+    throw new Error("Usage: node apps/extension/build.ts [--prod]");
+}
+const prod: boolean = process.argv[2] === "--prod";
+const envFile: string = prod ? FRONTEND_PROD_ENV_PATH : FRONTEND_ENV_PATH;
+if (!loadFrontendEnv(envFile) && prod) {
+    throw new Error(".env.frontend.prod is required for the production extension build.");
+}
 
-const out: string = "dist/apps/extension";
+const out: string = `dist/apps/extension/${prod ? "prod" : "local"}`;
 
 // Team build settings (D10): fixed in the bundle when each team builds the extension.
 const team = {

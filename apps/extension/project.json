@@ -18,7 +18,22 @@
                 { "env": "RAIDEN_BACKEND_URL" },
                 { "env": "RAIDEN_EXTENSION_KEY" }
             ],
-            "outputs": ["{workspaceRoot}/dist/apps/extension"]
+            "outputs": ["{workspaceRoot}/dist/apps/extension/local"]
+        },
+        "prod": {
+            "executor": "nx:run-commands",
+            "options": { "command": "node apps/extension/build.ts --prod", "cwd": "{workspaceRoot}" },
+            "inputs": [
+                "default",
+                "^default",
+                "{workspaceRoot}/docs/assets/raiden-128x.png",
+                { "runtime": "git rev-parse HEAD" },
+                "{workspaceRoot}/.env.frontend.prod",
+                { "env": "RAIDEN_GITHUB_CLIENT_ID" },
+                { "env": "RAIDEN_BACKEND_URL" },
+                { "env": "RAIDEN_EXTENSION_KEY" }
+            ],
+            "outputs": ["{workspaceRoot}/dist/apps/extension/prod"]
         },
         "test": {
             "executor": "nx:run-commands",

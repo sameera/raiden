@@ -16,7 +16,7 @@ Early code. Nx monorepo with a Preact/TypeScript frontend and a Go backend.
 Libs must not import from apps. Apps must not import from each other.
 
 - `pnpm install` — install
-- `pnpm build` — bundle the extension to `dist/apps/extension/` (load unpacked in `chrome://extensions`) and the Lambda zip
+- `pnpm build` — bundle the local extension to `dist/apps/extension/local/` (load unpacked in `chrome://extensions`) and the Lambda zip; `nx run extension:prod` builds `dist/apps/extension/prod/`
 - `pnpm typecheck`, `pnpm test` — tsc, vitest (jsdom), `go test`; all through Nx
 - `pnpm affected` — run the same targets on changed projects only
 - Go needs `/usr/local/go/bin` on `PATH`.

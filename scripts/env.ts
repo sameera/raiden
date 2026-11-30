@@ -8,6 +8,7 @@ import { join, resolve } from "node:path";
 // The build scripts already run from the repo root (see the header of each build.ts), so the file
 // is found the same way their other paths are.
 export const FRONTEND_ENV_PATH: string = join(process.cwd(), ".env.frontend.local");
+export const FRONTEND_PROD_ENV_PATH: string = join(process.cwd(), ".env.frontend.prod");
 
 // Deploy commands select the production file for their child build. Ordinary builds use the
 // local file. A missing file is not an error: the build uses its existing environment.

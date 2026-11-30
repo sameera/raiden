@@ -170,9 +170,10 @@ No command needs `secretsmanager:GetSecretValue` on `raiden/github-client-secret
 ## Build the extension against the deployment
 
 The extension is not deployed to AWS. Build it with the backend address that setup printed:
+Create `.env.frontend.prod` in the repo root with the production client ID, backend address, and extension key.
 
 ```sh
-RAIDEN_BACKEND_URL=<backend address> RAIDEN_GITHUB_CLIENT_ID=<client ID> pnpm build
+RAIDEN_BACKEND_URL=<backend address> RAIDEN_GITHUB_CLIENT_ID=<client ID> pnpm exec nx run extension:prod
 ```
 
 Add the extension's origin and return address with `pnpm aws:settings`.
@@ -180,7 +181,7 @@ Add the extension's origin and return address with `pnpm aws:settings`.
 ## Release
 
 Run a release from a clean, up-to-date `main` checkout after the AWS deployment and GitHub App
-settings are configured. Set `RAIDEN_EXTENSION_KEY` in `.env.frontend.local` or the environment so
+settings are configured. Set `RAIDEN_EXTENSION_KEY` in `.env.frontend.prod` or the environment so
 the release extension keeps its ID. The command fetches tags, chooses the next patch version
 (`v0.0.1` when no release tag exists), updates `package.json` and the extension manifest, and
 commits the version. To choose a version explicitly, use
@@ -191,7 +192,7 @@ pnpm release
 ```
 
 It runs typechecks, tests, and builds before deploying the backend and web view. It then rebuilds
-`dist/apps/extension` using the deployed backend address and stored GitHub App client ID. Only
+`dist/apps/extension/prod` using the deployed backend address and stored GitHub App client ID. Only
 after those steps succeed does it push the release commit, create an annotated tag, and push the tag.
 The extension folder is the release artifact; publishing it to a browser store is separate.
 If a build, deployment, or push fails, resolve the failure and rerun the command; it resumes the
