@@ -12,10 +12,29 @@ they never change the team's stored data.
 - **Go**, to build the backend. Put it on your `PATH` (for example `/usr/local/go/bin`).
 - **AWS credentials** in your terminal for the target account and region, with the permissions in
   [AWS permissions](#aws-permissions). Set the region with `AWS_REGION` or your AWS profile.
+  Each `pnpm aws:*` command asks `AWS Profile [default]:` first. Press Enter for the value in brackets, or type a
+  profile name. If `AWS_PROFILE` is set, that value is the one in brackets. If `AWS_ACCESS_KEY_ID` is set and
+  `AWS_PROFILE` is not, the commands use those keys and do not ask.
 - **A registered GitHub App**, as [Set up the GitHub App for sign-in](github-app.md) describes. Keep its client ID and
   client secret ready.
 
 You do not need the AWS command-line tool.
+
+## Choose the AWS profile
+
+Every `pnpm aws:*` command picks the AWS credentials first, before it makes any AWS call. It prints which ones it uses.
+
+1. If `AWS_PROFILE` is set and there is no terminal, the command uses that profile.
+2. Otherwise, if `AWS_ACCESS_KEY_ID` is set and `AWS_PROFILE` is not, it uses those keys and does not ask.
+3. Otherwise, in a terminal, it asks `AWS Profile [<default>]:`. The default is `AWS_PROFILE` when set, else
+   `default`. An empty answer takes the default. If the name is not in
+   `~/.aws/config` or `~/.aws/credentials`, the command lists the profiles it found and stops. It honours
+   `AWS_CONFIG_FILE` and `AWS_SHARED_CREDENTIALS_FILE`.
+4. With no terminal (in CI, for example) and no `AWS_PROFILE`, it uses the default AWS credentials chain.
+
+The command does not check which account the profile belongs to. Make sure the profile is the one you mean.
+To pick a profile ahead of time, run `aws sso login --profile <name>`, then `AWS_PROFILE=<name> pnpm aws:setup`
+and press Enter at the question.
 
 ## What the deployment creates
 

@@ -38,7 +38,8 @@
             ],
             "options": {
                 "command": "node --env-file=.env.backend.prod --env-file=.env.frontend.prod infra/src/commands/setup.ts",
-                "cwd": "{workspaceRoot}"
+                "cwd": "{workspaceRoot}",
+                "tty": true
             }
         },
         "settings": {
@@ -63,7 +64,8 @@
             ],
             "options": {
                 "command": "node --env-file=.env.backend.prod infra/src/commands/update-backend.ts",
-                "cwd": "{workspaceRoot}"
+                "cwd": "{workspaceRoot}",
+                "tty": true
             }
         },
         "update-web": {
@@ -71,7 +73,8 @@
             "cache": false,
             "options": {
                 "command": "node --env-file=.env.frontend.prod infra/src/commands/update-web.ts",
-                "cwd": "{workspaceRoot}"
+                "cwd": "{workspaceRoot}",
+                "tty": true
             }
         }
     }

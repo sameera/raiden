@@ -60,7 +60,7 @@ project items.
 
 ## Give the backend its settings
 
-**On AWS**, run `pnpm aws:settings`. It asks for each value below, reads the client secret at a hidden prompt, stores
+**On AWS**, run `pnpm aws:settings`. It first asks which AWS profile to use (see [Choose the AWS profile](deploy-aws.md#choose-the-aws-profile)). It then asks for each value below, reads the client secret at a hidden prompt, stores
 them in AWS Secrets Manager and restarts the backend so it uses them at once. See
 [Deploy Raiden to AWS](deploy-aws.md#change-the-settings).
 
