@@ -37,7 +37,7 @@
                 }
             ],
             "options": {
-                "command": "node infra/src/commands/setup.ts",
+                "command": "node --env-file=.env.backend.prod --env-file=.env.frontend.prod infra/src/commands/setup.ts",
                 "cwd": "{workspaceRoot}"
             }
         },
@@ -62,7 +62,7 @@
                 }
             ],
             "options": {
-                "command": "node infra/src/commands/update-backend.ts",
+                "command": "node --env-file=.env.backend.prod infra/src/commands/update-backend.ts",
                 "cwd": "{workspaceRoot}"
             }
         },
@@ -70,7 +70,7 @@
             "executor": "nx:run-commands",
             "cache": false,
             "options": {
-                "command": "node infra/src/commands/update-web.ts",
+                "command": "node --env-file=.env.frontend.prod infra/src/commands/update-web.ts",
                 "cwd": "{workspaceRoot}"
             }
         }

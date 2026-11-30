@@ -4,3 +4,4 @@ node_modules/
 dist/
 .nx/
 .env.*.local
+.env.*.prod

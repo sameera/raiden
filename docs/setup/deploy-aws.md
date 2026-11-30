@@ -54,6 +54,7 @@ If your team needs a narrower execution role, bootstrap the account yourself bef
 ## First deployment
 
 Do these steps in this order.
+Create `.env.backend.prod` and `.env.frontend.prod` in the repo root before running `pnpm aws:setup`.
 
 1. **Create the deployment.** Run `pnpm aws:setup`. It builds the backend, bootstraps the account if needed, deploys
    both stacks and checks that the backend answers a health request with ok. It prints two addresses:
@@ -94,6 +95,7 @@ If the client ID changed, run `pnpm aws:update-web` afterwards, so the web view 
 ## Update the backend
 
 Run `pnpm aws:update-backend` after the backend code changes.
+The command requires `.env.backend.prod` in the repo root.
 
 1. It builds the backend first. A failed build stops the command before anything is uploaded.
 2. It deploys only `RaidenBackend`. If the upload or the stack update fails, CloudFormation rolls back and the backend
@@ -108,6 +110,7 @@ previous commit and run `pnpm aws:update-backend` again. Then fix the code and d
 ## Update the web view
 
 Run `pnpm aws:update-web` after the web view code changes.
+The command requires `.env.frontend.prod` in the repo root.
 
 It deploys only `RaidenWeb`, reads the backend address and the web view address from the stacks and the client ID from
 `raiden/signin-settings`, and builds the web view with them. It never reads the client secret. It refuses to build when

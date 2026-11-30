@@ -20,7 +20,7 @@ try {
         deploy: (stack: string) => runCdk(deployArgs(stack)),
         outputs: stackOutputs,
         readSecret,
-        buildWeb,
+        buildWeb: (env) => buildWeb({ ...env, RAIDEN_FRONTEND_ENV_FILE: ".env.frontend.prod" }),
         listLocal,
         listRemote,
         putObject,

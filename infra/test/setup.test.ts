@@ -1,4 +1,5 @@
 // Story #97: the setup command (D1, D2, D13, R1, G2, G4).
+import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { runSetup, type SetupDeps } from "../src/setup.ts";
 import { BACKEND_STACK, WEB_STACK } from "../src/names.ts";
@@ -40,6 +41,13 @@ function fake(
 }
 
 describe("setup", () => {
+    it("loads the production env files", () => {
+        const project = JSON.parse(readFileSync("infra/project.json", "utf8"));
+        const command: string = project.targets.setup.options.command;
+        expect(command).toContain("--env-file=.env.backend.prod");
+        expect(command).toContain("--env-file=.env.frontend.prod");
+    });
+
     it("reuses an existing bootstrap", async () => {
         const { deps, calls } = fake();
         await runSetup(deps);
