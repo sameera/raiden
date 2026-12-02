@@ -14,7 +14,7 @@
                 "{workspaceRoot}/docs/assets/raiden-128x.png",
                 "{workspaceRoot}/docs/assets/raiden-16x.svg",
                 { "runtime": "git rev-parse HEAD" },
-                "{workspaceRoot}/.env.frontend.local",
+                "{workspaceRoot}/.env.frontend.prod",
                 { "env": "RAIDEN_GITHUB_CLIENT_ID" },
                 { "env": "RAIDEN_BACKEND_URL" },
                 { "env": "RAIDEN_EXTENSION_KEY" }
