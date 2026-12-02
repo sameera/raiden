@@ -609,7 +609,13 @@ export function BandPage({ live, backlogWidth, onBacklogWidth, sheetWidth, onShe
             observer?.disconnect();
         };
     }, []);
-    const defaultWidth: number = space > 0 ? Math.round(space * (1 - GOAL_SHARE)) - DIVIDER_W : DEFAULT_BACKLOG_WIDTH;
+    // Keep the backlog's default width while the side sheet changes the band area. Recalculate
+    // it when the page itself changes width, so the initial goal/backlog share stays responsive.
+    const defaultBacklog = useRef<{ bodyWidth: number; width: number } | null>(null);
+    if (space > 0 && (defaultBacklog.current === null || (bodyWidth > 0 && defaultBacklog.current.bodyWidth !== bodyWidth))) {
+        defaultBacklog.current = { bodyWidth, width: Math.round(space * (1 - GOAL_SHARE)) - DIVIDER_W };
+    }
+    const defaultWidth: number = defaultBacklog.current?.width ?? DEFAULT_BACKLOG_WIDTH;
     const shownWidth: number = fit(backlogWidth ?? defaultWidth, space);
     const { min, max } = limits(space);
     const sheetMax: number = bodyWidth > 0 ? Math.max(MIN_SHEET_WIDTH, bodyWidth - MIN_BAND_AREA - DIVIDER_W) : FALLBACK_SHEET_MAX;

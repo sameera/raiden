@@ -156,6 +156,24 @@ describe("the unplanned issues divider", () => {
     const sheetDivider = (): HTMLElement => root.querySelector<HTMLElement>('.rd-groom__body > .rd-divider')!;
     const sheetWidth = (): number => Number(sheetDivider().getAttribute("aria-valuenow"));
 
+    it("keeps the backlog width when the unplanned pane takes space from the goals column", async () => {
+        await open();
+        const backlog = shown();
+        const goals = space.w - backlog - 16;
+        await act(() => { sheetDivider().dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowLeft", bubbles: true, cancelable: true })); });
+        space.w -= 16;
+        await act(() => void window.dispatchEvent(new Event("resize")));
+        expect(sheetWidth()).toBe(336);
+        expect(shown()).toBe(backlog);
+        expect(space.w - shown() - 16).toBe(goals - 16);
+        expect(stored["groomBacklogWidth"]).toBeUndefined();
+
+        bodySpace.w += 100;
+        space.w += 100;
+        await act(() => void window.dispatchEvent(new Event("resize")));
+        expect(shown()).toBe(Math.round(space.w * (1 - 0.25)) - 16);
+    });
+
     it("resizes with the keyboard and drag, then restores the saved width", async () => {
         await open();
         expect(sheetWidth()).toBe(320);
