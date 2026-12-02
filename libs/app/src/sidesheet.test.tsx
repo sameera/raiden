@@ -111,7 +111,7 @@ describe("the side sheet of unplanned issues (story #137)", () => {
         }
         // The band area comes first and the side sheet after it, so it sits on the right.
         const body: HTMLElement = $<HTMLElement>(".rd-groom__body")!;
-        expect(Array.from(body.children, (c) => c.className.split(" ")[0])).toEqual(["rd-bands-scroll", "rd-sheet"]);
+        expect(Array.from(body.children, (c) => c.className.split(" ")[0])).toEqual(["rd-bands-scroll", "rd-divider", "rd-sheet"]);
         expect(sheet()!.getAttribute("aria-label")).toBe("Unplanned issues");
         expect(sheet()!.textContent).toMatch(/no sprint/i);
     });
@@ -266,22 +266,23 @@ describe("the side sheet's place at 760 pixels and wider (story #137, D3)", () =
         });
     }
 
-    it("sits right of the goal and backlog columns as a fixed-width column of the Grooming body (G17)", async () => {
+    it("sits right of the goal and backlog columns with a resize divider (G17)", async () => {
         await open(live());
-        expect(CSS_TEXT).toMatch(/\.rd-groom__body\s*\{[^}]*display:\s*grid[^}]*grid-template-columns:\s*minmax\(0, 1fr\) var\(--rd-sheet-w\)/);
-        expect(CSS_TEXT).toMatch(/\.rd-sheet\s*\{[^}]*grid-column:\s*2/);
+        expect(CSS_TEXT).toMatch(/\.rd-groom__body\s*\{[^}]*display:\s*grid[^}]*grid-template-columns:\s*minmax\(0, 1fr\) 16px var\(--rd-sheet-w\)/);
+        expect(CSS_TEXT).toMatch(/\.rd-sheet\s*\{[^}]*grid-column:\s*3/);
+        expect($<HTMLElement>('.rd-groom__body > .rd-divider')!.getAttribute("aria-label")).toBe("Resize unplanned issues");
     });
 
     it("stacks the bands when the width beside the side sheet is under 760 pixels, and not otherwise (G18)", async () => {
         bandArea(700);
         await open(live());
         expect($(".rd-bands")!.classList.contains("rd-bands--stacked")).toBe(true);
-        expect($(".rd-divider")).toBeNull();
+        expect($(".rd-bands > .rd-divider")).toBeNull();
         vi.restoreAllMocks();
         bandArea(900);
         await open(live());
         expect($(".rd-bands")!.classList.contains("rd-bands--stacked")).toBe(false);
-        expect($(".rd-divider")).not.toBeNull();
+        expect($(".rd-bands > .rd-divider")).not.toBeNull();
     });
 
     it("computes the divider's default and limits from the width beside the side sheet (G18, G30)", async () => {

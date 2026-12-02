@@ -22,6 +22,8 @@ export interface AppProps {
     onSidebarCollapsed?: (value: boolean) => void;
     backlogWidth?: number;
     onBacklogWidth?: (value: number) => void;
+    sheetWidth?: number;
+    onSheetWidth?: (value: number) => void;
     bandFilters?: BandFilters;
     onBandFilters?: (value: BandFilters) => void;
     // When set, the shell draws the banner above the sidebar and the page. The extension never sets it.
@@ -39,6 +41,8 @@ function Shell({
     onSidebarCollapsed,
     backlogWidth: initialWidth,
     onBacklogWidth,
+    sheetWidth: initialSheetWidth,
+    onSheetWidth,
     bandFilters: initialFilters,
     onBandFilters,
     banner,
@@ -48,6 +52,7 @@ function Shell({
     prefs,
 }: Omit<AppProps, "repo">): VNode {
     const [backlogWidth, setBacklogWidth] = useState<number | undefined>(initialWidth);
+    const [sheetWidth, setSheetWidth] = useState<number | undefined>(initialSheetWidth);
     const [bandFilters, setBandFilters] = useState<BandFilters | undefined>(initialFilters);
     const [collapsed, setCollapsed] = useState<boolean>(sidebarCollapsed);
     const [alertSlot, setAlertSlot] = useState<HTMLDivElement | null>(null);
@@ -121,10 +126,17 @@ function Shell({
                         live={live}
                         alertSlot={alertSlot}
                         backlogWidth={backlogWidth}
+                        sheetWidth={sheetWidth}
                         onBacklogWidth={(value: number, final: boolean) => {
                             setBacklogWidth(value);
                             if (final) {
                                 onBacklogWidth?.(value);
+                            }
+                        }}
+                        onSheetWidth={(value: number, final: boolean) => {
+                            setSheetWidth(value);
+                            if (final) {
+                                onSheetWidth?.(value);
                             }
                         }}
                         bandFilters={bandFilters}

@@ -7,6 +7,8 @@ interface GroomingProps {
     alertSlot?: HTMLElement | null;
     backlogWidth?: number;
     onBacklogWidth?: (value: number, final: boolean) => void;
+    sheetWidth?: number;
+    onSheetWidth?: (value: number, final: boolean) => void;
     // Set when the host can read GitHub as a signed-in person.
     live?: LiveSource;
     bandFilters?: BandFilters;
@@ -40,10 +42,11 @@ interface DividerProps {
     side?: "left" | "right";
     // The width a reset (double click or Enter) returns to.
     defaultWidth?: number;
+    label?: string;
     onChange: (value: number, final: boolean) => void;
 }
 
-export function Divider({ width, min, max, side = "left", defaultWidth = DEFAULT_BACKLOG_WIDTH, onChange }: DividerProps): VNode {
+export function Divider({ width, min, max, side = "left", defaultWidth = DEFAULT_BACKLOG_WIDTH, label = "Resize backlog", onChange }: DividerProps): VNode {
     const drag = useRef<{ x: number; width: number } | null>(null);
     const clamp = (v: number): number => Math.min(max, Math.max(min, v));
     // How far the backlog grows when the divider moves `dx` to the right.
@@ -53,7 +56,7 @@ export function Divider({ width, min, max, side = "left", defaultWidth = DEFAULT
             class="rd-divider"
             role="separator"
             aria-orientation="vertical"
-            aria-label="Resize backlog"
+            aria-label={label}
             aria-valuenow={width}
             aria-valuemin={min}
             aria-valuemax={max}
@@ -100,13 +103,15 @@ export function Divider({ width, min, max, side = "left", defaultWidth = DEFAULT
 
 // For a signed-in lead with a live GitHub connection, Grooming is the band view. A host with no
 // live connection shows only a note: there is no sample page (story #104, D10, G18, G23).
-export function GroomingPage({ live, backlogWidth, onBacklogWidth, bandFilters, onBandFilters, alertSlot }: GroomingProps): VNode {
+export function GroomingPage({ live, backlogWidth, onBacklogWidth, sheetWidth, onSheetWidth, bandFilters, onBandFilters, alertSlot }: GroomingProps): VNode {
     return live ? (
         <BandPage
             live={live}
             alertSlot={alertSlot}
             backlogWidth={backlogWidth}
             onBacklogWidth={onBacklogWidth}
+            sheetWidth={sheetWidth}
+            onSheetWidth={onSheetWidth}
             bandFilters={bandFilters}
             onBandFilters={onBandFilters}
         />

@@ -471,6 +471,8 @@ interface BandPageProps {
     // The lead's preferred backlog width. Unset, the backlog takes its default share (D18).
     backlogWidth?: number;
     onBacklogWidth?: (value: number, final: boolean) => void;
+    sheetWidth?: number;
+    onSheetWidth?: (value: number, final: boolean) => void;
     // The band filters the page opens with, and where a change goes to be remembered.
     bandFilters?: BandFilters;
     onBandFilters?: (value: BandFilters) => void;
@@ -482,6 +484,10 @@ export const STACK_BELOW: number = 760;
 // The goal column's default share of the view. The backlog takes the rest, less the divider.
 export const GOAL_SHARE: number = 0.25;
 const DIVIDER_W: number = 16;
+const DEFAULT_SHEET_WIDTH: number = 320;
+const MIN_SHEET_WIDTH: number = 240;
+const MIN_BAND_AREA: number = 360;
+const FALLBACK_SHEET_MAX: number = 720;
 
 // Whether the bands stack: below the window breakpoint, or when the band area beside the side
 // sheet is narrower than it. An unmeasured band area (0) counts as wide enough.
@@ -553,7 +559,7 @@ function BandFilterMenu({ filters, onChange }: { filters: BandFilters; onChange:
     );
 }
 
-export function BandPage({ live, backlogWidth, onBacklogWidth, bandFilters: initialFilters, onBandFilters, alertSlot }: BandPageProps): VNode {
+export function BandPage({ live, backlogWidth, onBacklogWidth, sheetWidth, onSheetWidth, bandFilters: initialFilters, onBandFilters, alertSlot }: BandPageProps): VNode {
     const repo: Repo | null = useRepo();
     const [attempt, setAttempt] = useState<number>(0);
     const [filter, setFilter] = useState<string>("");
@@ -574,23 +580,29 @@ export function BandPage({ live, backlogWidth, onBacklogWidth, bandFilters: init
         }
     }, [state]);
     const pageRef = useRef<HTMLElement>(null);
+    const bodyRef = useRef<HTMLDivElement>(null);
     // The band area: the goal column, the divider and the backlog column, without the side sheet.
     const bandsRef = useRef<HTMLDivElement>(null);
     const [space, setSpace] = useState<number>(0);
+    const [bodyWidth, setBodyWidth] = useState<number>(0);
     const [stacked, setStacked] = useState<boolean>(stacks(window.innerWidth, 0));
     const scrollRef = useRef<HTMLDivElement>(null);
     const [drawer, setDrawer] = useState<boolean>(window.innerWidth < STACK_BELOW);
     useEffect(() => {
         const measure = (): void => {
             setSpace(bandsRef.current?.getBoundingClientRect().width ?? 0);
+            setBodyWidth(bodyRef.current?.getBoundingClientRect().width ?? 0);
             setStacked(stacks(window.innerWidth, bandsRef.current?.getBoundingClientRect().width ?? 0));
             setDrawer(window.innerWidth < STACK_BELOW);
         };
         measure();
         window.addEventListener("resize", measure);
-        const observer: ResizeObserver | null = typeof ResizeObserver === "function" && bandsRef.current ? new ResizeObserver(measure) : null;
+        const observer: ResizeObserver | null = typeof ResizeObserver === "function" ? new ResizeObserver(measure) : null;
         if (observer && bandsRef.current) {
             observer.observe(bandsRef.current);
+        }
+        if (observer && bodyRef.current) {
+            observer.observe(bodyRef.current);
         }
         return () => {
             window.removeEventListener("resize", measure);
@@ -600,6 +612,8 @@ export function BandPage({ live, backlogWidth, onBacklogWidth, bandFilters: init
     const defaultWidth: number = space > 0 ? Math.round(space * (1 - GOAL_SHARE)) - DIVIDER_W : DEFAULT_BACKLOG_WIDTH;
     const shownWidth: number = fit(backlogWidth ?? defaultWidth, space);
     const { min, max } = limits(space);
+    const sheetMax: number = bodyWidth > 0 ? Math.max(MIN_SHEET_WIDTH, bodyWidth - MIN_BAND_AREA - DIVIDER_W) : FALLBACK_SHEET_MAX;
+    const shownSheetWidth: number = Math.min(sheetMax, Math.max(MIN_SHEET_WIDTH, sheetWidth ?? DEFAULT_SHEET_WIDTH));
     const placed: BandEntry[] = sync?.ok ? placeSprints(sync.sprints, sync.milestones) : [];
     const issues: LiveIssue[] = state?.ok ? state.issues : [];
     // Each row's GitHub sprint, and its band as loaded: Raiden's sprint when it holds one, else
@@ -907,7 +921,11 @@ export function BandPage({ live, backlogWidth, onBacklogWidth, bandFilters: init
                     onCancel={() => setCreating(false)}
                 />
             )}
-            <div class={`rd-groom__body${drawer ? " rd-groom__body--drawer" : ""}`}>
+            <div
+                class={`rd-groom__body${drawer ? " rd-groom__body--drawer" : ""}`}
+                ref={bodyRef}
+                style={drawer ? undefined : { "--rd-sheet-w": `${shownSheetWidth}px` }}
+            >
             <div class="rd-bands-scroll" ref={scrollRef}>
             <div
                 class={`rd-bands${stacked ? " rd-bands--stacked" : ""}`}
@@ -1008,6 +1026,17 @@ export function BandPage({ live, backlogWidth, onBacklogWidth, bandFilters: init
                 )}
             </div>
             </div>
+            {state?.ok && !drawer && (
+                <Divider
+                    width={shownSheetWidth}
+                    min={MIN_SHEET_WIDTH}
+                    max={sheetMax}
+                    side="right"
+                    defaultWidth={DEFAULT_SHEET_WIDTH}
+                    label="Resize unplanned issues"
+                    onChange={(value: number, final: boolean) => onSheetWidth?.(value, final)}
+                />
+            )}
             {state?.ok && (
                 <SideSheet drop={dropFor(null)} drawer={drawer}>
                     <BandRows

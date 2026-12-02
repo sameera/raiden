@@ -237,16 +237,17 @@
     min-height: 0;
     margin-inline: calc(-1 * var(--rd-main-padding));
     display: grid;
-    grid-template-columns: minmax(0, 1fr) var(--rd-sheet-w);
+    grid-template-columns: minmax(0, 1fr) 16px var(--rd-sheet-w);
     grid-template-rows: minmax(0, 1fr);
-    gap: var(--rd-space-4);
+    gap: 0;
 }
 .rd-bands-scroll, .rd-sheet__pane { overflow-y: auto; overscroll-behavior: contain; }
 .rd-bands-scroll, .rd-sheet__pane { scrollbar-color: transparent transparent; }
 .rd-bands-scroll:hover, .rd-sheet:hover .rd-sheet__pane { scrollbar-color: var(--rd-border-control) transparent; }
 /* Keep the goals aligned with the toolbar and make room for the current card's glow. */
 .rd-bands-scroll { padding-inline-start: var(--rd-main-padding); }
-.rd-sheet { grid-column: 2; min-width: 0; min-height: 0; border-left: 1px solid var(--rd-border); background: var(--rd-canvas-subtle); }
+.rd-groom__body > .rd-divider { grid-column: 2; }
+.rd-sheet { grid-column: 3; min-width: 0; min-height: 0; border-left: 1px solid var(--rd-border); background: var(--rd-canvas-subtle); }
 .rd-sheet__pane { height: 100%; padding: 0 var(--rd-space-3) var(--rd-space-3); }
 .rd-sheet__head { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--rd-space-2); padding: var(--rd-space-3) 0 var(--rd-space-2); background: var(--rd-canvas-subtle); }
 .rd-sheet__title { margin: 0; }
