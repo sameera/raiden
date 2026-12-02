@@ -93,3 +93,4 @@ await build({
 await writeFile(`${out}/manifest.json`, JSON.stringify(await stampedManifest(), null, 4) + "\n");
 await cp("libs/design-system/fonts", `${out}/fonts`, { recursive: true });
 await cp("docs/assets/raiden-128x.png", `${out}/raiden-128x.png`);
+await cp("docs/assets/raiden-16x.svg", `${out}/raiden-16x.svg`);

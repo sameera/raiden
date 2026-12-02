@@ -28,6 +28,7 @@
         {
             "resources": [
                 "app.js",
+                "raiden-16x.svg",
                 "fonts/bricolage-grotesque.woff2"
             ],
             "matches": [
