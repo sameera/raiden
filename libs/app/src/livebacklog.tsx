@@ -143,14 +143,14 @@ export function List({ groups, current, onStep, onDragRow, flags, onShift, markB
                     {group.chain.length > 0 && (
                         <div class="rd-lb-head rd-text-small">
                             {group.chain.map((issue: LiveIssue, i: number) => (
-                                <Fragment key={issue.id}>
+                                <span class="rd-lb-step" key={issue.id}>
                                     {i > 0 && (
                                         <span class="rd-lb-sep" aria-hidden="true">
                                             {">"}
                                         </span>
                                     )}
                                     <Crumb issue={issue} current={current} />
-                                </Fragment>
+                                </span>
                             ))}
                         </div>
                     )}
