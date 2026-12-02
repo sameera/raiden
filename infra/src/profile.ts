@@ -3,6 +3,7 @@
 import { readFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
+import { parseEnv } from "node:util";
 import { openTerminal } from "./terminal.ts";
 
 export interface ProfileDeps {
@@ -49,6 +50,22 @@ export async function selectProfile(deps: ProfileDeps): Promise<void> {
     if (!env.AWS_PROFILE && env.AWS_ACCESS_KEY_ID) {
         deps.log("Using AWS keys from the environment.");
         return;
+    }
+    if (!env.AWS_PROFILE) {
+        const productionEnv = deps.readFile(".env.backend.prod");
+        const configuredProfile = productionEnv ? parseEnv(productionEnv).RAIDEN_AWS_PROFILE?.trim() : undefined;
+        if (configuredProfile) {
+            const found = knownProfiles(deps);
+            if (!found.includes(configuredProfile)) {
+                deps.error(
+                    `AWS profile "${configuredProfile}" from .env.backend.prod was not found. Profiles found: ${found.length > 0 ? found.join(", ") : "none"}.`,
+                );
+                deps.exit(1);
+            }
+            env.AWS_PROFILE = configuredProfile;
+            deps.log(`Using AWS profile ${configuredProfile}.`);
+            return;
+        }
     }
     if (!deps.isTTY) {
         deps.log("Using the default AWS credentials.");

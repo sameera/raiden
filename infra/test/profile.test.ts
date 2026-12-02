@@ -35,6 +35,28 @@ function fake(over: Partial<ProfileDeps> = {}, answer = "") {
 }
 
 describe("selectProfile", () => {
+    it("uses the profile from .env.backend.prod without asking", async () => {
+        const { deps, out } = fake({
+            readFile: (path) => path === ".env.backend.prod"
+                ? "GITHUB_CLIENT_ID='example'\nRAIDEN_AWS_PROFILE='dev'\n"
+                : path === "/h/.aws/config" ? CONFIG : CREDENTIALS,
+        });
+        await selectProfile(deps);
+        expect(out.asked).toBe(0);
+        expect(deps.env.AWS_PROFILE).toBe("dev");
+        expect(out.lines).toEqual(["Using AWS profile dev."]);
+    });
+
+    it("reports a missing profile configured in .env.backend.prod", async () => {
+        const { deps, out } = fake({
+            readFile: (path) => path === ".env.backend.prod" ? "RAIDEN_AWS_PROFILE='missing'" :
+                path === "/h/.aws/config" ? CONFIG : CREDENTIALS,
+        });
+        await expect(selectProfile(deps)).rejects.toMatchObject({ code: 1 });
+        expect(out.asked).toBe(0);
+        expect(out.errors[0]).toContain('AWS profile "missing" from .env.backend.prod was not found');
+    });
+
     it("uses AWS_PROFILE without asking when there is no terminal", async () => {
         const { deps, out } = fake({ env: { AWS_PROFILE: "dev" }, isTTY: false });
         await selectProfile(deps);

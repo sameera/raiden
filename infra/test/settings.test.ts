@@ -23,6 +23,7 @@ function fake(answers: Record<string, string>, over: Partial<SettingsDeps> = {})
                   ? { WebViewUrl: "https://d1.cloudfront.net/" }
                   : null,
         ask: async (question: string, suggested?: string) => {
+            calls.push(`ask ${question}`);
             const key: string | undefined = Object.keys(answers).find((k) => question.includes(k));
             const a: string = key ? answers[key]! : "";
             return a || suggested || "";
@@ -62,6 +63,13 @@ describe("suggestAddresses", () => {
 });
 
 describe("settings command", () => {
+    const productionEnv = [
+        "GITHUB_CLIENT_ID='Iv1.from-file'",
+        "GITHUB_CLIENT_SECRET='secret-from-file'",
+        "RAIDEN_ALLOWED_REDIRECTS='https://example.com/,https://extension.chromiumapp.org/'",
+        "RAIDEN_ALLOWED_ORIGINS='https://example.com,chrome-extension://extension'",
+    ].join("\n");
+
     it("takes no command-line arguments, so the secret is never one (G8)", () => {
         expect(() => assertNoArguments(["--client-secret", SECRET])).toThrow();
         expect(() => assertNoArguments([SECRET])).toThrow();
@@ -79,6 +87,36 @@ describe("settings command", () => {
             allowedOrigins: ["https://d1.cloudfront.net", "chrome-extension://abcdef"],
         });
         expect(writes["arn:settings"]).not.toContain(SECRET);
+    });
+
+    it("uses complete production settings after confirmation without prompting for their values", async () => {
+        const { deps, writes, calls, lines } = fake({ "Use GitHub App settings": "yes" });
+        await runSettings(deps, productionEnv);
+        expect(calls.filter((call) => call.startsWith("ask "))).toEqual([
+            "ask Use GitHub App settings from .env.backend.prod? (yes/no)",
+        ]);
+        expect(calls).not.toContain("askSecret");
+        expect(writes["arn:secret"]).toBe("secret-from-file");
+        expect(JSON.parse(writes["arn:settings"]!)).toEqual({
+            clientId: "Iv1.from-file",
+            allowedRedirects: ["https://example.com/", "https://extension.chromiumapp.org/"],
+            allowedOrigins: ["https://example.com", "chrome-extension://extension"],
+        });
+        expect(lines.join("\n")).not.toContain("secret-from-file");
+    });
+
+    it("uses manual prompts when the production file is declined or incomplete", async () => {
+        for (const [source, answers, confirmation] of [
+            [productionEnv, { "Use GitHub App settings": "no", "client ID": "Iv1.manual" }, true],
+            ["GITHUB_CLIENT_ID='Iv1.incomplete'", { "client ID": "Iv1.manual" }, false],
+        ] as const) {
+            const { deps, writes, calls } = fake(answers);
+            await runSettings(deps, source);
+            expect(calls.some((call) => call.startsWith("ask Use GitHub App settings"))).toBe(confirmation);
+            expect(calls).toContain("askSecret");
+            expect(JSON.parse(writes["arn:settings"]!).clientId).toBe("Iv1.manual");
+            expect(writes["arn:secret"]).toBe(SECRET);
+        }
     });
 
     it("recycles the function with a value that holds no secret, then checks health (D7, G10)", async () => {

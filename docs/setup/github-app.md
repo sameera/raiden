@@ -60,8 +60,7 @@ project items.
 
 ## Give the backend its settings
 
-**On AWS**, run `pnpm aws:settings`. It first asks which AWS profile to use (see [Choose the AWS profile](deploy-aws.md#choose-the-aws-profile)). It then asks for each value below, reads the client secret at a hidden prompt, stores
-them in AWS Secrets Manager and restarts the backend so it uses them at once. See
+**On AWS**, run `pnpm aws:settings`. It uses `RAIDEN_AWS_PROFILE` from `.env.backend.prod` when set (see [Choose the AWS profile](deploy-aws.md#choose-the-aws-profile)). If `.env.backend.prod` has all four settings below, it offers to use them without asking you to enter them. Otherwise, it asks for them and reads the client secret at a hidden prompt. It stores the settings in AWS Secrets Manager and restarts the backend so it uses them at once. See
 [Deploy Raiden to AWS](deploy-aws.md#change-the-settings).
 
 **For a local backend**, the backend keeps no tokens. It needs these environment values:

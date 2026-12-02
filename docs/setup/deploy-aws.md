@@ -12,9 +12,9 @@ they never change the team's stored data.
 - **Go**, to build the backend. Put it on your `PATH` (for example `/usr/local/go/bin`).
 - **AWS credentials** in your terminal for the target account and region, with the permissions in
   [AWS permissions](#aws-permissions). Set the region with `AWS_REGION` or your AWS profile.
-  Each `pnpm aws:*` command asks `AWS Profile [default]:` first. Press Enter for the value in brackets, or type a
-  profile name. If `AWS_PROFILE` is set, that value is the one in brackets. If `AWS_ACCESS_KEY_ID` is set and
-  `AWS_PROFILE` is not, the commands use those keys and do not ask.
+  Set `RAIDEN_AWS_PROFILE` in `.env.backend.prod` to use the same profile for every `pnpm aws:*` command without a prompt.
+  If it is unset, each command asks `AWS Profile [default]:`. If `AWS_ACCESS_KEY_ID` is set and `AWS_PROFILE` is not,
+  the commands use those keys and do not ask.
 - **A registered GitHub App**, as [Set up the GitHub App for sign-in](github-app.md) describes. Keep its client ID and
   client secret ready.
 
@@ -26,15 +26,17 @@ Every `pnpm aws:*` command picks the AWS credentials first, before it makes any 
 
 1. If `AWS_PROFILE` is set and there is no terminal, the command uses that profile.
 2. Otherwise, if `AWS_ACCESS_KEY_ID` is set and `AWS_PROFILE` is not, it uses those keys and does not ask.
-3. Otherwise, in a terminal, it asks `AWS Profile [<default>]:`. The default is `AWS_PROFILE` when set, else
+3. Otherwise, if `.env.backend.prod` sets `RAIDEN_AWS_PROFILE`, the command uses that profile without asking. It checks
+   that the profile exists in `~/.aws/config` or `~/.aws/credentials` first.
+4. Otherwise, in a terminal, it asks `AWS Profile [<default>]:`. The default is `AWS_PROFILE` when set, else
    `default`. An empty answer takes the default. If the name is not in
    `~/.aws/config` or `~/.aws/credentials`, the command lists the profiles it found and stops. It honours
    `AWS_CONFIG_FILE` and `AWS_SHARED_CREDENTIALS_FILE`.
-4. With no terminal (in CI, for example) and no `AWS_PROFILE`, it uses the default AWS credentials chain.
+5. With no terminal (in CI, for example) and no configured profile, it uses the default AWS credentials chain.
 
 The command does not check which account the profile belongs to. Make sure the profile is the one you mean.
-To pick a profile ahead of time, run `aws sso login --profile <name>`, then `AWS_PROFILE=<name> pnpm aws:setup`
-and press Enter at the question.
+To pick a profile ahead of time, set `RAIDEN_AWS_PROFILE='<name>'` in `.env.backend.prod` and run
+`aws sso login --profile <name>` when that profile uses SSO.
 
 ## What the deployment creates
 
@@ -91,7 +93,10 @@ Create `.env.backend.prod` and `.env.frontend.prod` in the repo root before runn
 
 ## Change the settings
 
-Run `pnpm aws:settings` for the first settings and for every later change. It asks for:
+Run `pnpm aws:settings` for the first settings and for every later change. If `.env.backend.prod` contains the client ID,
+client secret, allowed return addresses and allowed origins, it first asks whether to use those values. Answer **yes**
+to use the file without entering any of them at the terminal. The secret is never displayed. Answer **no** to enter them
+manually. If the file is missing or incomplete, it uses the manual prompts:
 
 - the GitHub App's **client ID**;
 - the **extension ID**, if the team uses the extension (leave it blank otherwise);
@@ -100,7 +105,8 @@ Run `pnpm aws:settings` for the first settings and for every later change. It as
   extension ID. Press Enter to accept a suggestion.
 
 The command takes no arguments, so the secret never goes in your shell history. It writes nothing to disk. To script
-it, pipe the answers to its standard input, one per line, in the order above.
+the manual prompts, pipe the answers to its standard input, one per line, in the order above. If the production file is
+complete, put `no` on the first line to choose the manual prompts.
 
 The client secret goes to `raiden/github-client-secret`. Everything else goes to `raiden/signin-settings`. The command then
 restarts the backend function, waits for the restart and checks health. The next request uses the new values. No code is
