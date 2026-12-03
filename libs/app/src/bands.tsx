@@ -14,7 +14,8 @@ import { assignBands, bandIds, BandRows, shownBands } from "./bandrows.tsx";
 import { MOVE_MARKER, onlyMarker, useMoves } from "./moves.ts";
 import { useOrderSaves, type OrderSaves } from "./bandorder.ts";
 import { currentSprint, loadProgress, localToday, type Progress } from "./progress.ts";
-import { buildTree, filterTree, type BacklogCause, type LiveIssue, type TreeNode } from "./backlogload.ts";
+import { buildTree, filterTree, type BacklogCause, type BacklogLoad, type LiveIssue, type TreeNode } from "./backlogload.ts";
+import { loadSprintValues } from "./sprintvalues.ts";
 import { anchorOf, parentMap, placeBlock, subtreeOf } from "./subtree.ts";
 import { loadShown, loadStarted, logTiming, span } from "./timing.ts";
 import { SprintGoal } from "./goalcard.tsx";
@@ -414,9 +415,35 @@ function useSprintProgress(live: LiveSource, repo: Repo | null, sync: SyncWithCu
     return { sprint: current.id, progress: state.progress };
 }
 
-// The two reads of a Grooming load, started together, as one state: loading until both answered,
-// then the first failure, else the backlog (D5, G18). The current sprint's progress follows on its
-// own and never holds the bands back.
+// The backlog with each query issue's sprint value, read once the backlog and the sync have both
+// answered and the sync names a source. With no source no issue has a sprint value, so the step
+// is skipped and the backlog stands as read. The answer is kept with the backlog and sync answers
+// it was read for, so an answer for an earlier repository, person or attempt reads as loading.
+function useSprintValues(live: LiveSource, backlog: BacklogLoad | null, sync: SyncWithCurrent | null): BacklogLoad | null {
+    const [state, setState] = useState<{ backlog: BacklogLoad; sync: SyncWithCurrent; load: BacklogLoad } | null>(null);
+    useEffect(() => {
+        if (!backlog?.ok || !sync?.ok || !sync.source) {
+            return;
+        }
+        let active = true;
+        void loadSprintValues(live.gateway, backlog.issues, sync.source).then((read) => {
+            if (active) {
+                setState({ backlog, sync, load: read.ok ? { ok: true, issues: read.issues, hidden: backlog.hidden } : read });
+            }
+        });
+        return () => {
+            active = false;
+        };
+    }, [live.gateway, backlog, sync]);
+    if (!backlog?.ok || !sync?.ok || !sync.source) {
+        return backlog;
+    }
+    return state !== null && state.backlog === backlog && state.sync === sync ? state.load : null;
+}
+
+// The reads of a Grooming load as one state. The backlog and the sync start together; the sprint
+// values follow once both answered. Loading until all answered, then the first failure, else the
+// backlog (D5, G18). The current sprint's progress follows on its own and never holds the bands back.
 interface GroomingLoad {
     state: LoadState;
     sync: SyncWithCurrent | null;
@@ -451,6 +478,7 @@ function useGroomingLoad(live: LiveSource, repo: Repo | null, attempt: number): 
             return { for: loaded, list: [...kept, sprint] };
         });
     const backlog = useBacklogLoad(live, repo, attempt);
+    const valued: BacklogLoad | null = useSprintValues(live, backlog, loaded);
     // Starts as soon as the sync answers, while the backlog may still be loading.
     const progress = useSprintProgress(live, repo, sync);
     if (sync === null || backlog === null) {
@@ -462,7 +490,13 @@ function useGroomingLoad(live: LiveSource, repo: Repo | null, attempt: number): 
     if (!sync.ok) {
         return { state: { ok: false, cause: sync.cause }, sync: null, progress: null, addSprint };
     }
-    return { state: backlog, sync, progress, addSprint };
+    if (valued === null) {
+        return { state: null, sync: null, progress: null, addSprint };
+    }
+    if (!valued.ok) {
+        return { state: valued, sync: null, progress: null, addSprint };
+    }
+    return { state: valued, sync, progress, addSprint };
 }
 
 interface BandPageProps {
