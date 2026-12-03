@@ -79,13 +79,16 @@
 /* Issues are siblings, not sections: a dotted rule between them, and none at the list's edges. */
 .rd-lb-group + .rd-lb-group, .rd-lb-group > .rd-lb-row + .rd-lb-row { border-top: 1px dotted var(--rd-border-muted); }
 .rd-lb-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--rd-space-1); padding: 0 var(--rd-space-3); color: var(--rd-fg-muted); }
-.rd-lb-step { display: inline-flex; align-items: baseline; gap: var(--rd-space-1); min-width: 0; max-width: 100%; }
+.rd-lb-step { display: inline-flex; align-items: center; gap: var(--rd-space-1); min-width: 0; max-width: 100%; }
+.rd-lb-toggle { flex: none; display: inline-grid; place-items: center; width: 16px; height: 16px; padding: 0; border: 0; border-radius: var(--rd-radius-sm); background: transparent; color: var(--rd-fg-subtle); font: inherit; font-size: 12px; line-height: 1; cursor: pointer; }
+.rd-lb-toggle:hover { background: var(--rd-canvas-inset); color: var(--rd-fg); }
+.rd-lb-toggle:focus-visible { outline: 2px solid var(--rd-accent); outline-offset: 1px; }
 .rd-lb-head .rd-ref { gap: var(--rd-space-1); color: inherit; font-size: inherit; line-height: 16px; }
 .rd-lb-head .rd-ref__num { font-size: inherit; line-height: inherit; color: inherit; }
 .rd-lb-head .rd-ref__title { font-weight: 500; color: inherit; }
 .rd-lb-crumb { min-width: 0; }
-.rd-lb-sep { color: var(--rd-fg-subtle); }
-.rd-lb-group:has(.rd-lb-head) .rd-lb-row { padding-left: var(--rd-space-6); }
+.rd-lb-sep { display: inline-flex; flex: none; align-items: center; height: 18px; color: var(--rd-fg-subtle); }
+.rd-lb-sep svg { display: block; }
 .rd-lb-row { position: relative; }
 .rd-lb-row.insert-before::before, .rd-lb-row.insert-after::after {
     content: "";
@@ -245,8 +248,8 @@
 .rd-bands-scroll, .rd-sheet__pane { overflow-y: auto; overscroll-behavior: contain; }
 .rd-bands-scroll, .rd-sheet__pane { scrollbar-color: transparent transparent; }
 .rd-bands-scroll:hover, .rd-sheet:hover .rd-sheet__pane { scrollbar-color: var(--rd-border-control) transparent; }
-/* Keep the goals aligned with the toolbar and make room for the current card's glow. */
-.rd-bands-scroll { padding-inline-start: var(--rd-main-padding); }
+/* Keep the goals aligned with the toolbar and leave room for the current card's glow on both edges. */
+.rd-bands-scroll { padding-inline: var(--rd-main-padding) var(--rd-space-3); }
 .rd-groom__body > .rd-divider { grid-column: 2; }
 .rd-sheet { grid-column: 3; min-width: 0; min-height: 0; border-left: 1px solid var(--rd-border); background: var(--rd-canvas-subtle); }
 .rd-sheet__pane { height: 100%; padding: 0 var(--rd-space-3) var(--rd-space-3); }

@@ -61,6 +61,42 @@ function band(id: string): string[] {
 const rowNums = (): string[] => Array.from(root.querySelectorAll<HTMLElement>(".rd-lb-row"), (r) => r.dataset.num!);
 
 describe("issues in their sprint's band (story #89)", () => {
+    it("collapses nested rows in Backlog and Unplanned without collapsing provenance headers", async () => {
+        await open([
+            { n: 1, sprints: [inA] },
+            { n: 2, parent: 1, sprints: [inA] },
+            { n: 3, parent: 2, sprints: [inA] },
+            { n: 4, parent: 1, sprints: [inA] },
+            { n: 10 },
+            { n: 11, parent: 10 },
+            { n: 20, state: "CLOSED" },
+            { n: 21, parent: 20 },
+        ]);
+        const a = root.querySelector<HTMLElement>('.rd-band[data-sprint="F#a"]')!;
+        const sheet = root.querySelector<HTMLElement>('.rd-sheet')!;
+        const click = (host: HTMLElement, number: number): void => {
+            const button = host.querySelector<HTMLButtonElement>(`.rd-lb-toggle[aria-label$="children of #${number}"]`)!;
+            act(() => button.click());
+        };
+        const numbers = (host: HTMLElement): string[] => Array.from(host.querySelectorAll<HTMLElement>('.rd-lb-row'), (row) => row.dataset.num!);
+        expect(numbers(a)).toEqual(["1", "2", "3", "4"]);
+        click(a, 2);
+        expect(numbers(a)).toEqual(["1", "2", "4"]);
+        expect(a.querySelector('[aria-label="Expand children of #2"]')?.getAttribute("aria-expanded")).toBe("false");
+        click(a, 1);
+        expect(numbers(a)).toEqual(["1"]);
+        click(a, 1);
+        expect(numbers(a)).toEqual(["1", "2", "4"]);
+        click(a, 2);
+        expect(numbers(a)).toEqual(["1", "2", "3", "4"]);
+        expect(numbers(sheet)).toEqual(["10", "11", "21"]);
+        click(sheet, 10);
+        expect(numbers(sheet)).toEqual(["10", "21"]);
+        expect(sheet.querySelector('.rd-lb-crumb[data-num="20"]')).not.toBeNull();
+        expect(sheet.querySelector('.rd-lb-head .rd-lb-toggle')).toBeNull();
+        expect(sheet.querySelector('[aria-label="Collapse children of #20"]')).toBeNull();
+    });
+
     it("shows an issue as a row in its sprint's band and in no other band (AC1, G22)", async () => {
         await open([{ n: 1, sprints: [inA] }, { n: 2, sprints: [inB] }, { n: 3, sprints: [["Other", "G", "a"], inB] }]);
         expect(band("F#a")).toEqual(["1@0"]);
@@ -77,6 +113,8 @@ describe("issues in their sprint's band (story #89)", () => {
         ]);
         expect(band("F#a")).toEqual(["10@0"]);
         expect(band("F#b")).toEqual(["10: 11@0", "20: 21@0"]);
+        expect(root.querySelector('.rd-band[data-sprint="F#a"] .rd-lb-toggle')).toBeNull();
+        expect(root.querySelector('.rd-band[data-sprint="F#b"] .rd-lb-head .rd-lb-toggle')).toBeNull();
         // A parent in another band is in the query, so its crumb does not say it is outside.
         const crumbs = Array.from(root.querySelectorAll<HTMLElement>('.rd-band[data-sprint="F#b"] .rd-lb-crumb'));
         expect(crumbs.map((c) => c.classList.contains("is-outside"))).toEqual([false, true]);
@@ -91,6 +129,27 @@ describe("issues in their sprint's band (story #89)", () => {
             { n: 4, parent: 2, sprints: [inA] },
         ]);
         expect(band("F#a")).toEqual(["1: 2@0 3@1 4@1"]);
+        const row = (n: number): HTMLElement => root.querySelector<HTMLElement>(`.rd-band[data-sprint="F#a"] .rd-lb-row[data-num="${n}"]`)!;
+        expect(row(2).style.paddingLeft).toBe("calc(var(--rd-space-3) + 1 * var(--rd-space-8))");
+        expect(row(3).style.paddingLeft).toBe("calc(var(--rd-space-3) + 2 * var(--rd-space-8))");
+    });
+
+    it("indents rows beneath every ancestor in a provenance header", async () => {
+        await open([
+            { n: 1, state: "CLOSED" },
+            { n: 2, parent: 1, state: "CLOSED" },
+            { n: 3, parent: 2, sprints: [inA] },
+            { n: 4, parent: 3, sprints: [inA] },
+            { n: 5, sprints: [inA] },
+            { n: 6, parent: 5, sprints: [inA] },
+        ]);
+        const a = root.querySelector<HTMLElement>('.rd-band[data-sprint="F#a"]')!;
+        const row = (n: number): HTMLElement => a.querySelector<HTMLElement>(`.rd-lb-row[data-num="${n}"]`)!;
+        expect(band("F#a")).toEqual(["1>2: 3@0 4@1", "5@0", "6@1"]);
+        expect(row(3).style.paddingLeft).toBe("calc(var(--rd-space-3) + 2 * var(--rd-space-8))");
+        expect(row(4).style.paddingLeft).toBe("calc(var(--rd-space-3) + 3 * var(--rd-space-8))");
+        expect(row(5).style.paddingLeft).toBe("");
+        expect(row(6).style.paddingLeft).toBe("calc(1 * var(--rd-space-8))");
     });
 
     it("fails the load rather than misplace an issue whose project values were not all returned (G24)", async () => {

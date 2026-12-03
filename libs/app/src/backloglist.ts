@@ -7,20 +7,22 @@ import type { LiveIssue, TreeNode } from "./backlogload.ts";
 export interface ListItem {
     issue: LiveIssue;
     chain: LiveIssue[];
+    // Every parent in the drawn tree, including parents shown as rows in this band.
+    parents: string[];
     // Rows above it in the same band: a band row under a band row is indented (D7).
     depth?: number;
 }
 
 // A band's items (D7): every issue in the band is a row, indented under a band row above it. An
 // ancestor outside the band shows only as a crumb in the chain above its group.
-export function flattenBand(tree: TreeNode[], inBand: (issue: LiveIssue) => boolean, chain: LiveIssue[] = [], depth: number = 0): ListItem[] {
+export function flattenBand(tree: TreeNode[], inBand: (issue: LiveIssue) => boolean, chain: LiveIssue[] = [], depth: number = 0, parents: string[] = []): ListItem[] {
     const out: ListItem[] = [];
     for (const node of tree) {
         if (inBand(node.issue)) {
-            out.push({ issue: node.issue, chain, depth });
-            out.push(...flattenBand(node.children, inBand, chain, depth + 1));
+            out.push({ issue: node.issue, chain, depth, parents });
+            out.push(...flattenBand(node.children, inBand, chain, depth + 1, [...parents, node.issue.id]));
         } else {
-            out.push(...flattenBand(node.children, inBand, [...chain, node.issue], depth));
+            out.push(...flattenBand(node.children, inBand, [...chain, node.issue], depth, [...parents, node.issue.id]));
         }
     }
     return out;
