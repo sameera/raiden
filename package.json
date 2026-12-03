@@ -10,6 +10,8 @@
     "typecheck": "nx run-many -t typecheck && tsc --noEmit -p scripts/tsconfig.json",
     "test": "nx run-many -t test && node --test scripts/release.test.ts",
     "affected": "nx affected -t typecheck test build",
+    "local:server": "bash scripts/local-server.sh",
+    "local:web": "nx run web:dev",
     "aws:setup": "nx run infra:setup",
     "aws:settings": "nx run infra:settings",
     "aws:update-backend": "nx run infra:update-backend",

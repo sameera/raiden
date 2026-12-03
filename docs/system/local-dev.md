@@ -20,7 +20,7 @@ Other platforms: see the [getting started guide](https://docs.aws.amazon.com/emu
 
 ## Run
 
-For a split terminal window, run `./run-server.sh` from the repo root. It starts the emulator, waits for DynamoDB, creates the table, loads `.env.backend.local` if present, and runs the Go server. It uses a tmux session named `raiden-server`; detach with `Ctrl-b d` and reattach with `tmux attach -t raiden-server`. Ctrl+C in the backend pane stops the backend and leaves the emulator running. The stopped pane stays visible; run `./run-server.sh` again to restart it. To stop both processes, run `tmux kill-session -t raiden-server`.
+Run `pnpm local:server` from the repo root. It starts the emulator in the background if needed, waits for DynamoDB, creates the table, loads `.env.backend.local` if present, and runs the Go server. Ctrl+C stops the backend and leaves the emulator running; run the command again to restart it. Emulator output goes to `.tmp/emulator.log`.
 
 To run each step manually:
 
@@ -68,7 +68,7 @@ Both files are ignored by Git. With the emulator running and its table set up as
 
 In another shell, build and serve the web view:
 
-    pnpm exec nx run web:dev
+    pnpm local:web
 
 The dev target reads its web settings directly from `.env.frontend.local` and rebuilds
 `dist/apps/web-local` each time it starts. Restart the target after changing the file.

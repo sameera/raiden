@@ -177,9 +177,7 @@ export function List({ groups, current, collapsed, onToggle, onStep, onDragRow, 
                             data-num={issue.number}
                             data-id={issue.id}
                             data-depth={depth ?? 0}
-                            style={group.chain.length > 0
-                                ? { paddingLeft: `calc(var(--rd-space-3) + ${group.chain.length + (depth ?? 0)} * var(--rd-space-8))` }
-                                : depth ? { paddingLeft: `calc(${depth} * var(--rd-space-8))` } : undefined}
+                            style={{ paddingLeft: `calc(2px + ${(group.chain.length > 0 ? 1 : 0) + (depth ?? 0)} * var(--rd-space-8))` }}
                             key={issue.id}
                             aria-keyshortcuts={onShift ? "Alt+ArrowUp Alt+ArrowDown Alt+Shift+ArrowUp Alt+Shift+ArrowDown" : "Alt+ArrowUp Alt+ArrowDown"}
                             draggable={onDragRow ? true : undefined}
@@ -210,7 +208,7 @@ export function List({ groups, current, collapsed, onToggle, onStep, onDragRow, 
                                 }
                             }}
                         >
-                            {control(issue)}
+                            {control(issue) ?? <span class="rd-lb-toggle-space" aria-hidden="true" />}
                             <LiveRef issue={issue} current={current} icon />
                             {flags?.has(issue.id) && <span class="rd-pill rd-pill--attention rd-lb-flag">{flags.get(issue.id)}</span>}
                         </div>

@@ -130,11 +130,11 @@ describe("issues in their sprint's band (story #89)", () => {
         ]);
         expect(band("F#a")).toEqual(["1: 2@0 3@1 4@1"]);
         const row = (n: number): HTMLElement => root.querySelector<HTMLElement>(`.rd-band[data-sprint="F#a"] .rd-lb-row[data-num="${n}"]`)!;
-        expect(row(2).style.paddingLeft).toBe("calc(var(--rd-space-3) + 1 * var(--rd-space-8))");
-        expect(row(3).style.paddingLeft).toBe("calc(var(--rd-space-3) + 2 * var(--rd-space-8))");
+        expect(row(2).style.paddingLeft).toBe("calc(2px + 1 * var(--rd-space-8))");
+        expect(row(3).style.paddingLeft).toBe("calc(2px + 2 * var(--rd-space-8))");
     });
 
-    it("indents rows beneath every ancestor in a provenance header", async () => {
+    it("uses one rendered level for a provenance header, regardless of its ancestor count", async () => {
         await open([
             { n: 1, state: "CLOSED" },
             { n: 2, parent: 1, state: "CLOSED" },
@@ -146,10 +146,12 @@ describe("issues in their sprint's band (story #89)", () => {
         const a = root.querySelector<HTMLElement>('.rd-band[data-sprint="F#a"]')!;
         const row = (n: number): HTMLElement => a.querySelector<HTMLElement>(`.rd-lb-row[data-num="${n}"]`)!;
         expect(band("F#a")).toEqual(["1>2: 3@0 4@1", "5@0", "6@1"]);
-        expect(row(3).style.paddingLeft).toBe("calc(var(--rd-space-3) + 2 * var(--rd-space-8))");
-        expect(row(4).style.paddingLeft).toBe("calc(var(--rd-space-3) + 3 * var(--rd-space-8))");
-        expect(row(5).style.paddingLeft).toBe("");
-        expect(row(6).style.paddingLeft).toBe("calc(1 * var(--rd-space-8))");
+        expect(row(3).style.paddingLeft).toBe("calc(2px + 1 * var(--rd-space-8))");
+        expect(row(4).style.paddingLeft).toBe("calc(2px + 2 * var(--rd-space-8))");
+        expect(row(5).style.paddingLeft).toBe("calc(2px + 0 * var(--rd-space-8))");
+        expect(row(6).style.paddingLeft).toBe("calc(2px + 1 * var(--rd-space-8))");
+        expect(row(5).firstElementChild?.classList.contains("rd-lb-toggle")).toBe(true);
+        expect(row(4).firstElementChild?.classList.contains("rd-lb-toggle-space")).toBe(true);
     });
 
     it("fails the load rather than misplace an issue whose project values were not all returned (G24)", async () => {
