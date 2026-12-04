@@ -1,8 +1,8 @@
 ---
 title: Grooming Sprint Moves
 aliases: [sprint move, drop a row, Alt+Shift move, edge scroll, drag scroll, move rollback]
-touches: [grooming-sprint-assignments, grooming-side-sheet]
-last_updated_by: "#136"
+touches: [grooming-sprint-assignments, grooming-side-sheet, grooming-parent-drops]
+last_updated_by: "#143"
 status: active
 verification: verified
 ---
@@ -13,7 +13,7 @@ An editor moves an issue to another sprint in Grooming by dragging its row or wi
 
 ## How It Works
 
-A drop from another band puts the row at the top of the target band, and a drop from the side sheet puts it at the marked point. Alt+Shift+Down goes to the top of the next band, and Alt+Shift+Up to the bottom of the previous one. The side sheet is the last stop in that order.
+A drop puts the row at the top of the target band, from another band or from the side sheet. Alt+Shift+Down and Alt+Shift+Up go to the next and previous band. The side sheet is the last stop in that order. When an ancestor of the row shows in the target band, the row lands under it instead, and a parent takes its subtree, as grooming-parent-drops describes.
 
 A move shows at once. Each row sends one save at a time. A failed save puts the row back in its last saved band and announces why. There is no undo.
 
@@ -29,8 +29,12 @@ During any row drag, holding the pointer near the top or bottom of the visible b
 
 - [grooming-sprint-assignments](grooming-sprint-assignments.md) — each drop or Alt+Shift move saves through the assignment write.
 - [grooming-side-sheet](grooming-side-sheet.md) — a drag from the side sheet is a sprint move, and edge scroll stops above the drawer.
+- [grooming-parent-drops](grooming-parent-drops.md) — which rows move with a dropped or Alt+Shift-moved row, and where they land when an ancestor shows in the band.
 
 ## Decision Log
 
 ### 2026-11-28 — #136 — split from grooming-sprint-assignments
 Epic #136 added drop rules for the side sheet to grooming-sprint-assignments and put that page over the 400-word cap. How a lead makes a move, where the row lands and how a failed save rolls back is read apart from how an assignment is stored, so it moved here, and edge scroll joined it. Raiden scrolls the page itself because the browser's own drag scroll sits under GitHub's header and under the drawer, and the hold keeps a drag that only crosses a zone from moving the page. The grooming-sprint-assignments Decision Log keeps the earlier reasons. Refuted alternative: rely on the browser's built-in drag scroll. It needs no code, but the lead cannot reach its zones under the header or the drawer.
+
+### 2026-11-29 — #143 — A move places its row by its ancestors
+Epic #143 places a dropped or Alt+Shift-moved row directly under its nearest ancestor in the target band, and moves a parent's subtree with it. A drop from the side sheet no longer takes the marked point. Those rules live on the new grooming-parent-drops page, which names this page as a neighbour, so this page names it back. Refuted alternative: none.

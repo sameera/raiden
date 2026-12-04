@@ -1,8 +1,8 @@
 ---
 title: Grooming Sprint Bands
 aliases: [band view, sprint bands, sprint card, goal column, backlog column, hide empty iterations]
-touches: [live-backlog, grooming-backlog-view, grooming-sync, live-backlog-rows, sprint-goals, raiden-app-shell, grooming-sprint-assignments, raiden-sprints, grooming-side-sheet, grooming-milestone-headers, grooming-sprint-progress]
-last_updated_by: "#136"
+touches: [live-backlog, grooming-backlog-view, grooming-sync, live-backlog-rows, sprint-goals, raiden-app-shell, grooming-sprint-assignments, raiden-sprints, grooming-side-sheet, grooming-milestone-headers, grooming-sprint-progress, grooming-parent-drops]
+last_updated_by: "#143"
 status: active
 verification: verified
 ---
@@ -44,6 +44,7 @@ From 760 pixels of window width up, each band stacks its card above its rows whe
 - [grooming-side-sheet](grooming-side-sheet.md) — the side sheet beside the band area holds the issues with no sprint, which no band shows.
 - [grooming-milestone-headers](grooming-milestone-headers.md) — the headers group the sprint bands by milestone in the goal column.
 - [grooming-sprint-progress](grooming-sprint-progress.md) — the current sprint's card shows the glow and the progress bar.
+- [grooming-parent-drops](grooming-parent-drops.md) — every sprint band and the side sheet take a parent drop under the same rules.
 
 ## Decision Log
 
@@ -64,3 +65,6 @@ A sprint a lead makes in Raiden gets a band in date order under its milestone, a
 
 ### 2026-11-28 — #136 — The issues with no sprint leave the bands for a side sheet
 The no-sprint band sat below every sprint band, so on a long backlog a lead could not see an unplanned issue and its target sprint together. Those issues now show only in a side sheet, which grooming-side-sheet records, and invariant 1 is struck and rewritten for it. This reverses the #81 reasoning that the backlog column stays one plain list of every issue. When the side sheet is a panel, the bands stack by the width left beside it, so that neither column falls below its minimum width. "Hide empty iterations" now keeps every empty sprint that has not ended, because the filter is on by default and an empty upcoming sprint would otherwise have no band to drop on. With the side sheet's layout text the page passed the 400-word cap. So the milestone headers moved to the new grooming-milestone-headers page, and the current sprint's progress moved to the new grooming-sprint-progress page. The link to grooming-github-links moved with the headers, because the only link on this page sat on a header. The new grooming-side-sheet page names this page as a neighbour, so this page names it back. Refuted alternative: show hidden empty sprints only during a drag from the side sheet. The band view stays short, but bands would appear under the pointer and shift the layout mid-drag.
+
+### 2026-11-29 — #143 — Reciprocal link from grooming-parent-drops
+Every sprint band and the side sheet take a parent drop, which grooming-parent-drops records.
