@@ -14,9 +14,10 @@ import (
 	"github.com/raiden/raiden/backend/internal/store"
 )
 
-// The band order write (epic #149, story #152, D8). One record per band that is not a project
-// sprint, holding the band's rows in order, overwritten whole by each save. Only an editor may
-// save one. The Grooming sync returns these records and never changes or deletes one.
+// The band order write (epic #149, story #152, D8; epic #159, story #163, D7). One record per
+// band, a Raiden sprint, a project sprint or the no-sprint band, holding the band's rows in order,
+// overwritten whole by each save. Only an editor may save one. The Grooming sync returns these
+// records and never changes or deletes one.
 
 const (
 	orderPrefix = "order#"
@@ -103,8 +104,8 @@ func saveOrder(ctx context.Context, gh *graphClient, records store.Records, owne
 		}
 		ok := false
 		for _, it := range items {
-			// Only a Raiden sprint takes a saved order; a project sprint is refused (G18).
-			if it.SK == sprintPrefix+*band && it.Attrs["origin"] != originGitHub {
+			// Any sprint the repository's records hold takes a saved order, synced or Raiden's (159:G19).
+			if it.SK == sprintPrefix+*band {
 				ok = true
 			}
 		}

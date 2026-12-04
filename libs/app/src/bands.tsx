@@ -670,15 +670,14 @@ export function BandPage({ live, backlogWidth, onBacklogWidth, sheetWidth, onShe
     // The lead's order inside each band, in page memory only, kept with the repository and person.
     const orderKey: string = JSON.stringify([live.login, repo?.owner, repo?.name]);
     const [orders, setOrders] = useState<{ key: string; bands: Record<string, string[]> }>({ key: orderKey, bands: {} });
-    // Epic #149, D8, D9: a band that is not a project sprint starts from its saved order, and each
-    // change of its order is saved. A project-sprint band keeps its order in page memory only.
-    const projectBands: Set<string> = new Set((sync?.ok ? sync.sprints : []).filter((s: Sprint) => s.synced).map((s: Sprint) => s.id));
+    // Epic #149, D8, D9; epic #159, D7: every band, a project sprint's too, starts from its saved
+    // order, and each change of its order is saved.
     const orderSaves: OrderSaves = useOrderSaves(live.gateway, repo, orderKey);
     const bandOrder = (band: string): string[] | null =>
-        (orders.key === orderKey ? orders.bands[band] : undefined) ?? (sync?.ok && !projectBands.has(band) ? (sync.orders.get(band) ?? null) : null);
+        (orders.key === orderKey ? orders.bands[band] : undefined) ?? (sync?.ok ? (sync.orders.get(band) ?? null) : null);
     const setBandOrder = (band: string, ids: string[]): void => {
         setOrders((o) => ({ key: orderKey, bands: { ...(o.key === orderKey ? o.bands : {}), [band]: ids } }));
-        if (sync?.ok && sync.mayEdit && !projectBands.has(band)) {
+        if (sync?.ok && sync.mayEdit) {
             orderSaves.save(band, ids);
         }
     };

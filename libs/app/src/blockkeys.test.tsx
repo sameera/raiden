@@ -129,6 +129,17 @@ describe("moving a parent row with the keyboard (story #160)", () => {
         expect(savedNums(g)).toEqual([10, 11, 13, 14, 15, 12]);
     });
 
+    it("changes no band order and saves nothing when a parent row is collapsed or expanded (159:G31)", async () => {
+        const g = await open();
+        const before: string[] = rows();
+        toggle(10);
+        toggle(13);
+        toggle(10);
+        toggle(13);
+        expect(rows()).toEqual(before);
+        expect(savedNums(g)).toEqual([]);
+    });
+
     it("leaves a collapsed parent row collapsed after it moves (159:G30)", async () => {
         await open();
         toggle(10);

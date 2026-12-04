@@ -180,7 +180,7 @@ describe("dropping a side-sheet row at the marked point (story #138, D6)", () =>
         expect(nums(band("a"))).toEqual(["6", "1", "2", "5"]);
     });
 
-    it("keeps the sprint after a reload, at the band's default order (AC2, AC3, G15)", async () => {
+    it("keeps the sprint after a reload, at the band's saved order (AC2, AC3, G15, 159:G17)", async () => {
         const gateway = live();
         await open(gateway);
         const from: HTMLElement = row(3);
@@ -189,7 +189,7 @@ describe("dropping a side-sheet row at the marked point (story #138, D6)", () =>
         await drop(dt, from, row(1), mid(1) - 4);
         expect(nums(band("a"))).toEqual(["3", "1", "2", "5"]);
         await open(gateway);
-        expect(nums(band("a"))).toEqual(["1", "2", "3", "5"]);
+        expect(nums(band("a"))).toEqual(["3", "1", "2", "5"]);
         expect(nums(sheet())).toEqual(["6"]);
     });
 
