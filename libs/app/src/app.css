@@ -83,7 +83,8 @@
 .rd-lb-group { padding: var(--rd-space-1) 0; }
 /* Issues are siblings, not sections: a dotted rule between them, and none at the list's edges. */
 .rd-lb-group + .rd-lb-group, .rd-lb-group > .rd-lb-row + .rd-lb-row { border-top: 1px dotted var(--rd-border-muted); }
-.rd-lb-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--rd-space-1); padding: 0 2px; color: var(--rd-fg-muted); }
+/* Reserve the same toggle width and gap as a parent row, so provenance references align. */
+.rd-lb-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--rd-space-1); padding: 0 2px 0 calc(2px + 16px + var(--rd-space-2)); color: var(--rd-fg-muted); }
 .rd-lb-step { display: inline-flex; align-items: center; gap: var(--rd-space-1); min-width: 0; max-width: 100%; }
 .rd-lb-toggle { flex: none; display: inline-grid; place-items: center; width: 16px; height: 16px; padding: 0; border: 0; border-radius: var(--rd-radius-sm); background: transparent; color: var(--rd-fg-subtle); font: inherit; font-size: 12px; line-height: 1; cursor: pointer; }
 .rd-lb-toggle-space { flex: none; width: 16px; }

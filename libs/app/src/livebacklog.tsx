@@ -154,7 +154,10 @@ export function List({ groups, current, collapsed, onToggle, onStep, onDragRow, 
             {groups.filter((group) => group.items.some((item) => !item.parents.some((id) => collapsed.has(id)))).map((group: ListGroup) => (
                 <li class="rd-lb-group" key={group.items[0]!.issue.id}>
                     {group.chain.length > 0 && (
-                        <div class="rd-lb-head rd-text-small">
+                        <div
+                            class="rd-lb-head rd-text-small"
+                            style={{ paddingLeft: `calc(2px + 16px + var(--rd-space-2) + ${(group.items[0]!.depth ?? 0)} * var(--rd-space-8))` }}
+                        >
                             {group.chain.map((issue: LiveIssue, i: number) => (
                                 <span class="rd-lb-step" key={issue.id}>
                                     {i > 0 && (
