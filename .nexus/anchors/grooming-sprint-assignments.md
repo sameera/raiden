@@ -1,6 +1,6 @@
 ---
 concept: grooming-sprint-assignments
-source_sha: 2d8f3c3b1114ca7652498567a98768d4bb73e680
+source_sha: 1f108ad05dc3130a4d6527b734b2cbf0d068f9d6
 generated: 2026-11-29
 ---
 
@@ -9,21 +9,20 @@ generated: 2026-11-29
 
 # Code Anchors: Grooming Sprint Assignments
 
-- `libs/app/src/moves.ts` — the move write, failure causes, the drag marker check, and one write in flight per row with rollback to the saved band
-- `libs/app/src/bands.tsx` — places rows by project iteration, then Raiden-sprint assignment, records the new GitHub sprint after a write, accepts drops, and moves rows between bands by keyboard
+- `libs/app/src/moves.ts` — the move write, failure causes, the drag marker check, and one write in flight per row with rollback to the saved band, and subtree moves through the one-issue save
+- `libs/app/src/bands.tsx` — places rows by project iteration, then Raiden sprint, computes the flag, accepts drops on bands and the side sheet, and moves rows by keyboard with the side sheet as the last stop
 - `libs/app/src/bandrows.tsx` — draggable rows for editors and the unsynced-with-GitHub flag
 - `libs/app/src/livebacklog.tsx` — Alt+Shift key handling and focus after a band move
 - `libs/app/src/groomingsync.ts` — reads sprint assignments from the Grooming sync answer
 - `libs/app/src/app.css` — flag and drop-target styles
 - `libs/shared/src/github.ts` — passes the backend's failure reason through the gateway
-- `backend/internal/handler/move.go` — the move route: role, issue and sprint checks, then the iteration write with a linked project or the assignment write without one
+- `backend/internal/handler/move.go` — the move route: role, issue and sprint checks, then the assignment write
 - `backend/internal/handler/handler.go` — routes the move request
 - `backend/internal/handler/sync.go` — returns every assignment with the sync answer and never changes one
 - `libs/design-system/README.md` — usage rule 4 names sprint assignments as Raiden data with edit controls
 - `docs/setup/github-app.md` — the move request and the table permission it uses
-- `libs/app/src/moves.test.tsx` — drag moves, rollback and ordering
+- `libs/app/src/moves.test.tsx` — drag moves, drops on bands and the side sheet, rollback and ordering
+- `libs/app/src/bandorder.ts` — saves the order of Raiden sprint bands and the side sheet
 - `libs/app/src/keymoves.test.tsx` — keyboard moves between bands
 - `libs/app/src/flags.test.tsx` — flag placement and wording
 - `backend/internal/handler/move_test.go` — move route checks and writes
-- `libs/app/src/projectmoves.test.tsx` — moves in a repository with a linked project
-- `backend/internal/handler/move_project_test.go` — moves with a linked project

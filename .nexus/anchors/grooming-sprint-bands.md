@@ -1,6 +1,6 @@
 ---
 concept: grooming-sprint-bands
-source_sha: 2d8f3c3b1114ca7652498567a98768d4bb73e680
+source_sha: 1f108ad05dc3130a4d6527b734b2cbf0d068f9d6
 generated: 2026-11-29
 ---
 
@@ -9,17 +9,16 @@ generated: 2026-11-29
 
 # Code Anchors: Grooming Sprint Bands
 
-- `libs/app/src/bands.tsx` — the band view: placing sprints under milestones, headers, cards with their goal, current sprint, stacked layout, combined load, progress loading and failure on the current card
+- `libs/app/src/bands.tsx` — the band view: placing sprints under milestones, headers, cards with their goal, stacking by the width beside the side sheet, hiding only ended empty sprints, combined load, progress loading and failure on the current card
 - `libs/app/src/bandrows.tsx` — one band's issue rows
-- `libs/app/src/progress.ts` — current sprint and its progress over all its issues, filtered to the repository and sprint when the field name allows
 - `libs/app/src/grooming.tsx` — shows the band view for a live connection and the sign-in note otherwise
-- `libs/app/src/app.css` — band, card, header, glow, progress and stacking styles
+- `libs/app/src/app.css` — band, card, header, glow, progress, stacking and band-area grid styles
 - `libs/app/src/bands.test.tsx` — banding, placement, headers and load gating
 - `libs/app/src/columns.test.tsx` — two columns, goal column left, card contents
-- `libs/app/src/current.test.tsx` — current sprint glow, progress, its loading and failure states, and the progress filter
-- `libs/app/src/nosprint.test.tsx` — the no-sprint band
+- `libs/app/src/nosprint.test.tsx` — no band for issues with no sprint
 - `libs/app/src/stack.test.tsx` — stacking below 760 pixels and focus order
 - `libs/app/src/removal.test.tsx` — no sample page, the sign-in note without a live connection, one goal card per sprint
-- `libs/app/src/flags.test.tsx` — placement by Raiden's sprint and the flag
-- `libs/app/src/moves.test.tsx` — drops on every band
-- `libs/app/src/bandorder.ts` — each band's saved row order
+- `libs/app/src/flags.test.tsx` — placement by project iteration or Raiden sprint and the flag
+- `libs/app/src/moves.test.tsx` — drops on every band and on the side sheet
+- `libs/app/src/bandfilters.test.tsx` — "Hide empty iterations" keeps the current and every later sprint
+- `libs/app/src/bandorder.ts` — each Raiden sprint band's saved row order

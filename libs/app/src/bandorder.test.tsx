@@ -206,7 +206,7 @@ describe("a saved order applied to a band (149:G17)", () => {
         const next = rng(152);
         for (let run = 0; run < 300; run++) {
             const n: number = Math.floor(next() * 8);
-            const items: ListItem[] = Array.from({ length: n }, (_, i) => ({ issue: { id: `I${i}` } as LiveIssue, chain: [] }) as unknown as ListItem);
+            const items: ListItem[] = Array.from({ length: n }, (_, i) => ({ issue: { id: `I${i}` } as LiveIssue, chain: [], parents: [] }) as ListItem);
             const pool: string[] = [...items.map((x) => x.issue.id), "X1", "X2"];
             const saved: string[] = pool.filter(() => next() < 0.5).sort(() => next() - 0.5);
             const out: string[] = orderItems(items, saved).map((x) => x.issue.id);

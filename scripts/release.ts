@@ -100,7 +100,7 @@ export function runRelease(args: string[], io: ReleaseIO = {}) {
     run("pnpm", ["typecheck"]);
     run("pnpm", ["test"]);
     run("pnpm", ["build"]);
-    if (JSON.parse(read("dist/apps/extension/manifest.json")).version !== version) {
+    if (JSON.parse(read("dist/apps/extension/local/manifest.json")).version !== version) {
         throw new Error("Built extension version differs from the release version.");
     }
 
@@ -108,13 +108,13 @@ export function runRelease(args: string[], io: ReleaseIO = {}) {
     run("pnpm", ["aws:update-backend"]);
     run("pnpm", ["aws:update-web"]);
     run("node", ["infra/src/commands/build-extension.ts"]);
-    if (JSON.parse(read("dist/apps/extension/manifest.json")).version !== version) {
+    if (JSON.parse(read("dist/apps/extension/prod/manifest.json")).version !== version) {
         throw new Error("Deployment extension version differs from the release version.");
     }
     run("git", ["push", "origin", "main"]);
     if (!tagExists) run("git", ["tag", "-a", tag, "-m", `Release ${tag}`]);
     run("git", ["push", "origin", tag]);
-    log(`Released ${tag}. Extension: dist/apps/extension`);
+    log(`Released ${tag}. Extension: dist/apps/extension/prod`);
     return tag;
 }
 

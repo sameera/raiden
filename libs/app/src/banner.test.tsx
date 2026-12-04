@@ -31,7 +31,7 @@ describe("banner option (G17, G18, G21)", () => {
     it("draws the banner above the sidebar and the page when the host sets the option", async () => {
         await open({ icon: "raiden-128x.png" });
         const frame: HTMLElement = root.querySelector(".rd-frame")!;
-        const kids: Element[] = Array.from(frame.children);
+        const kids: Element[] = Array.from(frame.children).filter((child) => !child.classList.contains("rd-frame__alerts"));
         expect(kids[0].classList.contains("rd-banner")).toBe(true);
         expect(kids[1].classList.contains("rd-app")).toBe(true);
         expect(kids[1].querySelector(".rd-nav")).not.toBeNull();

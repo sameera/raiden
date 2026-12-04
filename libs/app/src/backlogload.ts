@@ -37,7 +37,8 @@ export interface LiveIssue {
     elsewhere?: boolean;
     // The name of the band an elsewhere issue sits in, for its crumb (epic #143, D11).
     elsewhereBand?: string;
-    // A query issue's iteration values on its project items (D6). Read for query issues only.
+    // A query issue's iteration values on the sync source's field (D6). Read for query issues only,
+    // after the search, by the sprint values step (sprintvalues.ts).
     iterations?: IterationValue[];
 }
 
@@ -63,16 +64,6 @@ export const ISSUE_SELECTION: string = `${FIELDS} ${chain(INLINE_DEPTH)}`;
 // a full chain on every query issue would read the same ancestors again and again. The parents
 // still unknown after the last page are read in full with ISSUE_SELECTION.
 export const QUERY_SELECTION: string = `${FIELDS} ${chain(0)}`;
-// Each query issue's iteration values, read in the same answer (D6). GitHub reports whether more
-// project items or values exist; then the load fails, so no issue lands in the wrong band (G24).
-const VALUES: number = 50;
-export const SPRINT_SELECTION: string = `projectItems(first: ${VALUES}) {
-  pageInfo { hasNextPage }
-  nodes { project { id } fieldValues(first: ${VALUES}) {
-    pageInfo { hasNextPage }
-    nodes { ... on ProjectV2ItemFieldIterationValue { iterationId field { ... on ProjectV2IterationField { id } } } }
-  } }
-}`;
 
 // Ancestors past the inline depth, read together by identity (D2).
 const ANCESTORS: string = `query Ancestors($ids: [ID!]!) {
@@ -89,10 +80,12 @@ function searchQuery(selection: string): string {
   search(type: ISSUE, query: $q, first: ${PAGE}, after: $cursor) {
     issueCount
     pageInfo { hasNextPage endCursor }
-    nodes { ... on Issue { ${selection} ${SPRINT_SELECTION} } }
+    nodes { ... on Issue { ${selection} } }
   }
 }`;
 }
+// The search reads no sprint values. They are read after it, by issue identity, in batches sent
+// at once (sprintvalues.ts), because the search pages must run one after another.
 const SEARCH: string = searchQuery(QUERY_SELECTION);
 // The search as it was before, with the full chain on every query issue. Used only when timing
 // asks for it, to compare the two on a real repository.
@@ -194,9 +187,7 @@ export function readIssue(node: unknown, inQuery: boolean, into: Map<string, Liv
         throw new LoadFailed("other");
     }
     const known: LiveIssue | undefined = into.get(node.id);
-    const iterations: IterationValue[] | undefined = node.projectItems === undefined ? known?.iterations : readIterations(node.projectItems);
     into.set(node.id, {
-        ...(iterations ? { iterations } : {}),
         id: node.id,
         number: node.number,
         title: node.title,
@@ -208,31 +199,6 @@ export function readIssue(node: unknown, inQuery: boolean, into: Map<string, Liv
         inQuery: inQuery || (known?.inQuery ?? false),
     });
     unknown.delete(node.id);
-}
-
-function readIterations(items: unknown): IterationValue[] {
-    if (!isRecord(items) || !isRecord(items.pageInfo) || !Array.isArray(items.nodes)) {
-        throw new LoadFailed("other");
-    }
-    if (items.pageInfo.hasNextPage !== false) {
-        throw new LoadFailed("other");
-    }
-    const out: IterationValue[] = [];
-    for (const item of items.nodes) {
-        if (!isRecord(item) || !isRecord(item.project) || typeof item.project.id !== "string" || !isRecord(item.fieldValues)) {
-            throw new LoadFailed("other");
-        }
-        const values = item.fieldValues;
-        if (!isRecord(values.pageInfo) || values.pageInfo.hasNextPage !== false || !Array.isArray(values.nodes)) {
-            throw new LoadFailed("other");
-        }
-        for (const v of values.nodes) {
-            if (isRecord(v) && typeof v.iterationId === "string" && isRecord(v.field) && typeof v.field.id === "string") {
-                out.push({ project: item.project.id, field: v.field.id, iteration: v.iterationId });
-            }
-        }
-    }
-    return out;
 }
 
 // One backlog load: every page of the query, as the signed-in lead (D1, D4, D7).

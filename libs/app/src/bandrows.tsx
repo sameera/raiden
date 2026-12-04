@@ -4,6 +4,7 @@ import { useEffect, useMemo, useRef, useState } from "preact/hooks";
 import { buildTree, filterTree, type LiveIssue, type TreeNode } from "./backlogload.ts";
 import { flattenBand, groupItems, moveItem, orderItems, type ListItem } from "./backloglist.ts";
 import { DropMarker, List, type Side } from "./livebacklog.tsx";
+import { workItemKind } from "./workitemicon.tsx";
 import type { Sprint, SyncSource } from "./groomingsync.ts";
 import type { Repo } from "./repo.tsx";
 
@@ -107,6 +108,21 @@ export function BandRows({ issues, band, assigned, filter, order, onOrder, curre
     );
     const all: ListItem[] = useMemo(() => orderItems(flattenBand(tree, inBand), order), [tree, order]);
     const shown: ListItem[] = useMemo(() => orderItems(flattenBand(filterTree(tree, filter), inBand), order), [tree, filter, order]);
+    // Epics start closed, including ones that arrive after the first render. Keep user toggles
+    // separately so a refreshed tree does not reset an epic the user opened.
+    const [toggled, setToggled] = useState<Set<string>>(new Set());
+    const collapsed: Set<string> = new Set(all.filter(({ issue }) => workItemKind(issue.issueType ?? null, issue.labels ?? []) === "epic").map(({ issue }) => issue.id));
+    for (const id of toggled) {
+        if (collapsed.has(id)) collapsed.delete(id);
+        else collapsed.add(id);
+    }
+    const visible: ListItem[] = shown.filter((item) => !item.parents.some((id) => collapsed.has(id)));
+    const toggle = (id: string): void => setToggled((previous) => {
+        const next = new Set(previous);
+        if (next.has(id)) next.delete(id);
+        else next.add(id);
+        return next;
+    });
     // After a keyboard move, focus returns to the moved row, which may now sit in a new group.
     const ref = useRef<HTMLDivElement>(null);
     const [refocus, setRefocus] = useState<string | null>(null);
@@ -128,8 +144,8 @@ export function BandRows({ issues, band, assigned, filter, order, onOrder, curre
     }
     const move = (id: string, target: string, side: Side): void => onOrder?.(moveItem(all, id, target, side));
     const step = (id: string, by: -1 | 1): void => {
-        const at: number = shown.findIndex((i) => i.issue.id === id);
-        const target: ListItem | undefined = shown[at + by];
+        const at: number = visible.findIndex((i) => i.issue.id === id);
+        const target: ListItem | undefined = visible[at + by];
         if (onOrder && at >= 0 && target) {
             move(id, target.issue.id, by < 0 ? "before" : "after");
             setRefocus(id);
@@ -137,7 +153,7 @@ export function BandRows({ issues, band, assigned, filter, order, onOrder, curre
     };
     return (
         <div class="rd-band__list" ref={ref}>
-            <List groups={groupItems(shown)} current={current} onStep={step} onDragRow={onDragRow} flags={flags} onShift={onShift} markBefore={mark ?? undefined} />
+            <List groups={groupItems(shown)} current={current} collapsed={collapsed} onToggle={toggle} onStep={step} onDragRow={onDragRow} flags={flags} onShift={onShift} markBefore={mark ?? undefined} />
             {mark === null && <DropMarker />}
         </div>
     );

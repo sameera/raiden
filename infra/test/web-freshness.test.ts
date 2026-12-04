@@ -139,6 +139,7 @@ describe("web view update command", () => {
         expect(root.scripts["aws:update-web"]).toBe("nx run infra:update-web");
         const target = project.targets["update-web"];
         expect(target.cache).toBe(false);
+        expect(target.options.command).toContain("--env-file=.env.frontend.prod");
         expect(JSON.stringify(target.dependsOn ?? [])).not.toContain("backend");
     });
 });

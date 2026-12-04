@@ -1,6 +1,6 @@
 ---
 concept: live-backlog-rows
-source_sha: 2d8f3c3b1114ca7652498567a98768d4bb73e680
+source_sha: 1f108ad05dc3130a4d6527b734b2cbf0d068f9d6
 generated: 2026-11-29
 ---
 
@@ -9,12 +9,11 @@ generated: 2026-11-29
 
 # Code Anchors: Live Backlog Rows
 
-- `libs/app/src/backloglist.ts` — band rows, shared crumb groups, the lead's order and keyboard moves that keep hidden rows in place
-- `libs/app/src/livebacklog.tsx` — row list, crumbs and outside-parent labels, Alt+Up and Alt+Down
-- `libs/app/src/bandrows.tsx` — a band's rows under crumbs of parents outside the band, and focus after a keyboard move
-- `libs/app/src/bandrows.test.tsx` — band rows and crumbs
+- `libs/app/src/backloglist.ts` — band rows, the lead's order and keyboard moves that keep hidden rows in place
+- `libs/app/src/livebacklog.tsx` — row list, Alt+Up and Alt+Down, and the insertion marker before a row
+- `libs/app/src/bandrows.tsx` — a band's or the side sheet's rows, the insertion marker, and focus after a keyboard move
+- `libs/app/src/bandrows.test.tsx` — band rows
 - `libs/app/src/livebacklog.test.tsx` — the list, its groups and its order
-- `libs/app/src/outsideparents.test.tsx` — outside parents, deep ancestor rounds, parents in another repository, loops
-- `libs/app/src/app.css` — row depth, crumb and outside-parent styles
-- `libs/app/src/keymoves.test.tsx` — Alt+Shift band moves and Alt-only reorder, offered only to editors
-- `libs/app/src/bandorder.ts` — saves an editor's reorder outside project-sprint bands
+- `libs/app/src/app.css` — row depth styles
+- `libs/app/src/keymoves.test.tsx` — Alt+Shift band moves and Alt-only reorder
+- `libs/app/src/bandorder.ts` — saves an editor's reorder outside project sprint bands

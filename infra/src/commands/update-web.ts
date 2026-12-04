@@ -1,26 +1,29 @@
 // `pnpm aws:update-web` — builds the web view against the deployment and uploads it. It never
 // touches the backend, its code or its settings (G16), and never reads the client secret (G9).
-import {
-    buildWeb,
-    deleteObjects,
-    invalidateAll,
-    lastInvalidated,
-    listLocal,
-    listRemote,
-    newestObject,
-    putObject,
-    readSecret,
-    stackOutputs,
-} from "../aws.ts";
+import { chooseAwsProfile } from "../profile.ts";
 import { deployArgs, runCdk } from "../cdk.ts";
 import { runWebUpdate } from "../update-web.ts";
 
 try {
+    await chooseAwsProfile();
+    // Loaded after the profile is chosen, so the SDK clients see it.
+    const {
+        buildWeb,
+        deleteObjects,
+        invalidateAll,
+        lastInvalidated,
+        listLocal,
+        listRemote,
+        newestObject,
+        putObject,
+        readSecret,
+        stackOutputs,
+    } = await import("../aws.ts");
     const result = await runWebUpdate({
         deploy: (stack: string) => runCdk(deployArgs(stack)),
         outputs: stackOutputs,
         readSecret,
-        buildWeb,
+        buildWeb: (env) => buildWeb({ ...env, RAIDEN_FRONTEND_ENV_FILE: ".env.frontend.prod" }),
         listLocal,
         listRemote,
         putObject,

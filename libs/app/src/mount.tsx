@@ -35,6 +35,7 @@ export interface AppOptions {
 
 const SIDEBAR_COLLAPSED: string = "sidebarCollapsed";
 const BACKLOG_WIDTH: string = "groomBacklogWidth";
+const SHEET_WIDTH: string = "groomSheetWidth";
 export const BAND_FILTERS: string = "groomBandFilters";
 
 // Mounts the Raiden app into a shadow root (or any element). The stored preferences are read
@@ -42,15 +43,18 @@ export const BAND_FILTERS: string = "groomBandFilters";
 // removes the app.
 export async function mountApp(root: ShadowRoot | HTMLElement, options: AppOptions = {}): Promise<() => void> {
     appStarted();
-    const [storedCollapsed, storedWidth, storedFilters]: unknown[] = await Promise.all([
+    const [storedCollapsed, storedWidth, storedSheetWidth, storedFilters]: unknown[] = await Promise.all([
         options.prefs?.get(SIDEBAR_COLLAPSED),
         options.prefs?.get(BACKLOG_WIDTH),
+        options.prefs?.get(SHEET_WIDTH),
         options.prefs?.get(BAND_FILTERS),
     ]);
     const bandFilters: BandFilters = readBandFilters(storedFilters);
     const collapsed: boolean = typeof storedCollapsed === "boolean" ? storedCollapsed : false;
     const backlogWidth: number | undefined =
         typeof storedWidth === "number" && Number.isFinite(storedWidth) ? storedWidth : undefined;
+    const sheetWidth: number | undefined =
+        typeof storedSheetWidth === "number" && Number.isFinite(storedSheetWidth) ? storedSheetWidth : undefined;
     const doc: Document = root.ownerDocument;
     const style: HTMLStyleElement = doc.createElement("style");
     style.textContent = options.css ?? "";
@@ -80,6 +84,8 @@ export async function mountApp(root: ShadowRoot | HTMLElement, options: AppOptio
             onSidebarCollapsed={(value: boolean) => void options.prefs?.set(SIDEBAR_COLLAPSED, value)}
             backlogWidth={backlogWidth}
             onBacklogWidth={(value: number) => void options.prefs?.set(BACKLOG_WIDTH, value)}
+            sheetWidth={sheetWidth}
+            onSheetWidth={(value: number) => void options.prefs?.set(SHEET_WIDTH, value)}
             bandFilters={bandFilters}
             onBandFilters={(value: BandFilters) => void options.prefs?.set(BAND_FILTERS, value)}
         />,

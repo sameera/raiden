@@ -1,7 +1,7 @@
 ---
 title: Grooming Band Order
 aliases: [band order, saved order, reorder band, band order record, row order save]
-touches: [live-backlog-rows, grooming-sprint-bands, grooming-sync, grooming-sprint-assignments]
+touches: [live-backlog-rows, grooming-sprint-bands, grooming-side-sheet, grooming-sync, grooming-sprint-assignments]
 last_updated_by: "#149"
 status: active
 verification: verified
@@ -9,19 +9,19 @@ verification: verified
 
 # Grooming Band Order
 
-Raiden saves the order of the rows in every band that is not a project sprint: Raiden sprint bands and the no-sprint band. Everyone who opens Grooming for the repository sees that order. Only a lead with the maintain or admin role can reorder a band.
+Raiden saves the order of the rows in Raiden sprint bands and the side sheet. Everyone who opens Grooming for the repository sees that order. Only a lead with the maintain or admin role can reorder.
 
 ## How It Works
 
-Raiden keeps one order record per band in the repository's records. Each record holds the band's rows in order. After each reorder, and after each drop into a band that is not a project sprint, the page sends the band's whole order. The backend overwrites the record, so the last save wins.
+Raiden keeps one order record per place in the repository's records. Each record holds its rows in order. After each reorder, and after each drop into a Raiden sprint band or the side sheet, the page sends that place's whole order. The backend overwrites the record, so the last save wins.
 
-The page keeps at most one save in flight per band. The newest order waits behind it. A failed save keeps the order on screen and shows a notice. It does not roll back.
+The page keeps at most one save in flight per place. The newest order waits behind it. A failed save keeps the order on screen and shows a notice. It does not roll back.
 
-The Grooming sync returns every order record with the repository's records. Each band starts from its record. Rows the record does not name come after the named rows, in their default order. Rows the record names that the band does not show are ignored. Order inside a project-sprint band stays in page memory until its own epic ships.
+The Grooming sync returns every order record with the repository's records. Each Raiden sprint band and the side sheet start from their record. Rows the record does not name come after the named rows, in their default order. Rows the record names that the place does not show are ignored. Order inside a project-sprint band stays in page memory until its own epic ships.
 
 ## Key Invariants
 
-1. After a reorder of a Raiden sprint band or the no-sprint band and a reload, anyone with access to the repository sees the rows in that order.
+1. After a reorder of a Raiden sprint band or the side sheet and a reload, anyone with access to the repository sees the rows in that order.
 2. An issue that joined a band after its order was saved shows after the rows the saved order names.
 3. Raiden saves no order for a project-sprint band, and the backend refuses a request to save one.
 4. Only a lead with the maintain or admin role can reorder. The page offers reordering to nobody else, and the backend refuses an order save from anyone else.
@@ -31,9 +31,10 @@ The Grooming sync returns every order record with the repository's records. Each
 ## Integration Points
 
 - [live-backlog-rows](live-backlog-rows.md) — an editor's Alt+Up and Alt+Down moves inside a band are the reorders this page saves.
-- [grooming-sprint-bands](grooming-sprint-bands.md) — each Raiden sprint band and the no-sprint band start from their saved order.
+- [grooming-sprint-bands](grooming-sprint-bands.md) — each Raiden sprint band starts from its saved order.
+- [grooming-side-sheet](grooming-side-sheet.md) — the side sheet starts from its saved order.
 - [grooming-sync](grooming-sync.md) — the sync's answer carries every saved order, and a sync never changes one.
-- [grooming-sprint-assignments](grooming-sprint-assignments.md) — a drop into a band that is not a project sprint also saves that band's order.
+- [grooming-sprint-assignments](grooming-sprint-assignments.md) — a drop into a Raiden sprint band or the side sheet also saves its order.
 
 ## Decision Log
 

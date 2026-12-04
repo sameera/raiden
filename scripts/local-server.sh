@@ -2,7 +2,7 @@
 # Start the DynamoDB emulator in the background if needed, create the table, then run the backend.
 set -euo pipefail
 
-ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$ROOT"
 
 eval "$(./scripts/emulator.sh env)"
@@ -22,5 +22,9 @@ if ! aws dynamodb list-tables >/dev/null 2>&1; then
 fi
 
 ./scripts/emulator.sh setup
-set -a; source .env.backend.local; set +a
-./scripts/emulator.sh serve
+if [[ -f .env.backend.local ]]; then
+    set -a
+    source .env.backend.local
+    set +a
+fi
+exec ./scripts/emulator.sh serve

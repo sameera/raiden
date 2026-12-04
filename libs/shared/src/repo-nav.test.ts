@@ -38,6 +38,16 @@ describe("repo tab bar", () => {
         expect(labels).toEqual(["Code", "Issues", "Pull requests", "Raiden", "Actions"]);
     });
 
+    it("uses the Raiden SVG in the tab", () => {
+        document.body.innerHTML = repoBar();
+        sync(document, "chrome-extension://test/raiden-16x.svg");
+        const icon = document.querySelector<HTMLImageElement>("[data-raiden-tab] [data-component=\"icon\"] img");
+        expect(icon?.getAttribute("src")).toBe("chrome-extension://test/raiden-16x.svg");
+        expect(icon?.width).toBe(16);
+        expect(icon?.height).toBe(16);
+        expect(icon?.alt).toBe("");
+    });
+
     it("copies GitHub's classes and drops state and routing attributes", () => {
         document.body.innerHTML = repoBar();
         sync(document);
