@@ -49,6 +49,11 @@
 .rd-bl-row .rd-ref { flex: 1; min-width: 0; }
 .rd-ref__icon { display: inline-flex; flex: none; align-items: center; color: var(--rd-accent); }
 .rd-ref__icon svg { display: block; width: 18px; height: 18px; }
+/* A title that wraps keeps the toggle, icon and number on its first line. */
+.rd-bl-row { align-items: flex-start; }
+.rd-bl-row .rd-ref { align-items: flex-start; }
+.rd-bl-row .rd-ref__title { line-height: 18px; }
+.rd-bl-row .rd-lb-toggle, .rd-bl-row .rd-lb-toggle-space { margin-top: 1px; }
 
 /* ---------- Drag and drop ---------- */
 .rd-bl-row.is-dragged { opacity: 0.45; }
