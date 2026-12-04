@@ -150,10 +150,16 @@ describe("keyboard moves between bands (story #116)", () => {
     });
 
     it("keeps Alt+Up and Alt+Down as a reorder inside the band that sends nothing and keeps the sprint (AC4, G19)", async () => {
+        // Epic #149, D9: only an editor reorders; a reader's Alt+Up and Alt+Down change nothing.
         for (const mayEdit of [true, false]) {
             const gateway = live({ mayEdit });
             await open(gateway);
             await press(5, "ArrowUp", false);
+            if (!mayEdit) {
+                expect(rowsIn("b")).toEqual(["4", "5"]);
+                expect(gateway.backend.filter((r) => r.path !== "/grooming/sync")).toEqual([]);
+                continue;
+            }
             expect(rowsIn("b")).toEqual(["5", "4"]);
             await press(5, "ArrowDown", false);
             expect(rowsIn("b")).toEqual(["4", "5"]);

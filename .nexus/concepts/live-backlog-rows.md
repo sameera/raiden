@@ -1,7 +1,7 @@
 ---
 title: Live Backlog Rows
 aliases: [live backlog rows, open issues hierarchy, backlog row order]
-touches: [live-backlog, grooming-sprint-bands, grooming-github-links, grooming-sprint-assignments, grooming-parent-drops, live-backlog-crumbs]
+touches: [live-backlog, grooming-sprint-bands, grooming-github-links, grooming-sprint-assignments, grooming-side-sheet, grooming-parent-drops, live-backlog-crumbs]
 last_updated_by: "#143"
 status: active
 verification: verified
@@ -9,21 +9,19 @@ verification: verified
 
 # Live Backlog Rows
 
-The live backlog shows each loaded issue once as a row, under a crumb of its parent issues, which live-backlog-crumbs describes. Live rows have no menu or goal label. A person with the maintain or admin role can drag a row onto another sprint's band.
+The live backlog shows each loaded issue once as a row, under a crumb of its parent issues, which live-backlog-crumbs describes. Live rows have no menu or goal label. A person with the maintain or admin role can drag a row onto another sprint's band or onto the side sheet.
 
 ## How It Works
 
-Rows start in tree order, sorted by number at each level. The filter works at every level. Rows cannot collapse.
+Rows start in tree order, sorted by number at each level. The filter works at every level. Rows cannot collapse. Each band lists only its own issues, and live-backlog-crumbs shows where their parents go.
 
-In the band view, each band lists only its own issues. A parent in the same band is a row, and its children are indented under it. A parent in another band shows only in the crumb.
-
-Alt+Up and Alt+Down move a row one place inside its band, for everyone, and send no request. Focus follows the moved row. The lead's order stays in page memory, kept with the repository and the person it was made for, and it never plans an item. Issues the order does not name follow the named ones, in tree order.
+Alt+Up and Alt+Down move a row one place inside its band or inside the side sheet, for everyone, and send no request. Focus follows the moved row. The lead's order stays in page memory, kept with the repository and the person it was made for, and it never plans an item. Issues the order does not name follow the named ones, in tree order.
 
 ## Key Invariants
 
-1. Every issue the query returns appears exactly once as a row, in the band of its sprint, under the chain of parents GitHub records for it. A parent in another band or outside the query shows only as a crumb.
+1. ~~Every issue the query returns appears exactly once as a row, in the band of its sprint, under the chain of parents GitHub records for it.~~ Every issue the query returns appears exactly once as a row, in the band of its sprint or in the side sheet when it has no sprint, under the chain of parents GitHub records for it. A parent in another band or outside the query shows only as a crumb.
 2. An issue that is neither returned by the query nor above a returned issue never appears.
-3. ~~A live backlog row can be neither dragged, given an item menu, nor labelled with a goal.~~ A live backlog row can be dragged only by a person with the maintain or admin role, and only to move the issue to another sprint's band. It is never given an item menu or labelled with a goal.
+3. ~~A live backlog row can be neither dragged, given an item menu, nor labelled with a goal.~~ ~~A live backlog row can be dragged only by a person with the maintain or admin role, and only to move the issue to another sprint's band.~~ A live backlog row can be dragged only by a person with the maintain or admin role, and only to move the issue to another sprint's band or to the side sheet. It is never given an item menu or labelled with a goal.
 4. A keyboard move changes only the moved row's place. Every other row keeps its place, even one the filter hides.
 
 ## Integration Points
@@ -32,6 +30,7 @@ Alt+Up and Alt+Down move a row one place inside its band, for everyone, and send
 - [grooming-sprint-bands](grooming-sprint-bands.md) — each band's backlog column lists the rows of that band's issues.
 - [grooming-github-links](grooming-github-links.md) — each row's reference links to the issue's page in the issue's own repository.
 - [grooming-sprint-assignments](grooming-sprint-assignments.md) — an editor drags a row or moves it with Alt+Shift to change its issue's sprint, and a row shows the flag when its sprints differ.
+- [grooming-side-sheet](grooming-side-sheet.md) — the side sheet lists the rows of the issues with no sprint, with the same crumbs, links, flag and keyboard moves.
 - [grooming-parent-drops](grooming-parent-drops.md) — a parent drop moves the subtree these rows draw, and resets the lead's order of the moved rows to hierarchy order.
 - [live-backlog-crumbs](live-backlog-crumbs.md) — each row shows under the crumb of its parents outside the band, and rows sharing a nearest such parent share one crumb.
 
@@ -46,5 +45,8 @@ The no-drag rule kept live rows from changing the sample plan. Epic #82 removed 
 ### 2026-11-28 — #78 — Live rows form a flat list under shared parent crumbs
 Pull request #78 merged before epic #81 and turned the live backlog from a tree into a list under parent crumbs, but no Decision Log entry recorded its reasons. Neighbouring rows with the same parent share one crumb, so the crumb repeats only where the lead's order separates siblings. A top-level row forms its own group, because a group exists to share a crumb and a top-level row has none. Issues the order does not name go after the named ones, so the lead's order stays intact at the top and a new issue never lands in the middle of it. A move made while filtering applies to the full list, so hidden rows keep their places. A muted parent also gets a lighter weight, a tooltip and a screen-reader label, so color is not the only signal. Collapse went, because a flat list has nothing to fold. Drag reordering and the rule that an open parent is never a row are not recorded here, because epics #81 and #83 replaced them. Refuted alternative: keep the tree with collapse. It showed the hierarchy directly, but a lead's order could not move an item away from its siblings.
 
-### 2026-11-29 — #143 — Crumbs split out, and a parent in another band is muted
-Epic #143 mutes a crumb entry for a parent in another band and names that band, which put this page over the 400-word cap. How crumbs group and how each crumb entry is shown moved to the new live-backlog-crumbs page, together with the outside-parent and parent-crumb aliases. This page keeps the rows, their order and the band view. A task about crumb looks rarely needs the keyboard order, so each half loads on its own. The new grooming-parent-drops page names this page as a neighbour, so this page names it back. Refuted alternative: split the band view out instead. It lost because the band view and the row order are read together whenever rows move.
+### 2026-11-28 — #136 — Rows with no sprint sit in the side sheet
+The issues with no sprint now show in a side sheet, which uses the same rows as a band, so a side-sheet row cannot drift from a band row. Invariants 1 and 3 are struck and rewritten to name the side sheet. A drop from the side sheet now takes the marked point in the band's order. The #83 entry refuted an exact drop because the order resets on reload, and the epic accepted that reset for a drop from the side sheet. With the rewritten invariants the page passed the 400-word cap, so how parents show inside and outside a band moved unchanged to the new live-backlog-crumbs page. The new grooming-side-sheet page names this page as a neighbour, so this page names it back. Refuted alternative: a compact side-sheet row with title and number only. It fits more rows, but it drops the parent crumb and becomes a second row design.
+
+### 2026-11-29 — #143 — A parent in another band is muted, and a side-sheet drop lands like any drop
+Epic #143 mutes a crumb entry for a parent in another band and names that band, which live-backlog-crumbs records. A drop from the side sheet no longer takes the marked point. It lands at the band's top or under its ancestor, as grooming-parent-drops records, because the epic allows only those two placements. The new grooming-parent-drops page names this page as a neighbour, so this page names it back. Refuted alternative: keep the marked point when no ancestor shows in the band. It lost because it gives a side-sheet drop a third placement rule.

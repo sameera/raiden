@@ -6,6 +6,21 @@ const ICON_SVG: string =
     "<svg aria-hidden=\"true\" focusable=\"false\" class=\"octicon\" viewBox=\"0 0 16 16\" width=\"16\" height=\"16\" fill=\"currentColor\" display=\"inline-block\" overflow=\"visible\" style=\"vertical-align:text-bottom\">" +
     "<path fill-rule=\"evenodd\" d=\"M8 .94 15.06 8 8 15.06.94 8 8 .94Zm0 2.12L3.06 8 8 12.94 12.94 8 8 3.06Z\"></path></svg>";
 
+function setIcon(root: Element, iconUrl?: string): void {
+    const icon: Element | null = root.querySelector("[data-component=\"icon\"]");
+    if (icon && iconUrl) {
+        const img: HTMLImageElement = root.ownerDocument.createElement("img");
+        img.src = iconUrl;
+        img.alt = "";
+        img.width = 16;
+        img.height = 16;
+        img.style.verticalAlign = "text-bottom";
+        icon.replaceChildren(img);
+    } else if (icon) {
+        icon.innerHTML = ICON_SVG;
+    }
+}
+
 export interface RepoNav {
     nav: HTMLElement;
     list: HTMLElement;
@@ -42,7 +57,7 @@ export function raidenHref(base: string): string {
 }
 
 // Clone an existing tab so size, spacing, font and theme colors come from GitHub's own classes.
-function buildTab(template: HTMLElement, base: string): HTMLElement {
+function buildTab(template: HTMLElement, base: string, iconUrl?: string): HTMLElement {
     const li: HTMLElement = template.cloneNode(true) as HTMLElement;
     li.setAttribute(TAB_ATTR, "");
     const a: HTMLAnchorElement = li.querySelector<HTMLAnchorElement>("a")!;
@@ -54,10 +69,7 @@ function buildTab(template: HTMLElement, base: string): HTMLElement {
     a.setAttribute("data-tab-item", "raiden");
     a.setAttribute("href", raidenHref(base));
     li.querySelector("[data-component=\"counter\"]")?.remove();
-    const icon: Element | null = li.querySelector("[data-component=\"icon\"]");
-    if (icon) {
-        icon.innerHTML = ICON_SVG;
-    }
+    setIcon(li, iconUrl);
     const text: Element | null = li.querySelector("[data-component=\"text\"]");
     if (text) {
         text.setAttribute("data-content", "Raiden");
@@ -67,7 +79,7 @@ function buildTab(template: HTMLElement, base: string): HTMLElement {
 }
 
 // Adds the Raiden tab after Pull requests (or at the end). Returns true when it added one.
-export function injectTab(repo: RepoNav): boolean {
+export function injectTab(repo: RepoNav, iconUrl?: string): boolean {
     if (repo.list.querySelector(`[${TAB_ATTR}]`)) {
         return false;
     }
@@ -77,7 +89,7 @@ export function injectTab(repo: RepoNav): boolean {
     if (!code) {
         return false;
     }
-    const tab: HTMLElement = buildTab(code, repo.base);
+    const tab: HTMLElement = buildTab(code, repo.base, iconUrl);
     const anchor: Element | null =
         repo.list.querySelector("a[data-tab-item=\"pull-requests\"]")?.closest("li") ?? null;
     if (anchor) {
@@ -113,7 +125,7 @@ export function isTabHidden(repo: RepoNav): boolean {
 
 // GitHub renders the "More" menu only while it is open. When it is open and lists repository
 // tabs, add a Raiden entry if the tab does not fit in the bar. Returns true when it added one.
-export function injectMenuItem(doc: Document, repo: RepoNav): boolean {
+export function injectMenuItem(doc: Document, repo: RepoNav, iconUrl?: string): boolean {
     const button: Element | null = repo.nav.querySelector(
         "button[data-component=\"overflow-menu-button\"][aria-expanded=\"true\"]",
     );
@@ -142,6 +154,7 @@ export function injectMenuItem(doc: Document, repo: RepoNav): boolean {
         a.setAttribute("href", raidenHref(repo.base));
         a.removeAttribute("aria-current");
         relabel(a, "Raiden");
+        setIcon(item, iconUrl);
         (last.closest("li") ?? last).after(item);
         return true;
     }
@@ -167,11 +180,11 @@ function relabel(root: HTMLElement, label: string): void {
     });
 }
 
-export function sync(doc: Document): void {
+export function sync(doc: Document, iconUrl?: string): void {
     const repo: RepoNav | null = findRepoNav(doc);
     if (!repo) {
         return;
     }
-    injectTab(repo);
-    injectMenuItem(doc, repo);
+    injectTab(repo, iconUrl);
+    injectMenuItem(doc, repo, iconUrl);
 }

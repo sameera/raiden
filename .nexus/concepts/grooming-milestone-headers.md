@@ -1,0 +1,33 @@
+---
+title: Grooming Milestone Headers
+aliases: [milestone headers, milestone header, no milestone separator, milestone due date]
+touches: [grooming-sprint-bands, grooming-github-links]
+last_updated_by: "#136"
+status: active
+verification: verified
+---
+
+# Grooming Milestone Headers
+
+In the Grooming band view, the sprint bands sit under headers for the milestones that contain them. A header shows the milestone and links to its edit page in GitHub. Sprints after every due date sit after a "No milestone" separator.
+
+## How It Works
+
+Sprints sort by date. Each sprint sits under the milestone with the earliest due date on or after its start, comparing calendar dates with the due date read in UTC. Sprints after every due date have no header, and a "No milestone" separator marks where they start. Milestones with no due date come after the last sprint band.
+
+A header shows the title, due date, first sprint's start, description and a link to edit the milestone in GitHub.
+
+## Key Invariants
+
+1. A milestone header and the "No milestone" separator never take a dropped row.
+2. A sprint sits under at most one milestone header.
+
+## Integration Points
+
+- [grooming-sprint-bands](grooming-sprint-bands.md) — the headers group the sprint bands by milestone in the goal column.
+- [grooming-github-links](grooming-github-links.md) — each header links to the milestone's edit page in GitHub, in a new tab under the same link rules.
+
+## Decision Log
+
+### 2026-11-28 — #136 — split from grooming-sprint-bands
+Epic #136 added the side sheet's layout to grooming-sprint-bands and put that page over the 400-word cap. How sprints sit under milestones is read on its own, so it moved here unchanged. The link to grooming-github-links moved with it, because the only link the band page had was on a header. The grooming-sprint-bands Decision Log keeps the earlier reasons. Refuted alternative: none.

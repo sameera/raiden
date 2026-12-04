@@ -1,6 +1,7 @@
-// A fake GitHub GraphQL endpoint for backlog tests. It answers the backlog's search and its
-// batched ancestor reads from a list of issues, the way GitHub shapes them: each issue comes with
-// its ancestor chain to the depth the query text asks for, and the next ancestor as an identity only.
+// A fake GitHub GraphQL endpoint for backlog tests. It answers the backlog's search, its
+// batched ancestor reads and the sprint values read from a list of issues, the way GitHub shapes
+// them: each issue comes with its ancestor chain to the depth the query text asks for, and the
+// next ancestor as an identity only.
 import type { GitHubRequest, GitHubResult } from "@raiden/shared";
 import type { GitHubGateway } from "../gateway.ts";
 
@@ -20,8 +21,12 @@ export interface FakeIssue {
     hiddenParent?: boolean;
     // The issue's iteration values on its project items: [project, field, iteration].
     sprints?: [string, string, string][];
-    // GitHub reports that not all of the issue's project values were returned.
+    // GitHub reports that not all of the issue's project items were returned: in the sprint values
+    // read, and in the progress read's field values.
     moreValues?: boolean;
+    // GitHub reports that not all of one project item's field values were returned, in the sprint
+    // values read that reads every value.
+    moreFieldValues?: boolean;
 }
 
 export interface FakeOptions {
@@ -33,6 +38,9 @@ export interface FakeOptions {
     override?: (index: number, request: GitHubRequest) => GitHubResult | undefined | Promise<GitHubResult | undefined>;
     // The repository is unreadable: GitHub answers NOT_FOUND on the repository field.
     cannotRead?: boolean;
+    // Each project field's name, by field identity, for a read by name. Defaults to the sync
+    // source's field name for its field, and to the identity itself for any other field.
+    fieldNames?: Record<string, string>;
     // What Raiden's backend answers to the Grooming sync. Defaults to an empty partition.
     sync?: FakeSync | ((request: GitHubRequest) => GitHubResult | Promise<GitHubResult>);
     // What Raiden's backend answers to a goal write, when it returns a result. Otherwise the write
@@ -44,6 +52,9 @@ export interface FakeOptions {
     // What Raiden's backend answers to a sprint write, when it returns a result. Otherwise the
     // sprint is saved in `sprints`, which every later sync answer of this fake returns (story #122).
     sprint?: (request: GitHubRequest) => GitHubResult | undefined | Promise<GitHubResult | undefined>;
+    // What Raiden's backend answers to a band order write, when it returns a result. Otherwise the
+    // order is saved in `orders`, which every later sync answer returns (epic #149).
+    order?: (request: GitHubRequest) => GitHubResult | undefined | Promise<GitHubResult | undefined>;
 }
 
 export interface FakeSync {
@@ -54,6 +65,8 @@ export interface FakeSync {
     goals?: Record<string, string>;
     // Saved sprint assignments, by issue identity; null is the no-sprint mark (story #114).
     assignments?: Record<string, string | null>;
+    // Saved band orders; a null band is the no-sprint band (epic #149).
+    orders?: { band: string | null; issues: string[] }[];
     mayEdit?: boolean;
 }
 
@@ -68,6 +81,8 @@ export interface FakeGitHub extends GitHubGateway {
     assignments: Record<string, string | null>;
     // The Raiden sprints the fake backend's sprint write saved, in the sync answer's form.
     sprints: Record<string, unknown>[];
+    // The band orders the fake backend holds, by band key ("" for no sprint).
+    orders: Map<string, string[]>;
 }
 
 // How many ancestor levels the query asks for in full: one less than its `parent {` selections,
@@ -110,15 +125,6 @@ export function fakeGitHub(o: FakeOptions): FakeGitHub {
             url: `https://github.com/${issue.repo}/issues/${issue.n}`,
             repository: { nameWithOwner: issue.repo },
         };
-        if (path[0] === "search") {
-            out.projectItems = {
-                pageInfo: { hasNextPage: issue.moreValues === true },
-                nodes: (issue.sprints ?? []).map(([project, field, iteration]) => ({
-                    project: { id: project },
-                    fieldValues: { pageInfo: { hasNextPage: false }, nodes: [{}, { iterationId: iteration, field: { id: field } }] },
-                })),
-            };
-        }
         const pid: string | null = parentId(issue);
         if (issue.hiddenParent) {
             // What GitHub really answers for a parent the viewer cannot read: no parent and no
@@ -133,6 +139,22 @@ export function fakeGitHub(o: FakeOptions): FakeGitHub {
         }
         return out;
     };
+    const source = typeof o.sync === "object" ? o.sync.source : null;
+    const nameOf = (field: string): string => o.fieldNames?.[field] ?? (source && source.field === field && source.fieldName ? source.fieldName : field);
+    // One issue as the sprint values read asks for it: its identity and project items. Each fake
+    // value is the only iteration value on its own project item.
+    const sprintNode = (issue: FakeIssue & { repo: string }, name: string | null): Record<string, unknown> => ({
+        id: idOf(issue.repo, issue.n),
+        projectItems: {
+            pageInfo: { hasNextPage: issue.moreValues === true },
+            nodes: (issue.sprints ?? []).map(([project, field, iteration]) => {
+                const value = { iterationId: iteration, field: { id: field } };
+                return name === null
+                    ? { project: { id: project }, fieldValues: { pageInfo: { hasNextPage: issue.moreFieldValues === true }, nodes: [{}, value] } }
+                    : { project: { id: project }, fieldValueByName: nameOf(field) === name ? value : null };
+            }),
+        },
+    });
     const queryIssues = (): (FakeIssue & { repo: string })[] =>
         [...byId.values()].filter((i) => i.inQuery ?? (i.repo === current && (i.state ?? "OPEN") === "OPEN"));
 
@@ -142,6 +164,7 @@ export function fakeGitHub(o: FakeOptions): FakeGitHub {
         goals: typeof o.sync === "object" ? { ...(o.sync.goals ?? {}) } : {},
         assignments: typeof o.sync === "object" ? { ...(o.sync.assignments ?? {}) } : {},
         sprints: [],
+        orders: new Map((typeof o.sync === "object" ? (o.sync.orders ?? []) : []).map((x) => [x.band ?? "", x.issues])),
         async request(request: GitHubRequest): Promise<GitHubResult> {
             if (request.to === "backend") {
                 gateway.backend.push(request);
@@ -165,7 +188,27 @@ export function fakeGitHub(o: FakeOptions): FakeGitHub {
                     }
                     const b = request.body as { issue: string; sprint: string | null };
                     gateway.assignments[b.issue] = b.sprint;
+                    // Epic #149: with a linked project the backend writes the issue's iteration in
+                    // GitHub: set for a project sprint, cleared for any other target.
+                    if (source) {
+                        const target = (o.sync as FakeSync).sprints?.find((x) => x.id === b.sprint && x.origin === "github");
+                        const issue = byId.get(b.issue);
+                        if (issue) {
+                            const others = (issue.sprints ?? []).filter(([p, f]) => !(p === source.project && f === source.field));
+                            issue.sprints = target ? [...others, [source.project, source.field, String(target.iteration)]] : others;
+                        }
+                        return { ok: true, status: 200, body: { issue: b.issue, sprint: b.sprint, github: target ? b.sprint : null } };
+                    }
                     return { ok: true, status: 200, body: { issue: b.issue, sprint: b.sprint } };
+                }
+                if (request.path === "/grooming/order") {
+                    const forced = await o.order?.(request);
+                    if (forced) {
+                        return forced;
+                    }
+                    const b = request.body as { band: string | null; issues: string[] };
+                    gateway.orders.set(b.band ?? "", b.issues);
+                    return { ok: true, status: 200, body: b };
                 }
                 if (request.path === "/grooming/sprint") {
                     const forced = await o.sprint?.(request);
@@ -192,6 +235,7 @@ export function fakeGitHub(o: FakeOptions): FakeGitHub {
                         milestones: sync.milestones ?? [],
                         goals: Object.entries(gateway.goals).map(([sprint, text]) => ({ sprint, text })),
                         assignments: Object.entries(gateway.assignments).map(([issue, sprint]) => ({ issue, sprint })),
+                        orders: [...gateway.orders].map(([band, issues]) => ({ band: band === "" ? null : band, issues })),
                         mayEdit: sync.mayEdit ?? false,
                     },
                 };
@@ -224,6 +268,11 @@ export function fakeGitHub(o: FakeOptions): FakeGitHub {
                     status: 200,
                     body: { data: { node: { items: { pageInfo: { hasNextPage: end < items.length, endCursor: String(end) }, nodes: page } } } },
                 };
+            }
+            if (body.query.startsWith("query SprintValues")) {
+                const name: string | null = typeof vars.field === "string" ? vars.field : null;
+                const nodes = (vars.ids as string[]).map((id) => (byId.has(id) ? sprintNode(byId.get(id)!, name) : null));
+                return { ok: true, status: 200, body: { data: { nodes } } };
             }
             if (Array.isArray(vars.ids)) {
                 const nodes = (vars.ids as string[]).map((id, i) => (byId.has(id) ? node(byId.get(id)!, 0, ["nodes", i]) : null));

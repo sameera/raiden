@@ -4,7 +4,10 @@ import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import { FRONTEND_ENV_PATH, loadFrontendEnv } from "../../../scripts/env.ts";
 
-const saved: Record<string, string | undefined> = { RAIDEN_GITHUB_CLIENT_ID: process.env.RAIDEN_GITHUB_CLIENT_ID };
+const saved: Record<string, string | undefined> = {
+    RAIDEN_GITHUB_CLIENT_ID: process.env.RAIDEN_GITHUB_CLIENT_ID,
+    RAIDEN_FRONTEND_ENV_FILE: process.env.RAIDEN_FRONTEND_ENV_FILE,
+};
 
 afterEach(() => {
     for (const [name, value] of Object.entries(saved)) {
@@ -38,6 +41,13 @@ describe("frontend env loading", () => {
         process.env.RAIDEN_GITHUB_CLIENT_ID = "from-shell";
         loadFrontendEnv(envFile("RAIDEN_GITHUB_CLIENT_ID='from-file'\n"));
         expect(process.env.RAIDEN_GITHUB_CLIENT_ID).toBe("from-shell");
+    });
+
+    it("loads the selected frontend file for a deployment", () => {
+        delete process.env.RAIDEN_GITHUB_CLIENT_ID;
+        process.env.RAIDEN_FRONTEND_ENV_FILE = envFile("RAIDEN_GITHUB_CLIENT_ID='from-prod'\n");
+        expect(loadFrontendEnv()).toBe(true);
+        expect(process.env.RAIDEN_GITHUB_CLIENT_ID).toBe("from-prod");
     });
 
     it("reports a missing file without failing the build", () => {

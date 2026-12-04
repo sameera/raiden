@@ -1,7 +1,7 @@
 ---
 title: Grooming Parent Drops
 aliases: [parent drop, subtree move, leaf drop, drop placement, drop notice, saving moves status, save limit]
-touches: [grooming-sprint-assignments, live-backlog-rows, grooming-sprint-bands, live-backlog-crumbs]
+touches: [grooming-sprint-assignments, live-backlog-rows, grooming-sprint-bands, live-backlog-crumbs, grooming-side-sheet, grooming-sprint-moves]
 last_updated_by: "#143"
 status: active
 verification: verified
@@ -31,8 +31,10 @@ Each moved issue sends its own save. At most four saves run at once, in block or
 
 - [grooming-sprint-assignments](grooming-sprint-assignments.md) — each moved issue goes through the one-issue sprint save, with its role, repository and sprint checks.
 - [live-backlog-rows](live-backlog-rows.md) — the subtree is the hierarchy the rows draw, and the block's order replaces the lead's order in the target band.
-- [grooming-sprint-bands](grooming-sprint-bands.md) — every sprint band and the no-sprint band take a parent drop under the same rules.
+- [grooming-sprint-bands](grooming-sprint-bands.md) — every sprint band and the side sheet take a parent drop under the same rules.
 - [live-backlog-crumbs](live-backlog-crumbs.md) — a muted crumb entry tells the lead that a dropped child's parent stayed in another band.
+- [grooming-side-sheet](grooming-side-sheet.md) — a drop from the side sheet follows the same placement, and the line only shows the target band.
+- [grooming-sprint-moves](grooming-sprint-moves.md) — a drop or Alt+Shift move places its row by this page's rules.
 
 ## Decision Log
 

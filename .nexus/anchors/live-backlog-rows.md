@@ -10,8 +10,8 @@ generated: 2026-11-29
 # Code Anchors: Live Backlog Rows
 
 - `libs/app/src/backloglist.ts` — band rows, the lead's order and keyboard moves that keep hidden rows in place
-- `libs/app/src/livebacklog.tsx` — row list and Alt+Up and Alt+Down
-- `libs/app/src/bandrows.tsx` — a band's rows and focus after a keyboard move
+- `libs/app/src/livebacklog.tsx` — row list, Alt+Up and Alt+Down, and the insertion marker before a row
+- `libs/app/src/bandrows.tsx` — a band's or the side sheet's rows, the insertion marker, and focus after a keyboard move
 - `libs/app/src/bandrows.test.tsx` — band rows
 - `libs/app/src/livebacklog.test.tsx` — the list, its groups and its order
 - `libs/app/src/app.css` — row depth styles

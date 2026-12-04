@@ -3,6 +3,7 @@
 // column holds the milestone headers and each band's sprint card (D17). Bands show only after the
 // Grooming sync and the backlog load both succeeded (D5).
 import { Fragment, type VNode } from "preact";
+import { createPortal } from "preact/compat";
 import { useEffect, useMemo, useRef, useState } from "preact/hooks";
 import { ExternalLink, repoPage } from "./links.tsx";
 import { useRepo, type Repo } from "./repo.tsx";
@@ -11,8 +12,10 @@ import { syncGrooming, type Milestone, type Sprint, type SyncLoad } from "./groo
 import { DEFAULT_BACKLOG_WIDTH, Divider, fit, limits } from "./grooming.tsx";
 import { assignBands, bandIds, BandRows, shownBands } from "./bandrows.tsx";
 import { MOVE_MARKER, onlyMarker, useMoves } from "./moves.ts";
+import { useOrderSaves, type OrderSaves } from "./bandorder.ts";
 import { currentSprint, loadProgress, localToday, type Progress } from "./progress.ts";
-import { buildTree, filterTree, type BacklogCause, type LiveIssue, type TreeNode } from "./backlogload.ts";
+import { buildTree, filterTree, type BacklogCause, type BacklogLoad, type LiveIssue, type TreeNode } from "./backlogload.ts";
+import { loadSprintValues } from "./sprintvalues.ts";
 import { anchorOf, parentMap, placeBlock, subtreeOf } from "./subtree.ts";
 import { loadShown, loadStarted, logTiming, span } from "./timing.ts";
 import { SprintGoal } from "./goalcard.tsx";
@@ -412,9 +415,35 @@ function useSprintProgress(live: LiveSource, repo: Repo | null, sync: SyncWithCu
     return { sprint: current.id, progress: state.progress };
 }
 
-// The two reads of a Grooming load, started together, as one state: loading until both answered,
-// then the first failure, else the backlog (D5, G18). The current sprint's progress follows on its
-// own and never holds the bands back.
+// The backlog with each query issue's sprint value, read once the backlog and the sync have both
+// answered and the sync names a source. With no source no issue has a sprint value, so the step
+// is skipped and the backlog stands as read. The answer is kept with the backlog and sync answers
+// it was read for, so an answer for an earlier repository, person or attempt reads as loading.
+function useSprintValues(live: LiveSource, backlog: BacklogLoad | null, sync: SyncWithCurrent | null): BacklogLoad | null {
+    const [state, setState] = useState<{ backlog: BacklogLoad; sync: SyncWithCurrent; load: BacklogLoad } | null>(null);
+    useEffect(() => {
+        if (!backlog?.ok || !sync?.ok || !sync.source) {
+            return;
+        }
+        let active = true;
+        void loadSprintValues(live.gateway, backlog.issues, sync.source).then((read) => {
+            if (active) {
+                setState({ backlog, sync, load: read.ok ? { ok: true, issues: read.issues, hidden: backlog.hidden } : read });
+            }
+        });
+        return () => {
+            active = false;
+        };
+    }, [live.gateway, backlog, sync]);
+    if (!backlog?.ok || !sync?.ok || !sync.source) {
+        return backlog;
+    }
+    return state !== null && state.backlog === backlog && state.sync === sync ? state.load : null;
+}
+
+// The reads of a Grooming load as one state. The backlog and the sync start together; the sprint
+// values follow once both answered. Loading until all answered, then the first failure, else the
+// backlog (D5, G18). The current sprint's progress follows on its own and never holds the bands back.
 interface GroomingLoad {
     state: LoadState;
     sync: SyncWithCurrent | null;
@@ -449,6 +478,7 @@ function useGroomingLoad(live: LiveSource, repo: Repo | null, attempt: number): 
             return { for: loaded, list: [...kept, sprint] };
         });
     const backlog = useBacklogLoad(live, repo, attempt);
+    const valued: BacklogLoad | null = useSprintValues(live, backlog, loaded);
     // Starts as soon as the sync answers, while the backlog may still be loading.
     const progress = useSprintProgress(live, repo, sync);
     if (sync === null || backlog === null) {
@@ -460,14 +490,23 @@ function useGroomingLoad(live: LiveSource, repo: Repo | null, attempt: number): 
     if (!sync.ok) {
         return { state: { ok: false, cause: sync.cause }, sync: null, progress: null, addSprint };
     }
-    return { state: backlog, sync, progress, addSprint };
+    if (valued === null) {
+        return { state: null, sync: null, progress: null, addSprint };
+    }
+    if (!valued.ok) {
+        return { state: valued, sync: null, progress: null, addSprint };
+    }
+    return { state: valued, sync, progress, addSprint };
 }
 
 interface BandPageProps {
+    alertSlot?: HTMLElement | null;
     live: LiveSource;
     // The lead's preferred backlog width. Unset, the backlog takes its default share (D18).
     backlogWidth?: number;
     onBacklogWidth?: (value: number, final: boolean) => void;
+    sheetWidth?: number;
+    onSheetWidth?: (value: number, final: boolean) => void;
     // The band filters the page opens with, and where a change goes to be remembered.
     bandFilters?: BandFilters;
     onBandFilters?: (value: BandFilters) => void;
@@ -479,6 +518,10 @@ export const STACK_BELOW: number = 760;
 // The goal column's default share of the view. The backlog takes the rest, less the divider.
 export const GOAL_SHARE: number = 0.25;
 const DIVIDER_W: number = 16;
+const DEFAULT_SHEET_WIDTH: number = 320;
+const MIN_SHEET_WIDTH: number = 240;
+const MIN_BAND_AREA: number = 360;
+const FALLBACK_SHEET_MAX: number = 720;
 
 // Whether the bands stack: below the window breakpoint, or when the band area beside the side
 // sheet is narrower than it. An unmeasured band area (0) counts as wide enough.
@@ -550,7 +593,7 @@ function BandFilterMenu({ filters, onChange }: { filters: BandFilters; onChange:
     );
 }
 
-export function BandPage({ live, backlogWidth, onBacklogWidth, bandFilters: initialFilters, onBandFilters }: BandPageProps): VNode {
+export function BandPage({ live, backlogWidth, onBacklogWidth, sheetWidth, onSheetWidth, bandFilters: initialFilters, onBandFilters, alertSlot }: BandPageProps): VNode {
     const repo: Repo | null = useRepo();
     const [attempt, setAttempt] = useState<number>(0);
     const [filter, setFilter] = useState<string>("");
@@ -571,32 +614,46 @@ export function BandPage({ live, backlogWidth, onBacklogWidth, bandFilters: init
         }
     }, [state]);
     const pageRef = useRef<HTMLElement>(null);
+    const bodyRef = useRef<HTMLDivElement>(null);
     // The band area: the goal column, the divider and the backlog column, without the side sheet.
     const bandsRef = useRef<HTMLDivElement>(null);
     const [space, setSpace] = useState<number>(0);
+    const [bodyWidth, setBodyWidth] = useState<number>(0);
     const [stacked, setStacked] = useState<boolean>(stacks(window.innerWidth, 0));
     const scrollRef = useRef<HTMLDivElement>(null);
     const [drawer, setDrawer] = useState<boolean>(window.innerWidth < STACK_BELOW);
     useEffect(() => {
         const measure = (): void => {
             setSpace(bandsRef.current?.getBoundingClientRect().width ?? 0);
+            setBodyWidth(bodyRef.current?.getBoundingClientRect().width ?? 0);
             setStacked(stacks(window.innerWidth, bandsRef.current?.getBoundingClientRect().width ?? 0));
             setDrawer(window.innerWidth < STACK_BELOW);
         };
         measure();
         window.addEventListener("resize", measure);
-        const observer: ResizeObserver | null = typeof ResizeObserver === "function" && bandsRef.current ? new ResizeObserver(measure) : null;
+        const observer: ResizeObserver | null = typeof ResizeObserver === "function" ? new ResizeObserver(measure) : null;
         if (observer && bandsRef.current) {
             observer.observe(bandsRef.current);
+        }
+        if (observer && bodyRef.current) {
+            observer.observe(bodyRef.current);
         }
         return () => {
             window.removeEventListener("resize", measure);
             observer?.disconnect();
         };
     }, []);
-    const defaultWidth: number = space > 0 ? Math.round(space * (1 - GOAL_SHARE)) - DIVIDER_W : DEFAULT_BACKLOG_WIDTH;
+    // Keep the backlog's default width while the side sheet changes the band area. Recalculate
+    // it when the page itself changes width, so the initial goal/backlog share stays responsive.
+    const defaultBacklog = useRef<{ bodyWidth: number; width: number } | null>(null);
+    if (space > 0 && (defaultBacklog.current === null || (bodyWidth > 0 && defaultBacklog.current.bodyWidth !== bodyWidth))) {
+        defaultBacklog.current = { bodyWidth, width: Math.round(space * (1 - GOAL_SHARE)) - DIVIDER_W };
+    }
+    const defaultWidth: number = defaultBacklog.current?.width ?? DEFAULT_BACKLOG_WIDTH;
     const shownWidth: number = fit(backlogWidth ?? defaultWidth, space);
     const { min, max } = limits(space);
+    const sheetMax: number = bodyWidth > 0 ? Math.max(MIN_SHEET_WIDTH, bodyWidth - MIN_BAND_AREA - DIVIDER_W) : FALLBACK_SHEET_MAX;
+    const shownSheetWidth: number = Math.min(sheetMax, Math.max(MIN_SHEET_WIDTH, sheetWidth ?? DEFAULT_SHEET_WIDTH));
     const placed: BandEntry[] = sync?.ok ? placeSprints(sync.sprints, sync.milestones) : [];
     const issues: LiveIssue[] = state?.ok ? state.issues : [];
     // Each row's GitHub sprint, and its band as loaded: Raiden's sprint when it holds one, else
@@ -606,15 +663,24 @@ export function BandPage({ live, backlogWidth, onBacklogWidth, bandFilters: init
         [issues, sync],
     );
     const loaded: Map<string, string | null> = useMemo(
-        () => (sync?.ok ? shownBands(github, sync.sprints, sync.assignments) : new Map()),
+        () => (sync?.ok ? shownBands(github, sync.sprints, sync.assignments, sync.source !== null) : new Map()),
         [github, sync],
     );
     // The lead's order inside each band, in page memory only, kept with the repository and person.
     const orderKey: string = JSON.stringify([live.login, repo?.owner, repo?.name]);
     const [orders, setOrders] = useState<{ key: string; bands: Record<string, string[]> }>({ key: orderKey, bands: {} });
-    const bandOrder = (band: string): string[] | null => (orders.key === orderKey ? (orders.bands[band] ?? null) : null);
-    const setBandOrder = (band: string, ids: string[]): void =>
+    // Epic #149, D8, D9: a band that is not a project sprint starts from its saved order, and each
+    // change of its order is saved. A project-sprint band keeps its order in page memory only.
+    const projectBands: Set<string> = new Set((sync?.ok ? sync.sprints : []).filter((s: Sprint) => s.synced).map((s: Sprint) => s.id));
+    const orderSaves: OrderSaves = useOrderSaves(live.gateway, repo, orderKey);
+    const bandOrder = (band: string): string[] | null =>
+        (orders.key === orderKey ? orders.bands[band] : undefined) ?? (sync?.ok && !projectBands.has(band) ? (sync.orders.get(band) ?? null) : null);
+    const setBandOrder = (band: string, ids: string[]): void => {
         setOrders((o) => ({ key: orderKey, bands: { ...(o.key === orderKey ? o.bands : {}), [band]: ids } }));
+        if (sync?.ok && sync.mayEdit && !projectBands.has(band)) {
+            orderSaves.save(band, ids);
+        }
+    };
     // The row that takes focus once the next render shows it in its new band.
     const [refocus, setRefocus] = useState<string | null>(null);
     // Sprint moves, saved one at a time per row in Raiden's records (story #114, D6).
@@ -622,13 +688,18 @@ export function BandPage({ live, backlogWidth, onBacklogWidth, bandFilters: init
     // New sprint is offered only to a sprint editor, and only when no linked project supplies
     // sprints (D3, D4, G2, G4).
     const mayCreate: boolean = mayEdit && sync?.ok === true && sync.source === null;
-    const { bands: assigned, moveAll, notice } = useMoves({
+    // Each row's GitHub sprint after a confirmed GitHub write, kept with the repository and person,
+    // so the out-of-sync flag compares against it (epic #149, D6, G15).
+    const [written, setWritten] = useState<{ key: string; github: Map<string, string | null> }>({ key: orderKey, github: new Map() });
+    const { bands: assigned, moveAll, notice, dismissError, saving } = useMoves({
         gateway: live.gateway,
         repo,
         pageKey: orderKey,
         loaded,
         mayEdit,
         numberOf: (id: string) => issues.find((i) => i.id === id)?.number ?? null,
+        onGitHub: (key: string, id: string, sprint: string | null) =>
+            setWritten((w) => ({ key, github: new Map(w.key === key ? w.github : []).set(id, sprint) })),
         // Focus stays on the row wherever it shows, also after a rollback took it from the lead (D6).
         onRollback: (id: string) => {
             const active: Element | null = document.activeElement;
@@ -649,14 +720,15 @@ export function BandPage({ live, backlogWidth, onBacklogWidth, bandFilters: init
     const flags: Map<string, string> = useMemo(() => {
         const names: Map<string, string> = new Map((sync?.ok ? sync.sprints : []).map((s: Sprint) => [s.id, s.name]));
         const out: Map<string, string> = new Map();
+        const confirmed: Map<string, string | null> = written.key === orderKey ? written.github : new Map();
         for (const [id, band] of assigned) {
-            const theirs: string | null = github.get(id) ?? null;
+            const theirs: string | null = confirmed.has(id) ? confirmed.get(id)! : (github.get(id) ?? null);
             if (band !== theirs) {
                 out.set(id, theirs === null ? "In GitHub: no sprint" : `In GitHub: ${names.get(theirs) ?? theirs}`);
             }
         }
         return out;
-    }, [assigned, github, sync]);
+    }, [assigned, github, sync, written, orderKey]);
     // A band's shown name, for a crumb naming the band its issue sits in (epic #143, D11).
     const bandName = useMemo(() => {
         const names: Map<string, string> = new Map((sync?.ok ? sync.sprints : []).map((s: Sprint) => [s.id, s.name]));
@@ -820,6 +892,24 @@ export function BandPage({ live, backlogWidth, onBacklogWidth, bandFilters: init
     const count: number = issues.filter((i) => i.inQuery).length;
     const unplanned: number = useMemo(() => bandIds(issues, assigned, null, null).length, [issues, assigned]);
     const newInitiative: string | null = repoPage(repo?.url, "issues/new");
+    const moveError = state?.ok && !saving ? notice : null;
+    const toolbarNotice = (saving ? notice : null) ?? orderSaves.notice;
+    const iterationUnavailable = state?.ok && sync?.ok && sync.source === null && sync.sprints.some((sprint) => !sprint.synced);
+    const alert = moveError !== null ? (
+        <p class="rd-move-alert rd-bands__notice rd-text-small" role="alert">
+            <span>{moveError}</span>
+            <button type="button" class="rd-move-alert__close" aria-label="Dismiss error" onClick={dismissError}>
+                <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true">
+                    <path d="M4 4l8 8M12 4l-8 8" />
+                </svg>
+            </button>
+        </p>
+    ) : iterationUnavailable ? (
+        <p class="rd-move-alert rd-bands__sync-warning rd-text-small" role="status">
+            GitHub iteration updates are unavailable. Sprint moves are saved in Raiden only. Raiden’s GitHub App requires a readable
+            organization-owned project linked to this repository and cannot access personal projects.
+        </p>
+    ) : null;
     return (
         <section class="rd-groom rd-groom--bands" aria-labelledby="rd-groom-title" ref={pageRef}>
             <header class="rd-groom__header">
@@ -830,6 +920,7 @@ export function BandPage({ live, backlogWidth, onBacklogWidth, bandFilters: init
                     </h1>
                 </div>
             </header>
+            {alertSlot && alert ? createPortal(alert, alertSlot) : alert}
             <div class="rd-bands__tools">
                 <input
                     class="rd-input"
@@ -841,9 +932,9 @@ export function BandPage({ live, backlogWidth, onBacklogWidth, bandFilters: init
                 />
                 <BandFilterMenu filters={bandFilters} onChange={setBandFilters} />
                 {state?.ok && <span class="rd-panel__sub">{`${count} ${count === 1 ? "issue" : "issues"}`}</span>}
-                {state?.ok && notice !== null && (
+                {state?.ok && toolbarNotice !== null && (
                     <p class="rd-bands__notice rd-text-small" role="status">
-                        {notice}
+                        {toolbarNotice}
                     </p>
                 )}
                 {state?.ok && mayCreate && !creating && (
@@ -870,7 +961,11 @@ export function BandPage({ live, backlogWidth, onBacklogWidth, bandFilters: init
                     onCancel={() => setCreating(false)}
                 />
             )}
-            <div class={`rd-groom__body${drawer ? " rd-groom__body--drawer" : ""}`}>
+            <div
+                class={`rd-groom__body${drawer ? " rd-groom__body--drawer" : ""}`}
+                ref={bodyRef}
+                style={drawer ? undefined : { "--rd-sheet-w": `${shownSheetWidth}px` }}
+            >
             <div class="rd-bands-scroll" ref={scrollRef}>
             <div
                 class={`rd-bands${stacked ? " rd-bands--stacked" : ""}`}
@@ -955,7 +1050,7 @@ export function BandPage({ live, backlogWidth, onBacklogWidth, bandFilters: init
                                             assigned={assigned}
                                             filter={filter}
                                             order={bandOrder(entry.sprint.id)}
-                                            onOrder={(ids: string[]) => setBandOrder(entry.sprint.id, ids)}
+                                            onOrder={mayEdit ? (ids: string[]) => setBandOrder(entry.sprint.id, ids) : undefined}
                                             current={repo}
                                             onDragRow={onDragRow}
                                             flags={flags}
@@ -971,6 +1066,17 @@ export function BandPage({ live, backlogWidth, onBacklogWidth, bandFilters: init
                 )}
             </div>
             </div>
+            {state?.ok && !drawer && (
+                <Divider
+                    width={shownSheetWidth}
+                    min={MIN_SHEET_WIDTH}
+                    max={sheetMax}
+                    side="right"
+                    defaultWidth={DEFAULT_SHEET_WIDTH}
+                    label="Resize unplanned issues"
+                    onChange={(value: number, final: boolean) => onSheetWidth?.(value, final)}
+                />
+            )}
             {state?.ok && (
                 <SideSheet drop={dropFor(null)} drawer={drawer}>
                     <BandRows
@@ -979,7 +1085,7 @@ export function BandPage({ live, backlogWidth, onBacklogWidth, bandFilters: init
                         assigned={assigned}
                         filter={filter}
                         order={bandOrder("")}
-                        onOrder={(ids: string[]) => setBandOrder("", ids)}
+                        onOrder={mayEdit ? (ids: string[]) => setBandOrder("", ids) : undefined}
                         current={repo}
                         onDragRow={onDragSheetRow}
                         flags={flags}

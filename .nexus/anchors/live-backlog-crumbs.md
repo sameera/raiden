@@ -9,10 +9,10 @@ generated: 2026-11-29
 
 # Code Anchors: Live Backlog Crumbs
 
+- `libs/app/src/backloglist.ts` — shared crumb groups of neighbouring rows
 - `libs/app/src/livebacklog.tsx` — crumb entries, outside-parent and detached-parent labels and tooltips
-- `libs/app/src/bandrows.tsx` — marks parents in another band and gives each its band's name
+- `libs/app/src/bandrows.tsx` — a band's rows under crumbs of parents outside the band, and each parent in another band marked with its band's name
 - `libs/app/src/backlogload.ts` — the tree with outside and elsewhere parents
-- `libs/app/src/backloglist.ts` — shared crumb groups
 - `libs/app/src/app.css` — crumb, outside-parent and detached-parent styles
 - `libs/app/src/outsideparents.test.tsx` — outside parents, deep ancestor rounds, parents in another repository, loops
 - `libs/app/src/bandrows.test.tsx` — band rows and crumbs

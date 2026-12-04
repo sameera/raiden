@@ -1,6 +1,6 @@
 ---
 concept: grooming-github-links
-source_sha: c1cde6af5ae8bfde02668a639d73d3a357d9a25a
+source_sha: 132abad9a0624c98e07f9d0b0c24bac1615c5c6b
 generated: 2026-11-28
 ---
 

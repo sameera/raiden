@@ -19,6 +19,7 @@ let unmount: (() => void) | undefined;
 let stored: Record<string, unknown>;
 let prefs: PreferenceStore;
 const space = { w: 1600 };
+const bodySpace = { w: 1400 };
 const flush = (): Promise<void> => act(async () => void (await new Promise((r) => setTimeout(r, 0))));
 
 beforeEach(() => {
@@ -26,12 +27,12 @@ beforeEach(() => {
     document.body.appendChild(root);
     stored = {};
     space.w = 1600;
+    bodySpace.w = 1400;
     prefs = { get: async (k: string) => stored[k], set: async (k: string, v: unknown) => void (stored[k] = v) };
     const original = HTMLElement.prototype.getBoundingClientRect;
     vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockImplementation(function (this: HTMLElement) {
-        return this.classList.contains("rd-bands")
-            ? ({ width: space.w, left: 0, right: space.w, top: 0, bottom: 0, height: 0, x: 0, y: 0, toJSON() {} } as DOMRect)
-            : original.call(this);
+        const width = this.classList.contains("rd-bands") ? space.w : this.classList.contains("rd-groom__body") ? bodySpace.w : null;
+        return width === null ? original.call(this) : ({ width, left: 0, right: width, top: 0, bottom: 0, height: 0, x: 0, y: 0, toJSON() {} } as DOMRect);
     });
 });
 afterEach(() => {
@@ -148,5 +149,69 @@ describe("the band view's divider (D16, D18)", () => {
         space.w = 2000;
         await act(() => void window.dispatchEvent(new Event("resize")));
         expect(shown()).toBe(900);
+    });
+});
+
+describe("the unplanned issues divider", () => {
+    const sheetDivider = (): HTMLElement => root.querySelector<HTMLElement>('.rd-groom__body > .rd-divider')!;
+    const sheetWidth = (): number => Number(sheetDivider().getAttribute("aria-valuenow"));
+
+    it("keeps the backlog width when the unplanned pane takes space from the goals column", async () => {
+        await open();
+        const backlog = shown();
+        const goals = space.w - backlog - 16;
+        await act(() => { sheetDivider().dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowLeft", bubbles: true, cancelable: true })); });
+        space.w -= 16;
+        await act(() => void window.dispatchEvent(new Event("resize")));
+        expect(sheetWidth()).toBe(336);
+        expect(shown()).toBe(backlog);
+        expect(space.w - shown() - 16).toBe(goals - 16);
+        expect(stored["groomBacklogWidth"]).toBeUndefined();
+
+        bodySpace.w += 100;
+        space.w += 100;
+        await act(() => void window.dispatchEvent(new Event("resize")));
+        expect(shown()).toBe(Math.round(space.w * (1 - 0.25)) - 16);
+    });
+
+    it("resizes with the keyboard and drag, then restores the saved width", async () => {
+        await open();
+        expect(sheetWidth()).toBe(320);
+        expect(sheetDivider().getAttribute("aria-label")).toBe("Resize unplanned issues");
+        await act(() => { sheetDivider().dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowLeft", bubbles: true, cancelable: true })); });
+        expect(sheetWidth()).toBe(336);
+        expect(stored["groomSheetWidth"]).toBe(336);
+        const el = sheetDivider();
+        el.setPointerCapture = vi.fn();
+        el.releasePointerCapture = vi.fn();
+        const pointer = (type: string, x: number): void => {
+            const e = new Event(type, { bubbles: true });
+            Object.assign(e, { clientX: x, pointerId: 1 });
+            el.dispatchEvent(e);
+        };
+        await act(() => pointer("pointerdown", 500));
+        await act(() => pointer("pointermove", 530));
+        await act(() => pointer("pointerup", 530));
+        expect(sheetWidth()).toBe(306);
+        expect(stored["groomSheetWidth"]).toBe(306);
+        unmount?.();
+        root.innerHTML = "";
+        await open();
+        expect(sheetWidth()).toBe(306);
+        expect(root.querySelector<HTMLElement>(".rd-groom__body")!.style.getPropertyValue("--rd-sheet-w")).toBe("306px");
+    });
+
+    it("fits a saved width without overwriting it and resets on double click", async () => {
+        stored["groomSheetWidth"] = 700;
+        bodySpace.w = 1000;
+        await open();
+        expect(sheetWidth()).toBe(624);
+        expect(stored["groomSheetWidth"]).toBe(700);
+        bodySpace.w = 1400;
+        await act(() => void window.dispatchEvent(new Event("resize")));
+        expect(sheetWidth()).toBe(700);
+        await act(() => { sheetDivider().dispatchEvent(new MouseEvent("dblclick", { bubbles: true })); });
+        expect(sheetWidth()).toBe(320);
+        expect(stored["groomSheetWidth"]).toBe(320);
     });
 });

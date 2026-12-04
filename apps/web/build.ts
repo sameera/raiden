@@ -1,19 +1,23 @@
 // Run from the repo root: node apps/web/build.ts
 // Every address in the build is relative, so the files work at the root or under a sub-path.
 import { build } from "esbuild";
-import { createHash } from "node:crypto";
 import { parseEnv } from "node:util";
 import { FRONTEND_ENV_PATH, loadFrontendEnv } from "../../scripts/env.ts";
 import { withBackend } from "./src/csp.ts";
-import { cp, mkdir, readdir, readFile, rm, writeFile } from "node:fs/promises";
+import { cp, mkdir, readFile, rm, writeFile } from "node:fs/promises";
 
 const local: boolean = process.argv.includes("--local");
 if (!local) loadFrontendEnv();
 
 const env = local ? parseEnv(await readFile(FRONTEND_ENV_PATH, "utf8")) : process.env;
 const out: string = local ? "dist/apps/web-local" : "dist/apps/web";
-const buildPlaceholder = "__RAIDEN_BUILD_FINGERPRINT__";
-const workerCachePlaceholder = "__RAIDEN_OFFLINE_CACHE__";
+const buildTime = new Date();
+const offsetMinutes = -buildTime.getTimezoneOffset();
+const offsetHours = String(Math.floor(Math.abs(offsetMinutes) / 60)).padStart(2, "0");
+const offsetRemainder = String(Math.abs(offsetMinutes) % 60).padStart(2, "0");
+const offsetSign = offsetMinutes < 0 ? "-" : "+";
+const localTime = new Date(buildTime.getTime() + offsetMinutes * 60_000);
+const buildTimestamp = localTime.toISOString().slice(0, -1) + `${offsetSign}${offsetHours}:${offsetRemainder}`;
 
 // Team build settings (D10): fixed in the bundle when each team builds the web view.
 const team = {
@@ -36,7 +40,7 @@ await build({
     loader: { ".css": "text" },
     minify: true,
     define: { __RAIDEN_TEAM__: JSON.stringify(team) },
-    banner: { js: `console.info("Raiden build ${buildPlaceholder}");` },
+    banner: { js: `console.info("Raiden build ${buildTimestamp}");` },
     outfile: `${out}/main.js`,
 });
 // The offline worker gets a new cache name every build, so the next update replaces the offline
@@ -47,7 +51,7 @@ await build({
     format: "iife",
     target: "chrome120",
     tsconfig: "apps/web/tsconfig.json",
-    define: { __CACHE_NAME__: JSON.stringify(workerCachePlaceholder) },
+    define: { __CACHE_NAME__: JSON.stringify(`raiden-${buildTime.getTime().toString(36)}`) },
     minify: true,
     outfile: `${out}/sw.js`,
 });
@@ -59,25 +63,10 @@ await cp("apps/web/manifest.webmanifest", `${out}/manifest.webmanifest`);
 await cp("docs/assets/raiden.png", `${out}/raiden.png`);
 await cp("docs/assets/raiden-192x.png", `${out}/raiden-192x.png`);
 await cp("docs/assets/raiden-512x.png", `${out}/raiden-512x.png`);
-await writeFile(`${out}/index.html`, withBackend(await readFile("apps/web/index.html", "utf8"), team.backendUrl));
+const index = (await readFile("apps/web/index.html", "utf8"))
+    .replace("__RAIDEN_BUILD_TIMESTAMP__", buildTimestamp);
+await writeFile(`${out}/index.html`, withBackend(index, team.backendUrl));
 await cp("libs/design-system/fonts", `${out}/fonts`, { recursive: true });
 await cp("docs/assets/raiden-128x.png", `${out}/raiden-128x.png`);
 
-// Fingerprint the output before inserting the fingerprint and per-build offline cache name.
-const files = await readdir(out, { recursive: true, withFileTypes: true });
-const paths = files.filter((file) => file.isFile())
-    .map((file) => `${file.parentPath}/${file.name}`).sort();
-const hash = createHash("sha256");
-for (const path of paths) {
-    const digest = createHash("sha256").update(await readFile(path)).digest("hex");
-    hash.update(`${digest}  ${path.slice(out.length + 1)}\n`);
-}
-const fingerprint = hash.digest("hex").slice(0, 12);
-for (const file of ["index.html", "main.js"]) {
-    const path = `${out}/${file}`;
-    await writeFile(path, (await readFile(path, "utf8")).replace(buildPlaceholder, fingerprint));
-}
-const worker = `${out}/sw.js`;
-await writeFile(worker, (await readFile(worker, "utf8"))
-    .replace(workerCachePlaceholder, `raiden-${Date.now().toString(36)}`));
-console.log(`Raiden build ${fingerprint}`);
+console.log(`Raiden build ${buildTimestamp}`);

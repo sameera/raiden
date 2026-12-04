@@ -111,7 +111,7 @@ describe("the side sheet of unplanned issues (story #137)", () => {
         }
         // The band area comes first and the side sheet after it, so it sits on the right.
         const body: HTMLElement = $<HTMLElement>(".rd-groom__body")!;
-        expect(Array.from(body.children, (c) => c.className.split(" ")[0])).toEqual(["rd-bands-scroll", "rd-sheet"]);
+        expect(Array.from(body.children, (c) => c.className.split(" ")[0])).toEqual(["rd-bands-scroll", "rd-divider", "rd-sheet"]);
         expect(sheet()!.getAttribute("aria-label")).toBe("Unplanned issues");
         expect(sheet()!.textContent).toMatch(/no sprint/i);
     });
@@ -150,10 +150,12 @@ describe("the side sheet of unplanned issues (story #137)", () => {
         // A parent in another band is the crumb above its child, as in a band.
         expect(row(6).closest(".rd-sheet")).not.toBeNull();
         expect(row(6).closest(".rd-lb-group")!.querySelector('.rd-lb-crumb[data-num="5"]')).not.toBeNull();
-        // Raiden says no sprint where GitHub says Sprint a: the same flag a band row carries.
-        expect(row(1).closest(".rd-sheet")).not.toBeNull();
-        expect(row(1).querySelector(".rd-lb-flag")!.textContent).toBe("In GitHub: Sprint a");
-        expect(row(1).className).toBe(row(5).className);
+        // Epic #149, D3: GitHub's Sprint a wins over Raiden's saved no-sprint mark, so issue 1 stays
+        // in a with no flag; a sheet row carries the same classes as a band row.
+        expect(row(1).closest(".rd-band")).not.toBeNull();
+        expect(row(1).querySelector(".rd-lb-flag")).toBeNull();
+        expect(row(3).closest(".rd-sheet")).not.toBeNull();
+        expect(row(3).className).toBe(row(5).className);
     });
 
     it("lists its issues in the order the no-sprint band used: issue numbers under the parent tree (G7)", async () => {
@@ -162,15 +164,24 @@ describe("the side sheet of unplanned issues (story #137)", () => {
     });
 
     it("moves a side-sheet row one place with Alt+Up and Alt+Down, for a reader too, and sends no request (G8)", async () => {
-        const gateway = live({ mayEdit: false });
+        // Epic #149, D9: an editor's reorder of the side sheet is saved as one order write per
+        // step, and a reader is offered no reorder, so a reader's keys send nothing and move nothing.
+        const gateway = live({ mayEdit: true });
         await open(gateway);
-        const before: number = gateway.backend.length + gateway.requests.length;
+        const before: number = gateway.requests.length;
         await press(4, "ArrowUp", false);
         expect(nums(sheet())).toEqual(["2", "4", "3"]);
         expect(document.activeElement).toBe(link(4));
         await press(4, "ArrowDown", false);
         expect(nums(sheet())).toEqual(["2", "3", "4"]);
-        expect(gateway.backend.length + gateway.requests.length).toBe(before);
+        expect(gateway.requests.length).toBe(before);
+        expect(gateway.backend.filter((r) => r.path === "/grooming/order").length).toBe(2);
+        const reader = live({ mayEdit: false });
+        await open(reader);
+        const was: number = reader.backend.length + reader.requests.length;
+        await press(4, "ArrowUp", false);
+        expect(nums(sheet())).toEqual(["2", "3", "4"]);
+        expect(reader.backend.length + reader.requests.length).toBe(was);
     });
 
     it("shows no sprint goal in the side sheet (G9)", async () => {
@@ -255,22 +266,23 @@ describe("the side sheet's place at 760 pixels and wider (story #137, D3)", () =
         });
     }
 
-    it("sits right of the goal and backlog columns as a fixed-width column of the Grooming body (G17)", async () => {
+    it("sits right of the goal and backlog columns with a resize divider (G17)", async () => {
         await open(live());
-        expect(CSS_TEXT).toMatch(/\.rd-groom__body\s*\{[^}]*display:\s*grid[^}]*grid-template-columns:\s*minmax\(0, 1fr\) var\(--rd-sheet-w\)/);
-        expect(CSS_TEXT).toMatch(/\.rd-sheet\s*\{[^}]*grid-column:\s*2/);
+        expect(CSS_TEXT).toMatch(/\.rd-groom__body\s*\{[^}]*display:\s*grid[^}]*grid-template-columns:\s*minmax\(0, 1fr\) 16px var\(--rd-sheet-w\)/);
+        expect(CSS_TEXT).toMatch(/\.rd-sheet\s*\{[^}]*grid-column:\s*3/);
+        expect($<HTMLElement>('.rd-groom__body > .rd-divider')!.getAttribute("aria-label")).toBe("Resize unplanned issues");
     });
 
     it("stacks the bands when the width beside the side sheet is under 760 pixels, and not otherwise (G18)", async () => {
         bandArea(700);
         await open(live());
         expect($(".rd-bands")!.classList.contains("rd-bands--stacked")).toBe(true);
-        expect($(".rd-divider")).toBeNull();
+        expect($(".rd-bands > .rd-divider")).toBeNull();
         vi.restoreAllMocks();
         bandArea(900);
         await open(live());
         expect($(".rd-bands")!.classList.contains("rd-bands--stacked")).toBe(false);
-        expect($(".rd-divider")).not.toBeNull();
+        expect($(".rd-bands > .rd-divider")).not.toBeNull();
     });
 
     it("computes the divider's default and limits from the width beside the side sheet (G18, G30)", async () => {

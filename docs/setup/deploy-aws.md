@@ -12,10 +12,31 @@ they never change the team's stored data.
 - **Go**, to build the backend. Put it on your `PATH` (for example `/usr/local/go/bin`).
 - **AWS credentials** in your terminal for the target account and region, with the permissions in
   [AWS permissions](#aws-permissions). Set the region with `AWS_REGION` or your AWS profile.
+  Set `RAIDEN_AWS_PROFILE` in `.env.backend.prod` to use the same profile for every `pnpm aws:*` command without a prompt.
+  If it is unset, each command asks `AWS Profile [default]:`. If `AWS_ACCESS_KEY_ID` is set and `AWS_PROFILE` is not,
+  the commands use those keys and do not ask.
 - **A registered GitHub App**, as [Set up the GitHub App for sign-in](github-app.md) describes. Keep its client ID and
   client secret ready.
 
 You do not need the AWS command-line tool.
+
+## Choose the AWS profile
+
+Every `pnpm aws:*` command picks the AWS credentials first, before it makes any AWS call. It prints which ones it uses.
+
+1. If `AWS_PROFILE` is set and there is no terminal, the command uses that profile.
+2. Otherwise, if `AWS_ACCESS_KEY_ID` is set and `AWS_PROFILE` is not, it uses those keys and does not ask.
+3. Otherwise, if `.env.backend.prod` sets `RAIDEN_AWS_PROFILE`, the command uses that profile without asking. It checks
+   that the profile exists in `~/.aws/config` or `~/.aws/credentials` first.
+4. Otherwise, in a terminal, it asks `AWS Profile [<default>]:`. The default is `AWS_PROFILE` when set, else
+   `default`. An empty answer takes the default. If the name is not in
+   `~/.aws/config` or `~/.aws/credentials`, the command lists the profiles it found and stops. It honours
+   `AWS_CONFIG_FILE` and `AWS_SHARED_CREDENTIALS_FILE`.
+5. With no terminal (in CI, for example) and no configured profile, it uses the default AWS credentials chain.
+
+The command does not check which account the profile belongs to. Make sure the profile is the one you mean.
+To pick a profile ahead of time, set `RAIDEN_AWS_PROFILE='<name>'` in `.env.backend.prod` and run
+`aws sso login --profile <name>` when that profile uses SSO.
 
 ## What the deployment creates
 
@@ -54,6 +75,7 @@ If your team needs a narrower execution role, bootstrap the account yourself bef
 ## First deployment
 
 Do these steps in this order.
+Create `.env.backend.prod` and `.env.frontend.prod` in the repo root before running `pnpm aws:setup`.
 
 1. **Create the deployment.** Run `pnpm aws:setup`. It builds the backend, bootstraps the account if needed, deploys
    both stacks and checks that the backend answers a health request with ok. It prints two addresses:
@@ -71,7 +93,10 @@ Do these steps in this order.
 
 ## Change the settings
 
-Run `pnpm aws:settings` for the first settings and for every later change. It asks for:
+Run `pnpm aws:settings` for the first settings and for every later change. If `.env.backend.prod` contains the client ID,
+client secret, allowed return addresses and allowed origins, it first asks whether to use those values. Answer **yes**
+to use the file without entering any of them at the terminal. The secret is never displayed. Answer **no** to enter them
+manually. If the file is missing or incomplete, it uses the manual prompts:
 
 - the GitHub App's **client ID**;
 - the **extension ID**, if the team uses the extension (leave it blank otherwise);
@@ -80,7 +105,8 @@ Run `pnpm aws:settings` for the first settings and for every later change. It as
   extension ID. Press Enter to accept a suggestion.
 
 The command takes no arguments, so the secret never goes in your shell history. It writes nothing to disk. To script
-it, pipe the answers to its standard input, one per line, in the order above.
+the manual prompts, pipe the answers to its standard input, one per line, in the order above. If the production file is
+complete, put `no` on the first line to choose the manual prompts.
 
 The client secret goes to `raiden/github-client-secret`. Everything else goes to `raiden/signin-settings`. The command then
 restarts the backend function, waits for the restart and checks health. The next request uses the new values. No code is
@@ -94,6 +120,7 @@ If the client ID changed, run `pnpm aws:update-web` afterwards, so the web view 
 ## Update the backend
 
 Run `pnpm aws:update-backend` after the backend code changes.
+The command requires `.env.backend.prod` in the repo root.
 
 1. It builds the backend first. A failed build stops the command before anything is uploaded.
 2. It deploys only `RaidenBackend`. If the upload or the stack update fails, CloudFormation rolls back and the backend
@@ -108,6 +135,7 @@ previous commit and run `pnpm aws:update-backend` again. Then fix the code and d
 ## Update the web view
 
 Run `pnpm aws:update-web` after the web view code changes.
+The command requires `.env.frontend.prod` in the repo root.
 
 It deploys only `RaidenWeb`, reads the backend address and the web view address from the stacks and the client ID from
 `raiden/signin-settings`, and builds the web view with them. It never reads the client secret. It refuses to build when
@@ -167,9 +195,10 @@ No command needs `secretsmanager:GetSecretValue` on `raiden/github-client-secret
 ## Build the extension against the deployment
 
 The extension is not deployed to AWS. Build it with the backend address that setup printed:
+Create `.env.frontend.prod` in the repo root with the production client ID, backend address, and extension key.
 
 ```sh
-RAIDEN_BACKEND_URL=<backend address> RAIDEN_GITHUB_CLIENT_ID=<client ID> pnpm build
+RAIDEN_BACKEND_URL=<backend address> RAIDEN_GITHUB_CLIENT_ID=<client ID> pnpm exec nx run extension:prod
 ```
 
 Add the extension's origin and return address with `pnpm aws:settings`.
@@ -177,7 +206,7 @@ Add the extension's origin and return address with `pnpm aws:settings`.
 ## Release
 
 Run a release from a clean, up-to-date `main` checkout after the AWS deployment and GitHub App
-settings are configured. Set `RAIDEN_EXTENSION_KEY` in `.env.frontend.local` or the environment so
+settings are configured. Set `RAIDEN_EXTENSION_KEY` in `.env.frontend.prod` or the environment so
 the release extension keeps its ID. The command fetches tags, chooses the next patch version
 (`v0.0.1` when no release tag exists), updates `package.json` and the extension manifest, and
 commits the version. To choose a version explicitly, use
@@ -188,7 +217,7 @@ pnpm release
 ```
 
 It runs typechecks, tests, and builds before deploying the backend and web view. It then rebuilds
-`dist/apps/extension` using the deployed backend address and stored GitHub App client ID. Only
+`dist/apps/extension/prod` using the deployed backend address and stored GitHub App client ID. Only
 after those steps succeed does it push the release commit, create an annotated tag, and push the tag.
 The extension folder is the release artifact; publishing it to a browser store is separate.
 If a build, deployment, or push fails, resolve the failure and rerun the command; it resumes the

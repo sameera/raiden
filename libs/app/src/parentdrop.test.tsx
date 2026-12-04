@@ -34,6 +34,10 @@ const ISSUES: FakeIssue[] = [
     { n: 8, title: "Other in c", sprints: [["P", "F", "c"]] },
 ];
 const id = (n: number): string => idOf("acme/widgets", n);
+// Epic #149, D3: GitHub's iteration decides the band, so a fixture places an issue there, not in Raiden.
+const placed = (n: number, to: string | null): FakeIssue[] =>
+    ISSUES.map((i) => (i.n === n ? { ...i, sprints: to === null ? [] : ([["P", "F", to]] as [string, string, string][]) } : i));
+const RAIDEN = { id: "raiden:r", field: "", iteration: "", name: "Old", start: "2026-09-01", end: "2026-09-14", origin: "raiden" };
 
 let root: HTMLElement;
 let unmount: (() => void) | undefined;
@@ -299,7 +303,7 @@ describe("a dropped parent takes its children along (story #144)", () => {
         expect(rowsIn("b")).toEqual(["3", "5"]);
         expect(rowsIn("c")).toEqual(["1", "2", "4", "6", "8"]);
         expect(notice()?.textContent).toBe("The move of #3 was not saved. Raiden's backend is unavailable.");
-        expect(notice()?.getAttribute("role")).toBe("status");
+        expect(notice()?.getAttribute("role")).toBe("alert");
     });
 
     it("names every unsaved issue of the drop with its cause, not only the last (143:G11)", async () => {
@@ -318,7 +322,7 @@ describe("a dropped parent takes its children along (story #144)", () => {
     });
 
     it("lands the moved rows directly under an ancestor already in the target band (D6, 143:G13)", async () => {
-        const gateway = live({ assignments: { [id(1)]: "c" } });
+        const gateway = live({ list: placed(1, "c") });
         await open(gateway);
         await dragOnto(row(5), band("c"));
         expect(rowsIn("c")[0]).toBe("5");
@@ -391,12 +395,15 @@ describe("existing behaviour kept by a parent drop (story #144)", () => {
     });
 
     it("flags every moved row whose band differs from its GitHub sprint (143:G28)", async () => {
-        const gateway = live();
+        // Epic #149, D4, D6: a drop into a Raiden sprint clears each moved row's iteration in GitHub,
+        // so every moved row differs from GitHub, which now holds no sprint for it.
+        const gateway = live({ sync: { source: { project: "P", field: "F" }, sprints: [...SPRINTS, RAIDEN], milestones: MILESTONES, mayEdit: true } });
         await open(gateway);
-        await dragOnto(row(2), band("none"));
-        expect(row(2).querySelector(".rd-lb-flag")?.textContent).toBe("In GitHub: Sprint a");
-        expect(row(3).querySelector(".rd-lb-flag")?.textContent).toBe("In GitHub: Sprint b");
-        expect(row(4).querySelector(".rd-lb-flag")).toBeNull();
+        await dragOnto(row(2), band("raiden:r"));
+        expect(row(2).querySelector(".rd-lb-flag")?.textContent).toBe("In GitHub: no sprint");
+        expect(row(3).querySelector(".rd-lb-flag")?.textContent).toBe("In GitHub: no sprint");
+        expect(row(4).querySelector(".rd-lb-flag")?.textContent).toBe("In GitHub: no sprint");
+        expect(row(5).querySelector(".rd-lb-flag")).toBeNull();
     });
 
     it("keeps focus on a row moved by keyboard after its save fails and it goes back (143:G29)", async () => {
@@ -448,7 +455,7 @@ describe("a dropped leaf moves alone (story #145)", () => {
     });
 
     it("lands the leaf directly under its parent when the parent shows in the target band (AC3, D6, 143:G12, 143:G13)", async () => {
-        const gateway = live({ assignments: { [id(2)]: "c" } });
+        const gateway = live({ list: placed(2, "c") });
         await open(gateway);
         await dragOnto(row(5), band("c"));
         expect(rowsIn("c")).toEqual(["5", "2", "8"]);
@@ -500,7 +507,7 @@ describe("a detached parent path is muted (story #146)", () => {
         await dragOnto(row(3), band("c"));
         expect(crumb("c", 2).getAttribute("title")).toBe("In Sprint a");
         // A parent in the side sheet is named as that band.
-        await open(live({ assignments: { [id(2)]: null } }));
+        await open(live({ list: placed(2, null) }));
         expect(crumb("b", 2).getAttribute("title")).toBe("In Issues with no sprint");
         expect(crumb("b", 2).querySelector(".rd-lb-outside")?.textContent).toBe(" (In Issues with no sprint)");
     });

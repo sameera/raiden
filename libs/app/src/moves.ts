@@ -1,6 +1,7 @@
-// The move write (story #114, D2, D6). Raiden's backend saves one issue's sprint in its own store:
-// a sprint's identity, or null for no sprint (the side sheet). Nothing is written to GitHub
-// (G30). The page sends only the repository, the issue's identity and the target (G29).
+// The move write (story #114, D2, D6). The page sends only the repository, the issue's identity
+// and the target: a sprint's identity, or null for no sprint (the side sheet) (G29). Raiden's
+// backend decides what is written: the issue's iteration in the linked project, or a sprint in
+// its own store (epic #149, D1-D4).
 import { useMemo, useRef, useState } from "preact/hooks";
 import type { GitHubResult } from "@raiden/shared";
 import type { GitHubGateway } from "./gateway.ts";
@@ -11,12 +12,18 @@ export const MOVE_PATH: string = "/grooming/move";
 // The private data a Raiden row drag carries. It is the only thing a drop accepts (D8, G6).
 export const MOVE_MARKER: string = "application/x-raiden-row";
 
-export type MoveCause = "not-allowed" | "sprint-gone" | "backend-unavailable" | "other";
-export type MoveSave = { ok: true } | { ok: false; cause: MoveCause };
+export type MoveCause = "not-allowed" | "sprint-gone" | "project-refused" | "backend-unavailable" | "other";
+// `github` is the issue's sprint in GitHub after the write, present only when GitHub was written
+// (epic #149, D6).
+export type MoveSave = { ok: true; github?: string | null } | { ok: false; cause: MoveCause };
 
 function causeOf(result: GitHubResult & { ok: false }): MoveCause {
     if (result.reason === "unknown-sprint") {
         return "sprint-gone";
+    }
+    // GitHub refused the project write: one fixed cause, never GitHub's text (epic #149, D5).
+    if (result.reason === "project-write-refused") {
+        return "project-refused";
     }
     switch (result.kind) {
         case "permission":
@@ -37,12 +44,23 @@ export async function saveMove(gateway: GitHubGateway, repo: Repo, issue: string
     } catch {
         return { ok: false, cause: "backend-unavailable" };
     }
-    return result.ok ? { ok: true } : { ok: false, cause: causeOf(result) };
+    if (!result.ok) {
+        return { ok: false, cause: causeOf(result) };
+    }
+    const body: unknown = result.body;
+    if (typeof body === "object" && body !== null && "github" in body) {
+        const github: unknown = (body as { github: unknown }).github;
+        if (github === null || typeof github === "string") {
+            return { ok: true, github };
+        }
+    }
+    return { ok: true };
 }
 
 export const MOVE_CAUSE_TEXT: Record<MoveCause, string> = {
     "not-allowed": "You are not allowed to move this repository's issues.",
     "sprint-gone": "That sprint no longer exists.",
+    "project-refused": "Ask your team to grant Raiden permission to change project items, or ask for write access to the project.",
     "backend-unavailable": "Raiden's backend is unavailable.",
     other: "Something went wrong.",
 };
@@ -81,6 +99,8 @@ export interface Moves {
     moveAll: (ids: string[], to: string | null) => string[];
     // The announced status: the moves still saving, else the last drop's failures, else null.
     notice: string | null;
+    dismissError: () => void;
+    saving: boolean;
 }
 
 interface MovesArgs {
@@ -95,9 +115,12 @@ interface MovesArgs {
     numberOf: (id: string) => number | null;
     // Hears a row going back to its saved band after a failed save.
     onRollback?: (id: string) => void;
+    // Hears the issue's GitHub sprint after a confirmed GitHub write, with the page key the move
+    // was made under (epic #149, D6).
+    onGitHub?: (pageKey: string, id: string, sprint: string | null) => void;
 }
 
-export function useMoves({ gateway, repo, pageKey, loaded, mayEdit, numberOf, onRollback }: MovesArgs): Moves {
+export function useMoves({ gateway, repo, pageKey, loaded, mayEdit, numberOf, onRollback, onGitHub }: MovesArgs): Moves {
     const book: MoveBook = useMemo(() => ({ saved: new Map(), targets: new Map(), inFlight: new Set(), queued: new Map() }), [pageKey, loaded]);
     const current = useRef<MoveBook>(book);
     current.current = book;
@@ -121,6 +144,7 @@ export function useMoves({ gateway, repo, pageKey, loaded, mayEdit, numberOf, on
     // The repository is fixed when the move is made, so a waiting save still lands where the drop
     // was made, even after the page changed (G9, G23).
     const send = (at: Repo, id: string, to: string | null, drop: Drop): void => {
+        const key: string = pageKey;
         book.inFlight.add(id);
         void limiter.current.run(() => saveMove(gateway, at, id, to)).then((result: MoveSave) => {
             book.inFlight.delete(id);
@@ -128,6 +152,9 @@ export function useMoves({ gateway, repo, pageKey, loaded, mayEdit, numberOf, on
             book.queued.delete(id);
             if (result.ok) {
                 book.saved.set(id, to);
+                if (result.github !== undefined && current.current === book) {
+                    onGitHub?.(key, id, result.github);
+                }
                 // A waiting save is sent even when the page changed since the drop (G9).
                 if (next !== undefined && next.to !== to) {
                     send(at, id, next.to, next.drop);
@@ -185,5 +212,5 @@ export function useMoves({ gateway, repo, pageKey, loaded, mayEdit, numberOf, on
             : failure !== null && failure.book === book
               ? dropNotice(failure.failures)
               : null;
-    return { bands, move, moveAll, notice };
+    return { bands, move, moveAll, notice, dismissError: () => setFailure(null), saving: saving > 0 };
 }

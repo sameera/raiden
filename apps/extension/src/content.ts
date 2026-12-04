@@ -62,7 +62,7 @@ const runtime: RaidenRuntime = {
 const dark: MediaQueryList = window.matchMedia("(prefers-color-scheme: dark)");
 
 function run(): void {
-    sync(document);
+    sync(document, chrome.runtime.getURL("raiden-16x.svg"));
     const env: PageEnv = { location, prefersDark: dark.matches };
     syncRaiden(document, env, runtime);
 }

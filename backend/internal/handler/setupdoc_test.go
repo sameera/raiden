@@ -22,14 +22,37 @@ func TestSetupDocNamesTheDataPath(t *testing.T) {
 		"POST /grooming/sync",
 		"POST /grooming/goal",
 		"POST /grooming/move",
+		"POST /grooming/order",
 		"**Organization permissions**",
-		"**Projects:** Read-only",
 	} {
 		if !strings.Contains(doc, want) {
 			t.Errorf("setup instructions lack %q", want)
 		}
 	}
-	if strings.Contains(strings.ToLower(doc), "read and write") && strings.Contains(doc, "Projects:** Read and write") {
-		t.Error("the App must gain no write permission")
+}
+
+// Story #150, D7: the guide names read and write on project items as the only new write
+// permission, with the owner-approval and sign-in-again steps for an existing deployment (149:G8).
+func TestSetupDocNamesTheProjectWriteOnly(t *testing.T) {
+	raw, err := os.ReadFile("../../../docs/setup/github-app.md")
+	if err != nil {
+		t.Fatal(err)
+	}
+	doc := string(raw)
+	for _, want := range []string{
+		"**Projects:** Read and write",
+		"no other write permission",
+		"approve the new permission",
+		"sign in again",
+	} {
+		if !strings.Contains(doc, want) {
+			t.Errorf("setup instructions lack %q (149:G8)", want)
+		}
+	}
+	for _, bad := range []string{"Issues:** Read and write", "Contents:** Read and write", "Metadata:** Read and write",
+		"Pull requests:** Read and write", "Raiden never writes to GitHub"} {
+		if strings.Contains(doc, bad) {
+			t.Errorf("setup instructions must not say %q (149:G8)", bad)
+		}
 	}
 }

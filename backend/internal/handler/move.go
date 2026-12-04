@@ -13,10 +13,10 @@ import (
 	"github.com/raiden/raiden/backend/internal/store"
 )
 
-// The move write (story #114, D1, D2). It saves one issue's sprint assignment in the repository's
-// partition: a sprint the partition holds, or the no-sprint mark. It reads GitHub once, with the
-// caller's token, to learn the repository's identity, the caller's role and the issue's
-// repository, and never writes to GitHub (G25, G27, G30).
+// The move write (story #114, D1, D2; epic #149). It checks the caller's role and the issue's
+// repository with the caller's token. Without a linked project it saves one issue's sprint
+// assignment in the repository's partition. With one it writes the issue's iteration on the
+// sync source, as the caller (epic #149, D1-D4).
 
 const (
 	assignPrefix = "assign#"
@@ -73,16 +73,25 @@ func (h *Handler) groomingMove(ctx context.Context, req events.APIGatewayV2HTTPR
 		return failWith(errBadRequest, cors)
 	}
 	gh := &graphClient{api: h.Auth.apiURL(), http: h.Auth.client(), token: token}
-	if err := saveMove(ctx, gh, h.Store, in.Owner, in.Name, in.Issue, sprint); err != nil {
+	github, wrote, err := saveMove(ctx, gh, h.Store, in.Owner, in.Name, in.Issue, sprint)
+	if err != nil {
 		slog.InfoContext(ctx, "move write failed", "request_id", req.RequestContext.RequestID, "cause", err.cause)
 		return failWith(err, cors)
 	}
-	return authRespond(http.StatusOK, map[string]any{"issue": in.Issue, "sprint": sprint}, cors)
+	answer := map[string]any{"issue": in.Issue, "sprint": sprint}
+	if wrote {
+		// D6: the issue's sprint in GitHub after the write, so the page can compare against it.
+		answer["github"] = github
+	}
+	return authRespond(http.StatusOK, answer, cors)
 }
 
-// saveMove checks the caller's role, the issue and the target, then writes that one record. It
-// never deletes a record and never runs a sync (D1, D2, G28).
-func saveMove(ctx context.Context, gh *graphClient, records store.Records, owner, name, issue string, sprint *string) *syncError {
+// saveMove checks the caller's role and the issue, then the target against the repository's
+// records. With a linked project it writes the issue's iteration to the sync source as the lead
+// (epic #149, D1-D4); otherwise it writes one assignment record. It never deletes a record and
+// never runs a sync. The answer's github value is the issue's new GitHub sprint, set only when
+// GitHub was written.
+func saveMove(ctx context.Context, gh *graphClient, records store.Records, owner, name, issue string, sprint *string) (*string, bool, *syncError) {
 	var data struct {
 		Repository *struct {
 			DatabaseID       int64  `json:"databaseId"`
@@ -96,49 +105,74 @@ func saveMove(ctx context.Context, gh *graphClient, records store.Records, owner
 	}
 	errs, fail := gh.query(ctx, moveCheckQuery, map[string]any{"owner": owner, "name": name, "issue": issue}, &data)
 	if fail != nil {
-		return fail
+		return nil, false, fail
 	}
 	if data.Repository == nil {
 		if onlyNotFoundAtAny(errs, "repository", "node") {
-			return errCannotRead
+			return nil, false, errCannotRead
 		}
-		return errGitHub
+		return nil, false, errGitHub
 	}
 	if data.Repository.DatabaseID <= 0 || (len(errs) > 0 && !onlyNotFoundAt(errs, "node")) {
-		return errGitHub
+		return nil, false, errGitHub
 	}
 	if !isGoalEditor(data.Repository.ViewerPermission) {
-		return errNotMoveEditor
+		return nil, false, errNotMoveEditor
 	}
 	// An issue the caller cannot see, or one that is not an issue of this repository (G27).
 	if data.Node == nil || data.Node.Repository == nil || data.Node.Repository.DatabaseID != data.Repository.DatabaseID {
-		return errUnknownIssue
+		return nil, false, errUnknownIssue
 	}
 	pk := "repo#" + strconv.FormatInt(data.Repository.DatabaseID, 10)
+	items, err := records.Query(ctx, pk)
+	if err != nil {
+		slog.ErrorContext(ctx, "failed to read repository partition")
+		return nil, false, errStore
+	}
+	byKey := map[string]store.Item{}
+	for _, it := range items {
+		byKey[it.SK] = it
+	}
+	// The sync source the Grooming sync recorded: the only project and field a move may write (D2).
+	var source *syncSource
+	if rec, ok := byKey[sourceKey]; ok && rec.Attrs["project"] != "" && rec.Attrs["field"] != "" {
+		source = &syncSource{Project: rec.Attrs["project"], Field: rec.Attrs["field"]}
+	}
 	attrs := map[string]string{noSprintAttr: "true"}
+	projectSprint := ""
 	if sprint != nil {
-		items, err := records.Query(ctx, pk)
-		if err != nil {
-			slog.ErrorContext(ctx, "failed to read repository partition")
-			return errStore
-		}
-		known := false
-		for _, it := range items {
-			if it.SK == sprintPrefix+*sprint {
-				known = true
-				break
-			}
-		}
+		rec, known := byKey[sprintPrefix+*sprint]
 		if !known {
-			return errUnknownSprint
+			return nil, false, errUnknownSprint
+		}
+		if rec.Attrs["origin"] == originGitHub {
+			// A synced sprint is a target only as an iteration of the sync source's field (149:G5).
+			if source == nil || rec.Attrs["field"] != source.Field || rec.Attrs["iteration"] == "" {
+				return nil, false, errUnknownSprint
+			}
+			projectSprint = rec.Attrs["iteration"]
 		}
 		attrs = map[string]string{"sprint": *sprint}
 	}
+	if source != nil {
+		w := &iterationWrite{gh: gh, project: source.Project, field: source.Field, issue: issue}
+		if projectSprint != "" {
+			// D3: a move into a project sprint writes GitHub only; Raiden saves nothing.
+			if fail := w.set(ctx, projectSprint); fail != nil {
+				return nil, false, fail
+			}
+			return sprint, true, nil
+		}
+		// D2, D4: no sprint or a Raiden sprint clears the iteration first.
+		if fail := w.clear(ctx); fail != nil {
+			return nil, false, fail
+		}
+	}
 	if err := records.Put(ctx, pk, store.Item{SK: assignKey(issue), Attrs: attrs}); err != nil {
 		slog.ErrorContext(ctx, "failed to write sprint assignment record")
-		return errStore
+		return nil, false, errStore
 	}
-	return nil
+	return nil, source != nil, nil
 }
 
 // onlyNotFoundAtAny says every error is GitHub hiding one of the named top-level fields.

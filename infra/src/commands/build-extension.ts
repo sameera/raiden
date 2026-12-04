@@ -3,13 +3,15 @@ import { execFileSync } from "node:child_process";
 import { readSecret, stackOutputs } from "../aws.ts";
 import { BACKEND_STACK } from "../names.ts";
 import { readClientId } from "../web-build.ts";
-import { loadFrontendEnv } from "../../../scripts/env.ts";
+import { FRONTEND_PROD_ENV_PATH, loadFrontendEnv } from "../../../scripts/env.ts";
 
 async function main(): Promise<void> {
     if (process.argv.length > 3 || (process.argv[2] && process.argv[2] !== "--check")) {
         throw new Error("Usage: node infra/src/commands/build-extension.ts [--check]");
     }
-    loadFrontendEnv();
+    if (!loadFrontendEnv(FRONTEND_PROD_ENV_PATH)) {
+        throw new Error(".env.frontend.prod is required for the production extension build.");
+    }
     if (!process.env.RAIDEN_EXTENSION_KEY) {
         throw new Error("RAIDEN_EXTENSION_KEY is required for a stable release extension ID.");
     }
@@ -20,7 +22,7 @@ async function main(): Promise<void> {
     const clientId = await readClientId(readSecret, backend);
     if (!clientId) throw new Error("No GitHub App client ID is configured; run pnpm aws:settings first.");
     if (process.argv[2] === "--check") return;
-    execFileSync("pnpm", ["exec", "nx", "run", "extension:build", "--skip-nx-cache"], {
+    execFileSync("pnpm", ["exec", "nx", "run", "extension:prod", "--skip-nx-cache"], {
         stdio: "inherit",
         env: {
             ...process.env,
