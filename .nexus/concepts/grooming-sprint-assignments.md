@@ -1,8 +1,8 @@
 ---
 title: Grooming Sprint Assignments
 aliases: [sprint assignment, move issue to sprint, unsynced with GitHub flag, sprint move, no-sprint mark]
-touches: [grooming-sprint-bands, live-backlog-rows, grooming-sync, sprint-goals, raiden-sprints]
-last_updated_by: "#84"
+touches: [grooming-sprint-bands, live-backlog-rows, grooming-sync, sprint-goals, raiden-sprints, grooming-side-sheet, grooming-sprint-moves]
+last_updated_by: "#136"
 status: active
 verification: verified
 ---
@@ -17,7 +17,7 @@ Raiden keeps at most one sprint assignment per issue for the repository, keyed b
 
 Assignments arrive with the Grooming load. A row shows in Raiden's sprint when Raiden holds one, and in its GitHub sprint otherwise. An assignment to a sprint Raiden no longer holds is ignored. The flag is worded text, such as "In GitHub: Sprint 4", and it is not a control.
 
-A drop puts the row at the top of the target band. Alt+Shift+Down goes to the top of the next band, and Alt+Shift+Up to the bottom of the previous one. A move shows at once. Each row sends one save at a time. A failed save puts the row back in its last saved band and announces why. There is no undo.
+A drop on the side sheet saves the explicit no-sprint mark, so the issue stays there after a reload even when GitHub gives it a sprint. How a lead makes a move, by drop or by key, and where the row lands, is in grooming-sprint-moves.
 
 ## Key Invariants
 
@@ -31,11 +31,13 @@ A drop puts the row at the top of the target band. Alt+Shift+Down goes to the to
 
 ## Integration Points
 
-- [grooming-sprint-bands](grooming-sprint-bands.md) — the bands place each row in Raiden's sprint when Raiden holds a usable one, and every band accepts a drop.
+- [grooming-sprint-bands](grooming-sprint-bands.md) — the bands place each row in Raiden's sprint when Raiden holds a usable one, and every band and the side sheet accept a drop.
 - [live-backlog-rows](live-backlog-rows.md) — a live row is the thing an editor drags or moves with Alt+Shift, and it carries the flag.
 - [grooming-sync](grooming-sync.md) — assignments arrive with the sync's answer, and a sync never changes one.
 - [sprint-goals](sprint-goals.md) — the may-edit flag that gives goal fields also gives row drags and Alt+Shift moves, and both save at once with the same role check.
 - [raiden-sprints](raiden-sprints.md) — issues join a sprint made in Raiden through sprint moves, and a new sprint starts with no issues.
+- [grooming-side-sheet](grooming-side-sheet.md) — a drop from the side sheet saves the sprint through the same move save, and a drop on it saves the no-sprint mark.
+- [grooming-sprint-moves](grooming-sprint-moves.md) — each drop or Alt+Shift move saves through this page's assignment write.
 
 ## Decision Log
 
@@ -44,3 +46,6 @@ Each issue gets one assignment record keyed by its permanent GitHub identity, be
 
 ### 2026-11-28 — #84 — Reciprocal link from raiden-sprints
 A sprint a lead makes in Raiden is a sprint Raiden holds, so a move can target it, and a new sprint starts with no issues, which raiden-sprints records.
+
+### 2026-11-28 — #136 — The side sheet takes over the no-sprint band's job as a target
+The no-sprint band is gone, so the side sheet now accepts a band row and saves the explicit no-sprint mark, and it is the last Alt+Shift stop. Without it, a lead who planned an issue by mistake would have no way back to no sprint. A drop from the side sheet saves through the same move save, so the role check and the invariants hold unchanged. With the new drop rules the page passed the 400-word cap, so how a lead makes a move, where the row lands and how a failed save rolls back moved to the new grooming-sprint-moves page. The new grooming-side-sheet page names this page as a neighbour, so this page names it back. Refuted alternative: only Alt+Shift+Down clears a sprint, and the side sheet takes no drop. It avoids clearing a sprint by accident, but it drops a shipped pointer path.

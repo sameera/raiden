@@ -1,6 +1,6 @@
 ---
 concept: sprint-goals
-source_sha: b501a2baa005a1f43efcbacc877693fad446a90d
+source_sha: 132abad9a0624c98e07f9d0b0c24bac1615c5c6b
 generated: 2026-11-28
 ---
 
@@ -16,7 +16,7 @@ generated: 2026-11-28
 - `libs/app/src/goals.ts` — sends the goal write through the gateway, trims the text to one line under the cap, names the failure cause
 - `libs/app/src/goalcard.tsx` — the goal on a sprint card: plain text, or the goal field with Saving, Not saved and Try again, one write at a time
 - `libs/app/src/goals.test.tsx` — goal field, save on leaving, one write in flight, failure and retry, read-only text
-- `libs/app/src/bands.tsx` — places each sprint's goal on its card
+- `libs/app/src/bands.tsx` — places each sprint's goal on its card, and none on the side sheet
 - `libs/app/src/groomingsync.ts` — reads the goals and the may-edit flag from the sync answer
 - `libs/app/src/app.css` — goal field, goal text and save-state styles
 - `libs/app/src/testing/fakegraph.ts` — a fake backend that stores goals for the tests
