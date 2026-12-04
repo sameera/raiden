@@ -1,29 +1,29 @@
 ---
 title: Grooming Sprint Bands
-aliases: [band view, sprint bands, milestone headers, sprint card, goal column, backlog column, no-sprint band, current sprint, sprint progress]
-touches: [live-backlog, grooming-backlog-view, grooming-sync, grooming-github-links, live-backlog-rows, sprint-goals, raiden-app-shell, grooming-sprint-assignments, raiden-sprints]
-last_updated_by: "#84"
+aliases: [band view, sprint bands, sprint card, goal column, backlog column, hide empty iterations]
+touches: [live-backlog, grooming-backlog-view, grooming-sync, live-backlog-rows, sprint-goals, raiden-app-shell, grooming-sprint-assignments, raiden-sprints, grooming-side-sheet, grooming-milestone-headers, grooming-sprint-progress, grooming-parent-drops, grooming-band-order]
+last_updated_by: "#149"
 status: active
 verification: verified
 ---
 
 # Grooming Sprint Bands
 
-For a signed-in lead, Grooming shows the backlog as one band per sprint, under headers for the milestones that contain the sprints. The goal column on the left holds the milestone headers and the sprint cards, and the backlog column on the right holds the issue rows. Without a live GitHub connection, Grooming shows only a sign-in note.
+For a signed-in lead, Grooming shows the backlog as one band per sprint, under headers for the milestones that contain the sprints. The goal column on the left holds the milestone headers and the sprint cards, the backlog column holds the rows of each sprint's issues, and a side sheet on the right lists the issues with no sprint. Without a live GitHub connection, Grooming shows only a sign-in note.
 
 ## How It Works
 
 A Grooming load runs the Grooming sync and the backlog load together, and bands show only after both succeeded. A failure names its cause and offers one Try again for both.
 
-Each issue goes in the band of its sprint, as grooming-sprint-assignments decides. An issue with no sprint goes in the last band, whose card says so. Sprints sort by date. Each sprint sits under the milestone with the earliest due date on or after its start, comparing calendar dates with the due date read in UTC. Sprints after every due date have no header, and a "No milestone" separator marks where they start. Milestones with no due date come after the last sprint band, before the no-sprint band. A header shows the title, due date, first sprint's start, description and a link to edit the milestone in GitHub.
+Each issue goes in the band of its sprint, as grooming-sprint-assignments decides. An issue with no sprint goes in the side sheet, and no band holds issues with no sprint. Bands sort by date, under the milestone headers that grooming-milestone-headers places. With "Hide empty iterations" on, an empty sprint hides only once it has ended.
 
-A sprint card shows the sprint's name, dates and goal. The current sprint is the one whose dates contain today, the earliest start winning. Its card alone carries the glow and a progress bar: the closed share of all its issues in GitHub, open and closed.
+A sprint card shows the sprint's name, dates and goal. Only the current sprint's card carries the glow and the progress bar that grooming-sprint-progress describes.
 
-Below 760 pixels, each band stacks its card above its rows, and the divider hides.
+From 760 pixels of window width up, each band stacks its card above its rows when the width beside the side sheet is under 760 pixels. Below 760 pixels, the bands stack at full width and the divider hides, and the side sheet becomes a drawer below them.
 
 ## Key Invariants
 
-1. Every issue the backlog query returns appears as a row in exactly one band.
+1. ~~Every issue the backlog query returns appears as a row in exactly one band.~~ Every issue the backlog query returns appears as a row in exactly one place: the band of its sprint, or the side sheet when it has no sprint.
 2. ~~An issue whose iteration on the sync source is sprint S appears only in the band of S.~~ Moved to grooming-sprint-assignments.
 3. When GitHub reports that an issue's project values were not all returned, the load fails, so no issue lands in the wrong band.
 4. At most one element carries the glow: the current sprint's card.
@@ -37,11 +37,15 @@ Below 760 pixels, each band stacks its card above its rows, and the divider hide
 - [grooming-backlog-view](grooming-backlog-view.md) — the filter, the divider and the preferred backlog width carry over, with the backlog on the right of the divider.
 - [live-backlog-rows](live-backlog-rows.md) — each band's backlog column lists the rows of that band's issues, with parents in other bands shown only as crumbs.
 - [grooming-sync](grooming-sync.md) — the bands and milestone headers come from the sprint and milestone records the sync returns.
-- [grooming-github-links](grooming-github-links.md) — each milestone header links to the milestone's edit page in GitHub, in a new tab under the same link rules.
 - [sprint-goals](sprint-goals.md) — each sprint card holds its sprint's goal, as a goal field for a goal editor and as text for everyone else.
 - [raiden-app-shell](raiden-app-shell.md) — the shell shows Grooming first and gives it the gateway, the signed-in person and the backlog width.
-- [grooming-sprint-assignments](grooming-sprint-assignments.md) — a saved sprint move decides a row's band, and every sprint band and the no-sprint band accept a drop.
+- [grooming-sprint-assignments](grooming-sprint-assignments.md) — an issue's project iteration or saved Raiden sprint decides its band, and every sprint band and the side sheet accept a drop.
 - [raiden-sprints](raiden-sprints.md) — a sprint made in Raiden gets a band like any sprint, and its card holds an edit action for an editor.
+- [grooming-side-sheet](grooming-side-sheet.md) — the side sheet beside the band area holds the issues with no sprint, which no band shows.
+- [grooming-milestone-headers](grooming-milestone-headers.md) — the headers group the sprint bands by milestone in the goal column.
+- [grooming-sprint-progress](grooming-sprint-progress.md) — the current sprint's card shows the glow and the progress bar.
+- [grooming-parent-drops](grooming-parent-drops.md) — every sprint band and the side sheet take a parent drop under the same rules.
+- [grooming-band-order](grooming-band-order.md) — each Raiden sprint band and the side sheet start from their saved row order.
 
 ## Decision Log
 
@@ -59,3 +63,12 @@ The bands waited about 9 seconds for the progress read, which paged through ever
 
 ### 2026-11-28 — #84 — Reciprocal link from raiden-sprints
 A sprint a lead makes in Raiden gets a band in date order under its milestone, and a saved one is placed without a new sync, which raiden-sprints records.
+
+### 2026-11-28 — #136 — The issues with no sprint leave the bands for a side sheet
+The no-sprint band sat below every sprint band, so on a long backlog a lead could not see an unplanned issue and its target sprint together. Those issues now show only in a side sheet, which grooming-side-sheet records, and invariant 1 is struck and rewritten for it. This reverses the #81 reasoning that the backlog column stays one plain list of every issue. When the side sheet is a panel, the bands stack by the width left beside it, so that neither column falls below its minimum width. "Hide empty iterations" now keeps every empty sprint that has not ended, because the filter is on by default and an empty upcoming sprint would otherwise have no band to drop on. With the side sheet's layout text the page passed the 400-word cap. So the milestone headers moved to the new grooming-milestone-headers page, and the current sprint's progress moved to the new grooming-sprint-progress page. The link to grooming-github-links moved with the headers, because the only link on this page sat on a header. The new grooming-side-sheet page names this page as a neighbour, so this page names it back. Refuted alternative: show hidden empty sprints only during a drag from the side sheet. The band view stays short, but bands would appear under the pointer and shift the layout mid-drag.
+
+### 2026-11-29 — #143 — Reciprocal link from grooming-parent-drops
+Every sprint band and the side sheet take a parent drop, which grooming-parent-drops records.
+
+### 2026-11-29 — #149 — Reciprocal link from grooming-band-order
+Each Raiden sprint band and the side sheet now start from their saved order, which grooming-band-order records.
