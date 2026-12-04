@@ -2,7 +2,7 @@
 import type { VNode } from "preact";
 import { useEffect, useMemo, useRef, useState } from "preact/hooks";
 import { buildTree, filterTree, type LiveIssue, type TreeNode } from "./backlogload.ts";
-import { flattenBand, groupItems, moveItem, orderItems, type ListItem } from "./backloglist.ts";
+import { flattenBand, groupItems, orderItems, stepBlock, type ListItem } from "./backloglist.ts";
 import { DropMarker, List, type Side } from "./livebacklog.tsx";
 import type { Sprint, SyncSource } from "./groomingsync.ts";
 import type { Repo } from "./repo.tsx";
@@ -134,12 +134,11 @@ export function BandRows({ issues, band, assigned, filter, order, onOrder, curre
         }
         return empty ?? null;
     }
-    const move = (id: string, target: string, side: Side): void => onOrder?.(moveItem(all, id, target, side));
+    // A one-place keyboard step moves the row's whole block (epic #159, D1, D2, D3).
     const step = (id: string, by: -1 | 1): void => {
-        const at: number = visible.findIndex((i) => i.issue.id === id);
-        const target: ListItem | undefined = visible[at + by];
-        if (onOrder && at >= 0 && target) {
-            move(id, target.issue.id, by < 0 ? "before" : "after");
+        const next: string[] | null = onOrder ? stepBlock(all, visible, id, by) : null;
+        if (onOrder && next) {
+            onOrder(next);
             setRefocus(id);
         }
     };
