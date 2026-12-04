@@ -97,14 +97,48 @@ export function insertBlock(order: string[], block: string[], before: string | n
     return rest;
 }
 
-// The full order after a one-place keyboard step of `id` (epic #159, D2). `all` is the full list
-// and `visible` the shown items. A single row passes one shown item. A parent row passes the whole
-// neighbouring block: moving up, the largest block that ends directly above and does not hold the
-// moved one; moving down, the block that starts directly below. The landing place is set in the
-// full list, directly before a shown item, so a step never lands between a collapsed parent row
-// and its hidden rows. Null when nothing can move.
-export function stepBlock(all: ListItem[], visible: ListItem[], id: string, by: -1 | 1): string[] | null {
-    const block: string[] = blockOf(all, id);
+// A header's block (epic #159, D1): every row of its group in the full list, indented rows and
+// rows a filter or a collapse hides included. `shown` names the rows of the group as shown; a group
+// of the full list that holds any of them goes with the header, in the order of the full list.
+export function headerBlock(items: ListItem[], shown: string[]): string[] {
+    const wanted: Set<string> = new Set(shown);
+    const block: Set<string> = new Set();
+    for (const group of groupItems(items)) {
+        if (group.items.some((i) => wanted.has(i.issue.id))) {
+            group.items.forEach((i) => block.add(i.issue.id));
+        }
+    }
+    return items.map((i) => i.issue.id).filter((x) => block.has(x));
+}
+
+// The start of the largest unit that ends at `end` (inclusive) and does not hold `end + 1`: a block
+// of rows under a parent row, or a group under one header. `end` itself when it is neither.
+function unitEndingAt(visible: ListItem[], end: number): number {
+    let unit: number = end;
+    for (let j = 0; j < end; j++) {
+        if (j + runLength(visible, j) === end + 1) {
+            unit = j;
+            break;
+        }
+    }
+    const group: ListGroup | undefined = groupItems(visible).find((g) => g.items[g.items.length - 1] === visible[end]);
+    const start: number = group ? visible.indexOf(group.items[0]!) : end;
+    return group && group.chain.length > 0 && !group.items.includes(visible[end + 1]!) ? Math.min(unit, start) : unit;
+}
+
+// How many items the largest unit that starts at `at` holds: a block or a group.
+function unitStartingAt(visible: ListItem[], at: number): number {
+    const group: ListGroup | undefined = groupItems(visible).find((g) => g.items[0] === visible[at]);
+    return Math.max(runLength(visible, at), group && group.chain.length > 0 ? group.items.length : 1);
+}
+
+// The full order after a one-place keyboard step of `block` (epic #159, D2). `all` is the full list
+// and `visible` the shown items. With `unit` false the block is one row and passes one shown item.
+// Otherwise it passes the whole neighbouring unit: moving up, the largest group or block that ends
+// directly above and does not hold the moved one; moving down, the one that starts directly below.
+// The landing place is set in the full list, directly before a shown item, so a step never lands
+// between a collapsed parent row and its hidden rows. Null when nothing can move.
+function stepUnit(all: ListItem[], visible: ListItem[], block: string[], by: -1 | 1, unit: boolean): string[] | null {
     const inBlock: Set<string> = new Set(block);
     let first: number = -1;
     let last: number = -1;
@@ -122,21 +156,29 @@ export function stepBlock(all: ListItem[], visible: ListItem[], id: string, by: 
         if (first === 0) {
             return null;
         }
-        let unit: number = first - 1;
-        if (block.length > 1) {
-            for (let j = 0; j < first - 1; j++) {
-                if (j + runLength(visible, j) === first) {
-                    unit = j;
-                    break;
-                }
-            }
-        }
-        return insertBlock(order, block, visible[unit]!.issue.id);
+        return insertBlock(order, block, visible[unit ? unitEndingAt(visible, first - 1) : first - 1]!.issue.id);
     }
     const start: number = last + 1;
     if (start >= visible.length) {
         return null;
     }
-    const length: number = block.length > 1 ? runLength(visible, start) : 1;
+    const length: number = unit ? unitStartingAt(visible, start) : 1;
     return insertBlock(order, block, visible[start + length]?.issue.id ?? null);
+}
+
+// A one-place keyboard step of a row (epic #159, D1, D2, D3): a row with rows under it moves with
+// them past the whole neighbouring unit; a single row passes one shown item.
+export function stepBlock(all: ListItem[], visible: ListItem[], id: string, by: -1 | 1): string[] | null {
+    const block: string[] = blockOf(all, id);
+    return stepUnit(all, visible, block, by, block.length > 1);
+}
+
+// A one-place keyboard step of the header of the group whose first shown row is `first` (D1, D2, D4).
+// The whole group moves, and it passes the whole neighbouring group or block.
+export function stepHeader(all: ListItem[], visible: ListItem[], first: string, by: -1 | 1): string[] | null {
+    const group: ListGroup | undefined = groupItems(visible).find((g) => g.items.some((i) => i.issue.id === first));
+    if (!group) {
+        return null;
+    }
+    return stepUnit(all, visible, headerBlock(all, group.items.map((i) => i.issue.id)), by, true);
 }

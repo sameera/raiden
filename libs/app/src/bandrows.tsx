@@ -2,7 +2,7 @@
 import type { VNode } from "preact";
 import { useEffect, useMemo, useRef, useState } from "preact/hooks";
 import { buildTree, filterTree, type LiveIssue, type TreeNode } from "./backlogload.ts";
-import { flattenBand, groupItems, orderItems, stepBlock, type ListItem } from "./backloglist.ts";
+import { flattenBand, groupItems, orderItems, stepBlock, stepHeader, type ListItem } from "./backloglist.ts";
 import { DropMarker, List, type Side } from "./livebacklog.tsx";
 import type { Sprint, SyncSource } from "./groomingsync.ts";
 import type { Repo } from "./repo.tsx";
@@ -117,10 +117,17 @@ export function BandRows({ issues, band, assigned, filter, order, onOrder, curre
     });
     // After a keyboard move, focus returns to the moved row, which may now sit in a new group.
     const ref = useRef<HTMLDivElement>(null);
-    const [refocus, setRefocus] = useState<string | null>(null);
+    // A moved header keeps focus; its group may have joined its neighbour, so the header found is the
+    // one above the row it was named by.
+    const [refocus, setRefocus] = useState<{ id: string; header: boolean } | null>(null);
     useEffect(() => {
         if (refocus !== null) {
-            ref.current?.querySelector<HTMLElement>(`.rd-lb-row[data-id="${CSS.escape(refocus)}"] .rd-ref`)?.focus();
+            const id: string = CSS.escape(refocus.id);
+            const target: HTMLElement | null | undefined = refocus.header
+                ? (ref.current?.querySelector<HTMLElement>(`.rd-lb-head[data-first="${id}"]`) ??
+                  ref.current?.querySelector<HTMLElement>(`.rd-lb-row[data-id="${id}"]`)?.closest("li")?.querySelector<HTMLElement>(".rd-lb-head"))
+                : ref.current?.querySelector<HTMLElement>(`.rd-lb-row[data-id="${id}"] .rd-ref`);
+            target?.focus();
             setRefocus(null);
         }
     }, [refocus, shown]);
@@ -139,12 +146,20 @@ export function BandRows({ issues, band, assigned, filter, order, onOrder, curre
         const next: string[] | null = onOrder ? stepBlock(all, visible, id, by) : null;
         if (onOrder && next) {
             onOrder(next);
-            setRefocus(id);
+            setRefocus({ id, header: false });
+        }
+    };
+    // A one-place keyboard step of a header moves its whole group (epic #159, D1, D2, D4).
+    const stepGroup = (first: string, by: -1 | 1): void => {
+        const next: string[] | null = onOrder ? stepHeader(all, visible, first, by) : null;
+        if (onOrder && next) {
+            onOrder(next);
+            setRefocus({ id: first, header: true });
         }
     };
     return (
         <div class="rd-band__list" ref={ref}>
-            <List groups={groupItems(shown)} current={current} collapsed={collapsed} onToggle={toggle} onStep={step} onDragRow={onDragRow} flags={flags} onShift={onShift} markBefore={mark ?? undefined} />
+            <List groups={groupItems(shown)} current={current} collapsed={collapsed} onToggle={toggle} onStep={step} onStepGroup={onOrder ? stepGroup : undefined} onDragRow={onDragRow} flags={flags} onShift={onShift} markBefore={mark ?? undefined} />
             {mark === null && <DropMarker />}
         </div>
     );

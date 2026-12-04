@@ -84,6 +84,7 @@
 .rd-lb-toggle-space { flex: none; width: 16px; }
 .rd-lb-toggle:hover { background: var(--rd-canvas-inset); color: var(--rd-fg); }
 .rd-lb-toggle:focus-visible { outline: 2px solid var(--rd-accent); outline-offset: 1px; }
+.rd-lb-head:focus-visible { outline: 2px solid var(--rd-accent); outline-offset: 1px; }
 .rd-lb-head .rd-ref { gap: var(--rd-space-1); color: inherit; font-size: inherit; line-height: 16px; }
 .rd-lb-head .rd-ref__num { font-size: inherit; line-height: inherit; color: inherit; }
 .rd-lb-head .rd-ref__title { font-weight: 500; color: inherit; }

@@ -126,8 +126,21 @@ interface ListProps {
     flags?: Map<string, string>;
     // Set for an editor only: moves the row to the previous (-1) or next (1) band (story #116).
     onShift?: (id: string, by: -1 | 1) => void;
+    // Set for an editor only: moves the group under a header one place up (-1) or down (1). It takes
+    // the identity of the group's first shown row (epic #159, D4). A header has no move to another band.
+    onStepGroup?: (first: string, by: -1 | 1) => void;
     // The row the insertion marker of a sheet drag sits before (story #138, D6).
     markBefore?: string;
+}
+
+// What a screen reader hears at a header: the nearest parent it names (epic #159, D4, G9).
+function headName(chain: LiveIssue[], current: Repo | null): string {
+    const parent: LiveIssue = chain[chain.length - 1]!;
+    if (parent.hidden) {
+        return "Group under a parent that is not visible";
+    }
+    const ref: string = sameRepoName(parent, current) ? `#${parent.number}` : `${parent.repo}#${parent.number}`;
+    return `Group under ${ref} ${parent.title}`;
 }
 
 // The line that marks where a dragged side-sheet row will be inserted (story #138, D6, G12).
@@ -137,7 +150,7 @@ export function DropMarker(): VNode {
 
 // The backlog list. Only an editor's rows can be dragged, to move the issue to another sprint's
 // band; Alt+Up and Alt+Down move an item one place inside its band.
-export function List({ groups, current, collapsed, onToggle, onStep, onDragRow, flags, onShift, markBefore }: ListProps): VNode {
+export function List({ groups, current, collapsed, onToggle, onStep, onDragRow, flags, onShift, onStepGroup, markBefore }: ListProps): VNode {
     const parents = new Set(groups.flatMap((group) => group.items.flatMap((item) => item.parents)));
     const control = (issue: LiveIssue): VNode | null => parents.has(issue.id) ? (
         <button
@@ -154,7 +167,24 @@ export function List({ groups, current, collapsed, onToggle, onStep, onDragRow, 
             {groups.filter((group) => group.items.some((item) => !item.parents.some((id) => collapsed.has(id)))).map((group: ListGroup) => (
                 <li class="rd-lb-group" key={group.items[0]!.issue.id}>
                     {group.chain.length > 0 && (
-                        <div class="rd-lb-head rd-text-small">
+                        <div
+                            class="rd-lb-head rd-text-small"
+                            role="group"
+                            tabIndex={0}
+                            data-first={group.items[0]!.issue.id}
+                            aria-label={headName(group.chain, current)}
+                            aria-keyshortcuts={onStepGroup ? "Alt+ArrowUp Alt+ArrowDown" : undefined}
+                            onKeyDown={(e: KeyboardEvent) => {
+                                // Only the header itself moves its group, not a link inside it. Alt+Shift
+                                // does nothing: a header has no move to another band (G16).
+                                if (e.target === e.currentTarget && e.altKey && (e.key === "ArrowUp" || e.key === "ArrowDown")) {
+                                    e.preventDefault();
+                                    if (!e.shiftKey) {
+                                        onStepGroup?.(group.items[0]!.issue.id, e.key === "ArrowUp" ? -1 : 1);
+                                    }
+                                }
+                            }}
+                        >
                             {group.chain.map((issue: LiveIssue, i: number) => (
                                 <span class="rd-lb-step" key={issue.id}>
                                     {i > 0 && (
