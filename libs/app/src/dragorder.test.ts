@@ -78,6 +78,44 @@ describe("dropping a block at a gap (epic #159, story #162)", () => {
         }
     });
 
+    it("changes nothing for the gap right below the block when filter-hidden rows sit between (159:G13)", () => {
+        const order: string[] = ["A", "a1", "X", "B"];
+        const shown: string[] = ["A", "a1", "B"];
+        expect(dropOrder(order, ["A", "a1"], "B", shown)).toBeNull();
+        expect(dropOrder(["B", "A", "a1", "X"], ["A", "a1"], null, ["B", "A", "a1"])).toBeNull();
+        expect(dropOrder(["X", "A", "a1", "B"], ["A", "a1"], "A", ["A", "a1", "B"])).toBeNull();
+        for (let seed = 1; seed <= RUNS; seed++) {
+            const r = rng(seed);
+            const all: ListItem[] = randomBand(r);
+            const order: string[] = ids(all);
+            const visible: string[] = order.filter(() => r() < 0.6);
+            const root: string = order[pick(r, order.length)]!;
+            const block: string[] = r() < 0.5 ? blockOf(all, root) : headerBlock(all, [root]);
+            const own: string[] = visible.filter((x) => block.includes(x));
+            if (own.length === 0) {
+                continue;
+            }
+            // The gaps right above, inside and right below the block's shown rows.
+            const from: number = visible.indexOf(own[0]!);
+            const to: number = visible.indexOf(own[own.length - 1]!);
+            for (let gap = from; gap <= to + 1; gap++) {
+                expect(dropOrder(order, block, visible[gap] ?? null, visible)).toBeNull();
+            }
+            // Any other shown gap places the block there.
+            const others: number[] = [...visible.keys(), visible.length].filter((g) => g < from || g > to + 1);
+            if (others.length === 0) {
+                continue;
+            }
+            const gap: number = others[pick(r, others.length)]!;
+            const before: string | null = visible[gap] ?? null;
+            const next: string[] | null = dropOrder(order, block, before, visible);
+            const result: string[] = next ?? order;
+            const at: number = result.indexOf(block[0]!);
+            expect(result.slice(at, at + block.length)).toEqual(block);
+            expect(result[at + block.length]).toBe(before ?? undefined);
+        }
+    });
+
     it("never lands between a collapsed parent row and the rows it hides, a drop at a shown gap passes them both (159:G29)", () => {
         for (let seed = 1; seed <= RUNS; seed++) {
             const r = rng(seed);

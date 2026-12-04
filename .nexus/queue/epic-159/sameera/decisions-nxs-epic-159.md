@@ -27,3 +27,18 @@
 - **Choice:** When the gap is before the first row of a group with a header, the marker renders above the header.
 - **Why:** The header and its first row count as one gap (D5), so the marker should not sit between them.
 - **Refuted alternative:** Keep the marker directly above the row, under the header.
+
+## 2026-12-03 — A header's block takes each row's indented rows
+- **Choice:** `headerBlock` adds `blockOf` of every group row, so a row indented under a group row that draws as its own group (through a parent outside the band) moves with the header.
+- **Why:** Finding the group among the drawn groups (DV1) alone would let a collapsed row's hidden child stay behind when its header moves (G4, G29).
+- **Refuted alternative:** Take the drawn group's rows only, as DV1's fix text reads.
+
+## 2026-12-03 — The drop gap knows the shown rows from the page
+- **Choice:** The insertion marker carries the band's shown row ids read from the page, and `dropOrder` takes them to treat the gap right below the block as no change (DV3).
+- **Why:** The band code that applies a drop has no view of the filter or the collapse state; the page rows are exactly the gaps the marker sits between.
+- **Refuted alternative:** Rebuild the shown list in `bands.tsx` from the filter and collapse state.
+
+## 2026-12-03 — A header drag carries its shown group's ids
+- **Choice:** `onDragRow` takes the shown row ids of the header's group in place of a `true` flag (DV2).
+- **Why:** Only the list knows which rows draw under the header; the keyboard step already passes them all.
+- **Refuted alternative:** Keep the first row id and look the group up again in `bands.tsx`.

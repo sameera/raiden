@@ -121,8 +121,9 @@ interface ListProps {
     onStep: (id: string, by: -1 | 1) => void;
     // Set for an editor only: a row can be dragged, carrying only Raiden's row marker, and this
     // hears its start (the row's identity) and its end (null) (story #114, D8, G6, G26).
-    // A header drag starts with the identity of its group's first shown row and `true` (epic #159, D5, D6).
-    onDragRow?: (id: string | null, header?: boolean) => void;
+    // A header drag starts with the identity of its group's first shown row and the identities of
+    // every shown row of its group (epic #159, D5, D6, G10, G14).
+    onDragRow?: (id: string | null, header?: string[]) => void;
     // A row's unsynced-with-GitHub flag, by issue identity: worded status, never a control (G14).
     flags?: Map<string, string>;
     // Set for an editor only: moves the row to the previous (-1) or next (1) band (story #116).
@@ -185,7 +186,10 @@ export function List({ groups, current, collapsed, onToggle, onStep, onDragRow, 
                                           if (e.dataTransfer) {
                                               e.dataTransfer.effectAllowed = "move";
                                           }
-                                          onDragRow(group.items[0]!.issue.id, true);
+                                          onDragRow(
+                                              group.items[0]!.issue.id,
+                                              group.items.map((i) => i.issue.id),
+                                          );
                                       }
                                     : undefined
                             }

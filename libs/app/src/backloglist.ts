@@ -100,12 +100,14 @@ export function insertBlock(order: string[], block: string[], before: string | n
 // A header's block (epic #159, D1): every row of its group in the full list, indented rows and
 // rows a filter or a collapse hides included. `shown` names the rows of the group as shown; a group
 // of the full list that holds any of them goes with the header, in the order of the full list.
+// Each row brings the block of rows indented under it, so a row under it that draws as a group of
+// its own does not stay behind (G4, G29).
 export function headerBlock(items: ListItem[], shown: string[]): string[] {
     const wanted: Set<string> = new Set(shown);
     const block: Set<string> = new Set();
     for (const group of groupItems(items)) {
         if (group.items.some((i) => wanted.has(i.issue.id))) {
-            group.items.forEach((i) => block.add(i.issue.id));
+            group.items.forEach((i) => blockOf(items, i.issue.id).forEach((x) => block.add(x)));
         }
     }
     return items.map((i) => i.issue.id).filter((x) => block.has(x));
@@ -174,9 +176,10 @@ export function stepBlock(all: ListItem[], visible: ListItem[], id: string, by: 
 }
 
 // A one-place keyboard step of the header of the group whose first shown row is `first` (D1, D2, D4).
-// The whole group moves, and it passes the whole neighbouring group or block.
-export function stepHeader(all: ListItem[], visible: ListItem[], first: string, by: -1 | 1): string[] | null {
-    const group: ListGroup | undefined = groupItems(visible).find((g) => g.items.some((i) => i.issue.id === first));
+// The whole group moves, and it passes the whole neighbouring group or block. The group is found
+// among the groups the list draws, from `shown`, the rows before a collapse hides any (G4, G6).
+export function stepHeader(all: ListItem[], shown: ListItem[], visible: ListItem[], first: string, by: -1 | 1): string[] | null {
+    const group: ListGroup | undefined = groupItems(shown).find((g) => g.items.some((i) => i.issue.id === first));
     if (!group) {
         return null;
     }
@@ -184,10 +187,15 @@ export function stepHeader(all: ListItem[], visible: ListItem[], first: string, 
 }
 
 // The full order after a drop of `block` at the gap before the shown row `before`, or at the end
-// of the band when `before` is null (epic #159, D3, D5). Null when the drop changes nothing: a gap
-// inside the block, or one right next to it (G13).
-export function dropOrder(order: string[], block: string[], before: string | null): string[] | null {
+// of the band when `before` is null (epic #159, D3, D5). `shown` is the rows the gaps sit between,
+// the full order when nothing is hidden. Null when the drop changes nothing: a gap inside the block,
+// or one right next to it, rows hidden between them included (G13).
+export function dropOrder(order: string[], block: string[], before: string | null, shown: string[] = order): string[] | null {
     if (before !== null && block.includes(before)) {
+        return null;
+    }
+    const at: number = before === null ? shown.length : shown.indexOf(before);
+    if (at > 0 && block.includes(shown[at - 1]!)) {
         return null;
     }
     const next: string[] = insertBlock(order, block, before);

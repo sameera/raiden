@@ -72,7 +72,7 @@ interface BandRowsProps {
     onOrder?: (ids: string[]) => void;
     current: Repo | null;
     // Set for editors: rows can be dragged onto another band (story #114, D8).
-    onDragRow?: (id: string | null, header?: boolean) => void;
+    onDragRow?: (id: string | null, header?: string[]) => void;
     // The unsynced-with-GitHub flag's words, by issue identity (story #115).
     flags?: Map<string, string>;
     // Set for editors: Alt+Shift moves a row to the neighbouring band (story #116).
@@ -156,7 +156,7 @@ export function BandRows({ issues, band, assigned, filter, order, onOrder, curre
     };
     // A one-place keyboard step of a header moves its whole group (epic #159, D1, D2, D4).
     const stepGroup = (first: string, by: -1 | 1): void => {
-        const next: string[] | null = onOrder ? stepHeader(all, visible, first, by) : null;
+        const next: string[] | null = onOrder ? stepHeader(all, shown, visible, first, by) : null;
         if (onOrder && next) {
             onOrder(next);
             setRefocus({ id: first, header: true });

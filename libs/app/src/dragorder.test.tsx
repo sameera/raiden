@@ -199,6 +199,51 @@ describe("a drop that changes nothing (159:G13)", () => {
     });
 });
 
+async function filterBy(text: string): Promise<void> {
+    const input: HTMLInputElement = $<HTMLInputElement>('input[aria-label="Filter backlog"]')!;
+    await act(async () => {
+        input.value = text;
+        input.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+    await settle();
+}
+
+describe("a drag with a filter on (159:G10, 159:G13)", () => {
+    it("drops a header with every group its shown rows hold, when a filter-hidden row splits them (159:G10, 159:G6)", async () => {
+        const g = await open(null);
+        // 40 goes between 23 and 22, so group 20 is two groups: 21 with 23, then 22.
+        await drag(row(40), row(22), above(22));
+        expect(savedNums(g, "")).toEqual([21, 23, 40, 22, 31, 32]);
+        // The filter hides 40: the list draws 21, 23 and 22 under one header.
+        await filterBy("Story t");
+        expect(nums(sheet())).toEqual([21, 23, 22, 31, 32]);
+        expect($$(".rd-lb-head")).toHaveLength(2);
+        await drag(header(20), row(32), below(32));
+        expect(savedNums(g, "")).toEqual([40, 31, 32, 21, 23, 22]);
+    });
+
+    it("saves nothing for the gap right below the block when a filter-hidden row sits under it (159:G13)", async () => {
+        const g = await open(null);
+        await drag(row(40), row(22), above(22));
+        const writes: number = orderWrites(g).length;
+        await filterBy("Story t");
+        await drag(row(21), row(22), above(22));
+        expect(orderWrites(g)).toHaveLength(writes);
+        expect(savedNums(g, "")).toEqual([21, 23, 40, 22, 31, 32]);
+    });
+});
+
+describe("a header dropped on another band keeps the group's order (159:G14)", () => {
+    it("lands an indented row the lead set apart in its group's order, not in tree order (159:G14)", async () => {
+        await open("a");
+        // 23 sits under 21 in the hierarchy; the lead puts it after 22, still under header 20.
+        await drag(row(23), row(31), above(31));
+        expect(nums(band("a"))).toEqual([21, 22, 23, 31, 32, 40]);
+        await drag(header(20), band("b"), 0);
+        expect(nums(band("b"))).toEqual([21, 22, 23]);
+    });
+});
+
 describe("a drop never splits a collapsed parent row (159:G29)", () => {
     it("lands after the rows a collapsed parent row hides, and its collapsed state stays (159:G29)", async () => {
         const g = await open(null);
