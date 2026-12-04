@@ -182,3 +182,21 @@ export function stepHeader(all: ListItem[], visible: ListItem[], first: string, 
     }
     return stepUnit(all, visible, headerBlock(all, group.items.map((i) => i.issue.id)), by, true);
 }
+
+// The full order after a drop of `block` at the gap before the shown row `before`, or at the end
+// of the band when `before` is null (epic #159, D3, D5). Null when the drop changes nothing: a gap
+// inside the block, or one right next to it (G13).
+export function dropOrder(order: string[], block: string[], before: string | null): string[] | null {
+    if (before !== null && block.includes(before)) {
+        return null;
+    }
+    const next: string[] = insertBlock(order, block, before);
+    return next.length === order.length && next.every((x, i) => x === order[i]) ? null : next;
+}
+
+// The gap nearest the pointer among the shown rows (D5): the shown row below it, or null below the
+// last row. `middles` are the rows' vertical midpoints in page order.
+export function gapAt(middles: number[], y: number): number {
+    const at: number = middles.findIndex((m) => y < m);
+    return at < 0 ? middles.length : at;
+}

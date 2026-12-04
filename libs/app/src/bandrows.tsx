@@ -72,7 +72,7 @@ interface BandRowsProps {
     onOrder?: (ids: string[]) => void;
     current: Repo | null;
     // Set for editors: rows can be dragged onto another band (story #114, D8).
-    onDragRow?: (id: string | null) => void;
+    onDragRow?: (id: string | null, header?: boolean) => void;
     // The unsynced-with-GitHub flag's words, by issue identity (story #115).
     flags?: Map<string, string>;
     // Set for editors: Alt+Shift moves a row to the neighbouring band (story #116).
@@ -88,9 +88,14 @@ interface BandRowsProps {
 
 // The identities of a band's rows in the order they show, without a filter.
 export function bandIds(issues: LiveIssue[], assigned: Map<string, string | null>, band: string | null, order: string[] | null): string[] {
+    return bandItems(issues, assigned, band, order).map((item: ListItem) => item.issue.id);
+}
+
+// A band's items in the order they show, without a filter or a collapse: the full list a move works on.
+export function bandItems(issues: LiveIssue[], assigned: Map<string, string | null>, band: string | null, order: string[] | null): ListItem[] {
     const inBand = (issue: LiveIssue): boolean => issue.inQuery && assigned.get(issue.id) === band;
     const tree: TreeNode[] = buildTree(issues.map((i) => (i.inQuery && !inBand(i) ? { ...i, inQuery: false, elsewhere: true } : i)));
-    return orderItems(flattenBand(tree, inBand), order).map((item: ListItem) => item.issue.id);
+    return orderItems(flattenBand(tree, inBand), order);
 }
 
 // One band's rows in today's list form, limited to the band's issues (D7, G21, G25).

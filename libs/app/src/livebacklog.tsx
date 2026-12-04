@@ -121,7 +121,8 @@ interface ListProps {
     onStep: (id: string, by: -1 | 1) => void;
     // Set for an editor only: a row can be dragged, carrying only Raiden's row marker, and this
     // hears its start (the row's identity) and its end (null) (story #114, D8, G6, G26).
-    onDragRow?: (id: string | null) => void;
+    // A header drag starts with the identity of its group's first shown row and `true` (epic #159, D5, D6).
+    onDragRow?: (id: string | null, header?: boolean) => void;
     // A row's unsynced-with-GitHub flag, by issue identity: worded status, never a control (G14).
     flags?: Map<string, string>;
     // Set for an editor only: moves the row to the previous (-1) or next (1) band (story #116).
@@ -166,6 +167,7 @@ export function List({ groups, current, collapsed, onToggle, onStep, onDragRow, 
         <ul class="rd-lb-list">
             {groups.filter((group) => group.items.some((item) => !item.parents.some((id) => collapsed.has(id)))).map((group: ListGroup) => (
                 <li class="rd-lb-group" key={group.items[0]!.issue.id}>
+                    {group.chain.length > 0 && markBefore === group.items.find((item) => !item.parents.some((id) => collapsed.has(id)))?.issue.id && <DropMarker />}
                     {group.chain.length > 0 && (
                         <div
                             class="rd-lb-head rd-text-small"
@@ -174,6 +176,20 @@ export function List({ groups, current, collapsed, onToggle, onStep, onDragRow, 
                             data-first={group.items[0]!.issue.id}
                             aria-label={headName(group.chain, current)}
                             aria-keyshortcuts={onStepGroup ? "Alt+ArrowUp Alt+ArrowDown" : undefined}
+                            draggable={onDragRow ? true : undefined}
+                            onDragStart={
+                                onDragRow
+                                    ? (e: DragEvent) => {
+                                          // The header drags its whole group, named by its first shown row (D5, D6).
+                                          e.dataTransfer?.setData(MOVE_MARKER, group.items[0]!.issue.id);
+                                          if (e.dataTransfer) {
+                                              e.dataTransfer.effectAllowed = "move";
+                                          }
+                                          onDragRow(group.items[0]!.issue.id, true);
+                                      }
+                                    : undefined
+                            }
+                            onDragEnd={onDragRow ? () => onDragRow(null) : undefined}
                             onKeyDown={(e: KeyboardEvent) => {
                                 // Only the header itself moves its group, not a link inside it. Alt+Shift
                                 // does nothing: a header has no move to another band (G16).
@@ -201,7 +217,7 @@ export function List({ groups, current, collapsed, onToggle, onStep, onDragRow, 
                     )}
                     {group.items.filter((item) => !item.parents.some((id) => collapsed.has(id))).map(({ issue, depth }) => (
                         <Fragment key={issue.id}>
-                        {issue.id === markBefore && <DropMarker />}
+                        {issue.id === markBefore && !(group.chain.length > 0 && group.items.find((item) => !item.parents.some((id) => collapsed.has(id)))?.issue.id === issue.id) && <DropMarker />}
                         <div
                             class="rd-bl-row rd-lb-row"
                             data-num={issue.number}
