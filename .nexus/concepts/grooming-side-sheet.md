@@ -1,8 +1,8 @@
 ---
 title: Grooming Side Sheet
 aliases: [side sheet, unplanned issues, unplanned, no-sprint band, drawer, insertion marker, edge scroll, drop at a chosen point]
-touches: [grooming-sprint-bands, live-backlog-rows, grooming-sprint-assignments, grooming-backlog-view, grooming-sprint-moves, grooming-parent-drops]
-last_updated_by: "#143"
+touches: [grooming-sprint-bands, live-backlog-rows, grooming-sprint-assignments, grooming-backlog-view, grooming-sprint-moves, grooming-parent-drops, grooming-band-order]
+last_updated_by: "#149"
 status: active
 verification: verified
 ---
@@ -38,6 +38,7 @@ During a drag, the page scrolls near the edges as grooming-sprint-moves describe
 - [grooming-backlog-view](grooming-backlog-view.md) — the divider's default, fitted width and limits follow the band area's width beside the side sheet.
 - [grooming-sprint-moves](grooming-sprint-moves.md) — a drag from the side sheet is a sprint move, and edge scroll stops above the drawer.
 - [grooming-parent-drops](grooming-parent-drops.md) — a side-sheet drop lands at the band's top or under its ancestor, and a parent takes its subtree.
+- [grooming-band-order](grooming-band-order.md) — the side sheet starts from its saved row order.
 
 ## Decision Log
 

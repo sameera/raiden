@@ -1,8 +1,8 @@
 ---
 title: Grooming Sprint Bands
 aliases: [band view, sprint bands, sprint card, goal column, backlog column, hide empty iterations]
-touches: [live-backlog, grooming-backlog-view, grooming-sync, live-backlog-rows, sprint-goals, raiden-app-shell, grooming-sprint-assignments, raiden-sprints, grooming-side-sheet, grooming-milestone-headers, grooming-sprint-progress, grooming-parent-drops]
-last_updated_by: "#143"
+touches: [live-backlog, grooming-backlog-view, grooming-sync, live-backlog-rows, sprint-goals, raiden-app-shell, grooming-sprint-assignments, raiden-sprints, grooming-side-sheet, grooming-milestone-headers, grooming-sprint-progress, grooming-parent-drops, grooming-band-order]
+last_updated_by: "#149"
 status: active
 verification: verified
 ---
@@ -39,12 +39,13 @@ From 760 pixels of window width up, each band stacks its card above its rows whe
 - [grooming-sync](grooming-sync.md) — the bands and milestone headers come from the sprint and milestone records the sync returns.
 - [sprint-goals](sprint-goals.md) — each sprint card holds its sprint's goal, as a goal field for a goal editor and as text for everyone else.
 - [raiden-app-shell](raiden-app-shell.md) — the shell shows Grooming first and gives it the gateway, the signed-in person and the backlog width.
-- [grooming-sprint-assignments](grooming-sprint-assignments.md) — a saved sprint move decides a row's band, and every sprint band and the side sheet accept a drop.
+- [grooming-sprint-assignments](grooming-sprint-assignments.md) — an issue's project iteration or saved Raiden sprint decides its band, and every sprint band and the side sheet accept a drop.
 - [raiden-sprints](raiden-sprints.md) — a sprint made in Raiden gets a band like any sprint, and its card holds an edit action for an editor.
 - [grooming-side-sheet](grooming-side-sheet.md) — the side sheet beside the band area holds the issues with no sprint, which no band shows.
 - [grooming-milestone-headers](grooming-milestone-headers.md) — the headers group the sprint bands by milestone in the goal column.
 - [grooming-sprint-progress](grooming-sprint-progress.md) — the current sprint's card shows the glow and the progress bar.
 - [grooming-parent-drops](grooming-parent-drops.md) — every sprint band and the side sheet take a parent drop under the same rules.
+- [grooming-band-order](grooming-band-order.md) — each Raiden sprint band and the side sheet start from their saved row order.
 
 ## Decision Log
 
@@ -68,3 +69,6 @@ The no-sprint band sat below every sprint band, so on a long backlog a lead coul
 
 ### 2026-11-29 — #143 — Reciprocal link from grooming-parent-drops
 Every sprint band and the side sheet take a parent drop, which grooming-parent-drops records.
+
+### 2026-11-29 — #149 — Reciprocal link from grooming-band-order
+Each Raiden sprint band and the side sheet now start from their saved order, which grooming-band-order records.

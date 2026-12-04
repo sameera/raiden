@@ -10,7 +10,7 @@ generated: 2026-11-29
 # Code Anchors: Grooming Sprint Assignments
 
 - `libs/app/src/moves.ts` — the move write, failure causes, the drag marker check, and one write in flight per row with rollback to the saved band, and subtree moves through the one-issue save
-- `libs/app/src/bands.tsx` — merges Raiden's sprint with GitHub's sprint, places rows, computes the flag, accepts drops on bands and the side sheet, and moves rows by keyboard with the side sheet as the last stop
+- `libs/app/src/bands.tsx` — places rows by project iteration, then Raiden sprint, computes the flag, accepts drops on bands and the side sheet, and moves rows by keyboard with the side sheet as the last stop
 - `libs/app/src/bandrows.tsx` — draggable rows for editors and the unsynced-with-GitHub flag
 - `libs/app/src/livebacklog.tsx` — Alt+Shift key handling and focus after a band move
 - `libs/app/src/groomingsync.ts` — reads sprint assignments from the Grooming sync answer
@@ -21,7 +21,8 @@ generated: 2026-11-29
 - `backend/internal/handler/sync.go` — returns every assignment with the sync answer and never changes one
 - `libs/design-system/README.md` — usage rule 4 names sprint assignments as Raiden data with edit controls
 - `docs/setup/github-app.md` — the move request and the table permission it uses
-- `libs/app/src/moves.test.tsx` — drag moves, drops on the side sheet, rollback and ordering
+- `libs/app/src/moves.test.tsx` — drag moves, drops on bands and the side sheet, rollback and ordering
+- `libs/app/src/bandorder.ts` — saves the order of Raiden sprint bands and the side sheet
 - `libs/app/src/keymoves.test.tsx` — keyboard moves between bands
 - `libs/app/src/flags.test.tsx` — flag placement and wording
 - `backend/internal/handler/move_test.go` — move route checks and writes

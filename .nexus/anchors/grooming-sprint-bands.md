@@ -18,6 +18,7 @@ generated: 2026-11-29
 - `libs/app/src/nosprint.test.tsx` — no band for issues with no sprint
 - `libs/app/src/stack.test.tsx` — stacking below 760 pixels and focus order
 - `libs/app/src/removal.test.tsx` — no sample page, the sign-in note without a live connection, one goal card per sprint
-- `libs/app/src/flags.test.tsx` — placement by Raiden's sprint and the flag
+- `libs/app/src/flags.test.tsx` — placement by project iteration or Raiden sprint and the flag
 - `libs/app/src/moves.test.tsx` — drops on every band and on the side sheet
 - `libs/app/src/bandfilters.test.tsx` — "Hide empty iterations" keeps the current and every later sprint
+- `libs/app/src/bandorder.ts` — each Raiden sprint band's saved row order

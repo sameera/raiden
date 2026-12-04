@@ -16,3 +16,4 @@ generated: 2026-11-29
 - `libs/app/src/livebacklog.test.tsx` — the list, its groups and its order
 - `libs/app/src/app.css` — row depth styles
 - `libs/app/src/keymoves.test.tsx` — Alt+Shift band moves and Alt-only reorder
+- `libs/app/src/bandorder.ts` — saves an editor's reorder outside project sprint bands

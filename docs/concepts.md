@@ -4,7 +4,7 @@
 
 # Concept Atlas
 
-Orientation map of the concept store — 30 active concepts. Each links to its full page
+Orientation map of the concept store — 32 active concepts. Each links to its full page
 (behavior, invariants, decision history); code locations live in the matching
 `.nexus/anchors/<slug>.md` sidecar.
 
@@ -36,6 +36,8 @@ Orientation map of the concept store — 30 active concepts. Each links to its f
 - [Backend Sign-In Settings](../.nexus/concepts/backend-settings.md) — On AWS, the backend's GitHub App settings live in two secret stores in the team's account.
 - [Grooming Milestone Headers](../.nexus/concepts/grooming-milestone-headers.md) — In the Grooming band view, the sprint bands sit under headers for the milestones that contain them.
 - [Grooming Sync Source](../.nexus/concepts/grooming-sync-source.md) — The sync source is the one linked project and the one iteration field the Grooming sync takes synced sprints from.
+- [Grooming Band Order](../.nexus/concepts/grooming-band-order.md) — Raiden saves the order of rows in Raiden sprint bands and the side sheet.
+- [Project Iteration Write](../.nexus/concepts/project-iteration-write.md) — A sprint move in a linked project sets or clears the issue's iteration in GitHub.
 - [Live Backlog Crumbs](../.nexus/concepts/live-backlog-crumbs.md) — In Grooming, a row whose parent sits outside its band shows that parent in a crumb above it.
 - [Web View Hosting](../.nexus/concepts/web-view-hosting.md) — The web view is a build of static files that any HTTPS address can serve.
 - [Grooming Sprint Progress](../.nexus/concepts/grooming-sprint-progress.md) — In the Grooming band view, the current sprint's card carries a glow and a progress bar.
