@@ -4,3 +4,4 @@ github:
   project: none
   features: labels
   test-command: PATH=/usr/local/go/bin:$PATH pnpm test
+  worktree-path: ~/.worktrees/raiden
