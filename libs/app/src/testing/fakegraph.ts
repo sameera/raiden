@@ -59,6 +59,8 @@ export interface FakeOptions {
 
 export interface FakeSync {
     source?: { project: string; field: string; fieldName?: string } | null;
+    // The project the backend names for the backlog (epic #206, D1).
+    backlogProject?: string | null;
     sprints?: Record<string, unknown>[];
     milestones?: Record<string, unknown>[];
     // Saved goals, by sprint id.
@@ -231,6 +233,7 @@ export function fakeGitHub(o: FakeOptions): FakeGitHub {
                     body: {
                         repository: 1,
                         source: sync.source ?? null,
+                        backlogProject: sync.backlogProject ?? null,
                         sprints: [...(sync.sprints ?? []), ...gateway.sprints],
                         milestones: sync.milestones ?? [],
                         goals: Object.entries(gateway.goals).map(([sprint, text]) => ({ sprint, text })),
