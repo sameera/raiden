@@ -23,8 +23,8 @@ function page(): void {
 
 function runtime(): RaidenRuntime {
     return {
-        mount: vi.fn<(root: ShadowRoot) => void>(),
-        update: vi.fn<(root: ShadowRoot, repoUrl: string) => void>(),
+        mount: vi.fn<(root: ShadowRoot, repoUrl: string, theme: "light" | "dark") => void>(),
+        update: vi.fn<(root: ShadowRoot, repoUrl: string, theme: "light" | "dark") => void>(),
         unmount: vi.fn<(root: ShadowRoot) => void>(),
     };
 }
@@ -91,6 +91,28 @@ describe("Raiden page on the repository main page", () => {
         syncRaiden(document, { location: AT_RAIDEN, prefersDark: true }, rt);
         expect(host()!.getAttribute("data-theme")).toBe("dark");
         expect(rt.mount).toHaveBeenCalledTimes(1);
+    });
+
+    it("gives the runtime the resolved theme at mount and on every change, without remounting (#169 G10)", () => {
+        const rt = runtime();
+        syncRaiden(document, { location: AT_RAIDEN, prefersDark: false }, rt);
+        expect(vi.mocked(rt.mount).mock.calls[0]![2]).toBe("light");
+        syncRaiden(document, { location: AT_RAIDEN, prefersDark: false }, rt);
+        expect(rt.update).not.toHaveBeenCalled();
+        document.documentElement.setAttribute("data-color-mode", "dark");
+        syncRaiden(document, { location: AT_RAIDEN, prefersDark: false }, rt);
+        expect(rt.update).toHaveBeenCalledTimes(1);
+        expect(vi.mocked(rt.update).mock.calls[0]!.slice(1)).toEqual([`${location.origin}/acme/app`, "dark"]);
+        expect(rt.mount).toHaveBeenCalledTimes(1);
+    });
+
+    it("tells the runtime about a theme change while GitHub's tab bar is missing", () => {
+        const rt = runtime();
+        syncRaiden(document, { location: AT_RAIDEN, prefersDark: false }, rt);
+        document.querySelector("nav")!.remove();
+        document.documentElement.setAttribute("data-color-mode", "dark");
+        syncRaiden(document, { location: AT_RAIDEN, prefersDark: false }, rt);
+        expect(vi.mocked(rt.update).mock.calls[0]!.slice(1)).toEqual([`${location.origin}/acme/app`, "dark"]);
     });
 
     it("leaves no Raiden page behind when the address changes, and restores GitHub's page", () => {
@@ -185,6 +207,7 @@ describe("repository address given to the page", () => {
         expect(rt.mount).toHaveBeenCalledTimes(1);
         expect(rt.update).toHaveBeenCalledTimes(1);
         expect(vi.mocked(rt.update).mock.calls[0]![1]).toBe(`${location.origin}/acme/other`);
+        expect(vi.mocked(rt.update).mock.calls[0]![2]).toBe("light");
         expect(vi.mocked(rt.update).mock.calls[0]![0]).toBe(document.querySelector<HTMLElement>("[data-raiden-host]")!.shadowRoot);
     });
 });

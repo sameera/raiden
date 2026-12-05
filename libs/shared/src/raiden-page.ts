@@ -5,14 +5,18 @@ const HIDDEN_ATTR: string = "data-raiden-hidden";
 const STRIPPED_ATTR: string = "data-raiden-stripped";
 const BASE_ATTR: string = "data-raiden-base";
 const REPO_ATTR: string = "data-raiden-repo";
+const THEME_ATTR: string = "data-raiden-theme";
 const CONTENT_SELECTORS: string[] = ["#repo-content-turbo-frame", "#js-repo-pjax-container", "main"];
 
 export interface RaidenRuntime {
-    mount(root: ShadowRoot, repoUrl: string): void;
-    // The page is showing and GitHub's in-page navigation moved to a different repository (D3).
-    update(root: ShadowRoot, repoUrl: string): void;
+    mount(root: ShadowRoot, repoUrl: string, theme: Theme): void;
+    // The page is showing and the repository or the resolved theme changed: GitHub's in-page
+    // navigation moved to a different repository, or its color mode changed (#169 D2).
+    update(root: ShadowRoot, repoUrl: string, theme: Theme): void;
     unmount(root: ShadowRoot): void;
 }
+
+export type Theme = "light" | "dark";
 
 export interface PageEnv {
     location: { pathname: string; search: string };
@@ -27,7 +31,7 @@ export function isRaidenAddress(location: PageEnv["location"], base: string): bo
 }
 
 // GitHub keeps its mode on <html data-color-mode>. "auto" follows the system preference.
-export function resolveTheme(doc: Document, prefersDark: boolean): "light" | "dark" {
+export function resolveTheme(doc: Document, prefersDark: boolean): Theme {
     const mode: string | null = doc.documentElement.getAttribute("data-color-mode");
     if (mode === "dark") {
         return "dark";
@@ -110,9 +114,23 @@ function deactivate(doc: Document, runtime: RaidenRuntime): void {
     unmark(doc);
 }
 
+// Tells the runtime when the repository or the resolved theme differs from what it was given last.
+// Every write is guarded for the same reason as above.
+function refresh(host: HTMLElement, repoUrl: string, theme: Theme, runtime: RaidenRuntime): void {
+    const changed: boolean = host.getAttribute(REPO_ATTR) !== repoUrl || host.getAttribute(THEME_ATTR) !== theme;
+    setAttr(host, "data-theme", theme);
+    if (changed) {
+        host.setAttribute(REPO_ATTR, repoUrl);
+        host.setAttribute(THEME_ATTR, theme);
+        if (host.shadowRoot) {
+            runtime.update(host.shadowRoot, repoUrl, theme);
+        }
+    }
+}
+
 // The page is showing already. Hide GitHub's content again if it was re-rendered, keep the host
 // next to it, and refresh the theme.
-function keepPage(doc: Document, host: HTMLElement, env: PageEnv): void {
+function keepPage(doc: Document, host: HTMLElement, env: PageEnv, runtime: RaidenRuntime, repoUrl: string): void {
     const content: HTMLElement | null = findContent(doc);
     if (content) {
         hideContent(doc, content);
@@ -120,7 +138,7 @@ function keepPage(doc: Document, host: HTMLElement, env: PageEnv): void {
             content.after(host);
         }
     }
-    setAttr(host, "data-theme", resolveTheme(doc, env.prefersDark));
+    refresh(host, repoUrl, resolveTheme(doc, env.prefersDark), runtime);
 }
 
 // Shows the Raiden page on the Raiden address and removes it everywhere else. The host sits
@@ -132,7 +150,7 @@ export function syncRaiden(doc: Document, env: PageEnv, runtime: RaidenRuntime):
         // GitHub may drop the tab bar for a moment while it re-renders. Keep the page then.
         const base: string | null = host?.getAttribute(BASE_ATTR) ?? null;
         if (host && base !== null && isRaidenAddress(env.location, base)) {
-            keepPage(doc, host, env);
+            keepPage(doc, host, env, runtime, host.getAttribute(REPO_ATTR) ?? "");
         } else {
             deactivate(doc, runtime);
         }
@@ -143,12 +161,8 @@ export function syncRaiden(doc: Document, env: PageEnv, runtime: RaidenRuntime):
         return;
     }
     if (host) {
-        keepPage(doc, host, env);
+        keepPage(doc, host, env, runtime, repo.url);
         markCurrent(doc, repo);
-        if (host.shadowRoot && host.getAttribute(REPO_ATTR) !== repo.url) {
-            host.setAttribute(REPO_ATTR, repo.url);
-            runtime.update(host.shadowRoot, repo.url);
-        }
         return;
     }
     const content: HTMLElement | null = findContent(doc);
@@ -159,10 +173,12 @@ export function syncRaiden(doc: Document, env: PageEnv, runtime: RaidenRuntime):
     const page: HTMLElement = doc.createElement("div");
     page.setAttribute(HOST_ATTR, "");
     page.setAttribute(BASE_ATTR, repo.base);
+    const theme: Theme = resolveTheme(doc, env.prefersDark);
     page.setAttribute(REPO_ATTR, repo.url);
+    page.setAttribute(THEME_ATTR, theme);
+    page.setAttribute("data-theme", theme);
     const root: ShadowRoot = page.attachShadow({ mode: "open" });
     content.after(page);
-    runtime.mount(root, repo.url);
-    setAttr(page, "data-theme", resolveTheme(doc, env.prefersDark));
+    runtime.mount(root, repo.url, theme);
     markCurrent(doc, repo);
 }

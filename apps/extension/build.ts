@@ -56,7 +56,7 @@ async function stampedManifest(): Promise<Record<string, unknown>> {
 
 await rm(out, { recursive: true, force: true });
 await mkdir(out, { recursive: true });
-// The content script runs on every github.com page. It stays small and loads the app on demand.
+// The content script runs on every github.com page. It stays small.
 await build({
     entryPoints: ["apps/extension/src/content.ts"],
     bundle: true,
@@ -75,9 +75,10 @@ await build({
     define,
     outfile: `${out}/background.js`,
 });
-// The app bundle is a web-accessible module. Preact's React compatibility layer is on.
+// The frame page is a web-accessible extension page: the Raiden tab frames it and it frames the
+// owner's web view.
 await build({
-    entryPoints: ["apps/extension/src/app.ts"],
+    entryPoints: ["apps/extension/src/frame.tsx"],
     bundle: true,
     format: "esm",
     target: "chrome120",
@@ -85,10 +86,10 @@ await build({
     jsx: "automatic",
     jsxImportSource: "preact",
     alias: { react: "preact/compat", "react-dom": "preact/compat" },
-    loader: { ".css": "text" },
     minify: true,
-    outfile: `${out}/app.js`,
+    outfile: `${out}/frame.js`,
 });
+await cp("apps/extension/src/frame.html", `${out}/frame.html`);
 // The settings page is an extension page: it lists, saves and removes the saved addresses.
 await build({
     entryPoints: ["apps/extension/src/settings.tsx"],
@@ -105,6 +106,5 @@ await build({
 });
 await cp("apps/extension/src/settings.html", `${out}/settings.html`);
 await writeFile(`${out}/manifest.json`, JSON.stringify(await stampedManifest(), null, 4) + "\n");
-await cp("libs/design-system/fonts", `${out}/fonts`, { recursive: true });
 await cp("docs/assets/raiden-128x.png", `${out}/raiden-128x.png`);
 await cp("docs/assets/raiden-16x.svg", `${out}/raiden-16x.svg`);
