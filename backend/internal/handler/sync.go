@@ -352,6 +352,30 @@ func pickSource(projects []linkedProject) *syncSource {
 	return nil
 }
 
+// pickBacklogProject names the project the backlog lists (D1): the sprint project when one
+// exists, otherwise the earliest-created linked project the caller can read, otherwise "". The
+// linked list holds only projects the caller can read. One rule here keeps the backlog and the
+// sprints on the same project (G2, G3).
+func pickBacklogProject(source *syncSource, projects []linkedProject) string {
+	if source != nil {
+		return source.Project
+	}
+	best := -1
+	for i, p := range projects {
+		if p.ID == "" {
+			continue
+		}
+		if best < 0 || p.CreatedAt < projects[best].CreatedAt ||
+			(p.CreatedAt == projects[best].CreatedAt && p.ID < projects[best].ID) {
+			best = i
+		}
+	}
+	if best < 0 {
+		return ""
+	}
+	return projects[best].ID
+}
+
 func (s *syncSource) stillLinked(projects []linkedProject) bool {
 	for _, p := range projects {
 		if p.ID != s.Project {
@@ -561,6 +585,11 @@ func runGroomingSync(ctx context.Context, gh *graphClient, records store.Records
 	}
 	slog.DebugContext(ctx, "grooming sync done", "writes", len(plan.puts), "deletes", len(plan.deletes))
 	answer := partitionAnswer(repo.Repository.DatabaseID, source, existing)
+	// D1: the backlog's project is named here, by the one rule, and nowhere else (G4).
+	answer["backlogProject"] = nil
+	if id := pickBacklogProject(source, projects); id != "" {
+		answer["backlogProject"] = id
+	}
 	// D3: the may-edit flag comes from the repository read the sync already made.
 	answer["mayEdit"] = isGoalEditor(repo.Repository.ViewerPermission)
 	return answer, nil

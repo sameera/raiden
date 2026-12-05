@@ -11,6 +11,7 @@ import (
 	"strconv"
 	"strings"
 	"testing"
+	"testing/quick"
 
 	"github.com/aws/aws-lambda-go/events"
 
@@ -106,11 +107,11 @@ type graphGitHub struct {
 	// GitHub refuses every project write, as it does without the permission.
 	refuseWrite bool
 	// The variables of each mutation, in order.
-	writes []map[string]any
-	queries    []string
-	auths      []string
-	methods    []string
-	paths      []string
+	writes  []map[string]any
+	queries []string
+	auths   []string
+	methods []string
+	paths   []string
 }
 
 func iterJSON(list []fakeIteration) []map[string]any {
@@ -353,8 +354,8 @@ type syncAnswer struct {
 	} `json:"assignments"`
 	// Epic #149: every saved band order; a nil band is the no-sprint band.
 	Orders  []orderAnswer `json:"orders"`
-	MayEdit bool   `json:"mayEdit"`
-	Error   string `json:"error"`
+	MayEdit bool          `json:"mayEdit"`
+	Error   string        `json:"error"`
 }
 
 type orderAnswer struct {
@@ -748,4 +749,139 @@ func TestSyncReadsEveryMilestonePage(t *testing.T) {
 	if len(a.Milestones) != 5 {
 		t.Fatalf("milestones %d, want 5", len(a.Milestones))
 	}
+}
+
+// backlogProjectOf runs one sync and returns the backlog project the answer names, "" for none.
+func backlogProjectOf(t *testing.T, g *graphGitHub, s *memStore, token string) (string, *syncAnswer) {
+	t.Helper()
+	res, a := runSync(t, syncHandler(t, g, s), syncReq(webOrigin, token, widgets))
+	if res.StatusCode != 200 {
+		t.Fatalf("status %d body %s", res.StatusCode, res.Body)
+	}
+	var raw map[string]any
+	_ = json.Unmarshal([]byte(res.Body), &raw)
+	v, ok := raw["backlogProject"]
+	if !ok {
+		t.Fatalf("answer has no backlogProject: %s", res.Body)
+	}
+	if v == nil {
+		return "", &a
+	}
+	return v.(string), &a
+}
+
+// Story #207, D1.
+func TestBacklogProjectOfSingleReadableProject(t *testing.T) {
+	t.Run("one linked project without an iteration field is the backlog project (206:G1)", func(t *testing.T) {
+		g := &graphGitHub{databaseID: 7, projects: []fakeProject{{ID: "PVT_only", Created: "2025-01-01T00:00:00Z"}}}
+		id, a := backlogProjectOf(t, g, newMemStore(), secretToken)
+		if id != "PVT_only" || a.Source != nil {
+			t.Fatalf("backlog project %q source %+v", id, a.Source)
+		}
+	})
+	t.Run("one linked project that supplies sprints is the backlog project (206:G1)", func(t *testing.T) {
+		g := &graphGitHub{databaseID: 7, projects: twoProjects()[2:]}
+		id, a := backlogProjectOf(t, g, newMemStore(), secretToken)
+		if id != "PVT_early" || a.Source == nil || a.Source.Project != id {
+			t.Fatalf("backlog project %q source %+v", id, a.Source)
+		}
+	})
+}
+
+func TestBacklogProjectIsSprintProject(t *testing.T) {
+	t.Run("several linked projects: the project supplying sprints in the same load (206:G2)", func(t *testing.T) {
+		g := &graphGitHub{databaseID: 7, projects: twoProjects()}
+		id, a := backlogProjectOf(t, g, newMemStore(), secretToken)
+		if a.Source == nil || id != a.Source.Project || id != "PVT_early" {
+			t.Fatalf("backlog project %q source %+v", id, a.Source)
+		}
+	})
+	t.Run("a recorded sprint project that is not the earliest still wins (206:G2)", func(t *testing.T) {
+		g := &graphGitHub{databaseID: 7, projects: twoProjects()}
+		s := newMemStore()
+		s.parts["repo#7"] = map[string]store.Item{"source": {SK: "source", Attrs: map[string]string{
+			"origin": originGitHub, "project": "PVT_late", "field": "F_late"}}}
+		id, a := backlogProjectOf(t, g, s, secretToken)
+		if id != "PVT_late" || a.Source == nil || a.Source.Project != "PVT_late" {
+			t.Fatalf("backlog project %q source %+v", id, a.Source)
+		}
+	})
+}
+
+func TestBacklogProjectEarliestWhenNoSprintProject(t *testing.T) {
+	t.Run("several linked projects, none supplying sprints: the earliest-created (206:G3)", func(t *testing.T) {
+		g := &graphGitHub{databaseID: 7, projects: []fakeProject{
+			{ID: "PVT_b", Created: "2025-06-01T00:00:00Z"},
+			{ID: "PVT_a", Created: "2025-01-01T00:00:00Z"},
+			{ID: "PVT_c", Created: "2025-03-01T00:00:00Z"},
+		}}
+		id, a := backlogProjectOf(t, g, newMemStore(), secretToken)
+		if id != "PVT_a" || a.Source != nil {
+			t.Fatalf("backlog project %q source %+v", id, a.Source)
+		}
+	})
+	t.Run("the rule over any linked projects (property) (206:G1, 206:G2, 206:G3)", func(t *testing.T) {
+		check := func(created []uint8, withField []bool, useSource bool) bool {
+			var projects []linkedProject
+			for i, c := range created {
+				p := linkedProject{ID: "P" + strconv.Itoa(i), CreatedAt: "2025-01-" + strconv.Itoa(10+int(c)%20)}
+				if i < len(withField) && withField[i] {
+					p.Fields.Nodes = append(p.Fields.Nodes, struct {
+						ID        string `json:"id"`
+						CreatedAt string `json:"createdAt"`
+					}{ID: "F" + strconv.Itoa(i), CreatedAt: p.CreatedAt})
+				}
+				projects = append(projects, p)
+			}
+			var source *syncSource
+			if useSource {
+				source = pickSource(projects)
+			}
+			got := pickBacklogProject(source, projects)
+			switch {
+			case source != nil:
+				return got == source.Project
+			case len(projects) == 0:
+				return got == ""
+			}
+			for _, p := range projects {
+				if got == p.ID {
+					for _, q := range projects {
+						if q.CreatedAt < p.CreatedAt || (q.CreatedAt == p.CreatedAt && q.ID < p.ID) {
+							return false
+						}
+					}
+					return true
+				}
+			}
+			return false
+		}
+		if err := quick.Check(check, &quick.Config{MaxCount: 500}); err != nil {
+			t.Fatal(err)
+		}
+	})
+	t.Run("no linked project names none (206:G3)", func(t *testing.T) {
+		id, _ := backlogProjectOf(t, &graphGitHub{databaseID: 7}, newMemStore(), secretToken)
+		if id != "" {
+			t.Fatalf("backlog project %q", id)
+		}
+	})
+}
+
+func TestBacklogProjectUnreadableSprintProject(t *testing.T) {
+	t.Run("a recorded sprint project the lead cannot read fails the sync with project-unreadable (206:G5)", func(t *testing.T) {
+		g := &graphGitHub{databaseID: 7, projects: twoProjects()}
+		s := newMemStore()
+		h := syncHandler(t, g, s)
+		runSync(t, h, syncReq(webOrigin, secretToken, widgets))
+		g.unreadable = map[string]bool{"PVT_early": true}
+		g.projects = g.projects[:1]
+		res, a := runSync(t, h, syncReq(webOrigin, "outsider", widgets))
+		if res.StatusCode != 403 || a.Error != "project-unreadable" {
+			t.Fatalf("status %d error %q", res.StatusCode, a.Error)
+		}
+		if strings.Contains(res.Body, "backlogProject") {
+			t.Fatalf("a failed answer names a backlog project: %s", res.Body)
+		}
+	})
 }

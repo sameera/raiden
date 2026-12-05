@@ -49,7 +49,9 @@ export interface IterationValue {
 }
 
 export type BacklogLoad =
-    | { ok: true; issues: LiveIssue[]; hidden: number }
+    // `hidden` counts issues past the search cap. `unreadable` counts project items whose issue the
+    // lead cannot read (epic #206, D4); only a project read sets it.
+    | { ok: true; issues: LiveIssue[]; hidden: number; unreadable?: number }
     | { ok: false; cause: BacklogCause };
 
 // The fields read for each issue. A parent read by identity is read in full with its ancestor
@@ -272,7 +274,7 @@ export async function loadBacklog(gateway: GitHubGateway, repo: Repo): Promise<B
     }
 }
 
-interface AncestorRound {
+export interface AncestorRound {
     ids: number;
     requests: number;
     ms: number;
@@ -281,7 +283,7 @@ interface AncestorRound {
 // Reads every ancestor still unknown, all together, until every chain ends. Each round reads the
 // ids found by the one before it, in batches sent at once. The visited set ends the rounds when
 // GitHub reports a loop of parents (D2, G14).
-async function readAncestors(
+export async function readAncestors(
     gateway: GitHubGateway,
     issues: Map<string, LiveIssue>,
     unknown: Set<string>,

@@ -47,6 +47,9 @@ export type SyncLoad =
     | {
           ok: true;
           source: SyncSource | null;
+          // The project the backlog lists, as the backend named it, or null when it named none
+          // (epic #206, D1). The page applies no project-choice rule of its own.
+          backlogProject: string | null;
           sprints: Sprint[];
           milestones: Milestone[];
           // Saved sprint goals by sprint id, and whether the caller may edit them (story #103, D2, D3).
@@ -138,6 +141,12 @@ export async function syncGrooming(gateway: GitHubGateway, repo: Repo): Promise<
     } else if (body.source !== null && body.source !== undefined) {
         return { ok: false, cause: "other" };
     }
+    let backlogProject: string | null = null;
+    if (str(body.backlogProject) && body.backlogProject !== "") {
+        backlogProject = body.backlogProject;
+    } else if (body.backlogProject !== null && body.backlogProject !== undefined) {
+        return { ok: false, cause: "other" };
+    }
     const sprints: (Sprint | null)[] = body.sprints.map(readSprint);
     const milestones: (Milestone | null)[] = body.milestones.map(readMilestone);
     if (sprints.includes(null) || milestones.includes(null)) {
@@ -182,6 +191,7 @@ export async function syncGrooming(gateway: GitHubGateway, repo: Repo): Promise<
     return {
         ok: true,
         source,
+        backlogProject,
         assignments,
         orders,
         sprints: sprints as Sprint[],

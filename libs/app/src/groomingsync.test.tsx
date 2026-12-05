@@ -68,6 +68,7 @@ describe("Grooming sync (story #85)", () => {
             orders: new Map(),
             mayEdit: false,
             source: { project: "P", field: "F" },
+            backlogProject: null,
             sprints: [
                 { id: "F#a1", field: "F", iteration: "a1", name: "Sprint 1", start: "2026-11-02", end: "2026-11-15", synced: true },
                 { id: "own", field: "F", iteration: "a1", name: "Sprint 1", start: "2026-11-02", end: "2026-11-15", synced: false },
@@ -114,6 +115,7 @@ describe("Grooming sync: milestones (story #86)", () => {
             orders: new Map(),
             mayEdit: false,
             source: null,
+            backlogProject: null,
             sprints: [],
             milestones: [
                 { id: "M_1", number: 1, title: "Alpha", due: "2026-10-01T00:00:00Z", description: "First", state: "CLOSED", synced: true },
@@ -163,5 +165,38 @@ describe("Grooming sync: sprint assignments (story #114)", () => {
             });
             expect(await syncGrooming(gateway, WIDGETS)).toEqual({ ok: false, cause: "other" });
         }
+    });
+});
+
+describe("Backlog project from the sync answer (epic #206, story #207)", () => {
+    it("copies the backend's backlog project and applies no choice rule of its own (206:G4)", async () => {
+        // The named project differs from the sprint project and from every other project the page
+        // could see, so any page-side rule would give another answer.
+        const gateway = fakeGitHub({ issues: [], sync: { source: { project: "P_sprint", field: "F" }, backlogProject: "P_named", sprints: [SPRINT] } });
+        const out = await syncGrooming(gateway, WIDGETS);
+        expect(out.ok && out.backlogProject).toBe("P_named");
+        expect(gateway.backend).toHaveLength(1);
+    });
+
+    it("reads a named project when no project supplies sprints (206:G1)", async () => {
+        const gateway = fakeGitHub({ issues: [], sync: { source: null, backlogProject: "P_only", sprints: [] } });
+        const out = await syncGrooming(gateway, WIDGETS);
+        expect(out.ok && out.backlogProject).toBe("P_only");
+    });
+
+    it("reads no project when the backend names none, and refuses a malformed name (206:G4)", async () => {
+        const none = await syncGrooming(fakeGitHub({ issues: [], sync: { source: null, sprints: [] } }), WIDGETS);
+        expect(none.ok && none.backlogProject).toBeNull();
+        const bad = await syncGrooming(fakeGitHub({ issues: [], sync: () => ({ ok: true, status: 200, body: { sprints: [], milestones: [], backlogProject: 5 } }) }), WIDGETS);
+        expect(bad).toEqual({ ok: false, cause: "other" });
+    });
+
+    it("tells the lead to ask the owner when the recorded sprint project cannot be read (206:G5)", async () => {
+        const gateway = fakeGitHub({ issues: [{ n: 1 }], sync: () => ({ ok: false, kind: "permission", reason: "project-unreadable" }) });
+        const out = await syncGrooming(gateway, WIDGETS);
+        expect(out).toEqual({ ok: false, cause: "cannot-read-project" });
+        await open(gateway);
+        expect(root.textContent).toMatch(/cannot read the GitHub project that supplies this repository's sprints. Ask its owner for access/);
+        expect(root.querySelectorAll("[data-issue]").length).toBe(0);
     });
 });
