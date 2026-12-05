@@ -204,7 +204,6 @@ export function List({ groups, current, collapsed, onToggle, onStep, onDragRow, 
                                     }
                                 }
                             }}
-                            style={{ paddingLeft: `calc(2px + 16px + var(--rd-space-2) + ${(group.items[0]!.depth ?? 0)} * var(--rd-space-8))` }}
                         >
                             {group.chain.map((issue: LiveIssue, i: number) => (
                                 <span class="rd-lb-step" key={issue.id}>

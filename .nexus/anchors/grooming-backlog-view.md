@@ -1,6 +1,6 @@
 ---
 concept: grooming-backlog-view
-source_sha: 132abad9a0624c98e07f9d0b0c24bac1615c5c6b
+source_sha: c1cde6af5ae8bfde02668a639d73d3a357d9a25a
 generated: 2026-11-28
 ---
 
@@ -15,5 +15,4 @@ generated: 2026-11-28
 - `libs/app/src/app.css` — backlog, filter and divider layout (#26)
 - `libs/app/src/backlog.test.tsx` — filter and resize behaviour (#26)
 - `libs/app/src/backlogload.ts` — filters the live tree at every level
-- `libs/app/src/bands.tsx` — band view's default backlog width and divider, measured on the band area beside the side sheet
-- `libs/app/src/columns.test.tsx` — divider default and fit beside the side sheet
+- `libs/app/src/bands.tsx` — band view's default backlog width and divider

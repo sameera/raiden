@@ -1,8 +1,8 @@
 ---
 title: Grooming Sync Source
 aliases: [sync source, source pick, linked project pick, iteration field pick, unreadable project]
-touches: [grooming-sync, raiden-sprints, project-iteration-write]
-last_updated_by: "#149"
+touches: [grooming-sync, raiden-sprints]
+last_updated_by: "#84"
 status: active
 verification: verified
 ---
@@ -24,12 +24,8 @@ When no sync source is recorded, the backend picks the earliest-created readable
 
 - [grooming-sync](grooming-sync.md) — the sync reads sprints from the recorded source, and keeps its records unchanged when the lead cannot read it.
 - [raiden-sprints](raiden-sprints.md) — a create is refused while a sync source is recorded, and an edit ignores it.
-- [project-iteration-write](project-iteration-write.md) — the recorded source names the only project and iteration field a move may write in GitHub.
 
 ## Decision Log
 
 ### 2026-11-28 — #84 — split from grooming-sync
 The grooming-sync page passed the 400-word cap when epic #84 added sprints made in Raiden, so the sync source pick moved here with its two invariants. The pick is its own concept, because the sprint write reads the recorded source to decide whether a lead may create a sprint, without running a sync. The source is picked once and kept, because goals and assignments key on sprint identity, and a source that changed between loads or between leads would leave them behind.
-
-### 2026-11-29 — #149 — Reciprocal link from project-iteration-write
-The iteration write takes its project and iteration field only from the recorded sync source, which project-iteration-write records.

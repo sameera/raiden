@@ -274,27 +274,6 @@ describe("only an editor can drag (159:G20)", () => {
     });
 });
 
-describe("drop of a parent row whose child row sits in another band (159:G10, 159:G23)", () => {
-    // Task 23 sits in sprint b; its parent row 21 and every other row sit in sprint a.
-    const split = (): FakeIssue[] => issues("a").map((i) => (i.n === 23 ? { ...i, sprints: [["P", "F", "b"]] as [string, string, string][] } : i));
-
-    it("pulls the child row in and lands the block at the marker gap, not at the top of the band (159:G10, 159:G23)", async () => {
-        const g = await open("a", true, { issues: split() });
-        expect(nums(band("a"))).toEqual([21, 22, 31, 32, 40]);
-        await drag(row(21), band("a"), below(40));
-        expect(moves(g).map((r) => (r.body as { issue: string }).issue)).toEqual([id(23)]);
-        expect(nums(band("a"))).toEqual([22, 31, 32, 40, 21, 23]);
-        expect(savedNums(g, "a")).toEqual([22, 31, 32, 40, 21, 23]);
-    });
-
-    it("pulls the child row in under its parent row when the drop lands in place (159:G13, 159:G23)", async () => {
-        const g = await open("a", true, { issues: split() });
-        await drag(row(21), band("a"), above(21));
-        expect(moves(g).map((r) => (r.body as { issue: string }).issue)).toEqual([id(23)]);
-        expect(nums(band("a"))).toEqual([21, 23, 22, 31, 32, 40]);
-    });
-});
-
 describe("drop on another band (159:G14, 159:G21, 159:G23)", () => {
     it("moves a row dropped on another sprint's band to that sprint, as it does today (159:G23)", async () => {
         const g = await open("a");

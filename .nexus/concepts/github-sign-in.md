@@ -1,8 +1,8 @@
 ---
 title: GitHub Sign-In
 aliases: [sign in with github, github sign-in, sign-in flow, signed-in user]
-touches: [github-client, raiden-app-shell, raiden-page-host, raiden-web-view, web-repository-picker, web-view-sign-out, backend-settings, grooming-sync, project-iteration-write]
-last_updated_by: "#149"
+touches: [github-client, raiden-app-shell, raiden-page-host, raiden-web-view, web-repository-picker, web-view-sign-out, backend-settings, grooming-sync]
+last_updated_by: "#81"
 status: active
 verification: verified
 ---
@@ -13,7 +13,7 @@ A person signs in with GitHub from the Raiden tab in the extension or from the w
 
 ## How It Works
 
-Both hosts use the GitHub App web sign-in flow. The host builds GitHub's authorize address with a random state, a one-time verifier and its challenge. The address asks for no scope. The access comes from the App's registration: Issues, Projects and Metadata on the repository, read only, and Projects on the organization, read and write.
+Both hosts use the GitHub App web sign-in flow. The host builds GitHub's authorize address with a random state, a one-time verifier and its challenge. The address asks for no scope. The read-only access comes from the App's registration: Issues, Projects and Metadata on the repository, and Projects on the organization, all read only.
 
 The code comes back to the host. The host checks the state, then sends the code and verifier to the team backend. The backend adds the App's client secret, asks GitHub for the tokens, and returns them with the username. The backend keeps no token and no code. It also renews tokens. It answers only the extension's origin and the web view's origin, and it refuses any other origin before it calls GitHub.
 
@@ -40,7 +40,6 @@ The extension keeps its record in extension storage, and only the worker reads i
 - [grooming-sync](grooming-sync.md) — the backend reads GitHub with the lead's token during the Grooming sync, and the organization Projects permission lets it read organization projects.
 - [web-view-sign-out](web-view-sign-out.md) — sign out ends the web view's sign-in only, and the next sign-in asks for the account chooser.
 - [backend-settings](backend-settings.md) — on AWS, the backend's code exchange reads its client secret, client ID, return addresses and origins from two secret stores.
-- [project-iteration-write](project-iteration-write.md) — the iteration write uses the lead's token, and needs the App's organization Projects permission at read and write.
 
 ## Decision Log
 
@@ -61,6 +60,3 @@ On AWS, the backend reads the settings its code exchange uses from two secret st
 
 ### 2026-11-28 — #81 — The App reads organization projects, and the backend receives the token on data requests
 The repository-level Projects permission does not reach a project an organization owns, so the App gains the organization-level Projects permission, read only, and no other permission. Without it no organization repository would get synced sprints. A project owned by a person stays unreadable until #84. The backend now receives the lead's token on the Grooming sync, so "keeps nothing" narrows to "keeps no token and no code": it now stores the repository's synced records. Refuted alternative: keep the App's permissions unchanged and leave sprints to #84. No team would update its App, but organization repositories, the main case, would get no sprints.
-
-### 2026-11-29 — #149 — The App asks for read and write on organization Projects
-Epic #149 makes Raiden's first GitHub write, a move that sets an issue's iteration in the linked project. The App's registration is the real limit on what a lead's token can do, so the organization Projects permission becomes read and write, and no other write is added. The sign-in request still asks for no scope. An existing deployment needs the organization owner to approve the change, and every lead must sign out and sign in again so the token carries it. The new project-iteration-write page uses this permission and is a neighbour. Refuted alternative: none.
