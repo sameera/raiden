@@ -298,10 +298,20 @@ export function fakeGitHub(o: FakeOptions): FakeGitHub {
                 const start: number = vars.cursor ? Number(vars.cursor) : 0;
                 const page = items.slice(start, start + 100);
                 const end: number = start + page.length;
+                // Real GitHub answers an item it will not show with null content and a FORBIDDEN
+                // error at that item's content (seen on an organization project on 2026-12-05).
+                const denied = page.flatMap((item, at) =>
+                    item.content === null
+                        ? [{ type: "FORBIDDEN", path: ["node", "items", "nodes", at, "content"], message: "Resource not accessible by integration" }]
+                        : [],
+                );
                 return {
                     ok: true,
                     status: 200,
-                    body: { data: { node: { items: { pageInfo: { hasNextPage: end < items.length, endCursor: String(end) }, nodes: page } } } },
+                    body: {
+                        data: { node: { items: { pageInfo: { hasNextPage: end < items.length, endCursor: String(end) }, nodes: page } } },
+                        ...(denied.length ? { errors: denied } : {}),
+                    },
                 };
             }
             if (body.query.startsWith("query SprintValues")) {

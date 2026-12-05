@@ -31,6 +31,29 @@ const PROJECT_ITEMS: string = `query ProjectBacklog($project: ID!, $cursor: Stri
   }
 }`;
 
+// GitHub answers an item whose issue the lead cannot see with null content and an error at that
+// content: FORBIDDEN when Raiden's GitHub App is not installed on the issue's repository, NOT_FOUND
+// when the lead cannot see it (seen on an organization project on 2026-12-05). That error is part
+// of the answer, and the item counts as unreadable. Any other error still fails the read.
+function itemDenied(error: Record<string, unknown>): boolean {
+    const path: unknown = error.path;
+    return (
+        (error.type === "FORBIDDEN" || error.type === "NOT_FOUND") &&
+        Array.isArray(path) &&
+        path.length === 5 &&
+        path[0] === "node" &&
+        path[1] === "items" &&
+        path[2] === "nodes" &&
+        typeof path[3] === "number" &&
+        path[4] === "content"
+    );
+}
+
+// The project itself is unreadable: GitHub answers a null node with NOT_FOUND at the node.
+function projectMissing(error: Record<string, unknown>): boolean {
+    return error.type === "NOT_FOUND" && Array.isArray(error.path) && error.path.length === 1 && error.path[0] === "node";
+}
+
 export async function loadProjectBacklog(gateway: GitHubGateway, project: string): Promise<BacklogLoad> {
     const issues: Map<string, LiveIssue> = new Map();
     const unknown: Set<string> = new Set();
@@ -44,15 +67,23 @@ export async function loadProjectBacklog(gateway: GitHubGateway, project: string
         const seen: Set<string> = new Set();
         for (;;) {
             const pageDone: () => number = span(`backlog project page ${pageTimes.length + 1}`);
-            const { data } = await graphql(gateway, PROJECT_ITEMS, { project, cursor });
+            const { data, errors } = await graphql(gateway, PROJECT_ITEMS, { project, cursor }, (e) => itemDenied(e) || projectMissing(e));
             pageTimes.push(pageDone());
             if (data.node === null) {
                 // The backend named this project, so a node the lead cannot read is a failed read.
                 return { ok: false, cause: "cannot-read" };
             }
+            if (errors.some(projectMissing)) {
+                throw new LoadFailed("other");
+            }
             const list: unknown = isRecord(data.node) ? data.node.items : null;
             if (!isRecord(list) || !Array.isArray(list.nodes) || !isRecord(list.pageInfo)) {
                 return { ok: false, cause: "other" };
+            }
+            // An accepted item error must point at an item whose content really is null.
+            const nodes: unknown[] = list.nodes;
+            if (errors.some((e) => { const item: unknown = nodes[(e.path as unknown[])[3] as number]; return !isRecord(item) || item.content !== null; })) {
+                throw new LoadFailed("other");
             }
             for (const item of list.nodes as unknown[]) {
                 items++;

@@ -188,3 +188,39 @@ describe("Project read: property (epic #206, story #208)", () => {
         }
     });
 });
+
+describe("Project read: GitHub's errors for unreadable items", () => {
+    const ISSUE = {
+        content: { __typename: "Issue", id: "I_1", number: 1, title: "One", state: "OPEN", issueType: null, labels: { nodes: [] }, repository: { nameWithOwner: "acme/widgets" }, parent: null },
+    };
+    const page = (nodes: unknown[], errors?: unknown[]) => ({
+        request: async () => ({
+            ok: true as const,
+            status: 200,
+            body: { data: { node: { items: { pageInfo: { hasNextPage: false, endCursor: null }, nodes } } }, ...(errors ? { errors } : {}) },
+        }),
+    });
+    const denied = (at: number, type = "FORBIDDEN") => ({ type, path: ["node", "items", "nodes", at, "content"], message: "Resource not accessible by integration" });
+
+    it("counts an item GitHub denies with FORBIDDEN or NOT_FOUND as unreadable", async () => {
+        const out = await loadProjectBacklog(page([ISSUE, { content: null }, { content: null }], [denied(1), denied(2, "NOT_FOUND")]) as never, "P");
+        expect(out).toMatchObject({ ok: true, unreadable: 2 });
+    });
+
+    it("fails when the error points at an item that has content", async () => {
+        const out = await loadProjectBacklog(page([ISSUE, { content: null }], [denied(0)]) as never, "P");
+        expect(out).toEqual({ ok: false, cause: "other" });
+    });
+
+    it("fails on any other error", async () => {
+        const out = await loadProjectBacklog(page([ISSUE], [{ type: "FORBIDDEN", path: ["node", "items"], message: "no" }]) as never, "P");
+        expect(out).toEqual({ ok: false, cause: "other" });
+    });
+
+    it("names a project the lead cannot read, not a general failure", async () => {
+        const gateway = {
+            request: async () => ({ ok: true as const, status: 200, body: { data: { node: null }, errors: [{ type: "NOT_FOUND", path: ["node"], message: "Could not resolve to a node" }] } }),
+        };
+        expect(await loadProjectBacklog(gateway as never, "P")).toEqual({ ok: false, cause: "cannot-read" });
+    });
+});
