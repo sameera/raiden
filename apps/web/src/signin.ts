@@ -62,7 +62,7 @@ export function webRecordStore(local: Storage): RecordStore {
     };
 }
 
-function takePending(session: Storage): PendingAttempt | null {
+export function takePending(session: Storage): PendingAttempt | null {
     return safely(() => {
         const raw: string | null = session.getItem(PENDING_KEY);
         // Used once: it is gone whether the attempt succeeds or fails (G8).
@@ -71,7 +71,7 @@ function takePending(session: Storage): PendingAttempt | null {
     }, null);
 }
 
-function isReturn(href: string): boolean {
+export function isReturn(href: string): boolean {
     const params: URLSearchParams = new URL(href).searchParams;
     return params.has("code") || params.has("state") || params.has("error");
 }

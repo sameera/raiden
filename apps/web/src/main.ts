@@ -5,6 +5,8 @@ import tokensCss from "@raiden/design-system/tokens.css";
 import { boot } from "./boot.ts";
 import { webPreferences } from "./prefs.ts";
 import { webGateway } from "./gateway.ts";
+import { isFramed } from "./frame.ts";
+import { framedSignInPort, relayPopupReturn, type FramedSignInDeps } from "./popup-signin.ts";
 import { finishReturn, wasSignedOut, webSignInPort, type WebSignInDeps } from "./signin.ts";
 import { registerWorker } from "./sw.ts";
 import { teamSettings } from "./team-settings.ts";
@@ -22,13 +24,19 @@ const deps: WebSignInDeps = {
 // A return from GitHub is finished before the shell mounts, so the pages open already signed in
 // or signed out, on the first page.
 async function start(): Promise<void> {
+    // A popup that GitHub returned to passes the result to the frame that opened it and closes.
+    if (relayPopupReturn(window as unknown as FramedSignInDeps["win"], window.sessionStorage)) {
+        return;
+    }
     const { notice } = await finishReturn(deps);
     const gateway = webGateway(deps);
+    // Framed, sign-in goes through a popup. Otherwise the whole page goes to GitHub and back.
+    const port = isFramed(window) ? framedSignInPort(deps as unknown as FramedSignInDeps, gateway) : webSignInPort(deps, gateway);
     await boot(document, window, {
         css: `${tokensCss}\n${componentsCss}\n${appCss}`,
         prefs: webPreferences(),
         gateway,
-        signIn: createSignInController(webSignInPort(deps, gateway), { notice, signedOut: wasSignedOut(deps.session) }),
+        signIn: createSignInController(port, { notice, signedOut: wasSignedOut(deps.session) }),
     });
 }
 
