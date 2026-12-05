@@ -13,6 +13,31 @@ function fakeLocal(): { data: Record<string, unknown>; local: Parameters<typeof 
     };
 }
 
+describe("address store changes", () => {
+    function events() {
+        const listeners = new Set<(changes: Record<string, unknown>, area: string) => void>();
+        return {
+            listeners,
+            events: {
+                addListener: (l: (changes: Record<string, unknown>, area: string) => void) => void listeners.add(l),
+                removeListener: (l: (changes: Record<string, unknown>, area: string) => void) => void listeners.delete(l),
+            },
+        };
+    }
+    it("calls back for a change to the saved addresses in local storage only", () => {
+        const { listeners, events: e } = events();
+        let calls = 0;
+        const stop = addressStore(fakeLocal().local, e).watch(() => void (calls += 1));
+        const [listener] = [...listeners];
+        listener!({ [SAVED_ADDRESSES_KEY]: {} }, "local");
+        listener!({ other: {} }, "local");
+        listener!({ [SAVED_ADDRESSES_KEY]: {} }, "sync");
+        expect(calls).toBe(1);
+        stop();
+        expect(listeners.size).toBe(0);
+    });
+});
+
 describe("address store", () => {
     it("reads an empty record when nothing is saved", async () => {
         expect(await addressStore(fakeLocal().local).read()).toEqual({});
