@@ -20,7 +20,7 @@ Other platforms: see the [getting started guide](https://docs.aws.amazon.com/emu
 
 ## Run
 
-For a split terminal window, run `./run-server.sh` from the repo root. It starts the emulator, waits for DynamoDB, creates the table, loads `.env.backend.local` if present, and runs the Go server. It uses a tmux session named `raiden-server`; detach with `Ctrl-b d` and reattach with `tmux attach -t raiden-server`. Ctrl+C in the backend pane stops the backend and leaves the emulator running. The stopped pane stays visible; run `./run-server.sh` again to restart it. To stop both processes, run `tmux kill-session -t raiden-server`.
+Run `pnpm local:server` from the repo root. It starts the emulator in the background if needed, waits for DynamoDB, creates the table, loads `.env.backend.local` if present, and runs the Go server. Ctrl+C stops the backend and leaves the emulator running; run the command again to restart it. Emulator output goes to `.tmp/emulator.log`.
 
 To run each step manually:
 
@@ -68,15 +68,16 @@ Both files are ignored by Git. With the emulator running and its table set up as
 
 In another shell, build and serve the web view:
 
-    pnpm exec nx run web:dev
+    pnpm local:web
 
 The dev target reads its web settings directly from `.env.frontend.local` and rebuilds
 `dist/apps/web-local` each time it starts. Restart the target after changing the file.
-For `web:build` and `extension:build`, exported values take precedence over the file.
+`web:build` reads `.env.frontend.local`; `extension:build` and `extension:prod` read `.env.extension`.
+For both builds, exported values take precedence over the file.
 
 Open `http://localhost:4210/` and sign in. The callback URL must match `RAIDEN_WEB_RETURN_URL` and `RAIDEN_ALLOWED_REDIRECTS` exactly, including the trailing slash. `RAIDEN_ALLOWED_ORIGINS` uses the origin only, without that slash. The backend must be running for the code exchange.
 
-To test the unpacked extension too, [create its key](../setup/github-app.md#fix-the-extension-id) and add `RAIDEN_EXTENSION_KEY='<public-key>'` to `.env.frontend.local`. Run `pnpm exec nx run extension:build --skip-nx-cache`. Load `dist/apps/extension` through `chrome://extensions` and copy its ID. Add `https://<extension-id>.chromiumapp.org/` as another App callback URL. Add that URL to the comma-separated `RAIDEN_ALLOWED_REDIRECTS` and `chrome-extension://<extension-id>` to `RAIDEN_ALLOWED_ORIGINS` in `.env.backend.local`, then reload that file and restart the backend.
+To test the unpacked extension against the local backend, [create its key](../setup/github-app.md#fix-the-extension-id) and put it in `.env.extension` (copy `.env.extension.example`). The extension build reads only that key. It takes no backend address or client ID. Build with `pnpm exec nx run extension:build`. Load `dist/apps/extension/local` through `chrome://extensions` and copy its ID. The extension signs in to nothing, so it needs no callback URL and no allowed origin. The ID fixes which extension may frame a deployed web view: you enter it in `pnpm aws:settings` (see [Deploy Raiden to AWS](../setup/deploy-aws.md#change-the-settings)). The Raiden tab asks you to connect your web view's address, and the web view signs you in.
 
 ## Table
 

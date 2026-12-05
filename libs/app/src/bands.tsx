@@ -3,17 +3,20 @@
 // column holds the milestone headers and each band's sprint card (D17). Bands show only after the
 // Grooming sync and the backlog load both succeeded (D5).
 import { Fragment, type VNode } from "preact";
+import { createPortal } from "preact/compat";
 import { useEffect, useMemo, useRef, useState } from "preact/hooks";
 import { ExternalLink, repoPage } from "./links.tsx";
 import { useRepo, type Repo } from "./repo.tsx";
 import { LoadStatus, useBacklogLoad, type LiveSource, type LoadState } from "./livebacklog.tsx";
 import { syncGrooming, type Milestone, type Sprint, type SyncLoad } from "./groomingsync.ts";
 import { DEFAULT_BACKLOG_WIDTH, Divider, fit, limits } from "./grooming.tsx";
-import { assignBands, bandIds, BandRows, shownBands } from "./bandrows.tsx";
+import { assignBands, bandIds, bandItems, BandRows, shownBands } from "./bandrows.tsx";
+import { blockOf, dropOrder, gapAt, headerBlock } from "./backloglist.ts";
 import { MOVE_MARKER, onlyMarker, useMoves } from "./moves.ts";
 import { useOrderSaves, type OrderSaves } from "./bandorder.ts";
 import { currentSprint, loadProgress, localToday, type Progress } from "./progress.ts";
-import { buildTree, filterTree, type BacklogCause, type LiveIssue, type TreeNode } from "./backlogload.ts";
+import { buildTree, filterTree, type BacklogCause, type BacklogLoad, type LiveIssue, type TreeNode } from "./backlogload.ts";
+import { loadSprintValues } from "./sprintvalues.ts";
 import { anchorOf, parentMap, placeBlock, subtreeOf } from "./subtree.ts";
 import { loadShown, loadStarted, logTiming, span } from "./timing.ts";
 import { SprintGoal } from "./goalcard.tsx";
@@ -27,6 +30,8 @@ interface Insertion {
     band: string;
     before: string | null;
     after: string | null;
+    // The band's shown rows in page order, the rows the gaps sit between (epic #159, G13).
+    shown: string[];
 }
 
 export type BandEntry =
@@ -413,9 +418,35 @@ function useSprintProgress(live: LiveSource, repo: Repo | null, sync: SyncWithCu
     return { sprint: current.id, progress: state.progress };
 }
 
-// The two reads of a Grooming load, started together, as one state: loading until both answered,
-// then the first failure, else the backlog (D5, G18). The current sprint's progress follows on its
-// own and never holds the bands back.
+// The backlog with each query issue's sprint value, read once the backlog and the sync have both
+// answered and the sync names a source. With no source no issue has a sprint value, so the step
+// is skipped and the backlog stands as read. The answer is kept with the backlog and sync answers
+// it was read for, so an answer for an earlier repository, person or attempt reads as loading.
+function useSprintValues(live: LiveSource, backlog: BacklogLoad | null, sync: SyncWithCurrent | null): BacklogLoad | null {
+    const [state, setState] = useState<{ backlog: BacklogLoad; sync: SyncWithCurrent; load: BacklogLoad } | null>(null);
+    useEffect(() => {
+        if (!backlog?.ok || !sync?.ok || !sync.source) {
+            return;
+        }
+        let active = true;
+        void loadSprintValues(live.gateway, backlog.issues, sync.source).then((read) => {
+            if (active) {
+                setState({ backlog, sync, load: read.ok ? { ok: true, issues: read.issues, hidden: backlog.hidden } : read });
+            }
+        });
+        return () => {
+            active = false;
+        };
+    }, [live.gateway, backlog, sync]);
+    if (!backlog?.ok || !sync?.ok || !sync.source) {
+        return backlog;
+    }
+    return state !== null && state.backlog === backlog && state.sync === sync ? state.load : null;
+}
+
+// The reads of a Grooming load as one state. The backlog and the sync start together; the sprint
+// values follow once both answered. Loading until all answered, then the first failure, else the
+// backlog (D5, G18). The current sprint's progress follows on its own and never holds the bands back.
 interface GroomingLoad {
     state: LoadState;
     sync: SyncWithCurrent | null;
@@ -450,6 +481,7 @@ function useGroomingLoad(live: LiveSource, repo: Repo | null, attempt: number): 
             return { for: loaded, list: [...kept, sprint] };
         });
     const backlog = useBacklogLoad(live, repo, attempt);
+    const valued: BacklogLoad | null = useSprintValues(live, backlog, loaded);
     // Starts as soon as the sync answers, while the backlog may still be loading.
     const progress = useSprintProgress(live, repo, sync);
     if (sync === null || backlog === null) {
@@ -461,14 +493,23 @@ function useGroomingLoad(live: LiveSource, repo: Repo | null, attempt: number): 
     if (!sync.ok) {
         return { state: { ok: false, cause: sync.cause }, sync: null, progress: null, addSprint };
     }
-    return { state: backlog, sync, progress, addSprint };
+    if (valued === null) {
+        return { state: null, sync: null, progress: null, addSprint };
+    }
+    if (!valued.ok) {
+        return { state: valued, sync: null, progress: null, addSprint };
+    }
+    return { state: valued, sync, progress, addSprint };
 }
 
 interface BandPageProps {
+    alertSlot?: HTMLElement | null;
     live: LiveSource;
     // The lead's preferred backlog width. Unset, the backlog takes its default share (D18).
     backlogWidth?: number;
     onBacklogWidth?: (value: number, final: boolean) => void;
+    sheetWidth?: number;
+    onSheetWidth?: (value: number, final: boolean) => void;
     // The band filters the page opens with, and where a change goes to be remembered.
     bandFilters?: BandFilters;
     onBandFilters?: (value: BandFilters) => void;
@@ -480,6 +521,10 @@ export const STACK_BELOW: number = 760;
 // The goal column's default share of the view. The backlog takes the rest, less the divider.
 export const GOAL_SHARE: number = 0.25;
 const DIVIDER_W: number = 16;
+const DEFAULT_SHEET_WIDTH: number = 320;
+const MIN_SHEET_WIDTH: number = 240;
+const MIN_BAND_AREA: number = 360;
+const FALLBACK_SHEET_MAX: number = 720;
 
 // Whether the bands stack: below the window breakpoint, or when the band area beside the side
 // sheet is narrower than it. An unmeasured band area (0) counts as wide enough.
@@ -551,7 +596,7 @@ function BandFilterMenu({ filters, onChange }: { filters: BandFilters; onChange:
     );
 }
 
-export function BandPage({ live, backlogWidth, onBacklogWidth, bandFilters: initialFilters, onBandFilters }: BandPageProps): VNode {
+export function BandPage({ live, backlogWidth, onBacklogWidth, sheetWidth, onSheetWidth, bandFilters: initialFilters, onBandFilters, alertSlot }: BandPageProps): VNode {
     const repo: Repo | null = useRepo();
     const [attempt, setAttempt] = useState<number>(0);
     const [filter, setFilter] = useState<string>("");
@@ -572,32 +617,46 @@ export function BandPage({ live, backlogWidth, onBacklogWidth, bandFilters: init
         }
     }, [state]);
     const pageRef = useRef<HTMLElement>(null);
+    const bodyRef = useRef<HTMLDivElement>(null);
     // The band area: the goal column, the divider and the backlog column, without the side sheet.
     const bandsRef = useRef<HTMLDivElement>(null);
     const [space, setSpace] = useState<number>(0);
+    const [bodyWidth, setBodyWidth] = useState<number>(0);
     const [stacked, setStacked] = useState<boolean>(stacks(window.innerWidth, 0));
     const scrollRef = useRef<HTMLDivElement>(null);
     const [drawer, setDrawer] = useState<boolean>(window.innerWidth < STACK_BELOW);
     useEffect(() => {
         const measure = (): void => {
             setSpace(bandsRef.current?.getBoundingClientRect().width ?? 0);
+            setBodyWidth(bodyRef.current?.getBoundingClientRect().width ?? 0);
             setStacked(stacks(window.innerWidth, bandsRef.current?.getBoundingClientRect().width ?? 0));
             setDrawer(window.innerWidth < STACK_BELOW);
         };
         measure();
         window.addEventListener("resize", measure);
-        const observer: ResizeObserver | null = typeof ResizeObserver === "function" && bandsRef.current ? new ResizeObserver(measure) : null;
+        const observer: ResizeObserver | null = typeof ResizeObserver === "function" ? new ResizeObserver(measure) : null;
         if (observer && bandsRef.current) {
             observer.observe(bandsRef.current);
+        }
+        if (observer && bodyRef.current) {
+            observer.observe(bodyRef.current);
         }
         return () => {
             window.removeEventListener("resize", measure);
             observer?.disconnect();
         };
     }, []);
-    const defaultWidth: number = space > 0 ? Math.round(space * (1 - GOAL_SHARE)) - DIVIDER_W : DEFAULT_BACKLOG_WIDTH;
+    // Keep the backlog's default width while the side sheet changes the band area. Recalculate
+    // it when the page itself changes width, so the initial goal/backlog share stays responsive.
+    const defaultBacklog = useRef<{ bodyWidth: number; width: number } | null>(null);
+    if (space > 0 && (defaultBacklog.current === null || (bodyWidth > 0 && defaultBacklog.current.bodyWidth !== bodyWidth))) {
+        defaultBacklog.current = { bodyWidth, width: Math.round(space * (1 - GOAL_SHARE)) - DIVIDER_W };
+    }
+    const defaultWidth: number = defaultBacklog.current?.width ?? DEFAULT_BACKLOG_WIDTH;
     const shownWidth: number = fit(backlogWidth ?? defaultWidth, space);
     const { min, max } = limits(space);
+    const sheetMax: number = bodyWidth > 0 ? Math.max(MIN_SHEET_WIDTH, bodyWidth - MIN_BAND_AREA - DIVIDER_W) : FALLBACK_SHEET_MAX;
+    const shownSheetWidth: number = Math.min(sheetMax, Math.max(MIN_SHEET_WIDTH, sheetWidth ?? DEFAULT_SHEET_WIDTH));
     const placed: BandEntry[] = sync?.ok ? placeSprints(sync.sprints, sync.milestones) : [];
     const issues: LiveIssue[] = state?.ok ? state.issues : [];
     // Each row's GitHub sprint, and its band as loaded: Raiden's sprint when it holds one, else
@@ -613,15 +672,14 @@ export function BandPage({ live, backlogWidth, onBacklogWidth, bandFilters: init
     // The lead's order inside each band, in page memory only, kept with the repository and person.
     const orderKey: string = JSON.stringify([live.login, repo?.owner, repo?.name]);
     const [orders, setOrders] = useState<{ key: string; bands: Record<string, string[]> }>({ key: orderKey, bands: {} });
-    // Epic #149, D8, D9: a band that is not a project sprint starts from its saved order, and each
-    // change of its order is saved. A project-sprint band keeps its order in page memory only.
-    const projectBands: Set<string> = new Set((sync?.ok ? sync.sprints : []).filter((s: Sprint) => s.synced).map((s: Sprint) => s.id));
+    // Epic #149, D8, D9; epic #159, D7: every band, a project sprint's too, starts from its saved
+    // order, and each change of its order is saved.
     const orderSaves: OrderSaves = useOrderSaves(live.gateway, repo, orderKey);
     const bandOrder = (band: string): string[] | null =>
-        (orders.key === orderKey ? orders.bands[band] : undefined) ?? (sync?.ok && !projectBands.has(band) ? (sync.orders.get(band) ?? null) : null);
+        (orders.key === orderKey ? orders.bands[band] : undefined) ?? (sync?.ok ? (sync.orders.get(band) ?? null) : null);
     const setBandOrder = (band: string, ids: string[]): void => {
         setOrders((o) => ({ key: orderKey, bands: { ...(o.key === orderKey ? o.bands : {}), [band]: ids } }));
-        if (sync?.ok && sync.mayEdit && !projectBands.has(band)) {
+        if (sync?.ok && sync.mayEdit) {
             orderSaves.save(band, ids);
         }
     };
@@ -635,7 +693,7 @@ export function BandPage({ live, backlogWidth, onBacklogWidth, bandFilters: init
     // Each row's GitHub sprint after a confirmed GitHub write, kept with the repository and person,
     // so the out-of-sync flag compares against it (epic #149, D6, G15).
     const [written, setWritten] = useState<{ key: string; github: Map<string, string | null> }>({ key: orderKey, github: new Map() });
-    const { bands: assigned, moveAll, notice } = useMoves({
+    const { bands: assigned, moveAll, notice, dismissError, saving } = useMoves({
         gateway: live.gateway,
         repo,
         pageKey: orderKey,
@@ -697,9 +755,15 @@ export function BandPage({ live, backlogWidth, onBacklogWidth, bandFilters: init
     // Moves the dropped issue's subtree to the band as one drop (D1, D7). A leaf moves alone.
     // Returns the block in hierarchy order and the band's order without it, or null when nothing
     // moved.
-    const moveBlock = (id: string, to: string | null): { block: string[]; rest: string[]; parents: Map<string, string | null> } | null => {
+    // `roots` are the issues the drop names: one issue, or every row of a header's group (epic #159, D8).
+    // `from` is the source band's full order: a header's group keeps it, and rows found only in the
+    // hierarchy follow in hierarchy order (epic #159, G14).
+    const moveBlock = (id: string, to: string | null, roots: string[] = [id], from: string[] = []): { block: string[]; rest: string[]; parents: Map<string, string | null> } | null => {
         const { tree, parents } = hierarchy();
-        const block: string[] = subtreeOf(tree, id).filter((x: string) => assigned.has(x));
+        const rank = (x: string): number => (from.includes(x) ? from.indexOf(x) : from.length);
+        const block: string[] = [...new Set(roots.flatMap((root: string) => subtreeOf(tree, root)))]
+            .filter((x: string) => assigned.has(x))
+            .sort((a: string, b: string) => rank(a) - rank(b));
         if (moveAll(block, to).length === 0) {
             return null;
         }
@@ -718,16 +782,70 @@ export function BandPage({ live, backlogWidth, onBacklogWidth, bandFilters: init
         return placeBlock(rest, block, anchor, under, end);
     };
     // A dropped block lands at the top of its new band (D8), or under its anchor (epic #143, D6).
-    const moveTo = (id: string, to: string | null): void => {
-        const moved = moveBlock(id, to);
-        if (moved !== null) {
-            const { block, rest, parents } = moved;
-            setBandOrder(to ?? "", underAnchor(id, parents, block, rest, false) ?? placeBlock(rest, block, null, () => false, false));
+    // True when an issue moved.
+    const moveTo = (id: string, to: string | null, roots?: string[], from?: string[]): boolean => {
+        const moved = moveBlock(id, to, roots, from);
+        if (moved === null) {
+            return false;
         }
+        const { block, rest, parents } = moved;
+        setBandOrder(to ?? "", underAnchor(id, parents, block, rest, false) ?? placeBlock(rest, block, null, () => false, false));
+        return true;
+    };
+    // A header dropped on another band moves every row of its group, hidden rows and their child rows
+    // included, as one group drop. It lands under the header's named parent when that shows in the
+    // band, else at the top (epic #159, D6, D8, G14, G15).
+    // `group` is every shown row of the header's group: with a filter on, one shown group can hold
+    // several groups of the full list (G10, G14).
+    const moveHeader = (first: string, group: string[], from: string | null, to: string | null): void => {
+        const items = bandItems(issues, assigned, from, bandOrder(from ?? ""));
+        moveTo(first, to, headerBlock(items, group), items.map((i) => i.issue.id));
+    };
+    // A drop inside the band the drag came from places the whole block at the gap under the marker
+    // (epic #159, D3, D5, G10, G11, G13). It writes the band's order and nothing to GitHub (G21).
+    // `shown` is the band's shown rows, the rows the gaps sit between (G13).
+    const reorder = (drag: { id: string; header: boolean; group: string[] }, key: string | null, before: string | null, shown: string[]): void => {
+        const items = bandItems(issues, assigned, key, bandOrder(key ?? ""));
+        const block: string[] = drag.header ? headerBlock(items, drag.group) : blockOf(items, drag.id);
+        const next: string[] | null = dropOrder(
+            items.map((i) => i.issue.id),
+            block,
+            before,
+            shown,
+        );
+        if (next !== null) {
+            setBandOrder(key ?? "", next);
+            setRefocus(drag.header ? null : drag.id);
+        }
+    };
+    // A parent row dropped inside its own band pulls in its child rows that sit in another band (G23).
+    // Its block still lands at the gap under the marker, as any reorder does (epic #159, D5, G10), and
+    // each pulled row goes under its own parent inside the block, after that parent's rows. False when
+    // no child row sits in another band.
+    const pullInto = (id: string, key: string | null, before: string | null, shown: string[]): boolean => {
+        const { tree, parents } = hierarchy();
+        const pulled: string[] = moveAll(
+            subtreeOf(tree, id).filter((x: string) => assigned.has(x) && assigned.get(x) !== key),
+            key,
+        );
+        if (pulled.length === 0) {
+            return false;
+        }
+        const items = bandItems(issues, assigned, key, bandOrder(key ?? ""));
+        const order: string[] = items.map((i) => i.issue.id);
+        let next: string[] = dropOrder(order, blockOf(items, id), before, shown) ?? order;
+        for (const x of pulled) {
+            const anchor: string | null = anchorOf(parents, x, (y: string) => next.includes(y));
+            const under = (y: string): boolean => anchorOf(parents, y, (z: string) => z === anchor) === anchor;
+            next = placeBlock(next, [x], anchor, under, true);
+        }
+        setBandOrder(key ?? "", next);
+        setRefocus(id);
+        return true;
     };
     // A sheet drop follows the same placement as any drop: the top of the band, or directly
     // under the anchor (epic #143, D6, G13). The insertion marker only shows the target band.
-    const moveAt = (id: string, to: string, _at: Insertion): void => moveTo(id, to);
+    const moveAt = (id: string, to: string, _at: Insertion): void => void moveTo(id, to);
     // Alt+Shift+Down and Alt+Shift+Up move a row to the next or previous band, at its top or under
     // its anchor (epic #143, D6, G13), in on-screen band order: sprint bands, then the side sheet (D2). Milestone
     // headers and the "No milestone" break are not bands (story #116, D9, G18, G20). A parent
@@ -749,7 +867,9 @@ export function BandPage({ live, backlogWidth, onBacklogWidth, bandFilters: init
     };
     // The row an editor is dragging now, and where the drag started. A drop is taken only from it,
     // with only the marker (G6).
-    const dragging = useRef<{ id: string; from: "band" | "sheet" } | null>(null);
+    // `band` is the band the drag started in, null for the unplanned list; `header` is set when the
+    // whole group under a header is dragged (epic #159, D5, D6).
+    const dragging = useRef<{ id: string; from: "band" | "sheet"; band: string | null; header: boolean; group: string[] } | null>(null);
     const [over, setOver] = useState<string | null | undefined>(undefined);
     // The insertion marker of a sheet drag: the band, and the shown row it sits before, or the
     // shown row it sits after when it is below the last one (story #138, D6, G12).
@@ -764,49 +884,66 @@ export function BandPage({ live, backlogWidth, onBacklogWidth, bandFilters: init
         setMark(next);
     };
     const dragFrom =
-        (from: "band" | "sheet") =>
-        (id: string | null): void => {
-            dragging.current = id === null ? null : { id, from };
+        (from: "band" | "sheet", band: string | null) =>
+        (id: string | null, header?: string[]): void => {
+            dragging.current = id === null ? null : { id, from, band, header: header !== undefined, group: header ?? [id] };
             setDragActive(id !== null);
             if (id === null) {
                 setOver(undefined);
                 showMark(null);
             }
         };
-    const onDragRow = mayEdit ? dragFrom("band") : undefined;
+    const onDragRow = (band: string): ((id: string | null, header?: string[]) => void) | undefined => (mayEdit ? dragFrom("band", band) : undefined);
     const [dragActive, setDragActive] = useState<boolean>(false);
     useEdgeScroll(dragActive, scrollRef);
-    const onDragSheetRow = mayEdit ? dragFrom("sheet") : undefined;
+    const onDragSheetRow = mayEdit ? dragFrom("sheet", null) : undefined;
     // A sheet drag drops at the gap nearest the pointer, by row midpoints. Over the card, or over a
     // band with no shown rows, it drops at the top of the band (D6).
+    // A drag inside its own band, the unplanned list included, marks the same way (epic #159, D5, G12).
     const pointAt = (key: string, e: DragEvent): void => {
-        if (dragging.current?.from !== "sheet") {
+        const drag = dragging.current;
+        if (drag === null || (drag.from !== "sheet" && (drag.band ?? "") !== key)) {
             return;
         }
         const target: Element = e.currentTarget as Element;
-        const rows: HTMLElement[] = Array.from(target.querySelectorAll<HTMLElement>(".rd-band__rows .rd-lb-row"));
+        const rows: HTMLElement[] = Array.from(target.querySelectorAll<HTMLElement>(".rd-lb-row"));
+        const ids: string[] = rows.map((r: HTMLElement) => r.dataset.id!);
         const onCard: boolean = (e.target as Element | null)?.closest?.(".rd-band__card") != null;
         if (onCard || rows.length === 0) {
-            showMark({ band: key, before: rows[0]?.dataset.id ?? null, after: null });
+            showMark({ band: key, before: rows[0]?.dataset.id ?? null, after: null, shown: ids });
             return;
         }
-        const y: number = e.clientY;
-        const below: HTMLElement | undefined = rows.find((r: HTMLElement) => {
-            const box: DOMRect = r.getBoundingClientRect();
-            return y < box.top + box.height / 2;
-        });
-        showMark(below ? { band: key, before: below.dataset.id!, after: null } : { band: key, before: null, after: rows[rows.length - 1]!.dataset.id! });
+        const at: number = gapAt(
+            rows.map((r: HTMLElement) => {
+                const box: DOMRect = r.getBoundingClientRect();
+                return box.top + box.height / 2;
+            }),
+            e.clientY,
+        );
+        showMark(at < rows.length ? { band: key, before: rows[at]!.dataset.id!, after: null, shown: ids } : { band: key, before: null, after: rows[rows.length - 1]!.dataset.id!, shown: ids });
     };
     const dropFor = (key: string | null): BandDrop | undefined =>
         mayEdit
             ? {
                   accepts: (dt: DataTransfer | null) => dragging.current !== null && onlyMarker(dt),
-                  onPoint: key === null ? undefined : (e: DragEvent) => pointAt(key, e),
+                  onPoint: (e: DragEvent) => pointAt(key ?? "", e),
                   onDrop: (id: string) => {
                       const drag = dragging.current;
                       const at: Insertion | null = markRef.current;
                       if (drag !== null && id !== "" && id === drag.id) {
-                          if (drag.from === "sheet" && key !== null && at !== null && at.band === key) {
+                          if (drag.band === key) {
+                              // Dropped in its own band: a reorder at the marker (D5). A parent row also pulls
+                              // in its child rows that sit in another band (G23), and still lands at the marker.
+                              if (at !== null && at.band === (key ?? "")) {
+                                  if (drag.header || !pullInto(id, key, at.before, at.shown)) {
+                                      reorder(drag, key, at.before, at.shown);
+                                  }
+                              } else if (!drag.header) {
+                                  moveTo(id, key);
+                              }
+                          } else if (drag.header) {
+                              moveHeader(id, drag.group, drag.band, key);
+                          } else if (drag.from === "sheet" && key !== null && at !== null && at.band === key) {
                               moveAt(id, key, at);
                           } else {
                               moveTo(id, key);
@@ -820,7 +957,7 @@ export function BandPage({ live, backlogWidth, onBacklogWidth, bandFilters: init
                   over: over === key,
                   onOver: (on: boolean) => {
                       setOver((was) => (on ? key : was === key ? undefined : was));
-                      if (!on && markRef.current?.band === key) {
+                      if (!on && markRef.current?.band === (key ?? "")) {
                           showMark(null);
                       }
                   },
@@ -836,6 +973,24 @@ export function BandPage({ live, backlogWidth, onBacklogWidth, bandFilters: init
     const count: number = issues.filter((i) => i.inQuery).length;
     const unplanned: number = useMemo(() => bandIds(issues, assigned, null, null).length, [issues, assigned]);
     const newInitiative: string | null = repoPage(repo?.url, "issues/new");
+    const moveError = state?.ok && !saving ? notice : null;
+    const toolbarNotice = (saving ? notice : null) ?? orderSaves.notice;
+    const iterationUnavailable = state?.ok && sync?.ok && sync.source === null && sync.sprints.some((sprint) => !sprint.synced);
+    const alert = moveError !== null ? (
+        <p class="rd-move-alert rd-bands__notice rd-text-small" role="alert">
+            <span>{moveError}</span>
+            <button type="button" class="rd-move-alert__close" aria-label="Dismiss error" onClick={dismissError}>
+                <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true">
+                    <path d="M4 4l8 8M12 4l-8 8" />
+                </svg>
+            </button>
+        </p>
+    ) : iterationUnavailable ? (
+        <p class="rd-move-alert rd-bands__sync-warning rd-text-small" role="status">
+            GitHub iteration updates are unavailable. Sprint moves are saved in Raiden only. Raiden’s GitHub App requires a readable
+            organization-owned project linked to this repository and cannot access personal projects.
+        </p>
+    ) : null;
     return (
         <section class="rd-groom rd-groom--bands" aria-labelledby="rd-groom-title" ref={pageRef}>
             <header class="rd-groom__header">
@@ -846,6 +1001,7 @@ export function BandPage({ live, backlogWidth, onBacklogWidth, bandFilters: init
                     </h1>
                 </div>
             </header>
+            {alertSlot && alert ? createPortal(alert, alertSlot) : alert}
             <div class="rd-bands__tools">
                 <input
                     class="rd-input"
@@ -857,9 +1013,9 @@ export function BandPage({ live, backlogWidth, onBacklogWidth, bandFilters: init
                 />
                 <BandFilterMenu filters={bandFilters} onChange={setBandFilters} />
                 {state?.ok && <span class="rd-panel__sub">{`${count} ${count === 1 ? "issue" : "issues"}`}</span>}
-                {state?.ok && (notice ?? orderSaves.notice) !== null && (
+                {state?.ok && toolbarNotice !== null && (
                     <p class="rd-bands__notice rd-text-small" role="status">
-                        {notice ?? orderSaves.notice}
+                        {toolbarNotice}
                     </p>
                 )}
                 {state?.ok && mayCreate && !creating && (
@@ -886,7 +1042,11 @@ export function BandPage({ live, backlogWidth, onBacklogWidth, bandFilters: init
                     onCancel={() => setCreating(false)}
                 />
             )}
-            <div class={`rd-groom__body${drawer ? " rd-groom__body--drawer" : ""}`}>
+            <div
+                class={`rd-groom__body${drawer ? " rd-groom__body--drawer" : ""}`}
+                ref={bodyRef}
+                style={drawer ? undefined : { "--rd-sheet-w": `${shownSheetWidth}px` }}
+            >
             <div class="rd-bands-scroll" ref={scrollRef}>
             <div
                 class={`rd-bands${stacked ? " rd-bands--stacked" : ""}`}
@@ -973,7 +1133,7 @@ export function BandPage({ live, backlogWidth, onBacklogWidth, bandFilters: init
                                             order={bandOrder(entry.sprint.id)}
                                             onOrder={mayEdit ? (ids: string[]) => setBandOrder(entry.sprint.id, ids) : undefined}
                                             current={repo}
-                                            onDragRow={onDragRow}
+                                            onDragRow={onDragRow(entry.sprint.id)}
                                             flags={flags}
                                             onShift={mayEdit ? shiftBand : undefined}
                                             mark={mark !== null && mark.band === entry.sprint.id ? mark.before : undefined}
@@ -987,6 +1147,17 @@ export function BandPage({ live, backlogWidth, onBacklogWidth, bandFilters: init
                 )}
             </div>
             </div>
+            {state?.ok && !drawer && (
+                <Divider
+                    width={shownSheetWidth}
+                    min={MIN_SHEET_WIDTH}
+                    max={sheetMax}
+                    side="right"
+                    defaultWidth={DEFAULT_SHEET_WIDTH}
+                    label="Resize unplanned issues"
+                    onChange={(value: number, final: boolean) => onSheetWidth?.(value, final)}
+                />
+            )}
             {state?.ok && (
                 <SideSheet drop={dropFor(null)} drawer={drawer}>
                     <BandRows
@@ -1000,6 +1171,7 @@ export function BandPage({ live, backlogWidth, onBacklogWidth, bandFilters: init
                         onDragRow={onDragSheetRow}
                         flags={flags}
                         onShift={mayEdit ? shiftBand : undefined}
+                        mark={mark !== null && mark.band === "" ? mark.before : undefined}
                         empty={<SheetEmpty total={unplanned} />}
                         bandName={bandName}
                     />

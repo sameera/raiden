@@ -226,7 +226,7 @@ describe("drag a row onto another sprint's band (story #114)", () => {
             await dragOnto(row(4), band("c"));
             expect(rowsIn("b")).toEqual(["4"]);
             expect(rowsIn("c")).toEqual([]);
-            expect(notice()?.getAttribute("role")).toBe("status");
+            expect(notice()?.getAttribute("role")).toBe("alert");
             expect(notice()?.textContent).toBe(`The move of #4 was not saved. ${cause}`);
             expect(gateway.assignments).toEqual({});
         }

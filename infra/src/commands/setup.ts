@@ -1,30 +1,33 @@
 // `pnpm aws:setup` — creates or updates the whole deployment. Running it again on an unchanged
 // deployment changes nothing (G2).
-import {
-    bootstrapExists,
-    buildWeb,
-    deleteObjects,
-    healthOk,
-    invalidateAll,
-    lastInvalidated,
-    listLocal,
-    listRemote,
-    newestObject,
-    putObject,
-    readSecret,
-    stackOutputs,
-} from "../aws.ts";
+import { chooseAwsProfile } from "../profile.ts";
 import { bootstrapArgs, deployArgs, runCdk } from "../cdk.ts";
 import { runSetup } from "../setup.ts";
 
 try {
+    await chooseAwsProfile();
+    // Loaded after the profile is chosen, so the SDK clients see it.
+    const {
+        bootstrapExists,
+        buildWeb,
+        deleteObjects,
+        healthOk,
+        invalidateAll,
+        lastInvalidated,
+        listLocal,
+        listRemote,
+        newestObject,
+        putObject,
+        readSecret,
+        stackOutputs,
+    } = await import("../aws.ts");
     await runSetup({
         bootstrapExists,
         bootstrap: () => runCdk(bootstrapArgs()),
-        deploy: (stack: string) => runCdk(deployArgs(stack)),
+        deploy: (stack: string, env?: Record<string, string>) => runCdk(deployArgs(stack), env),
         outputs: stackOutputs,
         readSecret,
-        buildWeb,
+        buildWeb: (env) => buildWeb({ ...env, RAIDEN_FRONTEND_ENV_FILE: ".env.frontend.prod" }),
         listLocal,
         listRemote,
         putObject,

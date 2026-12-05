@@ -19,6 +19,7 @@ import {
 } from "@aws-sdk/client-cloudfront";
 import { DeleteObjectsCommand, ListObjectsV2Command, PutObjectCommand, S3Client } from "@aws-sdk/client-s3";
 import { GetSecretValueCommand, PutSecretValueCommand, SecretsManagerClient } from "@aws-sdk/client-secrets-manager";
+import { GetParameterCommand, PutParameterCommand, SSMClient } from "@aws-sdk/client-ssm";
 import { BOOTSTRAP_STACK } from "./names.ts";
 import type { Outputs } from "./setup.ts";
 import type { LocalFile } from "./upload.ts";
@@ -70,19 +71,29 @@ export async function healthOk(backendUrl: string, attempts: number = 6): Promis
 }
 
 const secrets: SecretsManagerClient = new SecretsManagerClient({});
+const ssm: SSMClient = new SSMClient({});
 const lambda: LambdaClient = new LambdaClient({});
 
+// A store ID that starts with "/" is an SSM parameter name; any other is a Secrets Manager ARN.
 export async function putSecret(id: string, value: string): Promise<void> {
+    if (id.startsWith("/")) {
+        await ssm.send(new PutParameterCommand({ Name: id, Value: value, Type: "SecureString", Overwrite: true }));
+        return;
+    }
     await secrets.send(new PutSecretValueCommand({ SecretId: id, SecretString: value }));
 }
 
 // The value of a store, or null when it has none yet.
 export async function readSecret(id: string): Promise<string | null> {
     try {
+        if (id.startsWith("/")) {
+            const res = await ssm.send(new GetParameterCommand({ Name: id, WithDecryption: true }));
+            return res.Parameter?.Value ?? null;
+        }
         const res = await secrets.send(new GetSecretValueCommand({ SecretId: id }));
         return res.SecretString ?? null;
     } catch (err) {
-        if (err instanceof Error && err.name === "ResourceNotFoundException") {
+        if (err instanceof Error && (err.name === "ResourceNotFoundException" || err.name === "ParameterNotFound")) {
             return null;
         }
         throw err;

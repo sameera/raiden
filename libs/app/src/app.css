@@ -49,6 +49,11 @@
 .rd-bl-row .rd-ref { flex: 1; min-width: 0; }
 .rd-ref__icon { display: inline-flex; flex: none; align-items: center; color: var(--rd-accent); }
 .rd-ref__icon svg { display: block; width: 18px; height: 18px; }
+/* A title that wraps keeps the toggle, icon and number on its first line. */
+.rd-bl-row { align-items: flex-start; }
+.rd-bl-row .rd-ref { align-items: flex-start; }
+.rd-bl-row .rd-ref__title { line-height: 18px; }
+.rd-bl-row .rd-lb-toggle, .rd-bl-row .rd-lb-toggle-space { margin-top: 1px; }
 
 /* ---------- Drag and drop ---------- */
 .rd-bl-row.is-dragged { opacity: 0.45; }
@@ -78,13 +83,20 @@
 .rd-lb-group { padding: var(--rd-space-1) 0; }
 /* Issues are siblings, not sections: a dotted rule between them, and none at the list's edges. */
 .rd-lb-group + .rd-lb-group, .rd-lb-group > .rd-lb-row + .rd-lb-row { border-top: 1px dotted var(--rd-border-muted); }
-.rd-lb-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--rd-space-1); padding: 0 var(--rd-space-3); color: var(--rd-fg-muted); }
+/* Reserve the same toggle width and gap as a parent row, so provenance references align. */
+.rd-lb-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--rd-space-1); padding: 0 2px 0 calc(2px + 16px + var(--rd-space-2)); color: var(--rd-fg-muted); }
+.rd-lb-step { display: inline-flex; align-items: center; gap: var(--rd-space-1); min-width: 0; max-width: 100%; }
+.rd-lb-toggle { flex: none; display: inline-grid; place-items: center; width: 16px; height: 16px; padding: 0; border: 0; border-radius: var(--rd-radius-sm); background: transparent; color: var(--rd-fg-subtle); font: inherit; font-size: 12px; line-height: 1; cursor: pointer; }
+.rd-lb-toggle-space { flex: none; width: 16px; }
+.rd-lb-toggle:hover { background: var(--rd-canvas-inset); color: var(--rd-fg); }
+.rd-lb-toggle:focus-visible { outline: 2px solid var(--rd-accent); outline-offset: 1px; }
+.rd-lb-head:focus-visible { outline: 2px solid var(--rd-accent); outline-offset: 1px; }
 .rd-lb-head .rd-ref { gap: var(--rd-space-1); color: inherit; font-size: inherit; line-height: 16px; }
 .rd-lb-head .rd-ref__num { font-size: inherit; line-height: inherit; color: inherit; }
 .rd-lb-head .rd-ref__title { font-weight: 500; color: inherit; }
 .rd-lb-crumb { min-width: 0; }
-.rd-lb-sep { color: var(--rd-fg-subtle); }
-.rd-lb-group:has(.rd-lb-head) .rd-lb-row { padding-left: var(--rd-space-6); }
+.rd-lb-sep { display: inline-flex; flex: none; align-items: center; height: 18px; color: var(--rd-fg-subtle); }
+.rd-lb-sep svg { display: block; }
 .rd-lb-row { position: relative; }
 .rd-lb-row.insert-before::before, .rd-lb-row.insert-after::after {
     content: "";
@@ -186,6 +198,43 @@
 /* ---------- Sprint moves (story #114) ---------- */
 .rd-band.is-over { box-shadow: var(--rd-shadow-glow); border-radius: var(--rd-radius-md); }
 .rd-bands__notice { margin: 0; color: var(--rd-fg-muted); }
+.rd-move-alert {
+    margin: 0 0 var(--rd-space-3);
+    padding: var(--rd-space-2) var(--rd-space-3);
+    background: #ffa596;
+    color: #381610;
+}
+.rd-move-alert[role="alert"] {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--rd-space-3);
+}
+.rd-move-alert__close {
+    display: inline-flex;
+    flex: none;
+    padding: var(--rd-space-1) var(--rd-space-2);
+    border: 1px solid transparent;
+    border-radius: var(--rd-radius-md);
+    background: transparent;
+    color: inherit;
+    cursor: pointer;
+}
+.rd-move-alert__close:hover,
+.rd-move-alert__close:focus-visible {
+    border-color: currentColor;
+}
+.rd-frame__alerts:empty { display: none; }
+.rd-frame__alerts .rd-move-alert {
+    margin: 0;
+    padding-inline: var(--rd-header-padding);
+}
+.rd-frame:has(> .rd-frame__alerts:not(:empty)) { height: 100dvh; }
+.rd-frame:has(> .rd-frame__alerts:not(:empty)) > .rd-app--framed:has(.rd-groom--bands) {
+    flex: 1;
+    height: auto;
+    min-height: 0;
+}
 /* The unsynced-with-GitHub flag: a worded attention pill at the row's end (story #115, G14). */
 .rd-lb-flag { flex: none; white-space: nowrap; }
 
@@ -200,16 +249,17 @@
     min-height: 0;
     margin-inline: calc(-1 * var(--rd-main-padding));
     display: grid;
-    grid-template-columns: minmax(0, 1fr) var(--rd-sheet-w);
+    grid-template-columns: minmax(0, 1fr) 16px var(--rd-sheet-w);
     grid-template-rows: minmax(0, 1fr);
-    gap: var(--rd-space-4);
+    gap: 0;
 }
 .rd-bands-scroll, .rd-sheet__pane { overflow-y: auto; overscroll-behavior: contain; }
 .rd-bands-scroll, .rd-sheet__pane { scrollbar-color: transparent transparent; }
 .rd-bands-scroll:hover, .rd-sheet:hover .rd-sheet__pane { scrollbar-color: var(--rd-border-control) transparent; }
-/* Keep the goals aligned with the toolbar and make room for the current card's glow. */
-.rd-bands-scroll { padding-inline-start: var(--rd-main-padding); }
-.rd-sheet { grid-column: 2; min-width: 0; min-height: 0; border-left: 1px solid var(--rd-border); background: var(--rd-canvas-subtle); }
+/* Keep the goals aligned with the toolbar and leave room for the current card's glow on both edges. */
+.rd-bands-scroll { padding-inline: var(--rd-main-padding) var(--rd-space-3); }
+.rd-groom__body > .rd-divider { grid-column: 2; }
+.rd-sheet { grid-column: 3; min-width: 0; min-height: 0; border-left: 1px solid var(--rd-border); background: var(--rd-canvas-subtle); }
 .rd-sheet__pane { height: 100%; padding: 0 var(--rd-space-3) var(--rd-space-3); }
 .rd-sheet__head { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--rd-space-2); padding: var(--rd-space-3) 0 var(--rd-space-2); background: var(--rd-canvas-subtle); }
 .rd-sheet__title { margin: 0; }

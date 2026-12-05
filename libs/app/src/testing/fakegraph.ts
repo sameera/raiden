@@ -1,6 +1,7 @@
-// A fake GitHub GraphQL endpoint for backlog tests. It answers the backlog's search and its
-// batched ancestor reads from a list of issues, the way GitHub shapes them: each issue comes with
-// its ancestor chain to the depth the query text asks for, and the next ancestor as an identity only.
+// A fake GitHub GraphQL endpoint for backlog tests. It answers the backlog's search, its
+// batched ancestor reads and the sprint values read from a list of issues, the way GitHub shapes
+// them: each issue comes with its ancestor chain to the depth the query text asks for, and the
+// next ancestor as an identity only.
 import type { GitHubRequest, GitHubResult } from "@raiden/shared";
 import type { GitHubGateway } from "../gateway.ts";
 
@@ -20,8 +21,12 @@ export interface FakeIssue {
     hiddenParent?: boolean;
     // The issue's iteration values on its project items: [project, field, iteration].
     sprints?: [string, string, string][];
-    // GitHub reports that not all of the issue's project values were returned.
+    // GitHub reports that not all of the issue's project items were returned: in the sprint values
+    // read, and in the progress read's field values.
     moreValues?: boolean;
+    // GitHub reports that not all of one project item's field values were returned, in the sprint
+    // values read that reads every value.
+    moreFieldValues?: boolean;
 }
 
 export interface FakeOptions {
@@ -33,6 +38,9 @@ export interface FakeOptions {
     override?: (index: number, request: GitHubRequest) => GitHubResult | undefined | Promise<GitHubResult | undefined>;
     // The repository is unreadable: GitHub answers NOT_FOUND on the repository field.
     cannotRead?: boolean;
+    // Each project field's name, by field identity, for a read by name. Defaults to the sync
+    // source's field name for its field, and to the identity itself for any other field.
+    fieldNames?: Record<string, string>;
     // What Raiden's backend answers to the Grooming sync. Defaults to an empty partition.
     sync?: FakeSync | ((request: GitHubRequest) => GitHubResult | Promise<GitHubResult>);
     // What Raiden's backend answers to a goal write, when it returns a result. Otherwise the write
@@ -117,15 +125,6 @@ export function fakeGitHub(o: FakeOptions): FakeGitHub {
             url: `https://github.com/${issue.repo}/issues/${issue.n}`,
             repository: { nameWithOwner: issue.repo },
         };
-        if (path[0] === "search") {
-            out.projectItems = {
-                pageInfo: { hasNextPage: issue.moreValues === true },
-                nodes: (issue.sprints ?? []).map(([project, field, iteration]) => ({
-                    project: { id: project },
-                    fieldValues: { pageInfo: { hasNextPage: false }, nodes: [{}, { iterationId: iteration, field: { id: field } }] },
-                })),
-            };
-        }
         const pid: string | null = parentId(issue);
         if (issue.hiddenParent) {
             // What GitHub really answers for a parent the viewer cannot read: no parent and no
@@ -140,6 +139,22 @@ export function fakeGitHub(o: FakeOptions): FakeGitHub {
         }
         return out;
     };
+    const source = typeof o.sync === "object" ? o.sync.source : null;
+    const nameOf = (field: string): string => o.fieldNames?.[field] ?? (source && source.field === field && source.fieldName ? source.fieldName : field);
+    // One issue as the sprint values read asks for it: its identity and project items. Each fake
+    // value is the only iteration value on its own project item.
+    const sprintNode = (issue: FakeIssue & { repo: string }, name: string | null): Record<string, unknown> => ({
+        id: idOf(issue.repo, issue.n),
+        projectItems: {
+            pageInfo: { hasNextPage: issue.moreValues === true },
+            nodes: (issue.sprints ?? []).map(([project, field, iteration]) => {
+                const value = { iterationId: iteration, field: { id: field } };
+                return name === null
+                    ? { project: { id: project }, fieldValues: { pageInfo: { hasNextPage: issue.moreFieldValues === true }, nodes: [{}, value] } }
+                    : { project: { id: project }, fieldValueByName: nameOf(field) === name ? value : null };
+            }),
+        },
+    });
     const queryIssues = (): (FakeIssue & { repo: string })[] =>
         [...byId.values()].filter((i) => i.inQuery ?? (i.repo === current && (i.state ?? "OPEN") === "OPEN"));
 
@@ -175,7 +190,6 @@ export function fakeGitHub(o: FakeOptions): FakeGitHub {
                     gateway.assignments[b.issue] = b.sprint;
                     // Epic #149: with a linked project the backend writes the issue's iteration in
                     // GitHub: set for a project sprint, cleared for any other target.
-                    const source = typeof o.sync === "object" ? o.sync.source : null;
                     if (source) {
                         const target = (o.sync as FakeSync).sprints?.find((x) => x.id === b.sprint && x.origin === "github");
                         const issue = byId.get(b.issue);
@@ -254,6 +268,11 @@ export function fakeGitHub(o: FakeOptions): FakeGitHub {
                     status: 200,
                     body: { data: { node: { items: { pageInfo: { hasNextPage: end < items.length, endCursor: String(end) }, nodes: page } } } },
                 };
+            }
+            if (body.query.startsWith("query SprintValues")) {
+                const name: string | null = typeof vars.field === "string" ? vars.field : null;
+                const nodes = (vars.ids as string[]).map((id) => (byId.has(id) ? sprintNode(byId.get(id)!, name) : null));
+                return { ok: true, status: 200, body: { data: { nodes } } };
             }
             if (Array.isArray(vars.ids)) {
                 const nodes = (vars.ids as string[]).map((id, i) => (byId.has(id) ? node(byId.get(id)!, 0, ["nodes", i]) : null));

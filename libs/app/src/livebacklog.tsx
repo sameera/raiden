@@ -115,17 +115,34 @@ export type Side = "before" | "after";
 interface ListProps {
     groups: ListGroup[];
     current: Repo | null;
+    collapsed: Set<string>;
+    onToggle: (id: string) => void;
     // Moves an item one place up (-1) or down (1) in the shown list.
     onStep: (id: string, by: -1 | 1) => void;
     // Set for an editor only: a row can be dragged, carrying only Raiden's row marker, and this
     // hears its start (the row's identity) and its end (null) (story #114, D8, G6, G26).
-    onDragRow?: (id: string | null) => void;
+    // A header drag starts with the identity of its group's first shown row and the identities of
+    // every shown row of its group (epic #159, D5, D6, G10, G14).
+    onDragRow?: (id: string | null, header?: string[]) => void;
     // A row's unsynced-with-GitHub flag, by issue identity: worded status, never a control (G14).
     flags?: Map<string, string>;
     // Set for an editor only: moves the row to the previous (-1) or next (1) band (story #116).
     onShift?: (id: string, by: -1 | 1) => void;
+    // Set for an editor only: moves the group under a header one place up (-1) or down (1). It takes
+    // the identity of the group's first shown row (epic #159, D4). A header has no move to another band.
+    onStepGroup?: (first: string, by: -1 | 1) => void;
     // The row the insertion marker of a sheet drag sits before (story #138, D6).
     markBefore?: string;
+}
+
+// What a screen reader hears at a header: the nearest parent it names (epic #159, D4, G9).
+function headName(chain: LiveIssue[], current: Repo | null): string {
+    const parent: LiveIssue = chain[chain.length - 1]!;
+    if (parent.hidden) {
+        return "Group under a parent that is not visible";
+    }
+    const ref: string = sameRepoName(parent, current) ? `#${parent.number}` : `${parent.repo}#${parent.number}`;
+    return `Group under ${ref} ${parent.title}`;
 }
 
 // The line that marks where a dragged side-sheet row will be inserted (story #138, D6, G12).
@@ -135,34 +152,83 @@ export function DropMarker(): VNode {
 
 // The backlog list. Only an editor's rows can be dragged, to move the issue to another sprint's
 // band; Alt+Up and Alt+Down move an item one place inside its band.
-export function List({ groups, current, onStep, onDragRow, flags, onShift, markBefore }: ListProps): VNode {
+export function List({ groups, current, collapsed, onToggle, onStep, onDragRow, flags, onShift, onStepGroup, markBefore }: ListProps): VNode {
+    const parents = new Set(groups.flatMap((group) => group.items.flatMap((item) => item.parents)));
+    const control = (issue: LiveIssue): VNode | null => parents.has(issue.id) ? (
+        <button
+            type="button"
+            class="rd-lb-toggle"
+            aria-label={`${collapsed.has(issue.id) ? "Expand" : "Collapse"} children of #${issue.number}`}
+            aria-expanded={!collapsed.has(issue.id)}
+            onClick={() => onToggle(issue.id)}
+            onDragStart={(event: DragEvent) => event.stopPropagation()}
+        >{collapsed.has(issue.id) ? "+" : "−"}</button>
+    ) : null;
     return (
         <ul class="rd-lb-list">
-            {groups.map((group: ListGroup) => (
+            {groups.filter((group) => group.items.some((item) => !item.parents.some((id) => collapsed.has(id)))).map((group: ListGroup) => (
                 <li class="rd-lb-group" key={group.items[0]!.issue.id}>
+                    {group.chain.length > 0 && markBefore === group.items.find((item) => !item.parents.some((id) => collapsed.has(id)))?.issue.id && <DropMarker />}
                     {group.chain.length > 0 && (
-                        <div class="rd-lb-head rd-text-small">
+                        <div
+                            class="rd-lb-head rd-text-small"
+                            role="group"
+                            tabIndex={0}
+                            data-first={group.items[0]!.issue.id}
+                            aria-label={headName(group.chain, current)}
+                            aria-keyshortcuts={onStepGroup ? "Alt+ArrowUp Alt+ArrowDown" : undefined}
+                            draggable={onDragRow ? true : undefined}
+                            onDragStart={
+                                onDragRow
+                                    ? (e: DragEvent) => {
+                                          // The header drags its whole group, named by its first shown row (D5, D6).
+                                          e.dataTransfer?.setData(MOVE_MARKER, group.items[0]!.issue.id);
+                                          if (e.dataTransfer) {
+                                              e.dataTransfer.effectAllowed = "move";
+                                          }
+                                          onDragRow(
+                                              group.items[0]!.issue.id,
+                                              group.items.map((i) => i.issue.id),
+                                          );
+                                      }
+                                    : undefined
+                            }
+                            onDragEnd={onDragRow ? () => onDragRow(null) : undefined}
+                            onKeyDown={(e: KeyboardEvent) => {
+                                // Only the header itself moves its group, not a link inside it. Alt+Shift
+                                // does nothing: a header has no move to another band (G16).
+                                if (e.target === e.currentTarget && e.altKey && (e.key === "ArrowUp" || e.key === "ArrowDown")) {
+                                    e.preventDefault();
+                                    if (!e.shiftKey) {
+                                        onStepGroup?.(group.items[0]!.issue.id, e.key === "ArrowUp" ? -1 : 1);
+                                    }
+                                }
+                            }}
+                            style={{ paddingLeft: `calc(2px + 16px + var(--rd-space-2) + ${(group.items[0]!.depth ?? 0)} * var(--rd-space-8))` }}
+                        >
                             {group.chain.map((issue: LiveIssue, i: number) => (
-                                <Fragment key={issue.id}>
+                                <span class="rd-lb-step" key={issue.id}>
                                     {i > 0 && (
                                         <span class="rd-lb-sep" aria-hidden="true">
-                                            {">"}
+                                            <svg width="8" height="12" viewBox="0 0 8 12" fill="none">
+                                                <path d="m2 2 4 4-4 4" stroke="currentColor" stroke-width="1.25" stroke-linecap="round" stroke-linejoin="round" />
+                                            </svg>
                                         </span>
                                     )}
                                     <Crumb issue={issue} current={current} />
-                                </Fragment>
+                                </span>
                             ))}
                         </div>
                     )}
-                    {group.items.map(({ issue, depth }) => (
+                    {group.items.filter((item) => !item.parents.some((id) => collapsed.has(id))).map(({ issue, depth }) => (
                         <Fragment key={issue.id}>
-                        {issue.id === markBefore && <DropMarker />}
+                        {issue.id === markBefore && !(group.chain.length > 0 && group.items.find((item) => !item.parents.some((id) => collapsed.has(id)))?.issue.id === issue.id) && <DropMarker />}
                         <div
                             class="rd-bl-row rd-lb-row"
                             data-num={issue.number}
                             data-id={issue.id}
                             data-depth={depth ?? 0}
-                            style={depth ? { paddingLeft: `calc(${depth} * var(--rd-space-8))` } : undefined}
+                            style={{ paddingLeft: `calc(2px + ${(group.chain.length > 0 ? 1 : 0) + (depth ?? 0)} * var(--rd-space-8))` }}
                             key={issue.id}
                             aria-keyshortcuts={onShift ? "Alt+ArrowUp Alt+ArrowDown Alt+Shift+ArrowUp Alt+Shift+ArrowDown" : "Alt+ArrowUp Alt+ArrowDown"}
                             draggable={onDragRow ? true : undefined}
@@ -193,6 +259,7 @@ export function List({ groups, current, onStep, onDragRow, flags, onShift, markB
                                 }
                             }}
                         >
+                            {control(issue) ?? <span class="rd-lb-toggle-space" aria-hidden="true" />}
                             <LiveRef issue={issue} current={current} icon />
                             {flags?.has(issue.id) && <span class="rd-pill rd-pill--attention rd-lb-flag">{flags.get(issue.id)}</span>}
                         </div>

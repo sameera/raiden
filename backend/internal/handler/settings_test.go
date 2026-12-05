@@ -104,3 +104,24 @@ func TestLoadAuthPicksSource(t *testing.T) {
 		t.Fatalf("deployed: got %+v, %v", a, err)
 	}
 }
+
+func TestAWSStoresPicksServiceByIdentifier(t *testing.T) {
+	secrets := &fakeSecrets{values: map[string]string{}}
+	parameters := &fakeSecrets{values: map[string]string{"/raiden/github-client-secret": "s3cret", "/raiden/signin-settings": settingsJSON}}
+	a, err := AuthFromStores(context.Background(), AWSStores{Secrets: secrets, Parameters: parameters},
+		"/raiden/github-client-secret", "/raiden/signin-settings")
+	if err != nil || a == nil || a.ClientSecret != "s3cret" {
+		t.Fatalf("parameters: got %+v, %v", a, err)
+	}
+	if len(secrets.reads) != 0 {
+		t.Fatalf("parameter names read from Secrets Manager: %v", secrets.reads)
+	}
+
+	arn := "arn:aws:secretsmanager:us-east-1:1:secret:raiden/x"
+	if _, _, err := (AWSStores{Secrets: secrets, Parameters: parameters}).SecretString(context.Background(), arn); err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	if len(secrets.reads) != 1 || secrets.reads[0] != arn {
+		t.Fatalf("secret reads %v", secrets.reads)
+	}
+}

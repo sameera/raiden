@@ -31,12 +31,14 @@ export interface WebSignInDeps {
     settings: TeamSettings;
     // The web view's registered return address.
     returnUrl: string;
-    win: { location: { href: string; assign(url: string): void }; history: { replaceState(state: unknown, title: string, url: string): void } };
+    win: { location: { href: string; assign(url: string): void; reload?(): void }; history: { replaceState(state: unknown, title: string, url: string): void } };
     local: Storage;
     session: Storage;
     fetch: typeof fetch;
     // The browser's lock manager. Sign out takes the same lock as a token renewal. Null means none.
     locks?: LockManagerLike | null;
+    // True in framed mode (D6): Sign out reloads the frame with its address fragment kept.
+    keepFragment?: boolean;
 }
 
 function safely<T>(run: () => T, fallback: T): T {
@@ -62,7 +64,7 @@ export function webRecordStore(local: Storage): RecordStore {
     };
 }
 
-function takePending(session: Storage): PendingAttempt | null {
+export function takePending(session: Storage): PendingAttempt | null {
     return safely(() => {
         const raw: string | null = session.getItem(PENDING_KEY);
         // Used once: it is gone whether the attempt succeeds or fails (G8).
@@ -71,7 +73,7 @@ function takePending(session: Storage): PendingAttempt | null {
     }, null);
 }
 
-function isReturn(href: string): boolean {
+export function isReturn(href: string): boolean {
     const params: URLSearchParams = new URL(href).searchParams;
     return params.has("code") || params.has("state") || params.has("error");
 }
@@ -105,6 +107,24 @@ export function wasSignedOut(session: Storage): boolean {
     return safely(() => session.getItem(SIGNED_OUT_KEY) !== null, false);
 }
 
+// Reloads at the web view's own address, which clears the page's memory. Framed, the fragment
+// stays: it holds only the repository and the theme (D6). A navigation that changes only the
+// fragment would not reload, so the same address reloads in place.
+function reload(deps: WebSignInDeps): void {
+    if (!deps.keepFragment) {
+        deps.win.location.assign(deps.returnUrl);
+        return;
+    }
+    const current: URL = new URL(deps.win.location.href);
+    const target: URL = new URL(deps.returnUrl);
+    target.hash = current.hash;
+    if (target.href === current.href && deps.win.location.reload) {
+        deps.win.location.reload();
+        return;
+    }
+    deps.win.location.assign(target.href);
+}
+
 // Ends the web view's sign-in on this host only. It sends no request. It waits for any renewal
 // under way, removes the sign-in record first, then the picker's values, then marks the tab and
 // reloads at the web view's own address so nothing in memory survives (D5, D6, D7).
@@ -122,7 +142,7 @@ async function signOut(deps: WebSignInDeps): Promise<void> {
     try {
         await (locks ? locks.request(REFRESH_LOCK, clear) : clear());
     } finally {
-        deps.win.location.assign(deps.returnUrl);
+        reload(deps);
     }
 }
 

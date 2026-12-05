@@ -7,8 +7,11 @@ export function fakeWeb(over: Partial<WebDeps> = {}, settings: string | null = '
     const calls: string[] = [];
     const lines: string[] = [];
     const deps: WebDeps = {
-        deploy: async (stack: string) => {
+        deploy: async (stack: string, env?: Record<string, string>) => {
             calls.push(`deploy ${stack}`);
+            if (env) {
+                calls.push(`stack-env ${JSON.stringify(env)}`);
+            }
         },
         outputs: async (stack: string): Promise<Outputs | null> => {
             if (stack === BACKEND_STACK) {

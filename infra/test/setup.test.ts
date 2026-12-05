@@ -1,4 +1,5 @@
 // Story #97: the setup command (D1, D2, D13, R1, G2, G4).
+import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { runSetup, type SetupDeps } from "../src/setup.ts";
 import { BACKEND_STACK, WEB_STACK } from "../src/names.ts";
@@ -20,8 +21,11 @@ function fake(
         bootstrap: async () => {
             calls.push("bootstrap");
         },
-        deploy: async (stack: string) => {
+        deploy: async (stack: string, env?: Record<string, string>) => {
             calls.push(`deploy ${stack}`);
+            if (env) {
+                calls.push(`stack-env ${JSON.stringify(env)}`);
+            }
         },
         outputs: async (stack: string) => {
             calls.push(`outputs ${stack}`);
@@ -40,6 +44,13 @@ function fake(
 }
 
 describe("setup", () => {
+    it("loads the production env files", () => {
+        const project = JSON.parse(readFileSync("infra/project.json", "utf8"));
+        const command: string = project.targets.setup.options.command;
+        expect(command).toContain("--env-file=.env.backend.prod");
+        expect(command).toContain("--env-file=.env.frontend.prod");
+    });
+
     it("reuses an existing bootstrap", async () => {
         const { deps, calls } = fake();
         await runSetup(deps);
@@ -76,6 +87,19 @@ describe("setup", () => {
         });
         await expect(runSetup(deps)).rejects.toThrow(/stack failed/);
         expect(calls.some((c) => c.startsWith("health"))).toBe(false);
+    });
+
+    it("deploys the web hosting stack with the stored extension ID (story 176)", async () => {
+        const EXT: string = "abcdefghijklmnopabcdefghijklmnop";
+        const { deps, calls } = fake({}, JSON.stringify({ clientId: "Iv1.abc", extensionId: EXT }));
+        await runSetup(deps);
+        expect(calls).toContain(`stack-env ${JSON.stringify({ RAIDEN_EXTENSION_ID: EXT })}`);
+    });
+
+    it("deploys the web hosting stack with a blank ID before settings exist (story 176)", async () => {
+        const { deps, calls } = fake();
+        await runSetup(deps);
+        expect(calls).toContain(`stack-env ${JSON.stringify({ RAIDEN_EXTENSION_ID: "" })}`);
     });
 
     it("deploys the backend stack, then the web hosting stack, and prints the web view address (D2)", async () => {

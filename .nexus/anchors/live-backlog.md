@@ -1,6 +1,6 @@
 ---
 concept: live-backlog
-source_sha: c9769354f6e9ce6edae7c0f5a3c5ac8ab931530f
+source_sha: 132abad9a0624c98e07f9d0b0c24bac1615c5c6b
 generated: 2026-11-28
 ---
 
@@ -10,7 +10,7 @@ generated: 2026-11-28
 # Code Anchors: Live Backlog
 
 - `libs/app/src/backlogload.ts` — reads the query with each issue's parent identity, reads missing ancestor chains in parallel batches, reads each issue's sprint values, names failure causes, builds and filters the tree
-- `libs/app/src/livebacklog.tsx` — load state, named failures and Try again, and the shared row list
+- `libs/app/src/livebacklog.tsx` — load state, named failures and Try again, and the shared row list used by bands and the side sheet
 - `libs/app/src/livebacklog.test.tsx` — load and failure states, stale answers
 - `libs/app/src/timing.ts` — opt-in timing logs and performance marks for the load
 - `libs/app/src/outsideparents.test.tsx` — parents outside the query, read by ancestor rounds

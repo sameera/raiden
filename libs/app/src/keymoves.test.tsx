@@ -149,7 +149,7 @@ describe("keyboard moves between bands (story #116)", () => {
         expect(moves(gateway)).toEqual([]);
     });
 
-    it("keeps Alt+Up and Alt+Down as a reorder inside the band that sends nothing and keeps the sprint (AC4, G19)", async () => {
+    it("keeps Alt+Up and Alt+Down as a reorder inside the band that moves no sprint and saves the order (AC4, G19, 159:G17)", async () => {
         // Epic #149, D9: only an editor reorders; a reader's Alt+Up and Alt+Down change nothing.
         for (const mayEdit of [true, false]) {
             const gateway = live({ mayEdit });
@@ -167,7 +167,8 @@ describe("keyboard moves between bands (story #116)", () => {
             expect(rowsIn("b")).toEqual(["4", "5"]);
             expect(rowsIn("a")).toEqual(["1", "2"]);
             expect(moves(gateway)).toEqual([]);
-            expect(gateway.backend.filter((r) => r.path !== "/grooming/sync")).toEqual([]);
+            // Epic #159, D7: a project sprint's order is saved too, and nothing else is sent.
+            expect(gateway.backend.filter((r) => r.path !== "/grooming/sync").every((r) => r.path === "/grooming/order")).toBe(true);
         }
     });
 

@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-// Epic #149, story #152: Raiden keeps the order of every band that is not a project sprint (D8, D9).
+// Epic #149, story #152 and epic #159, story #163: Raiden keeps the order of every band, a project sprint's too (D8, D9, 159:D7).
 import { act } from "preact/test-utils";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import type { GitHubRequest, GitHubResult } from "@raiden/shared";
@@ -146,21 +146,74 @@ describe("band order is kept by Raiden (story #152)", () => {
         expect(saves(gateway).at(-1)?.body).toEqual({ owner: "acme", name: "widgets", band: "raiden:1", issues: [id(3), id(4), id(5)] });
     });
 
-    it("shows rows that joined a band after its order was saved after the named rows (149:G17)", async () => {
+    it("shows rows that joined a band after its order was saved after the named rows (149:G17, 159:G26)", async () => {
         const gateway = live({ orders: [{ band: "raiden:1", issues: [id(5), "I_unknown"] }] });
         await open(gateway);
         expect(rowsIn("raiden:1")).toEqual(["5", "4"]);
     });
 
-    it("saves no order for a project-sprint band, which keeps its order in page memory (149:G18)", async () => {
+    it("saves a project sprint's order and shows it after a reload, for a second editor too (159:G17)", async () => {
         const gateway = live();
         await open(gateway);
         await up(2);
         expect(rowsIn("a")).toEqual(["2", "1"]);
+        expect(saves(gateway).map((r) => r.body)).toEqual([{ owner: "acme", name: "widgets", band: "a", issues: [id(2), id(1)] }]);
+        await open(gateway, "grace");
+        expect(rowsIn("a")).toEqual(["2", "1"]);
+    });
+
+    it("keeps a project sprint's order on screen and shows a notice when the save fails (159:G18)", async () => {
+        const gateway = live({ order: () => ({ ok: false, kind: "network" }) as GitHubResult });
+        await open(gateway);
+        await up(2);
+        expect(rowsIn("a")).toEqual(["2", "1"]);
+        expect(notice()).toBe("The order of this band was not saved. Raiden's backend is unavailable.");
+    });
+
+    it("saves the order of a row dropped into a project sprint's band (159:G17, 159:G21)", async () => {
+        const gateway = live();
+        await open(gateway);
+        const dt = { data: new Map<string, string>(), types: [] as string[], setData(t: string, v: string) { this.data.set(t, v); this.types = [...this.data.keys()]; }, getData(t: string) { return this.data.get(t) ?? ""; }, effectAllowed: "", dropEffect: "" };
+        const fire = (el: Element, type: string): void => {
+            const e: Event = new Event(type, { bubbles: true, cancelable: true });
+            Object.defineProperty(e, "dataTransfer", { value: dt });
+            el.dispatchEvent(e);
+        };
+        const from: HTMLElement = $<HTMLElement>('.rd-lb-row[data-num="3"]')!;
+        await act(async () => {
+            fire(from, "dragstart");
+            fire(band("b"), "dragenter");
+            fire(band("b"), "dragover");
+            fire(band("b"), "drop");
+            fire(from, "dragend");
+        });
+        await settle();
+        expect(saves(gateway).at(-1)?.body).toEqual({ owner: "acme", name: "widgets", band: "b", issues: [id(3)] });
+    });
+
+    it("shows a saved project-sprint order to someone who may not edit (159:G28)", async () => {
+        const gateway = live({ mayEdit: false, orders: [{ band: "a", issues: [id(2), id(1)] }] });
+        await open(gateway);
+        expect(rowsIn("a")).toEqual(["2", "1"]);
+        await up(1);
+        expect(rowsIn("a")).toEqual(["2", "1"]);
         expect(saves(gateway)).toEqual([]);
     });
 
-    it("offers reordering only to an editor (149:G19)", async () => {
+    it("moves a row to the neighbouring band with Alt+Shift+Down (159:G24)", async () => {
+        const gateway = live();
+        await open(gateway);
+        await act(async () => {
+            link(2).focus();
+            link(2).dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowDown", altKey: true, shiftKey: true, bubbles: true, cancelable: true }));
+        });
+        await settle();
+        expect(gateway.backend.filter((r) => r.path === MOVE_PATH).length).toBe(1);
+        expect(rowsIn("b")).toContain("2");
+        expect(rowsIn("a")).toEqual(["1"]);
+    });
+
+    it("offers reordering only to an editor (149:G19, 159:G20)", async () => {
         const gateway = live({ mayEdit: false });
         await open(gateway);
         await up(5);
@@ -168,7 +221,7 @@ describe("band order is kept by Raiden (story #152)", () => {
         expect(saves(gateway)).toEqual([]);
     });
 
-    it("keeps a failed save's order on screen and shows a notice (149:G21)", async () => {
+    it("keeps a failed save's order on screen and shows a notice (149:G21, 159:G18)", async () => {
         const gateway = live({ order: () => ({ ok: false, kind: "network" }) as GitHubResult });
         await open(gateway);
         await up(5);
@@ -176,7 +229,7 @@ describe("band order is kept by Raiden (story #152)", () => {
         expect(notice()).toBe("The order of this band was not saved. Raiden's backend is unavailable.");
     });
 
-    it("keeps one order save in flight per band, the newest order waiting behind it (149:G16)", async () => {
+    it("keeps one order save in flight per band, the newest order waiting behind it (149:G16, 159:G25)", async () => {
         const waiting: ((r: GitHubResult | undefined) => void)[] = [];
         const gateway = live({ order: () => new Promise<GitHubResult | undefined>((resolve) => waiting.push(resolve)) });
         await open(gateway);
@@ -202,11 +255,11 @@ function rng(seed: number): () => number {
 }
 
 describe("a saved order applied to a band (149:G17)", () => {
-    it("puts the named rows first in saved order, then every other row in its default order (149:G17)", () => {
+    it("puts the named rows first in saved order, then every other row in its default order (149:G17, 159:G26)", () => {
         const next = rng(152);
         for (let run = 0; run < 300; run++) {
             const n: number = Math.floor(next() * 8);
-            const items: ListItem[] = Array.from({ length: n }, (_, i) => ({ issue: { id: `I${i}` } as LiveIssue, chain: [] }) as unknown as ListItem);
+            const items: ListItem[] = Array.from({ length: n }, (_, i) => ({ issue: { id: `I${i}` } as LiveIssue, chain: [], parents: [] }) as ListItem);
             const pool: string[] = [...items.map((x) => x.issue.id), "X1", "X2"];
             const saved: string[] = pool.filter(() => next() < 0.5).sort(() => next() - 0.5);
             const out: string[] = orderItems(items, saved).map((x) => x.issue.id);

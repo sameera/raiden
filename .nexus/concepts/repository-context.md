@@ -2,7 +2,7 @@
 title: Repository Context
 aliases: [current repository, repo context, pick prompt]
 touches: [raiden-app-shell, raiden-page-host, raiden-web-view, grooming-github-links, web-repository-picker, repository-menu, live-backlog]
-last_updated_by: "#73"
+last_updated_by: "#169"
 status: active
 verification: verified
 ---
@@ -15,7 +15,7 @@ Every Raiden page reads the repository it works on from one shared place. No par
 
 The shared place holds an owner, a name and the github.com address, or "none". Any component reads it directly, in either host and at any depth. The pages do not know which host they run in.
 
-The extension fills it from the github.com page being viewed. It sets the repository when the Raiden tab opens. It sets it again whenever GitHub's in-page navigation moves to a different repository while the tab is showing. The extension never sets "none", shows no breadcrumb or menu and stores nothing for this.
+In the Raiden tab, the framed web view fills it from the repository in its address, which the extension writes from the github.com page being viewed. The extension writes the repository when the Raiden tab opens. It writes it again whenever GitHub's in-page navigation moves to a different repository while the tab is showing. The extension never sets "none", shows no breadcrumb or menu and stores nothing for this.
 
 The web view starts at "none" and fills it from the person's pick or from the remembered repository.
 
@@ -34,7 +34,7 @@ A host that sets a fixed repository address at mount, such as a test, needs no s
 ## Integration Points
 
 - [raiden-app-shell](raiden-app-shell.md) — the shell provides the shared place and shows the pick prompt while it is "none".
-- [raiden-page-host](raiden-page-host.md) — the extension host fills it from the github.com page and again after in-page navigation.
+- [raiden-page-host](raiden-page-host.md) — the extension host writes the github.com page's repository into the frame's address, and again after in-page navigation.
 - [raiden-web-view](raiden-web-view.md) — the web view fills it from the repository menu and the remembered repository.
 - [grooming-github-links](grooming-github-links.md) — the Grooming links read the repository from it when they render.
 - [web-repository-picker](web-repository-picker.md) — the picker writes it when the person picks, and clears it when the list shows the repository is gone.
@@ -51,3 +51,6 @@ The breadcrumb reads the shared repository directly and not the kept list. A cur
 
 ### 2026-11-26 — #73 — Reciprocal link from live-backlog
 The live-backlog page names this page as a neighbour, so this page names it back.
+
+### 2026-12-05 — #169 — In the Raiden tab the framed web view fills the shared repository
+The extension no longer mounts the shell, so it no longer fills the shared repository directly. It writes the github.com page's repository into the framed web view's address, and the framed web view fills the shared repository from it. Invariant 4 still holds through that path. Refuted alternative: none.

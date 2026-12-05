@@ -59,6 +59,7 @@ describe("backend update target", () => {
         const target = project.targets["update-backend"];
         expect(target.cache).toBe(false);
         expect(target.dependsOn).toContainEqual({ target: "build", projects: ["backend"] });
+        expect(target.options.command).toContain("--env-file=.env.backend.prod");
     });
 
     it("is one root command, not named deploy", () => {

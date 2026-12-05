@@ -47,7 +47,7 @@ afterEach(() => {
     root.remove();
 });
 
-async function open(gateway: FakeGitHub, login = "ada"): Promise<void> {
+async function open(gateway: FakeGitHub, login = "ada", banner?: { icon: string }): Promise<void> {
     unmount?.();
     root.innerHTML = "";
     repos = createRepoStore(WIDGETS);
@@ -57,6 +57,7 @@ async function open(gateway: FakeGitHub, login = "ada"): Promise<void> {
             signIn: createSignInController({ status: async () => login, signIn: async () => ({ login }) }),
             gateway,
             repo: repos,
+            banner,
         });
     });
     await settle();
@@ -137,10 +138,21 @@ function deferred(): { move: FakeOptions["move"]; answer(r: GitHubResult | undef
 const flagOf = (n: number): string | null => row(n).querySelector(".rd-lb-flag")?.textContent ?? null;
 void MOVE_MARKER;
 
+it("shows a warning when sprint moves are saved only in Raiden", async () => {
+    const gateway = live({ sync: { source: null, sprints: [raidenSprint], milestones: [], mayEdit: true } });
+    await open(gateway);
+    await dragOnto(row(3), band("raiden:1"));
+    expect(rowsIn("raiden:1")).toContain("3");
+    const warning = $(".rd-bands__sync-warning[role=status]");
+    expect(warning?.textContent).toContain("GitHub iteration updates are unavailable.");
+    expect(warning?.textContent).toContain("cannot access personal projects");
+});
+
 describe("a move with a linked project (story #151)", () => {
     it("moves into a project sprint, and after a reload the row shows in the band GitHub's iteration names (149:G9, 149:G11)", async () => {
         const gateway = live();
         await open(gateway);
+        expect($(".rd-bands__sync-warning")).toBeNull();
         await dragOnto(row(3), band("a"));
         expect(rowsIn("a")).toEqual(["3", "1"]);
         expect(moves(gateway)[0]!.body).toEqual({ owner: "acme", name: "widgets", issue: id(3), sprint: "a" });
@@ -177,15 +189,25 @@ describe("a move with a linked project (story #151)", () => {
 
     it("rolls a refused write back and shows one fixed message naming both causes, never GitHub's text (149:G13, 149:G14)", async () => {
         const gateway = live({ move: () => ({ ok: false, kind: "permission", status: 403, reason: "project-write-refused", message: "Resource not accessible SECRET" }) as unknown as GitHubResult });
-        await open(gateway);
+        await open(gateway, "ada", { icon: "raiden.png" });
         await dragOnto(row(3), band("a"));
         expect(rowsIn("a")).toEqual(["1"]);
         expect(rowsIn("none")).toContain("3");
         const text: string = notice()?.textContent ?? "";
+        expect($(".rd-frame__alerts > [role=alert]")).toBe(notice());
+        expect($(".rd-frame")?.firstElementChild).toBe(notice()?.parentElement);
+        expect($(".rd-bands__tools .rd-bands__notice")).toBeNull();
         expect(text).toBe(
             "The move of #3 was not saved. Ask your team to grant Raiden permission to change project items, or ask for write access to the project.",
         );
         expect(text).not.toContain("SECRET");
+        const close = notice()!.querySelector<HTMLButtonElement>('button[aria-label="Dismiss error"]')!;
+        await act(async () => close.click());
+        expect(notice()).toBeNull();
+        expect($(".rd-frame__alerts")?.childElementCount).toBe(0);
+
+        await dragOnto(row(3), band("a"));
+        expect(notice()?.textContent).toContain("The move of #3 was not saved.");
     });
 
     it("rolls back when Raiden's store refuses after the clear (149:G13)", async () => {

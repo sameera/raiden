@@ -27,11 +27,12 @@ export function bootstrapArgs(): string[] {
     return ["bootstrap", "--app", APP, "--output", OUT, "--no-notices"];
 }
 
-export function runCdk(args: string[]): Promise<void> {
+// The extension ID is always set here, to the given value or blank, so a value in the shell never reaches the web stack.
+export function runCdk(args: string[], extra: Record<string, string> = {}): Promise<void> {
     return new Promise((resolve, reject) => {
         // The app reads which stack is being deployed, so a web view update needs no backend build.
         const stack: string = args[0] === "deploy" ? (args[1] ?? "") : "";
-        const env = { ...process.env, RAIDEN_DEPLOY_STACK: stack };
+        const env = { ...process.env, RAIDEN_EXTENSION_ID: "", ...extra, RAIDEN_DEPLOY_STACK: stack };
         const child = spawn("pnpm", ["exec", "cdk", ...args], { stdio: "inherit", env });
         child.on("error", reject);
         child.on("exit", (code: number | null) =>

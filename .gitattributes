@@ -1,0 +1,18 @@
+# Normalize line endings in the repository, not on the machine.
+# Without this, a clone made with Git for Windows (core.autocrlf=true)
+# checks out CRLF and every file shows as modified under WSL/Linux git.
+* text=auto eol=lf
+
+# Shell scripts must keep LF or the kernel rejects the shebang line.
+*.sh text eol=lf
+
+# Binary: never diff, never convert.
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.gif binary
+*.ico binary
+*.woff2 binary
+*.woff binary
+*.ttf binary
+*.pdf binary

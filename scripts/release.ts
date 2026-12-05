@@ -72,12 +72,12 @@ export function runRelease(args: string[], io: ReleaseIO = {}) {
     const tags = run("git", ["tag", "--list", "v*"], true).split("\n").filter(Boolean);
     const sources = VERSION_FILES.map((path) => ({ path, source: read(path) }));
     const current = sources.map(({ source }) => JSON.parse(source).version);
-    if (new Set(current).size !== 1) throw new Error("Version fields do not agree.");
+    if (explicit === undefined && new Set(current).size !== 1) throw new Error("Version fields do not agree. Pass --version to set both fields explicitly.");
     const subject = run("git", ["log", "-1", "--format=%s"], true);
     const releaseTag = /^Release (v\d+\.\d+\.\d+)$/.exec(subject)?.[1];
     const published = !!releaseTag && tags.includes(releaseTag) &&
         run("git", ["ls-remote", "--tags", "origin", `refs/tags/${releaseTag}`], true) !== "";
-    const resume = !!releaseTag && !published && current[0] === releaseTag.slice(1) &&
+    const resume = !!releaseTag && !published && current.every((version) => version === releaseTag.slice(1)) &&
         (head === remoteHead || run("git", ["rev-parse", "HEAD^"], true) === remoteHead);
     const tag = resume && releaseTag ? releaseTag : selectVersion(tags, explicit);
     if (explicit && resume && tag !== `v${explicit}`) throw new Error(`Release commit is ${tag}, not v${explicit}.`);
@@ -100,7 +100,7 @@ export function runRelease(args: string[], io: ReleaseIO = {}) {
     run("pnpm", ["typecheck"]);
     run("pnpm", ["test"]);
     run("pnpm", ["build"]);
-    if (JSON.parse(read("dist/apps/extension/manifest.json")).version !== version) {
+    if (JSON.parse(read("dist/apps/extension/local/manifest.json")).version !== version) {
         throw new Error("Built extension version differs from the release version.");
     }
 
@@ -108,13 +108,13 @@ export function runRelease(args: string[], io: ReleaseIO = {}) {
     run("pnpm", ["aws:update-backend"]);
     run("pnpm", ["aws:update-web"]);
     run("node", ["infra/src/commands/build-extension.ts"]);
-    if (JSON.parse(read("dist/apps/extension/manifest.json")).version !== version) {
+    if (JSON.parse(read("dist/apps/extension/prod/manifest.json")).version !== version) {
         throw new Error("Deployment extension version differs from the release version.");
     }
     run("git", ["push", "origin", "main"]);
     if (!tagExists) run("git", ["tag", "-a", tag, "-m", `Release ${tag}`]);
     run("git", ["push", "origin", tag]);
-    log(`Released ${tag}. Extension: dist/apps/extension`);
+    log(`Released ${tag}. Extension: dist/apps/extension/prod`);
     return tag;
 }
 

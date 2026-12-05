@@ -303,7 +303,7 @@ describe("a dropped parent takes its children along (story #144)", () => {
         expect(rowsIn("b")).toEqual(["3", "5"]);
         expect(rowsIn("c")).toEqual(["1", "2", "4", "6", "8"]);
         expect(notice()?.textContent).toBe("The move of #3 was not saved. Raiden's backend is unavailable.");
-        expect(notice()?.getAttribute("role")).toBe("status");
+        expect(notice()?.getAttribute("role")).toBe("alert");
     });
 
     it("names every unsaved issue of the drop with its cause, not only the last (143:G11)", async () => {

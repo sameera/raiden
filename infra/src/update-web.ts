@@ -3,10 +3,11 @@
 import { BACKEND_STACK, WEB_STACK } from "./names.ts";
 import type { Outputs } from "./setup.ts";
 import { CACHE_CONTROL, contentType, planUpload, type LocalFile } from "./upload.ts";
-import { readClientId, webBuildEnv } from "./web-build.ts";
+import { readClientId, readExtensionId, webBuildEnv } from "./web-build.ts";
 
 export interface WebDeps {
-    deploy(stack: string): Promise<void>;
+    // `env` carries the values the stack is built from; the web hosting stack reads the extension ID.
+    deploy(stack: string, env?: Record<string, string>): Promise<void>;
     outputs(stack: string): Promise<Outputs | null>;
     readSecret(id: string): Promise<string | null>;
     // Runs the existing web view build with these values in its environment; returns its folder.
@@ -32,8 +33,12 @@ export interface WebUpdateResult {
 }
 
 // Deploys the web hosting stack (a no-op when nothing changed) and returns its outputs.
-export async function deployWebStack(deps: Pick<WebDeps, "deploy" | "outputs">): Promise<Outputs> {
-    await deps.deploy(WEB_STACK);
+// The framing rule is built from the extension ID, so a blank ID gives the stack that allows no framing.
+export async function deployWebStack(
+    deps: Pick<WebDeps, "deploy" | "outputs">,
+    extensionId: string,
+): Promise<Outputs> {
+    await deps.deploy(WEB_STACK, { RAIDEN_EXTENSION_ID: extensionId });
     const web: Outputs | null = await deps.outputs(WEB_STACK);
     if (!web?.WebViewUrl || !web.BucketName || !web.DistributionId) {
         throw new Error(`stack ${WEB_STACK} is missing its outputs`);
@@ -46,7 +51,8 @@ export async function runWebUpdate(deps: WebDeps): Promise<WebUpdateResult> {
     if (!backend?.BackendUrl || !backend.SignInSettingsArn) {
         throw new Error("the backend is not deployed; run pnpm aws:setup first");
     }
-    const web: Outputs = await deployWebStack(deps);
+    const extensionId: string = await readExtensionId(deps.readSecret, backend);
+    const web: Outputs = await deployWebStack(deps, extensionId);
     return uploadWebView(deps, backend, web);
 }
 

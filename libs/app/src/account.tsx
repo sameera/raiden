@@ -1,7 +1,9 @@
 import type { VNode } from "preact";
 import type { SignInController, SignInState } from "./signin.ts";
 
-// `showUser` is false where the banner's avatar names the account instead (D1).
+// `showUser` is false where the banner's avatar names the account instead (D1). Where it is true
+// there is no banner, so the sidebar also holds Sign out, but only when the host supplies a
+// sign-out step (D5): the extension supplies none and shows the username alone.
 export function Account({
     signIn,
     state,
@@ -14,7 +16,16 @@ export function Account({
     return (
         <div class="rd-nav__account">
             {state.login ? (
-                showUser ? <span class="rd-nav__user">{state.login}</span> : null
+                showUser ? (
+                    <>
+                        <span class="rd-nav__user">{state.login}</span>
+                        {signIn.signOut && (
+                            <button type="button" class="rd-btn rd-btn--ghost rd-btn--sm" disabled={state.busy} onClick={() => signIn.signOut?.()}>
+                                Sign out
+                            </button>
+                        )}
+                    </>
+                ) : null
             ) : state.status === "checking" ? (
                 <p role="status">Checking sign-in…</p>
             ) : state.status === "unavailable" ? (

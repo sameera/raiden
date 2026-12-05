@@ -22,7 +22,7 @@ func main() {
 	}
 	// The deployed function reads its settings stores once, at start. A store that cannot be read
 	// stops the instance, so health fails instead of answering ok (D6, D7).
-	auth, err := handler.LoadAuth(context.Background(), handler.OpenSecretsManager)
+	auth, err := handler.LoadAuth(context.Background(), handler.OpenAWSStores)
 	if err != nil {
 		slog.Error("failed to read the sign-in settings", "error", err)
 		os.Exit(1)

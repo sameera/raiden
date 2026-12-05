@@ -1,12 +1,17 @@
-// The settings command: gives the deployed backend its GitHub App settings from the terminal
-// (D6, D7). AWS and the terminal are reached only through the injected dependencies.
+// The settings command: gives the deployed backend its GitHub App settings from the production
+// env file or the terminal (D6, D7). AWS and the terminal are reached only through injected dependencies.
+import { parseEnv } from "node:util";
 import { BACKEND_STACK, WEB_STACK } from "./names.ts";
+import { isExtensionId } from "./framing.ts";
 import { checkHealth, type Outputs } from "./setup.ts";
 
 export interface SignInSettings {
     clientId: string;
     allowedRedirects: string[];
     allowedOrigins: string[];
+    // The Raiden extension's ID, or "" when none is set. The web view update reads it to choose
+    // which page may frame the web view; an empty value means no page may.
+    extensionId: string;
 }
 
 export interface SettingsDeps {
@@ -27,7 +32,7 @@ export interface SettingsDeps {
 // The command takes no arguments at all, so the client secret can never be one (G8).
 export function assertNoArguments(argv: string[]): void {
     if (argv.length > 0) {
-        throw new Error("the settings command takes no arguments; it asks for each value, and reads the secret from a hidden prompt");
+        throw new Error("the settings command takes no arguments; use .env.backend.prod or enter values at the prompts");
     }
 }
 
@@ -48,6 +53,13 @@ export function suggestAddresses(
     return { allowedRedirects, allowedOrigins };
 }
 
+// Blank means no extension. Anything else must be a Chrome extension ID.
+export function assertExtensionId(id: string): void {
+    if (id !== "" && !isExtensionId(id)) {
+        throw new Error("the extension ID must be 32 letters from a to p, as shown in chrome://extensions");
+    }
+}
+
 function list(s: string): string[] {
     return s
         .split(",")
@@ -55,7 +67,23 @@ function list(s: string): string[] {
         .filter((p: string) => p !== "");
 }
 
-export async function runSettings(deps: SettingsDeps): Promise<void> {
+interface ProductionSettings extends SignInSettings {
+    clientSecret: string;
+}
+
+function productionSettings(source: string | null): ProductionSettings | null {
+    if (source === null) return null;
+    const env = parseEnv(source);
+    const clientId = env.GITHUB_CLIENT_ID?.trim();
+    const clientSecret = env.GITHUB_CLIENT_SECRET?.trim();
+    const allowedRedirects = list(env.RAIDEN_ALLOWED_REDIRECTS ?? "");
+    const allowedOrigins = list(env.RAIDEN_ALLOWED_ORIGINS ?? "");
+    const extensionId = (env.RAIDEN_EXTENSION_ID ?? "").trim();
+    if (!clientId || !clientSecret || allowedRedirects.length === 0 || allowedOrigins.length === 0) return null;
+    return { clientId, clientSecret, allowedRedirects, allowedOrigins, extensionId };
+}
+
+export async function runSettings(deps: SettingsDeps, productionEnv: string | null = null): Promise<void> {
     const backend: Outputs | null = await deps.outputs(BACKEND_STACK);
     if (!backend?.ClientSecretArn || !backend.SignInSettingsArn || !backend.FunctionName || !backend.BackendUrl) {
         throw new Error("the backend is not deployed; run pnpm aws:setup first");
@@ -63,24 +91,31 @@ export async function runSettings(deps: SettingsDeps): Promise<void> {
     const web: Outputs | null = await deps.outputs(WEB_STACK);
     const webViewUrl: string | null = web?.WebViewUrl ?? null;
 
-    const clientId: string = (await deps.ask("GitHub App client ID")).trim();
-    if (!clientId) {
-        throw new Error("a client ID is required");
-    }
-    const extensionId: string = (await deps.ask("Chrome extension ID (blank if none)")).trim();
-    const clientSecret: string = (await deps.askSecret("GitHub App client secret (hidden)")).trim();
-    if (!clientSecret) {
-        throw new Error("a client secret is required");
-    }
-    const suggested = suggestAddresses(webViewUrl, extensionId);
-    const allowedRedirects: string[] = list(
-        await deps.ask("Allowed return addresses, comma-separated", suggested.allowedRedirects.join(",")),
+    const fromFile = productionSettings(productionEnv);
+    const useFile = fromFile && /^(y|yes)$/i.test(
+        (await deps.ask("Use GitHub App settings from .env.backend.prod? (yes/no)", "no")).trim(),
     );
-    const allowedOrigins: string[] = list(
-        await deps.ask("Allowed origins, comma-separated", suggested.allowedOrigins.join(",")),
-    );
+    let clientId: string;
+    let clientSecret: string;
+    let allowedRedirects: string[];
+    let allowedOrigins: string[];
+    let extensionId: string;
+    if (useFile) {
+        ({ clientId, clientSecret, allowedRedirects, allowedOrigins, extensionId } = fromFile);
+        assertExtensionId(extensionId);
+    } else {
+        clientId = (await deps.ask("GitHub App client ID")).trim();
+        if (!clientId) throw new Error("a client ID is required");
+        extensionId = (await deps.ask("Chrome extension ID (blank if none)")).trim();
+        assertExtensionId(extensionId);
+        clientSecret = (await deps.askSecret("GitHub App client secret (hidden)")).trim();
+        if (!clientSecret) throw new Error("a client secret is required");
+        const suggested = suggestAddresses(webViewUrl, extensionId);
+        allowedRedirects = list(await deps.ask("Allowed return addresses, comma-separated", suggested.allowedRedirects.join(",")));
+        allowedOrigins = list(await deps.ask("Allowed origins, comma-separated", suggested.allowedOrigins.join(",")));
+    }
 
-    const settings: SignInSettings = { clientId, allowedRedirects, allowedOrigins };
+    const settings: SignInSettings = { clientId, allowedRedirects, allowedOrigins, extensionId };
     await deps.putSecret(backend.ClientSecretArn, clientSecret);
     await deps.putSecret(backend.SignInSettingsArn, JSON.stringify(settings));
     deps.log("Settings stored. Restarting the backend so it reads them.");
@@ -89,5 +124,10 @@ export async function runSettings(deps: SettingsDeps): Promise<void> {
     deps.log(`Client ID: ${clientId}`);
     deps.log(`Allowed return addresses: ${allowedRedirects.join(", ") || "(none)"}`);
     deps.log(`Allowed origins: ${allowedOrigins.join(", ") || "(none)"}`);
+    deps.log(
+        extensionId
+            ? `Extension ID: ${extensionId}`
+            : "No extension ID is stored. No site may frame the web view until one is stored.",
+    );
     deps.log("The backend now uses these settings.");
 }

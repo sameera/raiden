@@ -2,7 +2,7 @@
 title: Live Backlog
 aliases: [live backlog, backlog query, backlog load, sprint values]
 touches: [grooming-backlog-view, raiden-app-shell, github-client, repository-context, grooming-sprint-bands, live-backlog-rows]
-last_updated_by: "#127"
+last_updated_by: "#136"
 status: active
 verification: verified
 ---
@@ -13,7 +13,7 @@ For a signed-in person, the Grooming backlog loads the current repository's open
 
 ## How It Works
 
-With a gateway and a signed-in person, the live backlog fills the band view's backlog column. The backlog runs the fixed query "is:issue state:open", and Raiden confines it to the current repository. Each answer carries up to 100 issues, each with three levels of parents and its sprint values. Higher parents are read together, one level at a time, until every chain ends.
+With a gateway and a signed-in person, the live backlog fills the band view's backlog column and its side sheet. The backlog runs the fixed query "is:issue state:open", and Raiden confines it to the current repository. Each answer carries up to 100 issues, each with three levels of parents and its sprint values. Higher parents are read together, one level at a time, until every chain ends.
 
 The tree holds only query issues and the parents above them, joined on GitHub's issue identity. GitHub reports a parent the person cannot read as no parent, so the chain ends below it.
 
@@ -31,7 +31,7 @@ A load shows a loading state until it ends. A failed load names its cause and of
 
 ## Integration Points
 
-- [grooming-sprint-bands](grooming-sprint-bands.md) — the live backlog fills the band view's backlog column, split into bands by each issue's iteration value on the sync source.
+- [grooming-sprint-bands](grooming-sprint-bands.md) — the live backlog fills the band view's backlog column, split into bands by each issue's sprint, and the side sheet, which holds the issues with no sprint.
 - [grooming-backlog-view](grooming-backlog-view.md) — the same filter and width apply, and a matching row shows with its descendants under its full chain.
 - [raiden-app-shell](raiden-app-shell.md) — the shell gives Grooming the gateway and the signed-in person for the live backlog.
 - [github-client](github-client.md) — every backlog request goes through the shared client, whose failure kinds become the backlog's named failure causes.
@@ -51,3 +51,6 @@ The sample Grooming page and its plan counts are deleted, so the live backlog is
 
 ### 2026-11-28 — #127 — Each search answer carries only a parent's identity
 The Grooming page took about 10.5 seconds to show its bands, and every backlog page repeated a three-level parent chain with labels for each issue. Each search answer now carries only the identity of an issue's parent. The full chain is read only for parents that are not open issues in the query, such as closed epics or parents in another repository, and the batches of one round are read at the same time. A lead can also turn on timing logs in the browser to see how long each part of the load takes. Refuted alternative: keep the three-level chain in the search. It needs fewer rounds when many parents are closed, but every page pays for chains that the other open issues already supply.
+
+### 2026-11-28 — #136 — The load also fills the side sheet
+The issues with no sprint now show in a side sheet beside the bands, not in a last band. The load itself is unchanged, so its invariants hold as they stand. Refuted alternative: none.

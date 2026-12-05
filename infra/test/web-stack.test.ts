@@ -60,3 +60,34 @@ describe("web hosting stack", () => {
         template.hasOutput("DistributionId", {});
     });
 });
+
+describe("framing rule (story 176)", () => {
+    const EXT: string = "abcdefghijklmnopabcdefghijklmnop";
+
+    function csp(extensionId?: string): string {
+        const t: Template = Template.fromStack(new WebStack(new App(), WEB_STACK, { extensionId }));
+        t.resourceCountIs("AWS::CloudFront::ResponseHeadersPolicy", 1);
+        const policy = Object.values(t.findResources("AWS::CloudFront::ResponseHeadersPolicy"))[0] as any;
+        const header = policy.Properties.ResponseHeadersPolicyConfig.SecurityHeadersConfig.ContentSecurityPolicy;
+        expect(header.Override).toBe(true);
+        t.hasResourceProperties("AWS::CloudFront::Distribution", {
+            DistributionConfig: Match.objectLike({
+                DefaultCacheBehavior: Match.objectLike({ ResponseHeadersPolicyId: Match.anyValue() }),
+            }),
+        });
+        return header.ContentSecurityPolicy;
+    }
+
+    it("lets only the extension on github.com frame the web view when an ID is set", () => {
+        expect(csp(EXT)).toBe(`frame-ancestors chrome-extension://${EXT} https://github.com`);
+    });
+
+    it("allows no framing when no ID is set", () => {
+        expect(csp(undefined)).toBe("frame-ancestors 'none'");
+        expect(csp("")).toBe("frame-ancestors 'none'");
+    });
+
+    it("refuses a malformed ID instead of putting it in a header", () => {
+        expect(() => csp("abc; script-src *")).toThrow(/extension ID/);
+    });
+});

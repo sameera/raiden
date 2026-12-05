@@ -111,7 +111,7 @@ describe("web view update", () => {
         const { deps, calls } = fakeWeb();
         await runWebUpdate(deps);
         expect(calls.filter((c) => c.startsWith("deploy"))).toEqual([`deploy ${WEB_STACK}`]);
-        expect(calls.filter((c) => c.startsWith("read"))).toEqual(["read arn:settings"]);
+        expect(calls.filter((c) => c.startsWith("read")).every((c) => c === "read arn:settings")).toBe(true);
     });
 });
 
@@ -127,7 +127,13 @@ describe("edge caching", () => {
     });
 
     it("leaves the files' own cache header for the browser", () => {
-        template.resourceCountIs("AWS::CloudFront::ResponseHeadersPolicy", 0);
+        // The one response headers policy is the framing rule (story 176). It sets the framing
+        // header alone and never a cache header.
+        const policies = Object.values(template.findResources("AWS::CloudFront::ResponseHeadersPolicy")) as any[];
+        expect(policies).toHaveLength(1);
+        const config = policies[0].Properties.ResponseHeadersPolicyConfig;
+        expect(Object.keys(config.SecurityHeadersConfig)).toEqual(["ContentSecurityPolicy"]);
+        expect(config.CustomHeadersConfig).toBeUndefined();
     });
 });
 
@@ -139,6 +145,7 @@ describe("web view update command", () => {
         expect(root.scripts["aws:update-web"]).toBe("nx run infra:update-web");
         const target = project.targets["update-web"];
         expect(target.cache).toBe(false);
+        expect(target.options.command).toContain("--env-file=.env.frontend.prod");
         expect(JSON.stringify(target.dependsOn ?? [])).not.toContain("backend");
     });
 });
