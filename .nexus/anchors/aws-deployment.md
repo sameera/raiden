@@ -1,6 +1,6 @@
 ---
 concept: aws-deployment
-source_sha: c372b94dca5f8d08ee6215b0e95a3165d877137d
+source_sha: 51e3d8380988f4da8c4e33656adec5c86b3b465e
 generated: 2026-12-05
 ---
 
@@ -9,10 +9,10 @@ generated: 2026-12-05
 
 # Code Anchors: AWS Deployment
 
-- `infra/src/app.ts` — the AWS CDK app with the two stacks; skips the backend stack for a web-only deploy (#190)
-- `infra/src/backend-stack.ts` — backend stack: retained table, function, function URL, role, log group
+- `infra/src/app.ts` — the AWS CDK app with the two stacks; passes the store choice; skips the backend stack for a web-only deploy
+- `infra/src/backend-stack.ts` — backend stack: retained table, function, function URL, role, log group, settings stores
 - `infra/src/web-stack.ts` — hosting stack: private bucket and CloudFront distribution (#190)
-- `infra/src/names.ts` — fixed resource and stack names
+- `infra/src/names.ts` — fixed resource, stack and parameter names
 - `infra/src/cdk.ts` — runs AWS CDK bootstrap and stack deploys with rollback on (#190)
 - `infra/src/aws.ts` — the real AWS calls the commands make; never imported by stacks or tests
 - `infra/src/setup.ts` — setup: bootstrap, both stacks, health check, both addresses (#190)
@@ -27,4 +27,5 @@ generated: 2026-12-05
 - `package.json` — the four `aws:*` root scripts
 - `scripts/emulator.sh` — repeatable backend zip build
 - `backend/project.json` — backend build inputs and outputs
-- `docs/setup/deploy-aws.md` — deployment guide: first-run order, bootstrap, permissions (#190)
+- `docs/setup/deploy-aws.md` — deployment guide: first-run order, bootstrap, permissions, store choice
+- `infra/src/secret-store.ts` — the store choice the backend deploy reads

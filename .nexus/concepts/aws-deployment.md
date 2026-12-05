@@ -2,7 +2,7 @@
 title: AWS Deployment
 aliases: [deploy to aws, aws setup, backend update, web view update, raiden deployment]
 touches: [web-view-hosting, backend-settings]
-last_updated_by: "#170"
+last_updated_by: "#203"
 status: active
 verification: verified
 ---
@@ -13,7 +13,7 @@ A lead deploys the Raiden backend and the web view into the team's own AWS accou
 
 ## How It Works
 
-The deployment has two parts whose stacks pass no values to each other. The backend part holds the table, the backend function, its public HTTPS address, its role and the two settings stores. The hosting part holds a private file bucket and a CloudFront distribution in front of it.
+The deployment has two parts whose stacks pass no values to each other. The backend part holds the table, the backend function, its public HTTPS address, its role and, with Secrets Manager, the two settings stores. The hosting part holds a private file bucket and a CloudFront distribution in front of it.
 
 Setup runs the deployment tool's one-time account bootstrap when the account has none. It deploys both parts and fails unless the backend answers health with ok. It prints the backend address and the web view address. Once settings exist, setup also runs the web view update. A repeat run on an unchanged deployment changes nothing.
 
@@ -34,7 +34,7 @@ The web view update deploys only the hosting part, passing it the stored extensi
 ## Integration Points
 
 - [web-view-hosting](web-view-hosting.md) — the web view update builds the web view against the deployment and uploads it to the hosting.
-- [backend-settings](backend-settings.md) — the backend part creates the two empty settings stores, and the web view update reads the client ID and extension ID from one of them.
+- [backend-settings](backend-settings.md) — the backend part creates the two empty settings stores when they are in Secrets Manager, and the web view update reads the client ID and extension ID from one of them.
 
 ## Decision Log
 
@@ -43,3 +43,6 @@ All Raiden resources are AWS CDK code in TypeScript, and CloudFormation keeps th
 
 ### 2026-12-05 — #170 — The commands carry the stored extension ID into the hosting part
 The hosting part now depends on one value from the sign-in settings store. Setup and the web view update read the extension ID and hand it to the hosting deploy. The commands always set the value, blank by default, so a value left in a lead's shell cannot reach the hosting. The stacks still pass no value to each other, so a web view update still never deploys the backend. Refuted alternative: keep the ID as a deployment tool setting on disk, which can go stale.
+
+### 2026-12-05 — #203 — The backend part may hold no settings store
+Secrets Manager bills per secret, so a team may keep its settings in SSM Parameter Store instead. CloudFormation cannot create an encrypted parameter, so the backend part then creates no store and only lets the backend function read the two parameters.
