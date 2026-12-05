@@ -1,8 +1,8 @@
 ---
 title: Framed Web View
 aliases: [framed mode, framed web view, address fragment, web view in the raiden tab]
-touches: [raiden-web-view, framed-popup-sign-in, raiden-host-theme, web-view-sign-out, raiden-app-shell]
-last_updated_by: "#168"
+touches: [raiden-web-view, framed-popup-sign-in, raiden-host-theme, web-view-sign-out, raiden-app-shell, owner-web-view-frame]
+last_updated_by: "#169"
 status: active
 verification: verified
 ---
@@ -33,8 +33,12 @@ The framed web view mounts the shell with no banner, so it shows no repository m
 - [raiden-host-theme](raiden-host-theme.md) — in framed mode, the theme comes from the fragment.
 - [web-view-sign-out](web-view-sign-out.md) — in framed mode, Sign out sits in the sidebar and the reload keeps the fragment.
 - [raiden-app-shell](raiden-app-shell.md) — the framed web view mounts the shell with no banner and supplies a sign-out step.
+- [owner-web-view-frame](owner-web-view-frame.md) — the extension's frame page frames this web view and copies its fragment on unchanged.
 
 ## Decision Log
 
 ### 2026-12-05 — #168 — Split from raiden-web-view: framed mode keyed on being framed, fed by the fragment
 Split from raiden-web-view, which framed mode pushed past the word cap. Framed mode depends only on the web view not being the top-level page, because the standalone web view must behave exactly as before, and a fragment that decided the mode would let any link strip its banner. The fragment carries the repository and the theme, because it survives a reload of the frame. The frame keeps no repository list, because the menu that uses it is hidden and the list holds private names. The fragment uses key and value pairs, so values can be added or reordered later. Refuted alternative: turn framed mode on with a marker in the fragment. It is easy to test in a plain tab, but any link could then flip the standalone web view into a mode without a repository menu.
+
+### 2026-12-05 — #169 — Reciprocal link from owner-web-view-frame
+The new owner-web-view-frame page names this page as a neighbour, so this page names it back.

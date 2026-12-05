@@ -1,6 +1,6 @@
 ---
 concept: raiden-page-host
-source_sha: 8f61ae6170180dee305171a03352ec38c4c372c5
+source_sha: 6f29a5f4320d2fe69c5abb885fbde18cc78b7c4e
 generated: 2026-12-05
 ---
 
@@ -9,7 +9,9 @@ generated: 2026-12-05
 
 # Code Anchors: Raiden Page Host
 
-- `libs/shared/src/raiden-page.ts` — address check, host placement, content hiding, passes the repository address at mount (#13, #28)
+- `libs/shared/src/raiden-page.ts` — address check, host placement, content hiding, passes the repository and the resolved theme to the runtime (#13, #28, #193)
 - `libs/shared/src/repo-nav.ts` — finds the repository tab bar, adds the Raiden tab, reads the repository address from the Code tab (#13, #28)
-- `apps/extension/src/content.ts` — extension loader, font declaration, preference store, repository address hand-off (#13, #28)
-- `apps/extension/manifest.json` — storage permission and the on-demand app resource (#13)
+- `apps/extension/src/content.ts` — content script: places the frame page, no extension storage (#193)
+- `apps/extension/src/frame-runtime.ts` — places the frame page and rewrites only its fragment (#193)
+- `libs/shared/src/frame-fragment.ts` — writes the repository and theme fragment (#193)
+- `apps/extension/manifest.json` — frame page made loadable by github.com (#194)
