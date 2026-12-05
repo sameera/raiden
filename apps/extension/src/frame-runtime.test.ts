@@ -40,4 +40,14 @@ describe("frame runtime", () => {
         runtime.unmount(r);
         expect(r.querySelector("iframe")).toBeNull();
     });
+    it("sizes the frame from where the page starts, and again on resize", () => {
+        const r: ShadowRoot = root();
+        let top: number = 112.4;
+        r.host.getBoundingClientRect = () => ({ top }) as DOMRect;
+        frameRuntime(PAGE).mount(r, "https://github.com/acme/widgets", "light");
+        expect(frame(r).style.getPropertyValue("--raiden-top")).toBe("112px");
+        top = 160;
+        window.dispatchEvent(new Event("resize"));
+        expect(frame(r).style.getPropertyValue("--raiden-top")).toBe("160px");
+    });
 });
