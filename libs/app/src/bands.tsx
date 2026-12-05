@@ -818,6 +818,31 @@ export function BandPage({ live, backlogWidth, onBacklogWidth, sheetWidth, onShe
             setRefocus(drag.header ? null : drag.id);
         }
     };
+    // A parent row dropped inside its own band pulls in its child rows that sit in another band (G23).
+    // Its block still lands at the gap under the marker, as any reorder does (epic #159, D5, G10), and
+    // each pulled row goes under its own parent inside the block, after that parent's rows. False when
+    // no child row sits in another band.
+    const pullInto = (id: string, key: string | null, before: string | null, shown: string[]): boolean => {
+        const { tree, parents } = hierarchy();
+        const pulled: string[] = moveAll(
+            subtreeOf(tree, id).filter((x: string) => assigned.has(x) && assigned.get(x) !== key),
+            key,
+        );
+        if (pulled.length === 0) {
+            return false;
+        }
+        const items = bandItems(issues, assigned, key, bandOrder(key ?? ""));
+        const order: string[] = items.map((i) => i.issue.id);
+        let next: string[] = dropOrder(order, blockOf(items, id), before, shown) ?? order;
+        for (const x of pulled) {
+            const anchor: string | null = anchorOf(parents, x, (y: string) => next.includes(y));
+            const under = (y: string): boolean => anchorOf(parents, y, (z: string) => z === anchor) === anchor;
+            next = placeBlock(next, [x], anchor, under, true);
+        }
+        setBandOrder(key ?? "", next);
+        setRefocus(id);
+        return true;
+    };
     // A sheet drop follows the same placement as any drop: the top of the band, or directly
     // under the anchor (epic #143, D6, G13). The insertion marker only shows the target band.
     const moveAt = (id: string, to: string, _at: Insertion): void => void moveTo(id, to);
@@ -907,12 +932,14 @@ export function BandPage({ live, backlogWidth, onBacklogWidth, sheetWidth, onShe
                       const at: Insertion | null = markRef.current;
                       if (drag !== null && id !== "" && id === drag.id) {
                           if (drag.band === key) {
-                              // Dropped in its own band: a parent row first pulls in its child rows that sit in
-                              // another band, as it does today (G23); otherwise a reorder at the marker (D5).
-                              if (!drag.header && moveTo(id, key)) {
-                                  // Its children joined the band and it landed as for any drop.
-                              } else if (at !== null && at.band === (key ?? "")) {
-                                  reorder(drag, key, at.before, at.shown);
+                              // Dropped in its own band: a reorder at the marker (D5). A parent row also pulls
+                              // in its child rows that sit in another band (G23), and still lands at the marker.
+                              if (at !== null && at.band === (key ?? "")) {
+                                  if (drag.header || !pullInto(id, key, at.before, at.shown)) {
+                                      reorder(drag, key, at.before, at.shown);
+                                  }
+                              } else if (!drag.header) {
+                                  moveTo(id, key);
                               }
                           } else if (drag.header) {
                               moveHeader(id, drag.group, drag.band, key);

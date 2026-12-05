@@ -42,3 +42,8 @@
 - **Choice:** `onDragRow` takes the shown row ids of the header's group in place of a `true` flag (DV2).
 - **Why:** Only the list knows which rows draw under the header; the keyboard step already passes them all.
 - **Refuted alternative:** Keep the first row id and look the group up again in `bands.tsx`.
+
+## 2026-12-04 — A parent row dropped in its own band lands at the marker, with pulled rows under their parents
+- **Choice:** `pullInto` in `bands.tsx` moves the child rows that sit in another band into the band, places the parent row's block at the marker gap with `dropOrder`, and then puts each pulled row after its own parent's rows inside the block (DV6).
+- **Why:** D5 lands every drop inside a band at the marker gap; G23 still pulls the child rows in, and placing each under its parent keeps the block whole.
+- **Refuted alternative:** Order the whole block by the hierarchy tree; it would drop the order the lead set among the rows already in the band.
