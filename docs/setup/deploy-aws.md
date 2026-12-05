@@ -47,11 +47,36 @@ There are two stacks:
 
 | Stack | Holds |
 |---|---|
-| `RaidenBackend` | The `raiden` DynamoDB table, the `raiden-backend` Lambda function, its function URL (the backend address), its role, its log group, and two Secrets Manager stores: `raiden/github-client-secret` and `raiden/signin-settings` |
+| `RaidenBackend` | The `raiden` DynamoDB table, the `raiden-backend` Lambda function, its function URL (the backend address), its role, its log group, and two Secrets Manager stores: `raiden/github-client-secret` and `raiden/signin-settings` (see [Choose the settings store](#choose-the-settings-store)) |
 | `RaidenWeb` | A private S3 bucket for the web view files, and a CloudFront distribution in front of it (the web view address) |
 
 The table keeps its data when its stack changes or is deleted, and its deletion protection is on. A backend update never
 touches `RaidenWeb`. A web view update never touches `RaidenBackend`.
+
+## Choose the settings store
+
+The GitHub App settings live in one of two AWS services. Set `RAIDEN_SECRET_STORE` in `.env.backend.prod`:
+
+| Value | Store | Cost |
+|---|---|---|
+| unset, blank or `secrets-manager` | AWS Secrets Manager | billed per secret per month |
+| `ssm` | SSM Parameter Store, `SecureString`, encrypted with the account's `aws/ssm` key | no charge for standard parameters |
+
+With `ssm`, the stack creates no store. `pnpm aws:settings` creates the parameters `/raiden/github-client-secret` and
+`/raiden/signin-settings`. Deleting the stack leaves them in the account.
+
+`pnpm aws:setup` and `pnpm aws:update-backend` apply the value. The other commands follow what is deployed.
+
+**To change the store of an existing deployment:**
+
+1. Set `RAIDEN_SECRET_STORE`.
+2. Run `pnpm aws:update-backend`. Sign-in is off from here until the next step.
+3. Run `pnpm aws:settings`. No setting is copied from the old store.
+
+Switching to `ssm` deletes the two secrets. AWS may keep a deleted secret's name reserved for some days, so switching
+straight back can fail. Switching to `secrets-manager` leaves the two parameters; delete them yourself.
+
+Keep the value in the file. A backend deploy without it moves the deployment back to Secrets Manager.
 
 ## The AWS CDK bootstrap
 
@@ -113,7 +138,8 @@ The command takes no arguments, so the secret never goes in your shell history. 
 the manual prompts, pipe the answers to its standard input, one per line, in the order above. If the production file is
 complete, put `no` on the first line to choose the manual prompts.
 
-The client secret goes to `raiden/github-client-secret`. Everything else goes to `raiden/signin-settings`. The command then
+The client secret goes to `raiden/github-client-secret`. Everything else goes to `raiden/signin-settings`. With
+`RAIDEN_SECRET_STORE='ssm'`, these are the parameters of the same names. The command then
 restarts the backend function, waits for the restart and checks health. The next request uses the new values. No code is
 rebuilt.
 
@@ -198,11 +224,18 @@ The CloudFormation execution role then creates the resources. Your credentials n
 | `pnpm aws:setup`, `pnpm aws:update-web` | `s3:PutObject`, `s3:DeleteObject` | the objects in the `RaidenWeb` bucket |
 | `pnpm aws:setup`, `pnpm aws:update-web` | `cloudfront:CreateInvalidation`, `cloudfront:GetInvalidation`, `cloudfront:ListInvalidations` | the `RaidenWeb` distribution |
 
+With `RAIDEN_SECRET_STORE='ssm'`, these replace the two `secretsmanager` rows:
+
+| Command | Action | Resource |
+|---|---|---|
+| `pnpm aws:settings` | `ssm:PutParameter` | `parameter/raiden/github-client-secret`, `parameter/raiden/signin-settings` |
+| `pnpm aws:setup`, `pnpm aws:update-web` | `ssm:GetParameter` | `parameter/raiden/signin-settings` only |
+
 Secrets Manager adds a random suffix to each secret's ARN, so a policy names the secrets with a trailing `-*`. `lambda:GetFunction` is what the settings command calls while it waits for the function to finish its update.
 
 Every command also calls `cloudformation:DescribeStacks` to read the stack outputs.
 
-No command needs `secretsmanager:GetSecretValue` on `raiden/github-client-secret-*`. Only the backend function reads it.
+No command needs to read the client secret store. Only the backend function reads it.
 
 ## Build the extension against the deployment
 
