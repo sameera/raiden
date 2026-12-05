@@ -20,4 +20,8 @@ The prompt and the settings page are the stubs a person sees first. They cannot 
 
 ## Evidence
 
+From the `nxs-architect` agent, 2026-12-05, while the storage question was worked:
+
+- github.com scripts can embed the extension page that holds the iframe. The agent advised that the person enter addresses only on a page that github.com cannot frame.
+
 ## Resolution

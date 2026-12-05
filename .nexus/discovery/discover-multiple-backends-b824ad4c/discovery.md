@@ -20,10 +20,10 @@ Beyond it: a hosted directory of backends or any multi-tenant service; changes t
 <!-- Append-only. One line per resolved ticket, order-insensitive. -->
 
 - **Does the Raiden tab frame each team's web view instead of connecting to backends itself?** — Yes: the Raiden tab shows the team's own web view in an iframe, chosen by the repository's owner, and the extension no longer signs in to a backend. Detail: `ticket-08-framed-web-view.md`
+- **Where does the extension store its backend connections?** — In `chrome.storage.local`, as one map from repository owner to web view address that only the extension's own pages and worker can use, with no sync across browsers. Detail: `ticket-01-connection-storage.md`
 
 ## Not yet specified
 
-- What happens to a backend's sign-in record and the kept repository list when the person removes that backend's connection. `[inferred]`
 - Any site can frame the web view today. Limiting that needs a response header that names the extension's origin, and that origin depends on whether every team shares one extension build. `[inferred]` {off: ticket-08-framed-web-view.md}
 
 ## Out of scope
