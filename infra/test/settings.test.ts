@@ -5,6 +5,7 @@ import { BACKEND_STACK, WEB_STACK } from "../src/names.ts";
 import type { Outputs } from "../src/setup.ts";
 
 const SECRET: string = "0123456789abcdef-secret";
+const EXT: string = "abcdefghijklmnopabcdefghijklmnop";
 
 function fake(answers: Record<string, string>, over: Partial<SettingsDeps> = {}) {
     const calls: string[] = [];
@@ -54,9 +55,9 @@ function fake(answers: Record<string, string>, over: Partial<SettingsDeps> = {})
 
 describe("suggestAddresses", () => {
     it("derives origins and return addresses from the web view address and the extension ID", () => {
-        expect(suggestAddresses("https://d1.cloudfront.net/", "abcdef")).toEqual({
-            allowedRedirects: ["https://d1.cloudfront.net/", "https://abcdef.chromiumapp.org/"],
-            allowedOrigins: ["https://d1.cloudfront.net", "chrome-extension://abcdef"],
+        expect(suggestAddresses("https://d1.cloudfront.net/", EXT)).toEqual({
+            allowedRedirects: ["https://d1.cloudfront.net/", `https://${EXT}.chromiumapp.org/`],
+            allowedOrigins: ["https://d1.cloudfront.net", `chrome-extension://${EXT}`],
         });
         expect(suggestAddresses(null, "")).toEqual({ allowedRedirects: [], allowedOrigins: [] });
     });
@@ -68,6 +69,7 @@ describe("settings command", () => {
         "GITHUB_CLIENT_SECRET='secret-from-file'",
         "RAIDEN_ALLOWED_REDIRECTS='https://example.com/,https://extension.chromiumapp.org/'",
         "RAIDEN_ALLOWED_ORIGINS='https://example.com,chrome-extension://extension'",
+        `RAIDEN_EXTENSION_ID='${EXT}'`,
     ].join("\n");
 
     it("takes no command-line arguments, so the secret is never one (G8)", () => {
@@ -77,14 +79,15 @@ describe("settings command", () => {
     });
 
     it("writes the secret alone to its store and the rest to the sign-in settings store (D6)", async () => {
-        const { deps, writes, calls } = fake({ "client ID": "Iv1.abc", "extension ID": "abcdef" });
+        const { deps, writes, calls } = fake({ "client ID": "Iv1.abc", "extension ID": EXT });
         await runSettings(deps);
         expect(calls).toContain("askSecret");
         expect(writes["arn:secret"]).toBe(SECRET);
         expect(JSON.parse(writes["arn:settings"]!)).toEqual({
             clientId: "Iv1.abc",
-            allowedRedirects: ["https://d1.cloudfront.net/", "https://abcdef.chromiumapp.org/"],
-            allowedOrigins: ["https://d1.cloudfront.net", "chrome-extension://abcdef"],
+            allowedRedirects: ["https://d1.cloudfront.net/", `https://${EXT}.chromiumapp.org/`],
+            allowedOrigins: ["https://d1.cloudfront.net", `chrome-extension://${EXT}`],
+            extensionId: EXT,
         });
         expect(writes["arn:settings"]).not.toContain(SECRET);
     });
@@ -101,8 +104,39 @@ describe("settings command", () => {
             clientId: "Iv1.from-file",
             allowedRedirects: ["https://example.com/", "https://extension.chromiumapp.org/"],
             allowedOrigins: ["https://example.com", "chrome-extension://extension"],
+            extensionId: EXT,
         });
         expect(lines.join("\n")).not.toContain("secret-from-file");
+    });
+
+    it("reports the stored extension ID back (story 175)", async () => {
+        const { deps, lines } = fake({ "client ID": "Iv1.abc", "extension ID": EXT });
+        await runSettings(deps);
+        expect(lines).toContain(`Extension ID: ${EXT}`);
+    });
+
+    it("says no site may frame the web view when the ID is blank (story 175)", async () => {
+        const { deps, writes, lines } = fake({ "client ID": "Iv1.abc" });
+        await runSettings(deps);
+        expect(JSON.parse(writes["arn:settings"]!).extensionId).toBe("");
+        expect(lines.join("\n")).toContain("No site may frame the web view until one is stored");
+    });
+
+    it("stores a blank ID when the production file has none (story 175)", async () => {
+        const noId: string = productionEnv
+            .split("\n")
+            .filter((l: string) => !l.includes("EXTENSION_ID"))
+            .join("\n");
+        const { deps, writes, lines } = fake({ "Use GitHub App settings": "yes" });
+        await runSettings(deps, noId);
+        expect(JSON.parse(writes["arn:settings"]!).extensionId).toBe("");
+        expect(lines.join("\n")).toContain("No extension ID is stored");
+    });
+
+    it("refuses a malformed extension ID and writes nothing (story 175)", async () => {
+        const { deps, calls } = fake({ "client ID": "Iv1.abc", "extension ID": "abc; script-src *" });
+        await expect(runSettings(deps)).rejects.toThrow(/extension ID/);
+        expect(calls.some((c: string) => c.startsWith("put"))).toBe(false);
     });
 
     it("uses manual prompts when the production file is declined or incomplete", async () => {
