@@ -83,7 +83,7 @@ describe("issues in their sprint's band (story #89)", () => {
         expect(numbers(sheet)).toEqual(["5", "6"]);
     });
 
-    it("collapses nested rows in Backlog and Unplanned without collapsing provenance headers", async () => {
+    it("collapses nested rows in Backlog and Unplanned without collapsing header rows", async () => {
         await open([
             { n: 1, sprints: [inA] },
             { n: 2, parent: 1, sprints: [inA] },
@@ -156,7 +156,7 @@ describe("issues in their sprint's band (story #89)", () => {
         expect(row(3).style.paddingLeft).toBe("calc(2px + 2 * var(--rd-space-8))");
     });
 
-    it("uses one rendered level for a provenance header, regardless of its ancestor count", async () => {
+    it("uses one rendered level for a header row, regardless of its ancestor count", async () => {
         await open([
             { n: 1, state: "CLOSED" },
             { n: 2, parent: 1, state: "CLOSED" },
@@ -176,7 +176,7 @@ describe("issues in their sprint's band (story #89)", () => {
         expect(row(4).firstElementChild?.classList.contains("rd-lb-toggle-space")).toBe(true);
     });
 
-    it("indents a provenance header beneath its parent row in the same band", async () => {
+    it("indents a header row beneath its parent row in the same band", async () => {
         await open([
             { n: 112 },
             { n: 306, parent: 112, sprints: [inA] },
