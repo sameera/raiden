@@ -20,7 +20,8 @@ declare const chrome: {
             removeListener(listener: (changes: Record<string, unknown>, area: string) => void): void;
         };
         local: {
-            get(key: string): Promise<Record<string, unknown>>;
+            get(key: string | string[]): Promise<Record<string, unknown>>;
+            remove(keys: string[]): Promise<void>;
             set(items: Record<string, unknown>): Promise<void>;
             setAccessLevel(options: { accessLevel: "TRUSTED_CONTEXTS" }): Promise<void>;
         };
