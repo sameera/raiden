@@ -23,6 +23,7 @@ Beyond it: a hosted directory of backends or any multi-tenant service; changes t
 - **Where does the extension store its backend connections?** — In `chrome.storage.local`, as one map from repository owner to web view address that only the extension's own pages and worker can use, with no sync across browsers. Detail: `ticket-01-connection-storage.md`
 - **Does each backend tell the extension its GitHub client ID?** — No: each web view already carries its own client ID, so the extension asks only for an address. Detail: `ticket-02-client-id-source.md`
 - **What does the backend API that lists a backend's owners and repos return?** — It is not built: the person names the owner when connecting an address, and GitHub controls access to repositories. Detail: `ticket-03-owners-repos-api.md`
+- **Which backend wins when two connected backends serve the same repository?** — No overlap exists: each owner has one address, and saving a new one replaces the old one after showing it. Detail: `ticket-04-overlap-winner.md`
 
 ## Not yet specified
 
