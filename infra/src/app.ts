@@ -14,5 +14,6 @@ if (existsSync(LAMBDA_ZIP)) {
 } else if (process.env.RAIDEN_DEPLOY_STACK !== WEB_STACK) {
     throw new Error(`${LAMBDA_ZIP} is missing; run "nx run backend:build" first`);
 }
-new WebStack(app, WEB_STACK);
+// The web view update passes the stored extension ID; without one, no page may frame the web view.
+new WebStack(app, WEB_STACK, { extensionId: process.env.RAIDEN_EXTENSION_ID ?? "" });
 app.synth();

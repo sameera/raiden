@@ -143,6 +143,13 @@ It deploys only `RaidenWeb`, reads the backend address and the web view address 
 `raiden/signin-settings`, and builds the web view with them. It never reads the client secret. It refuses to build when
 no client ID is set.
 
+The web view allows framing only by the Raiden extension on github.com. The command reads the extension ID from
+`raiden/signin-settings` and deploys the response header
+`Content-Security-Policy: frame-ancestors chrome-extension://<extension ID> https://github.com`. The header names
+github.com too, because the browser checks every page above the frame. With no extension ID stored, the header is
+`frame-ancestors 'none'` and no page may frame the web view. Run `pnpm aws:settings` to store the ID, then
+`pnpm aws:update-web` to apply it. A stored ID that is not 32 letters from a to p stops the command before it deploys.
+
 It uploads only the changed files, the page last, and deletes removed files after the page. Then it clears the
 CloudFront cache and waits until that finishes. When the command ends, the web view address serves the new files. If a
 run fails while it clears the cache, run it again: it clears the cache even though no file changed. Every

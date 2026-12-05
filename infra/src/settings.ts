@@ -2,6 +2,7 @@
 // env file or the terminal (D6, D7). AWS and the terminal are reached only through injected dependencies.
 import { parseEnv } from "node:util";
 import { BACKEND_STACK, WEB_STACK } from "./names.ts";
+import { isExtensionId } from "./framing.ts";
 import { checkHealth, type Outputs } from "./setup.ts";
 
 export interface SignInSettings {
@@ -52,10 +53,9 @@ export function suggestAddresses(
     return { allowedRedirects, allowedOrigins };
 }
 
-// A Chrome extension ID is 32 letters from a to p. It goes into a response header, so anything
-// else is refused.
+// Blank means no extension. Anything else must be a Chrome extension ID.
 export function assertExtensionId(id: string): void {
-    if (id !== "" && !/^[a-p]{32}$/.test(id)) {
+    if (id !== "" && !isExtensionId(id)) {
         throw new Error("the extension ID must be 32 letters from a to p, as shown in chrome://extensions");
     }
 }
