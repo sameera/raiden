@@ -30,8 +30,37 @@ Beyond it: a hosted directory of backends or any multi-tenant service; changes t
 - **Does removing a connection also sign the person out of that web view?** — No: it only deletes the address, and the settings page tells the person to sign out first on a shared computer. Detail: `ticket-09-remove-connection.md`
 - **Which sites may frame a team's web view?** — Only the Raiden extension on github.com, through a response header that uses the extension ID from the settings command. Detail: `ticket-10-allowed-framing-sites.md`
 
-## Not yet specified
+## Design
 
+This section combines the resolved decisions. The ticket files hold the reasons.
+
+How it works:
+
+1. The person opens the Raiden tab on a repository. The content script adds an extension page to the GitHub page. It passes that page the repository and the theme in the address fragment.
+2. The extension page looks up the repository's owner in its stored map from owner to web view address.
+3. If the owner has no address, the page shows a Connect button. The button opens the settings page, where the person enters the address.
+4. If the owner has an address, the page frames that web view and passes the fragment on.
+5. The web view signs the person in through a popup. It keeps its own sign-in and calls its own backend.
+
+```text
+github.com page
+  content script        knows the repository and theme, cannot read the map
+    extension page      reads the map: owner -> web view address
+      team's web view   signs in, calls the team's own backend
+```
+
+Functional goals:
+
+| Goal | Size | Candidate stories | Needs first |
+|---|---|---|---|
+| A team's web view works inside the Raiden tab | M | Sign in through a popup; Follow the GitHub page's repository and theme; Show the framed layout with Sign out in the sidebar | none |
+| The Raiden tab shows the web view of the repository's owner | M | Connect an owner from the Raiden tab; Manage connections on the settings page; Show the owner's web view | the first goal |
+| Only the Raiden extension can frame a team's web view | S | Store the extension ID with the settings command; Send the framing rule with the web view | none |
+| One extension build works for every team | S | Remove the extension's own sign-in and build values; Clear old sign-in data on update; Update the setup guides | the second goal |
+
+Not yet proven: a real GitHub sign-in through the popup, with a code exchange. Build that story first.
+
+## Not yet specified
 
 ## Out of scope
 
