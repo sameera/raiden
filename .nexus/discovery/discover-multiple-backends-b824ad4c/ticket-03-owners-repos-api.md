@@ -2,7 +2,7 @@
 title: "What does the backend API that lists a backend's owners and repos return?"
 type: council
 status: open
-blocked_by: none
+blocked_by: [ticket-08-framed-web-view.md]
 origin: none
 claimed_by:
 claimed_at:
