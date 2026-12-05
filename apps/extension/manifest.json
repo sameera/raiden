@@ -36,5 +36,8 @@
                 "https://github.com/*"
             ]
         }
-    ]
+    ],
+    "action": {
+        "default_title": "Raiden settings"
+    }
 }

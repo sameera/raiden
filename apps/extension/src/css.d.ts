@@ -9,6 +9,7 @@ declare const chrome: {
         id: string;
         getURL(path: string): string;
         sendMessage(message: unknown): Promise<unknown>;
+        openOptionsPage(): Promise<void>;
         onInstalled: { addListener(listener: () => void): void };
         onStartup: { addListener(listener: () => void): void };
         onMessage: {
@@ -21,7 +22,13 @@ declare const chrome: {
         getRedirectURL(): string;
         launchWebAuthFlow(details: { url: string; interactive: boolean }): Promise<string | undefined>;
     };
+    action: { onClicked: { addListener(listener: () => void): void } };
+    tabs: { create(options: { url: string }): Promise<unknown> };
     storage?: {
+        onChanged: {
+            addListener(listener: (changes: Record<string, unknown>, area: string) => void): void;
+            removeListener(listener: (changes: Record<string, unknown>, area: string) => void): void;
+        };
         local: {
             get(key: string): Promise<Record<string, unknown>>;
             set(items: Record<string, unknown>): Promise<void>;

@@ -21,6 +21,7 @@ function fakeStore(initial: SavedAddresses = {}): AddressStore & { saved: SavedA
             store.saved = next;
             store.writes += 1;
         },
+        watch: () => () => undefined,
     };
     return store;
 }

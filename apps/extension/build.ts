@@ -86,6 +86,7 @@ await build({
     jsx: "automatic",
     jsxImportSource: "preact",
     alias: { react: "preact/compat", "react-dom": "preact/compat" },
+    loader: { ".css": "text" },
     minify: true,
     outfile: `${out}/frame.js`,
 });
