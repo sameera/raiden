@@ -99,7 +99,9 @@ to use the file without entering any of them at the terminal. The secret is neve
 manually. If the file is missing or incomplete, it uses the manual prompts:
 
 - the GitHub App's **client ID**;
-- the **extension ID**, if the team uses the extension (leave it blank otherwise);
+- the **extension ID** (32 letters, shown in `chrome://extensions`). It is also read from `RAIDEN_EXTENSION_ID` in
+  `.env.backend.prod`. The command stores it with the other settings and reports it back. Leave it blank if the team
+  does not use the extension: then no site may frame the web view until an ID is stored;
 - the **client secret**, at a hidden prompt;
 - the **allowed return addresses** and the **allowed origins**. It suggests both from the web view address and the
   extension ID. Press Enter to accept a suggestion.
