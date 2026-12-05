@@ -98,6 +98,28 @@ describe("framed web view follows the fragment (D1, D2, D7)", () => {
     });
 });
 
+describe("framed layout (D5, G12, G13)", () => {
+    it("shows the username and Sign out in the sidebar, with no banner or repository menu", async () => {
+        const signOut = vi.fn(async () => undefined);
+        window.location.hash = "#repo=acme/widgets&theme=light";
+        await act(async () => {
+            unmount = await boot(document, window, {
+                css: ".x{}",
+                prefs: webPreferences(),
+                gateway,
+                framed: true,
+                signIn: createSignInController({ status: async () => "octo", signIn: async () => null, signOut }),
+            });
+        });
+        await act(async () => undefined);
+        expect(shadow().querySelector(".rd-banner")).toBeNull();
+        expect(shadow().querySelector(".rd-nav__user")!.textContent).toBe("octo");
+        const button = Array.from(shadow().querySelectorAll<HTMLButtonElement>(".rd-nav__account button")).find((b) => b.textContent?.trim() === "Sign out");
+        await act(async () => button!.click());
+        expect(signOut).toHaveBeenCalledTimes(1);
+    });
+});
+
 describe("web view outside a frame ignores the fragment (G15)", () => {
     it("keeps its banner, system theme and no fragment repository", async () => {
         dark = false;

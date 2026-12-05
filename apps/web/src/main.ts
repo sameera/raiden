@@ -12,6 +12,7 @@ import { registerWorker } from "./sw.ts";
 import { teamSettings } from "./team-settings.ts";
 
 const team = teamSettings();
+const framed: boolean = isFramed(window);
 const deps: WebSignInDeps = {
     settings: team,
     returnUrl: team.returnUrl || new URL("./", window.location.href).toString(),
@@ -19,6 +20,7 @@ const deps: WebSignInDeps = {
     local: window.localStorage,
     session: window.sessionStorage,
     fetch: (input, init) => fetch(input, init),
+    keepFragment: framed,
 };
 
 // A return from GitHub is finished before the shell mounts, so the pages open already signed in
@@ -31,7 +33,6 @@ async function start(): Promise<void> {
     const { notice } = await finishReturn(deps);
     const gateway = webGateway(deps);
     // Framed, sign-in goes through a popup. Otherwise the whole page goes to GitHub and back.
-    const framed: boolean = isFramed(window);
     const port = framed ? framedSignInPort(deps as unknown as FramedSignInDeps, gateway) : webSignInPort(deps, gateway);
     await boot(document, window, {
         css: `${tokensCss}\n${componentsCss}\n${appCss}`,
