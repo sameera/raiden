@@ -36,7 +36,7 @@ An unpacked extension gets an ID that depends on its folder. Your team's web vie
 extension with one ID, so that ID must not change from build to build (R1).
 
 1. Make a key pair for the extension and keep the private key out of the repository.
-2. Put the public key in `RAIDEN_EXTENSION_KEY` when you build.
+2. Put the public key in `RAIDEN_EXTENSION_KEY` in `.env.extension` (copy `.env.extension.example`), or export it when you build.
 3. Read the extension ID from `chrome://extensions`. It is now the same on every machine.
 4. Enter that ID in your team's settings command (`pnpm aws:settings`). The web view then lets that extension frame it.
 
@@ -142,7 +142,8 @@ CORS for you instead, allow the `authorization` header there too. The backend ne
 
 ## Build settings for each host
 
-The extension is one shared build. Each team builds its own web view. Set these before `pnpm build`:
+The extension is one shared build. Each team builds its own web view. Set these before `pnpm build`. The web view reads
+`.env.frontend.local` or `.env.frontend.prod`; the extension reads `.env.extension`:
 
 | Name | Used by | Value |
 |---|---|---|

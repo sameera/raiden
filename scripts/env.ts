@@ -9,6 +9,8 @@ import { join, resolve } from "node:path";
 // is found the same way their other paths are.
 export const FRONTEND_ENV_PATH: string = join(process.cwd(), ".env.frontend.local");
 export const FRONTEND_PROD_ENV_PATH: string = join(process.cwd(), ".env.frontend.prod");
+// The extension build reads only its key, from its own file (#171 D1).
+export const EXTENSION_ENV_PATH: string = join(process.cwd(), ".env.extension");
 
 // Deploy commands select the production file for their child build. Ordinary builds use the
 // local file. A missing file is not an error: the build uses its existing environment.
