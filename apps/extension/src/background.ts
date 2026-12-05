@@ -1,6 +1,13 @@
 // Entry of the extension's background service worker.
 import { createWorker } from "./worker.ts";
 import { teamSettings } from "./team-settings.ts";
+import { closeStorageToContentScripts } from "./access.ts";
+
+// Saved addresses stay out of github.com's reach: close storage on every start-up and on install (R1).
+const closeStorage = (): Promise<boolean> => closeStorageToContentScripts(chrome.storage?.local);
+void closeStorage();
+chrome.runtime.onInstalled.addListener(() => void closeStorage());
+chrome.runtime.onStartup.addListener(() => void closeStorage());
 
 const worker = createWorker({
     settings: teamSettings(),
