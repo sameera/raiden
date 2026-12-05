@@ -1,19 +1,19 @@
 ---
 title: Live Backlog
 aliases: [live backlog, backlog query, backlog load, sprint values]
-touches: [grooming-backlog-view, raiden-app-shell, github-client, repository-context, grooming-sprint-bands, live-backlog-rows]
-last_updated_by: "#136"
+touches: [grooming-backlog-view, raiden-app-shell, github-client, repository-context, grooming-sprint-bands, live-backlog-rows, backlog-project]
+last_updated_by: "#206"
 status: active
 verification: verified
 ---
 
 # Live Backlog
 
-For a signed-in person, the Grooming backlog loads the current repository's open issues from GitHub, with each issue's full chain of parent issues and its sprint values. The backlog shows issues only after the whole load succeeds, and it never changes an issue.
+For a signed-in person, the Grooming backlog loads the open issues of the linked backlog project, or of the current repository when there is none, with each issue's full chain of parent issues and its sprint values. The backlog shows issues only after the whole load succeeds, and it never changes an issue.
 
 ## How It Works
 
-With a gateway and a signed-in person, the live backlog fills the band view's backlog column and its side sheet. The backlog runs the fixed query "is:issue state:open", and Raiden confines it to the current repository. Each answer carries up to 100 issues, each with three levels of parents and its sprint values. Higher parents are read together, one level at a time, until every chain ends.
+With a gateway and a signed-in person, the live backlog fills the band view's backlog column and its side sheet. The load starts after the sync answer arrives, and backlog-project describes the project read. With no backlog project, the backlog runs the fixed query "is:issue state:open", confined to the current repository. Each answer carries up to 100 issues, each with three levels of parents and its sprint values. Higher parents are read together, one level at a time, until every chain ends.
 
 The tree holds only query issues and the parents above them, joined on GitHub's issue identity. GitHub reports a parent the person cannot read as no parent, so the chain ends below it.
 
@@ -37,6 +37,7 @@ A load shows a loading state until it ends. A failed load names its cause and of
 - [github-client](github-client.md) — every backlog request goes through the shared client, whose failure kinds become the backlog's named failure causes.
 - [repository-context](repository-context.md) — a new load starts when the current repository changes, and the backlog drops an answer for the previous one.
 - [live-backlog-rows](live-backlog-rows.md) — the rows page shows the issues and parent chains this load returns.
+- [backlog-project](backlog-project.md) — the sync answer names the project whose open issues this load lists, and "none" keeps the repository search.
 
 ## Decision Log
 
@@ -54,3 +55,6 @@ The Grooming page took about 10.5 seconds to show its bands, and every backlog p
 
 ### 2026-11-28 — #136 — The load also fills the side sheet
 The issues with no sprint now show in a side sheet beside the bands, not in a last band. The load itself is unchanged, so its invariants hold as they stand. Refuted alternative: none.
+
+### 2026-12-05 — #206 — The backlog lists the linked project's open issues
+The backlog now lists the open issues of the project the sync answer names, so a lead grooms the same set the team's project board shows. The load waits for the sync answer, because the project read needs the project the sync names. The repository search stays for a repository with no linked project. Parent chains and sprint values load as before, so invariants 3 to 6 hold as they stand. Refuted alternative: keep the backlog load and the sync side by side. It saves a wait, but the backlog would not know which project to read.

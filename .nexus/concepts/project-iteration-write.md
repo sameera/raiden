@@ -2,7 +2,7 @@
 title: Project Iteration Write
 aliases: [iteration write, github write, write to github, project write, project-write-refused, projects read and write]
 touches: [grooming-sprint-assignments, grooming-sync-source, github-sign-in]
-last_updated_by: "#149"
+last_updated_by: "#206"
 status: active
 verification: verified
 ---
@@ -13,7 +13,7 @@ The iteration write is Raiden's only write to GitHub. When a repository has a li
 
 ## How It Works
 
-The page sends only the repository, the issue and the target band. The backend takes the project and the iteration field from the recorded sync source, and the iteration from the target sprint's record. It finds the issue's item in that project.
+The page sends only the repository, the issue and the target band. The backend takes the project and the iteration field from the recorded sync source, and the iteration from the target sprint's record. It finds the issue's item in that project. An issue from another repository is accepted only when it already has an item there.
 
 A move into a project sprint adds the issue to the project when it is not an item yet, then sets the iteration. A move to no sprint or to a Raiden sprint clears the iteration when the issue is an item. A clear never adds the issue and never removes its item, so the item's other project fields keep their values.
 
@@ -24,7 +24,7 @@ Any refusal from GitHub becomes one fixed failure cause. Its text says the team 
 1. Raiden's only GitHub writes are: add the moved issue to the linked project, set its iteration, and clear its iteration.
 2. Every write goes to the project and field of the recorded sync source. Nothing the page sends can name another project, field or item.
 3. A move to no sprint never adds the issue to the project and never removes it from the project.
-4. A move of an issue from another repository, by a lead without the maintain or admin role, or to an unknown sprint is refused before any GitHub write.
+4. ~~A move of an issue from another repository, by a lead without the maintain or admin role, or to an unknown sprint is refused before any GitHub write.~~ A move of an issue from another repository that has no item in the sync source's project, by a lead without the maintain or admin role, or to an unknown sprint is refused before any GitHub write.
 5. Every write uses the signed-in lead's token, and the backend never stores, logs or returns it.
 6. The page never shows GitHub's error text.
 
@@ -38,3 +38,6 @@ Any refusal from GitHub becomes one fixed failure cause. Its text says the team 
 
 ### 2026-11-29 — #149 — The backend writes the iteration inside the move request
 The move request already checks the editor role and the issue's repository, so the write sits behind those checks and its scope is enforced in one place. The write has three forms: add, set and clear. A move to no sprint clears the iteration and keeps the item, because removing the item would lose its other project fields, which the epic does not let Raiden write. Both kinds of GitHub refusal, a missing App permission and a lead without write access to the project, map to one fixed cause, because GitHub tells them apart only in undocumented message text. The App asks for read and write on Projects and nothing else, because its registration is the real limit on a lead's token. An existing deployment needs the organization owner's approval, and every lead must sign in again. Refuted alternative: write from the page, as the backlog reads already reach GitHub. It saves a round trip, but the write's scope could then be checked only in page code.
+
+### 2026-12-05 — #206 — A move accepts an issue from another repository that has an item in the project
+Epic #206 puts issues from other repositories into the backlog, and the old check refused every one as an unknown issue. A move now also accepts an issue from another repository when it has an item in the sync source's project, and the iteration is written on that item. The item lookup runs after Raiden's records are read, because the project lives in those records. Invariant 4 is struck and rewritten in place. Saving a band's order still checks no repository. Refuted alternative: show rows from other repositories but make them not draggable. It keeps the check unchanged, but the lead could not plan half the set the project board shows.
