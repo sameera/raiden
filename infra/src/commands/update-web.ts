@@ -20,7 +20,7 @@ try {
         stackOutputs,
     } = await import("../aws.ts");
     const result = await runWebUpdate({
-        deploy: (stack: string) => runCdk(deployArgs(stack)),
+        deploy: (stack: string, env?: Record<string, string>) => runCdk(deployArgs(stack), env),
         outputs: stackOutputs,
         readSecret,
         buildWeb: (env) => buildWeb({ ...env, RAIDEN_FRONTEND_ENV_FILE: ".env.frontend.prod" }),

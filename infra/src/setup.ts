@@ -4,7 +4,7 @@
 // dependencies, so the order and the failures are tested without credentials.
 import { BACKEND_STACK } from "./names.ts";
 import { deployWebStack, uploadWebView, type WebDeps } from "./update-web.ts";
-import { readClientId } from "./web-build.ts";
+import { readClientId, readExtensionId } from "./web-build.ts";
 
 export type Outputs = Record<string, string>;
 
@@ -43,7 +43,7 @@ export async function runSetup(deps: SetupDeps): Promise<SetupResult> {
     }
     const backendUrl: string = await deployBackend(deps);
     const backend: Outputs = (await deps.outputs(BACKEND_STACK)) ?? {};
-    const web: Outputs = await deployWebStack(deps);
+    const web: Outputs = await deployWebStack(deps, await readExtensionId(deps.readSecret, backend));
     const webViewUrl: string = web.WebViewUrl!;
     const hasSettings: boolean = (await readClientId(deps.readSecret, backend)) !== null;
     if (hasSettings) {

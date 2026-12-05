@@ -15,8 +15,6 @@
                 "{workspaceRoot}/docs/assets/raiden-16x.svg",
                 { "runtime": "git rev-parse HEAD" },
                 "{workspaceRoot}/.env.frontend.prod",
-                { "env": "RAIDEN_GITHUB_CLIENT_ID" },
-                { "env": "RAIDEN_BACKEND_URL" },
                 { "env": "RAIDEN_EXTENSION_KEY" }
             ],
             "outputs": ["{workspaceRoot}/dist/apps/extension/local"]
@@ -31,8 +29,6 @@
                 "{workspaceRoot}/docs/assets/raiden-16x.svg",
                 { "runtime": "git rev-parse HEAD" },
                 "{workspaceRoot}/.env.frontend.prod",
-                { "env": "RAIDEN_GITHUB_CLIENT_ID" },
-                { "env": "RAIDEN_BACKEND_URL" },
                 { "env": "RAIDEN_EXTENSION_KEY" }
             ],
             "outputs": ["{workspaceRoot}/dist/apps/extension/prod"]

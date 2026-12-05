@@ -96,4 +96,47 @@ describe("deployment guide", () => {
         const end: number = appSetup.indexOf("\n## ", start + 1);
         expect(appSetup.slice(start, end)).toContain("pnpm aws:settings");
     });
+
+    // Epic #171: one shared extension build, a per-team web view build (G15, G16, G17).
+    describe("shared extension build", () => {
+        const localDev: string = readFileSync("docs/system/local-dev.md", "utf8");
+        const frontendExample: string = readFileSync(".env.frontend.example", "utf8");
+        const buildTable = (): string[] => appSetup.split("\n").filter((l) => /^\| `RAIDEN_/.test(l));
+
+        it("lists the backend address and client ID as web view settings only (G15)", () => {
+            for (const name of ["RAIDEN_GITHUB_CLIENT_ID", "RAIDEN_BACKEND_URL"]) {
+                const row: string = buildTable().find((l) => l.includes(`\`${name}\``))!;
+                expect(row, name).toContain("web view only");
+                expect(row, name).not.toMatch(/extension,|, extension/);
+            }
+            expect(frontendExample).toMatch(/web view settings/i);
+        });
+
+        it("builds the extension with no backend address and no client ID (G16)", () => {
+            const build: string = section(/build the extension/i);
+            expect(build).not.toContain("RAIDEN_BACKEND_URL");
+            expect(build).not.toContain("RAIDEN_GITHUB_CLIENT_ID");
+            expect(localDev).not.toMatch(/extension[^\n]*RAIDEN_BACKEND_URL/i);
+        });
+
+        it("says the key fixes the extension ID and the web view needs it to allow framing (G17)", () => {
+            expect(appSetup).toMatch(/Fix the extension ID[\s\S]*allows framing only by the\s+extension with one ID/);
+            expect(section(/build the extension/i)).toMatch(/fixes the extension ID/);
+            expect(section(/build the extension/i)).toMatch(/allows framing only by that ID/);
+        });
+
+        it("no longer asks for the extension's return address or origin (G17)", () => {
+            const setup: string = appSetup.slice(appSetup.indexOf("## Register the App"), appSetup.indexOf("## Fix the extension ID"));
+            expect(setup).not.toContain("chromiumapp.org");
+            expect(setup).not.toContain("chrome-extension://");
+            const first: string = section(/first deployment/i);
+            expect(first).not.toMatch(/keep its/i);
+            expect(localDev).not.toMatch(/Add `https:\/\/<extension-id>/);
+        });
+
+        it("says one team builds the extension and every team enters that build's ID", () => {
+            expect(appSetup).toMatch(/one team can build the extension/i);
+            expect(section(/build the extension/i)).toMatch(/enters that build's ID/);
+        });
+    });
 });

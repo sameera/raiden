@@ -23,7 +23,7 @@ describe("one place sends GitHub requests (G17)", () => {
         expect(offenders).toEqual(["libs/shared/src/github.ts"]);
     });
     it("never reads the sign-in record from the app lib or the content script (G3)", () => {
-        const files: string[] = [...sources(join(root, "libs/app")), join(root, "apps/extension/src/content.ts"), join(root, "apps/extension/src/app.ts")];
+        const files: string[] = [...sources(join(root, "libs/app")), join(root, "apps/extension/src/content.ts")];
         for (const f of files) {
             expect(readFileSync(f, "utf8"), relative(root, f)).not.toMatch(/raiden\.signin|accessToken|refreshToken/);
         }

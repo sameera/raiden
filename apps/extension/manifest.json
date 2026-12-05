@@ -18,22 +18,25 @@
         }
     ],
     "permissions": [
-        "storage",
-        "identity"
+        "storage"
     ],
+    "options_page": "settings.html",
     "background": {
         "service_worker": "background.js"
     },
     "web_accessible_resources": [
         {
             "resources": [
-                "app.js",
-                "raiden-16x.svg",
-                "fonts/bricolage-grotesque.woff2"
+                "frame.html",
+                "frame.js",
+                "raiden-16x.svg"
             ],
             "matches": [
                 "https://github.com/*"
             ]
         }
-    ]
+    ],
+    "action": {
+        "default_title": "Raiden settings"
+    }
 }

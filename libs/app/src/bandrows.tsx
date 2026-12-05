@@ -2,7 +2,7 @@
 import type { VNode } from "preact";
 import { useEffect, useMemo, useRef, useState } from "preact/hooks";
 import { buildTree, filterTree, type LiveIssue, type TreeNode } from "./backlogload.ts";
-import { flattenBand, groupItems, moveItem, orderItems, type ListItem } from "./backloglist.ts";
+import { flattenBand, groupItems, orderItems, stepBlock, stepHeader, type ListItem } from "./backloglist.ts";
 import { DropMarker, List, type Side } from "./livebacklog.tsx";
 import { workItemKind } from "./workitemicon.tsx";
 import type { Sprint, SyncSource } from "./groomingsync.ts";
@@ -73,7 +73,7 @@ interface BandRowsProps {
     onOrder?: (ids: string[]) => void;
     current: Repo | null;
     // Set for editors: rows can be dragged onto another band (story #114, D8).
-    onDragRow?: (id: string | null) => void;
+    onDragRow?: (id: string | null, header?: string[]) => void;
     // The unsynced-with-GitHub flag's words, by issue identity (story #115).
     flags?: Map<string, string>;
     // Set for editors: Alt+Shift moves a row to the neighbouring band (story #116).
@@ -89,9 +89,14 @@ interface BandRowsProps {
 
 // The identities of a band's rows in the order they show, without a filter.
 export function bandIds(issues: LiveIssue[], assigned: Map<string, string | null>, band: string | null, order: string[] | null): string[] {
+    return bandItems(issues, assigned, band, order).map((item: ListItem) => item.issue.id);
+}
+
+// A band's items in the order they show, without a filter or a collapse: the full list a move works on.
+export function bandItems(issues: LiveIssue[], assigned: Map<string, string | null>, band: string | null, order: string[] | null): ListItem[] {
     const inBand = (issue: LiveIssue): boolean => issue.inQuery && assigned.get(issue.id) === band;
     const tree: TreeNode[] = buildTree(issues.map((i) => (i.inQuery && !inBand(i) ? { ...i, inQuery: false, elsewhere: true } : i)));
-    return orderItems(flattenBand(tree, inBand), order).map((item: ListItem) => item.issue.id);
+    return orderItems(flattenBand(tree, inBand), order);
 }
 
 // One band's rows in today's list form, limited to the band's issues (D7, G21, G25).
@@ -125,10 +130,17 @@ export function BandRows({ issues, band, assigned, filter, order, onOrder, curre
     });
     // After a keyboard move, focus returns to the moved row, which may now sit in a new group.
     const ref = useRef<HTMLDivElement>(null);
-    const [refocus, setRefocus] = useState<string | null>(null);
+    // A moved header keeps focus; its group may have joined its neighbour, so the header found is the
+    // one above the row it was named by.
+    const [refocus, setRefocus] = useState<{ id: string; header: boolean } | null>(null);
     useEffect(() => {
         if (refocus !== null) {
-            ref.current?.querySelector<HTMLElement>(`.rd-lb-row[data-id="${CSS.escape(refocus)}"] .rd-ref`)?.focus();
+            const id: string = CSS.escape(refocus.id);
+            const target: HTMLElement | null | undefined = refocus.header
+                ? (ref.current?.querySelector<HTMLElement>(`.rd-lb-head[data-first="${id}"]`) ??
+                  ref.current?.querySelector<HTMLElement>(`.rd-lb-row[data-id="${id}"]`)?.closest("li")?.querySelector<HTMLElement>(".rd-lb-head"))
+                : ref.current?.querySelector<HTMLElement>(`.rd-lb-row[data-id="${id}"] .rd-ref`);
+            target?.focus();
             setRefocus(null);
         }
     }, [refocus, shown]);
@@ -142,18 +154,25 @@ export function BandRows({ issues, band, assigned, filter, order, onOrder, curre
         }
         return empty ?? null;
     }
-    const move = (id: string, target: string, side: Side): void => onOrder?.(moveItem(all, id, target, side));
+    // A one-place keyboard step moves the row's whole block (epic #159, D1, D2, D3).
     const step = (id: string, by: -1 | 1): void => {
-        const at: number = visible.findIndex((i) => i.issue.id === id);
-        const target: ListItem | undefined = visible[at + by];
-        if (onOrder && at >= 0 && target) {
-            move(id, target.issue.id, by < 0 ? "before" : "after");
-            setRefocus(id);
+        const next: string[] | null = onOrder ? stepBlock(all, visible, id, by) : null;
+        if (onOrder && next) {
+            onOrder(next);
+            setRefocus({ id, header: false });
+        }
+    };
+    // A one-place keyboard step of a header moves its whole group (epic #159, D1, D2, D4).
+    const stepGroup = (first: string, by: -1 | 1): void => {
+        const next: string[] | null = onOrder ? stepHeader(all, shown, visible, first, by) : null;
+        if (onOrder && next) {
+            onOrder(next);
+            setRefocus({ id: first, header: true });
         }
     };
     return (
         <div class="rd-band__list" ref={ref}>
-            <List groups={groupItems(shown)} current={current} collapsed={collapsed} onToggle={toggle} onStep={step} onDragRow={onDragRow} flags={flags} onShift={onShift} markBefore={mark ?? undefined} />
+            <List groups={groupItems(shown)} current={current} collapsed={collapsed} onToggle={toggle} onStep={step} onStepGroup={onOrder ? stepGroup : undefined} onDragRow={onDragRow} flags={flags} onShift={onShift} markBefore={mark ?? undefined} />
             {mark === null && <DropMarker />}
         </div>
     );

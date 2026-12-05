@@ -79,12 +79,13 @@ Create `.env.backend.prod` and `.env.frontend.prod` in the repo root before runn
 
 1. **Create the deployment.** Run `pnpm aws:setup`. It builds the backend, bootstraps the account if needed, deploys
    both stacks and checks that the backend answers a health request with ok. It prints two addresses:
-   - **Backend address**: the extension build needs it as `RAIDEN_BACKEND_URL`.
+   - **Backend address**: the web view build needs it as `RAIDEN_BACKEND_URL`.
    - **Web view address**: the GitHub App needs it as a callback URL.
 
    The backend has no settings yet, so sign-in is off and the web view is not uploaded. The command says so.
 2. **Register the callback URL.** In the GitHub App's settings, add the web view address, with its trailing slash, as a
-   **Callback URL**. If the team also uses the extension, keep its `https://<extension-id>.chromiumapp.org/` callback too.
+   **Callback URL**. The extension needs no callback URL. A team set up earlier may remove the extension's
+`https://<extension-id>.chromiumapp.org/` entry; leaving it does no harm.
 3. **Give the backend its settings.** Run `pnpm aws:settings`. See [Change the settings](#change-the-settings).
 4. **Upload the web view.** Run `pnpm aws:setup` again. Now that the settings exist, it builds the web view against the
    deployed backend address, the web view address and the client ID, and uploads it.
@@ -99,10 +100,13 @@ to use the file without entering any of them at the terminal. The secret is neve
 manually. If the file is missing or incomplete, it uses the manual prompts:
 
 - the GitHub App's **client ID**;
-- the **extension ID**, if the team uses the extension (leave it blank otherwise);
+- the **extension ID** (32 letters, shown in `chrome://extensions`). It is also read from `RAIDEN_EXTENSION_ID` in
+  `.env.backend.prod`. The command stores it with the other settings and reports it back. Leave it blank if the team
+  does not use the extension: then no site may frame the web view until an ID is stored;
 - the **client secret**, at a hidden prompt;
 - the **allowed return addresses** and the **allowed origins**. It suggests both from the web view address and the
-  extension ID. Press Enter to accept a suggestion.
+  extension ID. Press Enter to accept a suggestion. The suggestions still add the extension's return address and
+  origin. The extension no longer uses them, so you may delete them from the suggestion; the web view's address is enough.
 
 The command takes no arguments, so the secret never goes in your shell history. It writes nothing to disk. To script
 the manual prompts, pipe the answers to its standard input, one per line, in the order above. If the production file is
@@ -140,6 +144,13 @@ The command requires `.env.frontend.prod` in the repo root.
 It deploys only `RaidenWeb`, reads the backend address and the web view address from the stacks and the client ID from
 `raiden/signin-settings`, and builds the web view with them. It never reads the client secret. It refuses to build when
 no client ID is set.
+
+The web view allows framing only by the Raiden extension on github.com. The command reads the extension ID from
+`raiden/signin-settings` and deploys the response header
+`Content-Security-Policy: frame-ancestors chrome-extension://<extension ID> https://github.com`. The header names
+github.com too, because the browser checks every page above the frame. With no extension ID stored, the header is
+`frame-ancestors 'none'` and no page may frame the web view. Run `pnpm aws:settings` to store the ID, then
+`pnpm aws:update-web` to apply it. A stored ID that is not 32 letters from a to p stops the command before it deploys.
 
 It uploads only the changed files, the page last, and deletes removed files after the page. Then it clears the
 CloudFront cache and waits until that finishes. When the command ends, the web view address serves the new files. If a
@@ -194,14 +205,18 @@ No command needs `secretsmanager:GetSecretValue` on `raiden/github-client-secret
 
 ## Build the extension against the deployment
 
-The extension is not deployed to AWS. Build it with the backend address that setup printed:
-Create `.env.frontend.prod` in the repo root with the production client ID, backend address, and extension key.
+The extension is not deployed to AWS, and it holds no backend address or client ID. One build works for every team.
+Create `.env.frontend.prod` in the repo root with the extension key, and build:
 
 ```sh
-RAIDEN_BACKEND_URL=<backend address> RAIDEN_GITHUB_CLIENT_ID=<client ID> pnpm exec nx run extension:prod
+pnpm exec nx run extension:prod
 ```
 
-Add the extension's origin and return address with `pnpm aws:settings`.
+The key fixes the extension ID. Your web view allows framing only by that ID, so enter the ID in `pnpm aws:settings`
+(see [Change the settings](#change-the-settings)). One team builds the extension. Every team whose people use that build
+enters that build's ID in its own settings. The command that builds the extension for a release,
+`node infra/src/commands/build-extension.ts`, reads only the key. It needs no deployed backend and no sign-in settings,
+and it fails when `RAIDEN_EXTENSION_KEY` is not set.
 
 ## Release
 
@@ -209,15 +224,15 @@ Run a release from a clean, up-to-date `main` checkout after the AWS deployment 
 settings are configured. Set `RAIDEN_EXTENSION_KEY` in `.env.frontend.prod` or the environment so
 the release extension keeps its ID. The command fetches tags, chooses the next patch version
 (`v0.0.1` when no release tag exists), updates `package.json` and the extension manifest, and
-commits the version. To choose a version explicitly, use
-`node scripts/release.ts --version 1.2.3`.
+commits the version. Use `pnpm release --version 1.2.3` to set both files to the specified
+version, even if their current versions differ. The version must be greater than the highest release tag.
 
 ```sh
 pnpm release
 ```
 
 It runs typechecks, tests, and builds before deploying the backend and web view. It then rebuilds
-`dist/apps/extension/prod` using the deployed backend address and stored GitHub App client ID. Only
+`dist/apps/extension/prod` with the extension key. Only
 after those steps succeed does it push the release commit, create an annotated tag, and push the tag.
 The extension folder is the release artifact; publishing it to a browser store is separate.
 If a build, deployment, or push fails, resolve the failure and rerun the command; it resumes the

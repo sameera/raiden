@@ -1,21 +1,21 @@
 ---
 title: Raiden Web View
 aliases: [web view, standalone web view, web host, raiden banner]
-touches: [raiden-banner, raiden-app-shell, raiden-page-host, github-sign-in, github-client, repository-context, web-repository-picker, web-view-sign-out, web-view-hosting]
-last_updated_by: "#82"
+touches: [raiden-banner, raiden-app-shell, raiden-page-host, github-sign-in, github-client, repository-context, web-repository-picker, web-view-sign-out, web-view-hosting, framed-web-view, raiden-host-theme]
+last_updated_by: "#168"
 status: active
 verification: verified
 ---
 
 # Raiden Web View
 
-The web view is the Raiden pages on a web page of their own, with no GitHub page around them. It can be installed as an app. It shows a Raiden banner across the top, because no GitHub header sits above it. Beside the mark and word, the banner holds a repository breadcrumb and an avatar menu while a person is signed in.
+The web view is the Raiden pages on a web page of their own, with no GitHub page around them. It can be installed as an app. Outside a frame, it shows a Raiden banner across the top, because no GitHub header sits above it. In framed mode, inside the Raiden tab, it shows no banner. Beside the mark and word, the banner holds a repository breadcrumb and an avatar menu while a person is signed in.
 
 ## How It Works
 
 The web view is a second, thin host beside the extension. It mounts the same shell, with the same stylesheet text, into a shadow root on its own host element. It holds no page logic and no GitHub logic. No browser extension is needed.
 
-Before the first paint, the host sets the theme from the system light or dark preference, declares the display font on the document, and builds its preference store. It then mounts the shell with the banner option, which carries the Raiden icon. The theme changes live when the system preference changes.
+Before the first paint, the host sets the theme from the system light or dark preference, declares the display font on the document, and builds its preference store. It then mounts the shell with the banner option, which carries the Raiden icon. The theme changes live when the system preference changes. Inside the Raiden tab, the web view runs in framed mode, which has its own page.
 
 Sidebar collapsed and backlog width are kept in the browser's local storage for the web view's own address. A storage error or a value of the wrong kind gives the shell's defaults. These choices are separate from the Raiden tab's choices. The last repository picked and the last repository list are kept in the same storage, each tagged with the login of the person who wrote it.
 
@@ -24,22 +24,25 @@ The build, its hosting, the app manifest and the offline worker have their own p
 ## Key Invariants
 
 1. The web view uses the same shell and stylesheet as the Raiden tab.
-2. The theme follows the system preference only.
+2. ~~The theme follows the system preference only.~~ Replaced by invariant 6.
 3. Preferences are never shared with the extension.
 4. ~~The offline worker caches only the offline page and what it needs.~~ Moved to web-view-hosting.
 5. The banner stays at the top of the window while the document scrolls.
+6. Outside a frame, the theme follows the system preference only. In framed mode, it follows the theme in the address fragment.
 
 ## Integration Points
 
 - [raiden-app-shell](raiden-app-shell.md) — the web view mounts the shell and sets its banner option.
 - [raiden-page-host](raiden-page-host.md) — the page host is the extension's host. The web view is the second host beside it.
-- [github-sign-in](github-sign-in.md) — the web view signs in by full-page redirect and keeps its record in its own local storage.
+- [github-sign-in](github-sign-in.md) — the web view signs in by full-page redirect outside a frame and keeps its record in its own local storage.
 - [github-client](github-client.md) — the web view runs the client in the page.
 - [raiden-banner](raiden-banner.md) — the web view is the host that sets the banner option.
 - [repository-context](repository-context.md) — the web view fills the shared repository from the repository menu and its remembered repository.
 - [web-repository-picker](web-repository-picker.md) — the menu's list, the remembered repository and the kept list live in the web view's banner and storage.
 - [web-view-sign-out](web-view-sign-out.md) — the web view supplies the sign-out step and reloads itself after it.
 - [web-view-hosting](web-view-hosting.md) — the hosting page covers how the web view's build is served, installed and kept fresh.
+- [framed-web-view](framed-web-view.md) — framed mode is this web view running inside the Raiden tab.
+- [raiden-host-theme](raiden-host-theme.md) — the host-theme page states which colors the web view uses, framed or not.
 
 ## Decision Log
 
@@ -63,3 +66,6 @@ The deployment replaced the plan to host the web view later with real hosting, a
 
 ### 2026-11-28 — #82 — The web view no longer keeps the Show issues choice
 The Show issues switch is deleted with the sample Grooming page, so the shell no longer reads or writes that choice. A value stored earlier stays in local storage, unused. Refuted alternative: none.
+
+### 2026-12-05 — #168 — Framed mode for the Raiden tab, split out to framed-web-view
+The web view gains a framed mode for when the Raiden tab frames it. Framed mode has no banner, takes its repository and theme from the address fragment, and signs in through a popup. Adding it pushed this page past the word cap, so framed mode moved to framed-web-view, and the colors of each host moved to raiden-host-theme. This page keeps the standalone host. A task about the Raiden tab's frame loads framed-web-view, and a task about the standalone page loads this one. Invariant 2 is struck and replaced by invariant 6. Refuted alternative: keep framed mode on this page and drop the standalone details. That would lose still-true content to make room.

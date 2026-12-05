@@ -25,20 +25,28 @@ register the App.
 4. Grant no other write permission. Read and write on Projects is the only write Raiden asks for; it needs no other write permission.
 5. Keep **Expire user authorization tokens** turned **on**. Raiden renews tokens itself. A token that never expires is
    worth more to anyone who steals it (R3).
-6. Under **Callback URL**, add both return addresses:
-   - The web view's return address, for example `https://raiden.your-team.example/`.
-   - The extension's return address, `https://<extension-id>.chromiumapp.org/`.
+6. Under **Callback URL**, add the web view's return address, for example `https://raiden.your-team.example/`. The
+   extension signs in to nothing, so it needs no callback URL.
 7. Turn **Webhook** off. Raiden does not use it here.
 8. Generate a **client secret**. Give it only to the backend (see below). Never put it in a host build.
 
 ## Fix the extension ID
 
-An unpacked extension gets an ID that depends on its folder. GitHub then rejects the return address (R1).
+An unpacked extension gets an ID that depends on its folder. Your team's web view allows framing only by the
+extension with one ID, so that ID must not change from build to build (R1).
 
 1. Make a key pair for the extension and keep the private key out of the repository.
 2. Put the public key in `RAIDEN_EXTENSION_KEY` when you build.
 3. Read the extension ID from `chrome://extensions`. It is now the same on every machine.
-4. Use that ID in the extension's callback URL above.
+4. Enter that ID in your team's settings command (`pnpm aws:settings`). The web view then lets that extension frame it.
+
+The extension build holds no team value, so one team can build the extension and share it. Every team whose people use
+that build enters that build's extension ID in its own settings. A person who uses two teams with one installed
+extension can open a team's web view only if that team entered the installed extension's ID.
+
+**Upgrading a deployment set up before the extension stopped signing in.** The extension's return address
+(`https://<extension-id>.chromiumapp.org/`) in the App's **Callback URL** list, and `chrome-extension://<extension-id>`
+in the backend's allowed origins, are no longer used. You may remove them. Leaving them does no harm.
 
 ## Install the App on your repositories
 
@@ -70,7 +78,7 @@ project items.
 | `GITHUB_CLIENT_ID` | The App's client ID |
 | `GITHUB_CLIENT_SECRET` | The App's client secret. It stays in the backend only. |
 | `RAIDEN_ALLOWED_REDIRECTS` | Comma-separated return addresses from the step above |
-| `RAIDEN_ALLOWED_ORIGINS` | Comma-separated origins: the web view's origin and `chrome-extension://<extension-id>` |
+| `RAIDEN_ALLOWED_ORIGINS` | Comma-separated origins: the web view's origin |
 
 For local checks, run `go run ./cmd/local` in `backend/` with these set.
 
@@ -134,14 +142,16 @@ CORS for you instead, allow the `authorization` header there too. The backend ne
 
 ## Build settings for each host
 
-Each team builds its own copy (D10). Set these before `pnpm build`:
+The extension is one shared build. Each team builds its own web view. Set these before `pnpm build`:
 
 | Name | Used by | Value |
 |---|---|---|
-| `RAIDEN_GITHUB_CLIENT_ID` | extension, web view | The App's client ID |
-| `RAIDEN_BACKEND_URL` | extension, web view | The backend's address |
-| `RAIDEN_EXTENSION_KEY` | extension | The public key from above |
-| `RAIDEN_WEB_RETURN_URL` | web view | The web view's return address |
+| `RAIDEN_GITHUB_CLIENT_ID` | web view only | The App's client ID |
+| `RAIDEN_BACKEND_URL` | web view only | The backend's address |
+| `RAIDEN_WEB_RETURN_URL` | web view only | The web view's return address |
+| `RAIDEN_EXTENSION_KEY` | extension only | The public key from above. It fixes the extension ID. Your team's web view needs that ID to allow framing. |
+
+The extension build needs no other value.
 
 ## Signing out
 
@@ -149,5 +159,4 @@ In the web view, click your avatar at the top right of the banner and choose Sig
 browser only. It does not revoke the App or the token at GitHub. GitHub may still be signed in in the same browser, so the
 sign-in screen links to GitHub's sign-out and the next sign-in asks GitHub for its account chooser.
 
-The extension has no sign-out control. Users sign out there by revoking the App in GitHub, or by clearing the browser's
-storage for the extension.
+The extension has no sign-in and no sign-out control. In the Raiden tab, the framed web view signs in and out.
