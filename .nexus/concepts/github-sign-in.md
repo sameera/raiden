@@ -1,8 +1,8 @@
 ---
 title: GitHub Sign-In
 aliases: [sign in with github, github sign-in, sign-in flow, signed-in user]
-touches: [github-client, raiden-app-shell, raiden-page-host, raiden-web-view, web-repository-picker, web-view-sign-out, backend-settings, grooming-sync, project-iteration-write]
-last_updated_by: "#149"
+touches: [github-client, raiden-app-shell, raiden-page-host, raiden-web-view, web-repository-picker, web-view-sign-out, backend-settings, grooming-sync, project-iteration-write, framed-popup-sign-in]
+last_updated_by: "#168"
 status: active
 verification: verified
 ---
@@ -17,7 +17,7 @@ Both hosts use the GitHub App web sign-in flow. The host builds GitHub's authori
 
 The code comes back to the host. The host checks the state, then sends the code and verifier to the team backend. The backend adds the App's client secret, asks GitHub for the tokens, and returns them with the username. The backend keeps no token and no code. It also renews tokens. It answers only the extension's origin and the web view's origin, and it refuses any other origin before it calls GitHub.
 
-The extension signs in through the browser's sign-in window, which a background worker opens. The Raiden tab never navigates. The web view redirects the whole page to GitHub and back. It strips the code from the address before the shell mounts. A cancelled or denied sign-in leaves the person signed out, with a "sign-in did not finish" message.
+The extension signs in through the browser's sign-in window, which a background worker opens. The Raiden tab never navigates. The web view redirects the whole page to GitHub and back. It strips the code from the address before the shell mounts. A framed web view signs in by popup instead. A cancelled or denied sign-in leaves the person signed out, with a "sign-in did not finish" message.
 
 The extension keeps its record in extension storage, and only the worker reads it. The web view keeps its record in its own local storage, under a strict content security policy. The shell shows a sign-in control. In the extension it shows the username in the sidebar. In the web view it shows the avatar and the menu in the banner, and the menu signs the person out of the web view only. Pages never wait for it.
 
@@ -35,12 +35,13 @@ The extension keeps its record in extension storage, and only the worker reads i
 - [github-client](github-client.md) — the client reads the sign-in record, and asks the backend to renew it.
 - [raiden-app-shell](raiden-app-shell.md) — the shell shows the sign-in control, and the username or, in the web view, the avatar and menu, and does not block pages.
 - [raiden-page-host](raiden-page-host.md) — the extension host signs in through its worker and keeps the record in extension storage.
-- [raiden-web-view](raiden-web-view.md) — the web view signs in by full-page redirect and keeps its record in local storage.
+- [raiden-web-view](raiden-web-view.md) — the web view signs in by full-page redirect outside a frame and keeps its record in local storage.
 - [web-repository-picker](web-repository-picker.md) — the login from sign-in tags and checks the picker's stored repository and list.
 - [grooming-sync](grooming-sync.md) — the backend reads GitHub with the lead's token during the Grooming sync, and the organization Projects permission lets it read organization projects.
 - [web-view-sign-out](web-view-sign-out.md) — sign out ends the web view's sign-in only, and the next sign-in asks for the account chooser.
 - [backend-settings](backend-settings.md) — on AWS, the backend's code exchange reads its client secret, client ID, return addresses and origins from two secret stores.
 - [project-iteration-write](project-iteration-write.md) — the iteration write uses the lead's token, and needs the App's organization Projects permission at read and write.
+- [framed-popup-sign-in](framed-popup-sign-in.md) — the framed web view's popup sign-in uses this flow's attempt and backend exchange.
 
 ## Decision Log
 
@@ -64,3 +65,6 @@ The repository-level Projects permission does not reach a project an organizatio
 
 ### 2026-11-29 — #149 — The App asks for read and write on organization Projects
 Epic #149 makes Raiden's first GitHub write, a move that sets an issue's iteration in the linked project. The App's registration is the real limit on what a lead's token can do, so the organization Projects permission becomes read and write, and no other write is added. The sign-in request still asks for no scope. An existing deployment needs the organization owner to approve the change, and every lead must sign out and sign in again so the token carries it. The new project-iteration-write page uses this permission and is a neighbour. Refuted alternative: none.
+
+### 2026-12-05 — #168 — A framed web view signs in through a popup, split out to framed-popup-sign-in
+The framed web view signs in through a popup that relays the code to the frame, and the frame does the exchange. The backend's origin check and return addresses do not change. The popup flow's rules would push this page past the word cap, so they live on framed-popup-sign-in. A task about the frame's sign-in loads that page, and a task about the App, the backend exchange or the extension loads this one. Refuted alternative: describe the popup flow here and drop the extension's details, which would lose still-true content.
