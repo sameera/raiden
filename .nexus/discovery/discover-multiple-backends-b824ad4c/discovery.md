@@ -25,10 +25,10 @@ Beyond it: a hosted directory of backends or any multi-tenant service; changes t
 - **What does the backend API that lists a backend's owners and repos return?** — It is not built: the person names the owner when connecting an address, and GitHub controls access to repositories. Detail: `ticket-03-owners-repos-api.md`
 - **Which backend wins when two connected backends serve the same repository?** — No overlap exists: each owner has one address, and saving a new one replaces the old one after showing it. Detail: `ticket-04-overlap-winner.md`
 - **Does the web view get the same connect-a-backend flow?** — No: a web view keeps its one backend, and gains a framed mode with popup sign-in and the repository and theme taken from the extension. Detail: `ticket-05-web-view-flow.md`
+- **What happens to the build-time backend address and client ID, and to people already signed in?** — The extension build drops both values, the web view build keeps them, and people already signed in connect and sign in once more. Detail: `ticket-06-build-time-migration.md`
 
 ## Not yet specified
 
-- Any site can frame the web view today. Limiting that needs a response header that names the extension's origin, and that origin depends on whether every team shares one extension build. `[inferred]` {off: ticket-08-framed-web-view.md}
 
 ## Out of scope
 
