@@ -24,6 +24,7 @@ Beyond it: a hosted directory of backends or any multi-tenant service; changes t
 - **Does each backend tell the extension its GitHub client ID?** — No: each web view already carries its own client ID, so the extension asks only for an address. Detail: `ticket-02-client-id-source.md`
 - **What does the backend API that lists a backend's owners and repos return?** — It is not built: the person names the owner when connecting an address, and GitHub controls access to repositories. Detail: `ticket-03-owners-repos-api.md`
 - **Which backend wins when two connected backends serve the same repository?** — No overlap exists: each owner has one address, and saving a new one replaces the old one after showing it. Detail: `ticket-04-overlap-winner.md`
+- **Does the web view get the same connect-a-backend flow?** — No: a web view keeps its one backend, and gains a framed mode with popup sign-in and the repository and theme taken from the extension. Detail: `ticket-05-web-view-flow.md`
 
 ## Not yet specified
 
