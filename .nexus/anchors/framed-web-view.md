@@ -1,6 +1,6 @@
 ---
 concept: framed-web-view
-source_sha: 8f61ae6170180dee305171a03352ec38c4c372c5
+source_sha: 6f29a5f4320d2fe69c5abb885fbde18cc78b7c4e
 generated: 2026-12-05
 ---
 
@@ -15,3 +15,4 @@ generated: 2026-12-05
 - `apps/web/src/main.ts` — framed-mode entry: fragment follow, framed sign-in and sign-out (#191)
 - `apps/web/src/framed.test.ts` — tests of framed repository, theme and layout (#191)
 - `apps/web/src/fragment.test.ts` — tests of fragment parsing (#189)
+- `apps/extension/src/frame-page.tsx` — the extension page that frames this web view (#193)

@@ -1,7 +1,7 @@
 ---
 title: Framed Web View
 aliases: [framed mode, framed web view, address fragment, web view in the raiden tab]
-touches: [raiden-web-view, framed-popup-sign-in, raiden-host-theme, web-view-sign-out, raiden-app-shell, web-view-hosting]
+touches: [raiden-web-view, framed-popup-sign-in, raiden-host-theme, web-view-sign-out, raiden-app-shell, web-view-hosting, owner-web-view-frame]
 last_updated_by: "#170"
 status: active
 verification: verified
@@ -34,6 +34,7 @@ The framed web view mounts the shell with no banner, so it shows no repository m
 - [web-view-sign-out](web-view-sign-out.md) — in framed mode, Sign out sits in the sidebar and the reload keeps the fragment.
 - [raiden-app-shell](raiden-app-shell.md) — the framed web view mounts the shell with no banner and supplies a sign-out step.
 - [web-view-hosting](web-view-hosting.md) — on AWS, the hosting lets only the extension with the stored ID, on github.com, frame the web view.
+- [owner-web-view-frame](owner-web-view-frame.md) — the extension's frame page frames this web view and copies its fragment on unchanged.
 
 ## Decision Log
 
@@ -42,3 +43,6 @@ Split from raiden-web-view, which framed mode pushed past the word cap. Framed m
 
 ### 2026-12-05 — #170 — Reciprocal link from web-view-hosting
 The hosting's framing rule decides which page may frame the web view, and so where framed mode can run on AWS.
+
+### 2026-12-05 — #169 — Reciprocal link from owner-web-view-frame
+The new owner-web-view-frame page names this page as a neighbour, so this page names it back.
