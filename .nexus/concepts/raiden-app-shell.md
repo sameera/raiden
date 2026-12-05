@@ -1,8 +1,8 @@
 ---
 title: Raiden App Shell
 aliases: [raiden app, raiden pages frame]
-touches: [raiden-banner, raiden-page-host, grooming-backlog-view, raiden-web-view, raiden-sidebar, github-sign-in, github-client, repository-context, web-view-sign-out, live-backlog, grooming-sprint-bands]
-last_updated_by: "#82"
+touches: [raiden-banner, raiden-page-host, grooming-backlog-view, raiden-web-view, raiden-sidebar, github-sign-in, github-client, repository-context, web-view-sign-out, live-backlog, grooming-sprint-bands, framed-web-view]
+last_updated_by: "#168"
 status: active
 verification: verified
 ---
@@ -19,7 +19,7 @@ Switching sidebar pages changes only what the shell shows. Nothing in the addres
 
 Keys typed in a Raiden text field stop inside Raiden, so GitHub's own keyboard shortcuts do not run while a lead types.
 
-When the host sets the banner option, the shell draws the banner above the sidebar and the page. The banner has its own page.
+When the host sets the banner option, the shell draws the banner above the sidebar and the page. The banner has its own page. Without a banner, the sidebar shows the username and, when the host supplies a sign-out step, Sign out.
 
 Reusable controls go into the design system, each with its own guideline page: sidebar item, text input, switch, icon button, popup menu and tooltip. Page-specific layout uses only the design system's tokens and type classes, with no literal colors or sizes. The few icons are copied from the Octicons set. The display font file lives in the design system, and each host ships its own copy, because GitHub blocks fonts from other hosts. If it does not load, the system font stack is used.
 
@@ -45,6 +45,7 @@ Reusable controls go into the design system, each with its own guideline page: s
 - [web-view-sign-out](web-view-sign-out.md) — the shell shows Sign out only when the host supplies the step, and shows the sign-in screen at once.
 - [live-backlog](live-backlog.md) — the shell gives Grooming the gateway and the signed-in person for the live backlog.
 - [grooming-sprint-bands](grooming-sprint-bands.md) — Grooming is the first page the shell shows on every load: the band view, or a sign-in note without a live connection.
+- [framed-web-view](framed-web-view.md) — the framed web view mounts the shell with no banner and supplies a sign-out step, so the sidebar shows Sign out.
 
 ## Decision Log
 
@@ -76,3 +77,6 @@ The live-backlog page names this page as a neighbour, so this page names it back
 
 ### 2026-11-28 — #82 — The shell drops the sample session, the Show issues choice and the plan counts
 The sample Grooming page is deleted, so the shell no longer holds the in-memory session, no longer reads or keeps the Show issues choice, and passes the sidebar no count. The stored Show issues value is left unused. The grooming-plan page is retired, so the Grooming edge now points at grooming-sprint-bands, which is what the shell shows as Grooming. Refuted alternative: none.
+
+### 2026-12-05 — #168 — Without a banner, the sidebar shows Sign out when the host supplies the step
+The framed web view mounts the shell with no banner, so its Sign out must sit in the sidebar. The rule keys on the host supplying a sign-out step, never on a framed flag, so the shell still knows nothing about its host. The extension supplies no step, so its sidebar is unchanged. Refuted alternative: a framed option on the shell. The new framed-web-view page names this page as a neighbour, so this page names it back.
