@@ -2,7 +2,7 @@
 title: Web View Sign-Out
 aliases: [sign out, sign-out, account menu sign out, signed-out marker]
 touches: [github-sign-in, raiden-web-view, raiden-banner, web-repository-picker, github-client, raiden-app-shell, framed-web-view]
-last_updated_by: "#168"
+last_updated_by: "#171"
 status: active
 verification: verified
 ---
@@ -30,7 +30,7 @@ While the marker is present, the sign-in screen says this browser may still be s
 3. Sign out sends no request, and it never revokes the token or the App at GitHub.
 4. After sign out, no page content and no repository list shows until the person signs in again.
 5. The marker and the reload address hold no token or login.
-6. Signing out of the web view never changes the extension's sign-in.
+6. ~~Signing out of the web view never changes the extension's sign-in.~~ Retired: the extension has no sign-in.
 
 ## Integration Points
 
@@ -49,3 +49,6 @@ Sign out deletes the tokens from the browser and sends no request, so it works o
 
 ### 2026-12-05 — #168 — In framed mode, Sign out sits in the sidebar and the reload keeps the fragment
 A framed web view has no banner, so Sign out moves to the sidebar there. The removal steps, the refresh lock and the signed-out marker stay as they were. The framed reload keeps the fragment, so the frame comes back signed out on the same repository and theme. Keeping it is safe, because the fragment holds no token or login, and a full reload still clears the page's memory. When the reload address equals the current address, the frame reloads in place, because a change to the fragment alone does not reload a page. Refuted alternative: reset the state in place with no reload, where one missed piece shows the last person's data. The new framed-web-view page names this page as a neighbour, so this page names it back.
+
+### 2026-12-05 — #171 — The extension has no sign-in to leave unchanged
+The extension no longer signs in, so there is no second sign-in for the web view's sign out to protect. The sign out steps do not change. Refuted alternative: none.

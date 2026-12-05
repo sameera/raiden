@@ -1,6 +1,6 @@
 ---
 concept: raiden-tab-storage
-source_sha: 6f29a5f4320d2fe69c5abb885fbde18cc78b7c4e
+source_sha: d02a704361936447d65f5d5f01fdcdec0606bed3
 generated: 2026-12-05
 ---
 
@@ -11,4 +11,5 @@ generated: 2026-12-05
 
 - `apps/extension/src/content.ts` — content script holds no storage code (#193)
 - `apps/extension/src/access.ts` — closes extension storage to content scripts (#188)
-- `apps/extension/src/background.ts` — makes the closing call on install and start-up (#194)
+- `apps/extension/src/background.ts` — closes storage; clears old data on install and update (#196)
+- `apps/extension/src/old-data.ts` — named old keys and their deletion (#196)

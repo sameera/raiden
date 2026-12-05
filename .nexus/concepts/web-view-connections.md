@@ -1,8 +1,8 @@
 ---
 title: Web View Connections
 aliases: [saved addresses, settings page, connections, owner addresses, options page, toolbar icon]
-touches: [owner-web-view-frame, raiden-tab-storage]
-last_updated_by: "#169"
+touches: [owner-web-view-frame, raiden-tab-storage, extension-build]
+last_updated_by: "#171"
 status: active
 verification: verified
 ---
@@ -35,8 +35,12 @@ The worker closes extension storage to content scripts on install and on every s
 
 - [owner-web-view-frame](owner-web-view-frame.md) — the frame page reads the saved addresses and opens the settings page from Connect.
 - [raiden-tab-storage](raiden-tab-storage.md) — the github.com content script has no access to the saved addresses.
+- [extension-build](extension-build.md) — the build holds no team address, so saved addresses tell the extension where each web view is.
 
 ## Decision Log
 
 ### 2026-12-05 — #169 — One local record of owner addresses, closed to content scripts
 A single record keyed by the lower-case owner gives case-insensitive matching and one address per owner, and a replace is one atomic write. Closing extension storage to content scripts keeps github.com from choosing or reading an address. That closing is a call made at run time, so a failure is logged. Dropping credentials and the fragment keeps a saved address from carrying data or clashing with the fragment the extension writes. Only the host name localhost is accepted, so a team that serves on 127.0.0.1 must use localhost. The manifest gains no host permission, so one shared build can serve every team. Refuted alternative: one storage key per owner. Per-key change events are slightly simpler, but listing needs a scan, and a key prefix is a weaker boundary than one record.
+
+### 2026-12-05 — #171 — Reciprocal link from extension-build
+The new extension-build page names this page as a neighbour, so this page names it back.

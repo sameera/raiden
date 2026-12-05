@@ -1,6 +1,6 @@
 ---
 concept: web-view-hosting
-source_sha: c372b94dca5f8d08ee6215b0e95a3165d877137d
+source_sha: d02a704361936447d65f5d5f01fdcdec0606bed3
 generated: 2026-12-05
 ---
 
