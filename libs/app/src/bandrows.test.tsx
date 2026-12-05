@@ -61,28 +61,6 @@ function band(id: string): string[] {
 const rowNums = (): string[] => Array.from(root.querySelectorAll<HTMLElement>(".rd-lb-row"), (r) => r.dataset.num!);
 
 describe("issues in their sprint's band (story #89)", () => {
-    it("starts expanded through initiatives and collapses each epic's stories", async () => {
-        await open([
-            { n: 1, issueType: "Initiative", sprints: [inA] },
-            { n: 2, parent: 1, issueType: "Epic", sprints: [inA] },
-            { n: 3, parent: 2, issueType: "Story", sprints: [inA] },
-            { n: 4, parent: 3, issueType: "Task", sprints: [inA] },
-            { n: 5, labels: ["type:epic"] },
-            { n: 6, parent: 5, issueType: "Story" },
-        ]);
-        const a = root.querySelector<HTMLElement>('.rd-band[data-sprint="F#a"]')!;
-        const sheet = root.querySelector<HTMLElement>('.rd-sheet')!;
-        const numbers = (host: HTMLElement): string[] => Array.from(host.querySelectorAll<HTMLElement>(".rd-lb-row"), (row) => row.dataset.num!);
-        expect(numbers(a)).toEqual(["1", "2"]);
-        expect(numbers(sheet)).toEqual(["5"]);
-        expect(a.querySelector('[aria-label="Expand children of #2"]')?.getAttribute("aria-expanded")).toBe("false");
-        act(() => a.querySelector<HTMLButtonElement>('[aria-label="Expand children of #2"]')!.click());
-        expect(numbers(a)).toEqual(["1", "2", "3", "4"]);
-        expect(numbers(sheet)).toEqual(["5"]);
-        act(() => sheet.querySelector<HTMLButtonElement>('[aria-label="Expand children of #5"]')!.click());
-        expect(numbers(sheet)).toEqual(["5", "6"]);
-    });
-
     it("collapses nested rows in Backlog and Unplanned without collapsing provenance headers", async () => {
         await open([
             { n: 1, sprints: [inA] },
@@ -174,19 +152,6 @@ describe("issues in their sprint's band (story #89)", () => {
         expect(row(6).style.paddingLeft).toBe("calc(2px + 1 * var(--rd-space-8))");
         expect(row(5).firstElementChild?.classList.contains("rd-lb-toggle")).toBe(true);
         expect(row(4).firstElementChild?.classList.contains("rd-lb-toggle-space")).toBe(true);
-    });
-
-    it("indents a provenance header beneath its parent row in the same band", async () => {
-        await open([
-            { n: 112 },
-            { n: 306, parent: 112, sprints: [inA] },
-            { n: 489, parent: 306 },
-        ]);
-        const sheet = root.querySelector<HTMLElement>(".rd-sheet")!;
-        expect(Array.from(sheet.querySelectorAll<HTMLElement>(".rd-lb-row"), (row) => row.dataset.num)).toEqual(["112", "489"]);
-        const header = sheet.querySelector<HTMLElement>(".rd-lb-head")!;
-        expect(header.querySelector(".rd-lb-crumb")?.getAttribute("data-num")).toBe("306");
-        expect(header.style.paddingLeft).toBe("calc(2px + 16px + var(--rd-space-2) + 1 * var(--rd-space-8))");
     });
 
     it("fails the load rather than misplace an issue whose project values were not all returned (G24)", async () => {

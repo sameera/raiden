@@ -2,7 +2,7 @@
 title: Sprint Goals
 aliases: [sprint goal, goal field, goal editor, goal save, may-edit flag, goal cap, not saved]
 touches: [grooming-sprint-bands, grooming-sync, github-client, grooming-sprint-assignments, raiden-sprints]
-last_updated_by: "#136"
+last_updated_by: "#84"
 status: active
 verification: verified
 ---
@@ -21,7 +21,7 @@ On each write the backend asks GitHub for the caller's role, with the caller's t
 
 ## Key Invariants
 
-1. ~~A sprint has at most one goal, and the no-sprint band has none.~~ A sprint has at most one goal, and the side sheet has none.
+1. A sprint has at most one goal, and the no-sprint band has none.
 2. The backend saves a goal only after GitHub, called with the caller's own token, reports the maintain or admin role on that repository.
 3. A goal write changes only that sprint's goal record. It never changes a sprint or milestone record, another goal or another repository's records, and it never runs a sync.
 4. The backend refuses a goal for a sprint with no sprint record, and a goal over 200 characters or with a line break.
@@ -47,6 +47,3 @@ The may-edit flag that gives a goal editor the goal fields now also lets that pe
 
 ### 2026-11-28 — #84 — Reciprocal link from raiden-sprints
 A sprint a lead makes in Raiden is a sprint record like a synced one, so it can take a goal, and the may-edit flag that gives goal fields also gives New sprint and the sprint edit action, which raiden-sprints records.
-
-### 2026-11-28 — #136 — The side sheet carries no goal
-The no-sprint band is gone, and its issues show in a side sheet. Invariant 1 is struck and rewritten to name the side sheet, which is not a sprint and has no goal. Refuted alternative: none.

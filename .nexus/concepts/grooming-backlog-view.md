@@ -1,8 +1,8 @@
 ---
 title: Grooming Backlog View
 aliases: [backlog filter, backlog width, backlog divider, resize backlog]
-touches: [raiden-app-shell, live-backlog, grooming-sprint-bands, grooming-side-sheet]
-last_updated_by: "#136"
+touches: [raiden-app-shell, live-backlog, grooming-sprint-bands]
+last_updated_by: "#82"
 status: active
 verification: verified
 ---
@@ -15,7 +15,7 @@ A lead can filter the Grooming backlog by title or issue number and change its w
 
 The filter shows the backlog rows whose title or issue number contains the typed text. Letter case and a leading "#" are ignored. A matching row shows with its descendants, under its full chain of parents. When nothing matches, the backlog says so and says that clearing the filter shows everything. The filter is not saved and is cleared when the lead leaves Grooming.
 
-The divider between the backlog and the goals is a focusable separator that reports the backlog width. A pointer drags it. Left and Right move the divider one fixed step in their own direction, and Shift gives a larger step. The backlog column is right of the divider, so Left widens it. Home and End set the backlog to its minimum and maximum width. Double-click or Enter resets the default width. The default is the width beside the side sheet less a quarter for the goal column and less the divider.
+The divider between the backlog and the goals is a focusable separator that reports the backlog width. A pointer drags it. Left and Right move the divider one fixed step in their own direction, and Shift gives a larger step. The backlog column is right of the divider, so Left widens it. Home and End set the backlog to its minimum and maximum width. Double-click or Enter resets the default width. The default is the view's width less a quarter for the goal column and less the divider.
 
 The lead keeps one preferred backlog width through the shell's preference store. The shown width is the preferred backlog width fitted so the backlog and the goals both stay at or above their minimum widths. It is fitted again when the space changes, for example when the sidebar collapses, and the preferred width returns when space allows.
 
@@ -31,7 +31,6 @@ The lead keeps one preferred backlog width through the shell's preference store.
 - [raiden-app-shell](raiden-app-shell.md) — the shell reads the preferred backlog width before its first render and keeps it through the preference store.
 - [grooming-sprint-bands](grooming-sprint-bands.md) — the band view keeps the filter, the divider and the preferred backlog width, with the backlog column right of the divider.
 - [live-backlog](live-backlog.md) — the same filter and width apply to the live backlog, where a matching row shows with its descendants under its full chain.
-- [grooming-side-sheet](grooming-side-sheet.md) — the filter applies to the side sheet's rows, and the divider's default, fit and limits follow the width beside it.
 
 ## Decision Log
 
@@ -46,6 +45,3 @@ A divider is a visible bar, so a lead who presses Left expects it to move left, 
 
 ### 2026-11-28 — #82 — The filter and the divider serve only the band view
 The sample page is deleted, so the filter now matches only live backlog rows, and the backlog always sits right of the divider. Invariant 1 is struck, because the plan, its save state and Undo no longer exist. Invariant 4 keeps what invariant 1 protected: filtering sends nothing to the backend and changes no goal. The grooming-plan page is retired, so its edge is dropped. Refuted alternative: none.
-
-### 2026-11-28 — #136 — The width beside the side sheet sets the divider
-The side sheet now takes a fixed width on the right, so the divider's default, fitted width and limits are computed from the width left beside it. The side sheet sits outside the measured band area, so this needs no new measuring. Invariants 2 and 3 hold as they stand. The new grooming-side-sheet page names this page as a neighbour, so this page names it back. Refuted alternative: measure the whole Grooming area and subtract a fixed side-sheet width.
