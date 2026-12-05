@@ -1,12 +1,12 @@
 ---
 title: "Does each backend tell the extension its GitHub client ID?"
 type: research
-status: open
+status: resolved
 blocked_by: [ticket-08-framed-web-view.md]
 origin: none
-claimed_by:
-claimed_at:
-resolved_at:
+claimed_by: sameera
+claimed_at: 2026-12-05T02:05:23+00:00
+resolved_at: 2026-12-05T02:05:24+00:00
 ---
 
 ## Question
@@ -37,3 +37,8 @@ From the `nxs-architect` agent, 2026-12-03:
 - Not tested: whether Chrome sends `Origin: chrome-extension://<id>` on a GET from the worker when the extension has host permission.
 
 ## Resolution
+
+- **Decided:** No. The extension never needs a client ID. The person enters only a web view address. Each web view already carries its own team's client ID from its build. No new backend endpoint is added.
+- **Why:** Sign-in now happens in the team's web view. The web view build reads the client ID from the sign-in settings store (`infra/src/web-build.ts`).
+- **Refuted alternative:** A public backend route that returns the client ID. Nothing would call it.
+- **Resolved by:** sameera on 2026-12-05. Claude chose this answer. Sameera had asked Claude to use its best judgement and close every ticket. No live interview took place.
