@@ -7,6 +7,7 @@ import { Match, Template } from "aws-cdk-lib/assertions";
 import { describe, expect, it } from "vitest";
 import { BackendStack } from "../src/backend-stack.ts";
 import { BACKEND_STACK } from "../src/names.ts";
+import { parseSecretStore } from "../src/secret-store.ts";
 
 const dir: string = mkdtempSync(join(tmpdir(), "raiden-infra-"));
 writeFileSync(join(dir, "lambda.zip"), "placeholder");
@@ -51,5 +52,53 @@ describe("settings stores", () => {
     it("outputs the store identifiers the settings and web view commands need", () => {
         template.hasOutput("ClientSecretArn", {});
         template.hasOutput("SignInSettingsArn", {});
+    });
+});
+
+describe("settings stores in SSM", () => {
+    const ssm: Template = Template.fromStack(
+        new BackendStack(new App(), BACKEND_STACK, { codePath: join(dir, "lambda.zip"), secretStore: "ssm" }),
+    );
+
+    it("creates no secret and no parameter, so a deploy never resets a setting", () => {
+        ssm.resourceCountIs("AWS::SecretsManager::Secret", 0);
+        ssm.resourceCountIs("AWS::SSM::Parameter", 0);
+    });
+
+    it("names the two parameters to the function and the commands", () => {
+        ssm.hasResourceProperties("AWS::Lambda::Function", {
+            Environment: {
+                Variables: Match.objectLike({
+                    RAIDEN_CLIENT_SECRET_ID: "/raiden/github-client-secret",
+                    RAIDEN_SIGNIN_SETTINGS_ID: "/raiden/signin-settings",
+                }),
+            },
+        });
+        ssm.hasOutput("ClientSecretArn", { Value: "/raiden/github-client-secret" });
+        ssm.hasOutput("SignInSettingsArn", { Value: "/raiden/signin-settings" });
+    });
+
+    it("lets the role read only its two parameters", () => {
+        const statements = Object.values(ssm.findResources("AWS::IAM::Policy")).flatMap(
+            (p: any) => p.Properties.PolicyDocument.Statement as any[],
+        );
+        const actions: string[] = statements.flatMap((s) => [s.Action].flat());
+        expect(actions.filter((a) => /^(ssm|secretsmanager):/.test(a))).toEqual(["ssm:GetParameter"]);
+        const resources: unknown[] = [statements.find((s) => s.Action === "ssm:GetParameter").Resource].flat();
+        expect(resources).toHaveLength(2);
+        expect(JSON.stringify(resources)).toContain("parameter/raiden/github-client-secret");
+        expect(JSON.stringify(resources)).toContain("parameter/raiden/signin-settings");
+    });
+});
+
+describe("RAIDEN_SECRET_STORE", () => {
+    it("defaults to Secrets Manager and accepts ssm", () => {
+        expect(parseSecretStore(undefined)).toBe("secrets-manager");
+        expect(parseSecretStore("")).toBe("secrets-manager");
+        expect(parseSecretStore("ssm")).toBe("ssm");
+    });
+
+    it("refuses any other value", () => {
+        expect(() => parseSecretStore("SMS")).toThrow(/RAIDEN_SECRET_STORE/);
     });
 });

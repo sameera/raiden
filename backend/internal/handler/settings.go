@@ -6,11 +6,14 @@ import (
 	"errors"
 	"fmt"
 	"os"
+	"strings"
 
 	"github.com/aws/aws-sdk-go-v2/aws"
 	"github.com/aws/aws-sdk-go-v2/config"
 	"github.com/aws/aws-sdk-go-v2/service/secretsmanager"
 	"github.com/aws/aws-sdk-go-v2/service/secretsmanager/types"
+	"github.com/aws/aws-sdk-go-v2/service/ssm"
+	ssmtypes "github.com/aws/aws-sdk-go-v2/service/ssm/types"
 )
 
 // The deployed function names its two settings stores in these environment values. They hold
@@ -77,18 +80,53 @@ func LoadAuth(ctx context.Context, open func(context.Context) (SecretReader, err
 	return AuthFromStores(ctx, r, secretID, settingsID)
 }
 
+// AWSStores reads each store from the service its identifier belongs to: a name that starts with
+// "/" is an SSM parameter, anything else is a Secrets Manager secret.
+type AWSStores struct {
+	Secrets    SecretReader
+	Parameters SecretReader
+}
+
+func (s AWSStores) SecretString(ctx context.Context, id string) (string, bool, error) {
+	if strings.HasPrefix(id, "/") {
+		return s.Parameters.SecretString(ctx, id)
+	}
+	return s.Secrets.SecretString(ctx, id)
+}
+
+// ParameterStore reads SecureString parameters from AWS SSM Parameter Store.
+type ParameterStore struct {
+	Client *ssm.Client
+}
+
+// SecretString returns found=false for a parameter the settings command has not created yet.
+func (p ParameterStore) SecretString(ctx context.Context, name string) (string, bool, error) {
+	out, err := p.Client.GetParameter(ctx, &ssm.GetParameterInput{Name: aws.String(name), WithDecryption: aws.Bool(true)})
+	if err != nil {
+		var nf *ssmtypes.ParameterNotFound
+		if errors.As(err, &nf) {
+			return "", false, nil
+		}
+		return "", false, err
+	}
+	return aws.ToString(out.Parameter.Value), true, nil
+}
+
 // SecretsManager reads stores from AWS Secrets Manager.
 type SecretsManager struct {
 	Client *secretsmanager.Client
 }
 
-// OpenSecretsManager builds a reader from the standard AWS environment.
-func OpenSecretsManager(ctx context.Context) (SecretReader, error) {
+// OpenAWSStores builds a reader from the standard AWS environment.
+func OpenAWSStores(ctx context.Context) (SecretReader, error) {
 	cfg, err := config.LoadDefaultConfig(ctx)
 	if err != nil {
 		return nil, err
 	}
-	return SecretsManager{Client: secretsmanager.NewFromConfig(cfg)}, nil
+	return AWSStores{
+		Secrets:    SecretsManager{Client: secretsmanager.NewFromConfig(cfg)},
+		Parameters: ParameterStore{Client: ssm.NewFromConfig(cfg)},
+	}, nil
 }
 
 // SecretString returns found=false for a store created with no value: Secrets Manager answers

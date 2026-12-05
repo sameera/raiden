@@ -7,12 +7,68 @@ import { Architecture, Code, Function as LambdaFunction, FunctionUrlAuthType, Ru
 import { LogGroup, RetentionDays } from "aws-cdk-lib/aws-logs";
 import { CfnSecret } from "aws-cdk-lib/aws-secretsmanager";
 import type { Construct } from "constructs";
-import { CLIENT_SECRET_NAME, FUNCTION_NAME, SIGNIN_SETTINGS_NAME, TABLE_NAME } from "./names.ts";
+import {
+    CLIENT_SECRET_NAME,
+    CLIENT_SECRET_PARAMETER,
+    FUNCTION_NAME,
+    SIGNIN_SETTINGS_NAME,
+    SIGNIN_SETTINGS_PARAMETER,
+    TABLE_NAME,
+} from "./names.ts";
+import type { SecretStore } from "./secret-store.ts";
 
 export interface BackendStackProps extends StackProps {
     // The backend zip. The build is repeatable, so an unchanged checkout gives the same asset
     // hash and the deploy uploads nothing (D8, G2).
     codePath: string;
+    // Where the GitHub App settings are kept. Secrets Manager when not given.
+    secretStore?: SecretStore;
+}
+
+// What the function, its role and the commands need to know about the two settings stores.
+interface Stores {
+    clientSecretId: string;
+    signInSettingsId: string;
+    read: PolicyStatement;
+}
+
+// Two stores created with no value. The stack never writes one, so a later stack change can never
+// reset what the settings command wrote, and the secret is in no template (D6, G7). The client
+// secret has a store of its own, so the web view update can read the client ID without ever reading
+// the secret (G9).
+function secretsManagerStores(stack: Stack): Stores {
+    const clientSecret: CfnSecret = new CfnSecret(stack, "ClientSecret", {
+        name: CLIENT_SECRET_NAME,
+        description: "Raiden: the GitHub App's client secret. Written by pnpm aws:settings.",
+    });
+    const signInSettings: CfnSecret = new CfnSecret(stack, "SignInSettings", {
+        name: SIGNIN_SETTINGS_NAME,
+        description:
+            "Raiden: the GitHub App's client ID, allowed return addresses and allowed origins. Written by pnpm aws:settings.",
+    });
+    return {
+        clientSecretId: clientSecret.ref,
+        signInSettingsId: signInSettings.ref,
+        read: new PolicyStatement({
+            actions: ["secretsmanager:GetSecretValue"],
+            resources: [clientSecret.ref, signInSettings.ref],
+        }),
+    };
+}
+
+// The stack defines no parameter: CloudFormation cannot create a SecureString, so the settings
+// command creates both, encrypted with the account's default aws/ssm key.
+function parameterStores(stack: Stack): Stores {
+    return {
+        clientSecretId: CLIENT_SECRET_PARAMETER,
+        signInSettingsId: SIGNIN_SETTINGS_PARAMETER,
+        read: new PolicyStatement({
+            actions: ["ssm:GetParameter"],
+            resources: [CLIENT_SECRET_PARAMETER, SIGNIN_SETTINGS_PARAMETER].map((name: string) =>
+                stack.formatArn({ service: "ssm", resource: "parameter", resourceName: name.slice(1) }),
+            ),
+        }),
+    };
 }
 
 export class BackendStack extends Stack {
@@ -36,19 +92,8 @@ export class BackendStack extends Stack {
             removalPolicy: RemovalPolicy.RETAIN,
         });
 
-        // Two stores created with no value. The stack never writes one, so a later stack change can
-        // never reset what the settings command wrote, and the secret is in no template (D6, G7).
-        // The client secret has a store of its own, so the web view update can read the client ID
-        // without ever reading the secret (G9).
-        const clientSecret: CfnSecret = new CfnSecret(this, "ClientSecret", {
-            name: CLIENT_SECRET_NAME,
-            description: "Raiden: the GitHub App's client secret. Written by pnpm aws:settings.",
-        });
-        const signInSettings: CfnSecret = new CfnSecret(this, "SignInSettings", {
-            name: SIGNIN_SETTINGS_NAME,
-            description:
-                "Raiden: the GitHub App's client ID, allowed return addresses and allowed origins. Written by pnpm aws:settings.",
-        });
+        const stores: Stores =
+            props.secretStore === "ssm" ? parameterStores(this) : secretsManagerStores(this);
 
         // No managed policy: the role may use only its table, its two stores and its own logs (G12).
         const role: Role = new Role(this, "Role", {
@@ -60,12 +105,7 @@ export class BackendStack extends Stack {
                 resources: [table.tableArn],
             }),
         );
-        role.addToPolicy(
-            new PolicyStatement({
-                actions: ["secretsmanager:GetSecretValue"],
-                resources: [clientSecret.ref, signInSettings.ref],
-            }),
-        );
+        role.addToPolicy(stores.read);
         role.addToPolicy(
             new PolicyStatement({
                 actions: ["logs:CreateLogStream", "logs:PutLogEvents"],
@@ -86,8 +126,8 @@ export class BackendStack extends Stack {
             // Store identifiers only; the backend reads the values at start (D6).
             environment: {
                 RAIDEN_TABLE: TABLE_NAME,
-                RAIDEN_CLIENT_SECRET_ID: clientSecret.ref,
-                RAIDEN_SIGNIN_SETTINGS_ID: signInSettings.ref,
+                RAIDEN_CLIENT_SECRET_ID: stores.clientSecretId,
+                RAIDEN_SIGNIN_SETTINGS_ID: stores.signInSettingsId,
             },
         });
 
@@ -97,7 +137,8 @@ export class BackendStack extends Stack {
 
         new CfnOutput(this, "BackendUrl", { value: url.url });
         new CfnOutput(this, "FunctionName", { value: fn.functionName });
-        new CfnOutput(this, "ClientSecretArn", { value: clientSecret.ref });
-        new CfnOutput(this, "SignInSettingsArn", { value: signInSettings.ref });
+        // A secret's ARN or a parameter's name, depending on the store.
+        new CfnOutput(this, "ClientSecretArn", { value: stores.clientSecretId });
+        new CfnOutput(this, "SignInSettingsArn", { value: stores.signInSettingsId });
     }
 }
