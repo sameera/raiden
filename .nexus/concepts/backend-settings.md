@@ -1,8 +1,8 @@
 ---
 title: Backend Sign-In Settings
 aliases: [aws settings, settings command, client secret store, sign-in settings store]
-touches: [aws-deployment, github-sign-in, web-view-hosting]
-last_updated_by: "#170"
+touches: [aws-deployment, web-view-hosting, extension-build, sign-in-exchange]
+last_updated_by: "#171"
 status: active
 verification: verified
 ---
@@ -33,8 +33,9 @@ A backend instance reads both stores once when it starts. When a store is empty,
 ## Integration Points
 
 - [aws-deployment](aws-deployment.md) — the backend part creates the two empty stores, and the web view update reads the client ID and extension ID from the sign-in settings store.
-- [github-sign-in](github-sign-in.md) — the backend's code exchange uses the client secret, client ID, return addresses and origins these stores hold.
+- [sign-in-exchange](sign-in-exchange.md) — the backend's code exchange uses the client secret, client ID, return addresses and origins these stores hold.
 - [web-view-hosting](web-view-hosting.md) — the hosting's framing rule is built from the stored extension ID.
+- [extension-build](extension-build.md) — teams enter the shared extension build's ID through the settings command.
 
 ## Decision Log
 
@@ -43,3 +44,6 @@ A secret passed through the deployment would sit in the generated templates, and
 
 ### 2026-12-05 — #170 — The sign-in settings store also holds the extension ID
 The hosting needs the team's extension ID to say who may frame the web view. The ID lives in the sign-in settings store, because the web view update already reads that store without reading the client secret. The command refuses a malformed ID, because the ID goes into a response header. The new reciprocal edge to web-view-hosting records that the hosting depends on this value. Refuted alternative: a third store, or a deployment tool setting kept on disk. Either adds a copy that can go stale.
+
+### 2026-12-05 — #171 — Reciprocal link from extension-build
+The new extension-build page names this page as a neighbour, so this page names it back. The backend's code exchange moved from github-sign-in to sign-in-exchange, so that edge now points at the new page.

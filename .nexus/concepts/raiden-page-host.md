@@ -2,7 +2,7 @@
 title: Raiden Page Host
 aliases: [raiden tab, raiden address, raiden host]
 touches: [raiden-app-shell, raiden-web-view, grooming-github-links, github-sign-in, github-client, repository-context, raiden-host-theme, owner-web-view-frame, raiden-tab-storage]
-last_updated_by: "#169"
+last_updated_by: "#171"
 status: active
 verification: verified
 ---
@@ -34,7 +34,7 @@ The extension page loads only when the Raiden address opens, so every other gith
 - [raiden-app-shell](raiden-app-shell.md) — on github.com the host no longer mounts the shell. The framed web view mounts it.
 - [raiden-web-view](raiden-web-view.md) — the web view is a second host beside this one, with its own theme and preference store.
 - [grooming-github-links](grooming-github-links.md) — the Grooming links are built from the repository address this host reads from GitHub's page.
-- [github-sign-in](github-sign-in.md) — the Raiden tab signs in inside the framed web view by popup. The worker's sign-in is unused until #171 removes it.
+- [github-sign-in](github-sign-in.md) — the Raiden tab signs in inside the framed web view by popup.
 - [github-client](github-client.md) — on github.com the framed web view runs the client. The extension forwards no requests.
 - [repository-context](repository-context.md) — the repository the host writes into the frame's address is what the framed web view puts in the shared repository.
 - [raiden-host-theme](raiden-host-theme.md) — the host-theme page states which colors this host sets.
@@ -69,3 +69,6 @@ Inside the Raiden tab, the framed web view cannot read GitHub's page, so its rep
 
 ### 2026-12-05 — #169 — The host frames an extension page and keeps no storage
 On the Raiden address the host now places an extension page and gives it only the repository and the resolved theme in its address. It no longer mounts the shell, and its content script no longer touches extension storage. Only an owner can be forged from github.com, so a web view address never crosses into the github.com tab. Rewriting only the fragment on navigation or a color change keeps the web view from reloading. The sentence that a reload always opens Grooming is dropped, because this host no longer shows the shell's pages. The new storage rule pushed this page past the word cap, so the storage rule and its invariant moved to the new raiden-tab-storage page. A task about placement and the address loads this page, and a task about what github.com can reach loads that one. The sidebar and backlog-width choices the Raiden tab kept are dropped once. The worker's sign-in code stays unused until #171 removes it. Refuted alternative: the content script asks the worker for the address and frames the web view itself. It removes one frame layer, but the address would cross into the github.com tab, and github.com's frame policy blocks a web view framed directly.
+
+### 2026-12-05 — #171 — The extension's unused sign-in is gone
+The worker's sign-in code is deleted, so the note that it stays unused is removed. The host's behaviour does not change. Refuted alternative: none.

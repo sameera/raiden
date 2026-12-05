@@ -1,6 +1,6 @@
 ---
 concept: web-view-connections
-source_sha: 6f29a5f4320d2fe69c5abb885fbde18cc78b7c4e
+source_sha: d02a704361936447d65f5d5f01fdcdec0606bed3
 generated: 2026-12-05
 ---
 
@@ -14,6 +14,6 @@ generated: 2026-12-05
 - `apps/extension/src/settings-page.tsx` — settings page: list, save, replace, remove, owner hint (#194)
 - `apps/extension/src/settings.tsx` — settings page entry (#188)
 - `apps/extension/src/access.ts` — closes extension storage to content scripts (#188)
-- `apps/extension/src/background.ts` — closes storage on install and start-up; toolbar opens settings (#194)
+- `apps/extension/src/background.ts` — closes storage on install and start-up; toolbar opens settings (#196)
 - `apps/extension/src/toolbar.ts` — toolbar action opens the settings page (#194)
-- `apps/extension/manifest.json` — toolbar action and options page (#194)
+- `apps/extension/manifest.json` — toolbar action and options page (#195)

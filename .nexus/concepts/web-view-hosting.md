@@ -1,8 +1,8 @@
 ---
 title: Web View Hosting
 aliases: [web view hosting, hosted web view, cloudfront, offline worker, app manifest, install web view]
-touches: [raiden-web-view, aws-deployment, backend-settings, framed-web-view]
-last_updated_by: "#170"
+touches: [raiden-web-view, aws-deployment, backend-settings, framed-web-view, extension-build]
+last_updated_by: "#171"
 status: active
 verification: verified
 ---
@@ -37,6 +37,7 @@ An app manifest names the app Raiden, opens it in a standalone window and gives 
 - [aws-deployment](aws-deployment.md) — the web view update builds the web view against the deployment and uploads it to the hosting.
 - [backend-settings](backend-settings.md) — the framing rule is built from the extension ID in the sign-in settings store.
 - [framed-web-view](framed-web-view.md) — the framing rule decides which page may frame the web view and so run framed mode.
+- [extension-build](extension-build.md) — the extension ID in the framing rule is the one the shared build's key fixes.
 
 ## Decision Log
 
@@ -45,3 +46,6 @@ This page is split from raiden-web-view and holds its build, manifest, offline w
 
 ### 2026-12-05 — #170 — Hosting sends a framing rule that admits only the stored extension
 The web view can change sprint assignments, so a site that framed it could trick a signed-in person into clicking. The hosting therefore allows framing only by the Raiden extension on github.com. The rule names github.com too, because the browser checks every page above the frame. Each team enters the ID itself, and the repository fixes none, because a team that builds its own extension gets a different ID. With no ID, the safe setting allows no framing. The distribution adds only this rule to each response, so the stored files and their cache headers do not change. Refuted alternative: set the rule as storage metadata on each uploaded file. That would change upload behaviour and leave the rule unapplied until files change.
+
+### 2026-12-05 — #171 — Reciprocal link from extension-build
+The new extension-build page names this page as a neighbour, so this page names it back.

@@ -1,6 +1,6 @@
 ---
 concept: github-sign-in
-source_sha: 8f61ae6170180dee305171a03352ec38c4c372c5
+source_sha: d02a704361936447d65f5d5f01fdcdec0606bed3
 generated: 2026-12-05
 ---
 
@@ -9,12 +9,14 @@ generated: 2026-12-05
 
 # Code Anchors: GitHub Sign-In
 
-- `backend/internal/handler/auth.go` — stateless token exchange and renewal, origin check, refused-token vs outage statuses (#47)
 - `apps/web/src/csp.ts` — web view content security policy (#45)
-- `docs/setup/github-app.md` — App registration with the organization Projects permission at read and write
+- `docs/setup/github-app.md` — App registration; callback URL and origins for the web view only (#197)
 - `libs/app/src/app.tsx` — sign-in gate: shows only the sign-in screen when signed out (#47)
 - `libs/app/src/remember.ts` — login tags the stored values (#56)
 - `libs/shared/src/signin.ts` — sign-in core: authorize address, account chooser option (#63)
 - `apps/web/src/signin.ts` — web view redirect sign-in, popup sign-in in framed mode, return handling and sign-out (#191)
 - `libs/app/src/account.tsx` — shell sign-in control and sign-out warning (#191)
 - `libs/app/src/signin.ts` — sign-in controller: periodic session check and sign-out step (#63)
+- `docs/system/local-dev.md` — local setup: the extension needs no callback URL or origin (#197)
+- `apps/extension/src/background.ts` — extension worker holds no sign-in or token (#196)
+- `apps/extension/src/old-data.ts` — deletes the old sign-in record (#196)
