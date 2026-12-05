@@ -21,6 +21,7 @@
         "storage",
         "identity"
     ],
+    "options_page": "settings.html",
     "background": {
         "service_worker": "background.js"
     },

@@ -24,13 +24,22 @@ function declareFont(): void {
     document.head.append(style);
 }
 
-// Preferences live in the extension's own storage, never in github.com's.
+// Extension storage is closed to content scripts (#169 D3), so these calls fail and a preference
+// reads as unset. #178 removes this store with the app mount.
 const prefs: PreferenceStore = {
     async get(key: string): Promise<unknown> {
-        return (await chrome.storage?.local.get(key))?.[key];
+        try {
+            return (await chrome.storage?.local.get(key))?.[key];
+        } catch {
+            return undefined;
+        }
     },
     async set(key: string, value: unknown): Promise<void> {
-        await chrome.storage?.local.set({ [key]: value });
+        try {
+            await chrome.storage?.local.set({ [key]: value });
+        } catch {
+            // Closed to content scripts: the choice is not kept.
+        }
     },
 };
 

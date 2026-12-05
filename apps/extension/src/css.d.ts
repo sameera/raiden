@@ -9,6 +9,8 @@ declare const chrome: {
         id: string;
         getURL(path: string): string;
         sendMessage(message: unknown): Promise<unknown>;
+        onInstalled: { addListener(listener: () => void): void };
+        onStartup: { addListener(listener: () => void): void };
         onMessage: {
             addListener(
                 listener: (message: unknown, sender: { id?: string }, respond: (response: unknown) => void) => boolean,
@@ -23,6 +25,7 @@ declare const chrome: {
         local: {
             get(key: string): Promise<Record<string, unknown>>;
             set(items: Record<string, unknown>): Promise<void>;
+            setAccessLevel(options: { accessLevel: "TRUSTED_CONTEXTS" }): Promise<void>;
         };
     };
 };

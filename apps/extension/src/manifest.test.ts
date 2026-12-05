@@ -1,0 +1,22 @@
+import { readFileSync } from "node:fs";
+import { describe, expect, it } from "vitest";
+
+const manifest = JSON.parse(readFileSync(new URL("../manifest.json", import.meta.url), "utf8")) as {
+    options_page?: string;
+    permissions: string[];
+    web_accessible_resources: { resources: string[] }[];
+};
+
+describe("manifest", () => {
+    it("registers the settings page as the options page", () => {
+        expect(manifest.options_page).toBe("settings.html");
+    });
+    it("keeps the settings page out of the pages github.com may load (G13)", () => {
+        const exposed: string[] = manifest.web_accessible_resources.flatMap((entry) => entry.resources);
+        expect(exposed).not.toContain("settings.html");
+        expect(exposed).not.toContain("settings.js");
+    });
+    it("adds no permission for the saved addresses", () => {
+        expect(manifest.permissions).toEqual(["storage", "identity"]);
+    });
+});

@@ -89,6 +89,21 @@ await build({
     minify: true,
     outfile: `${out}/app.js`,
 });
+// The settings page is an extension page: it lists, saves and removes the saved addresses.
+await build({
+    entryPoints: ["apps/extension/src/settings.tsx"],
+    bundle: true,
+    format: "esm",
+    target: "chrome120",
+    tsconfig: "apps/extension/tsconfig.json",
+    jsx: "automatic",
+    jsxImportSource: "preact",
+    alias: { react: "preact/compat", "react-dom": "preact/compat" },
+    loader: { ".css": "text" },
+    minify: true,
+    outfile: `${out}/settings.js`,
+});
+await cp("apps/extension/src/settings.html", `${out}/settings.html`);
 await writeFile(`${out}/manifest.json`, JSON.stringify(await stampedManifest(), null, 4) + "\n");
 await cp("libs/design-system/fonts", `${out}/fonts`, { recursive: true });
 await cp("docs/assets/raiden-128x.png", `${out}/raiden-128x.png`);
