@@ -72,12 +72,12 @@ export function runRelease(args: string[], io: ReleaseIO = {}) {
     const tags = run("git", ["tag", "--list", "v*"], true).split("\n").filter(Boolean);
     const sources = VERSION_FILES.map((path) => ({ path, source: read(path) }));
     const current = sources.map(({ source }) => JSON.parse(source).version);
-    if (new Set(current).size !== 1) throw new Error("Version fields do not agree.");
+    if (explicit === undefined && new Set(current).size !== 1) throw new Error("Version fields do not agree. Pass --version to set both fields explicitly.");
     const subject = run("git", ["log", "-1", "--format=%s"], true);
     const releaseTag = /^Release (v\d+\.\d+\.\d+)$/.exec(subject)?.[1];
     const published = !!releaseTag && tags.includes(releaseTag) &&
         run("git", ["ls-remote", "--tags", "origin", `refs/tags/${releaseTag}`], true) !== "";
-    const resume = !!releaseTag && !published && current[0] === releaseTag.slice(1) &&
+    const resume = !!releaseTag && !published && current.every((version) => version === releaseTag.slice(1)) &&
         (head === remoteHead || run("git", ["rev-parse", "HEAD^"], true) === remoteHead);
     const tag = resume && releaseTag ? releaseTag : selectVersion(tags, explicit);
     if (explicit && resume && tag !== `v${explicit}`) throw new Error(`Release commit is ${tag}, not v${explicit}.`);

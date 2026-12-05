@@ -51,6 +51,16 @@ test("checks, deploys, pushes the commit, then tags", () => {
     assert.deepEqual(calls.filter((call) => steps.includes(call)), steps);
 });
 
+test("an explicit version replaces mismatched package and extension versions", () => {
+    const { calls, io } = fakeRelease();
+    io.write("apps/extension/manifest.json", '{"manifest_version":3,"version":"0.5.0"}\n');
+
+    assert.equal(runRelease(["--version", "1.0.0"], io), "v1.0.0");
+    assert.equal(JSON.parse(io.read("package.json")).version, "1.0.0");
+    assert.equal(JSON.parse(io.read("apps/extension/manifest.json")).version, "1.0.0");
+    assert.ok(calls.includes("git commit -m Release v1.0.0"));
+});
+
 test("a failed build prevents deployment and tagging", () => {
     const { calls, io } = fakeRelease("pnpm build");
     assert.throws(() => runRelease([], io), /simulated failure/);

@@ -224,8 +224,8 @@ Run a release from a clean, up-to-date `main` checkout after the AWS deployment 
 settings are configured. Set `RAIDEN_EXTENSION_KEY` in `.env.frontend.prod` or the environment so
 the release extension keeps its ID. The command fetches tags, chooses the next patch version
 (`v0.0.1` when no release tag exists), updates `package.json` and the extension manifest, and
-commits the version. To choose a version explicitly, use
-`node scripts/release.ts --version 1.2.3`.
+commits the version. Use `pnpm release --version 1.2.3` to set both files to the specified
+version, even if their current versions differ. The version must be greater than the highest release tag.
 
 ```sh
 pnpm release
