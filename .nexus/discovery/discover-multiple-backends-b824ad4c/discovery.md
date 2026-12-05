@@ -19,15 +19,18 @@ Beyond it: a hosted directory of backends or any multi-tenant service; changes t
 
 <!-- Append-only. One line per resolved ticket, order-insensitive. -->
 
+- **Does the Raiden tab frame each team's web view instead of connecting to backends itself?** — Yes: the Raiden tab shows the team's own web view in an iframe, chosen by the repository's owner, and the extension no longer signs in to a backend. Detail: `ticket-08-framed-web-view.md`
+
 ## Not yet specified
 
-- Each backend answers only the origins in its settings. A connected backend must already list the extension's origin. Whether every team shares one extension build or builds its own decides how a backend learns that origin. `[inferred]`
-- What the sign-in control in the sidebar shows when the person is signed in to some connected backends and not to others. `[inferred]`
-- How the Grooming sync and the sprint-goal records choose the backend for the current repository. `[inferred]` {off: ticket-04-overlap-winner.md}
 - What happens to a backend's sign-in record and the kept repository list when the person removes that backend's connection. `[inferred]`
+- Any site can frame the web view today. Limiting that needs a response header that names the extension's origin, and that origin depends on whether every team shares one extension build. `[inferred]` {off: ticket-08-framed-web-view.md}
 
 ## Out of scope
 
 - A hosted directory of backends, or any shared multi-tenant service. The product context rules out multi-tenant SaaS. `[inferred]`
 - Changes to the GitHub App's permissions. `[inferred]`
 - Copying sprint goals or synced records from one backend to another. `[inferred]`
+- How a backend learns the extension's origin. The extension no longer calls a backend. `[inferred]`
+- A sidebar sign-in control that covers several backends. Each framed web view signs in to its own backend. `[inferred]`
+- How the Grooming sync and the sprint-goal records choose a backend. The framed web view already has one. `[inferred]`

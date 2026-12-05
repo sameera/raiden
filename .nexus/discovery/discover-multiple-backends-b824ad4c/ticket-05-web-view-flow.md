@@ -2,7 +2,7 @@
 title: "Does the web view get the same connect-a-backend flow?"
 type: council
 status: open
-blocked_by: none
+blocked_by: [ticket-08-framed-web-view.md]
 origin: none
 claimed_by:
 claimed_at:
