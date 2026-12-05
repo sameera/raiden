@@ -1,72 +1,10 @@
-import type { PreferenceStore } from "@raiden/app";
-import { sync, syncRaiden, type PageEnv, type RaidenRuntime } from "@raiden/shared";
+import { sync, syncRaiden, type PageEnv } from "@raiden/shared";
+import { frameRuntime } from "./frame-runtime.ts";
 
-interface AppModule {
-    mountRaiden(root: ShadowRoot, prefs: PreferenceStore, repoUrl: string): Promise<() => void>;
-    setRepository(root: ShadowRoot, repoUrl: string): void;
-}
-
-const FONT_STYLE_ID: string = "raiden-font";
-const unmounts: WeakMap<ShadowRoot, () => void> = new WeakMap();
-let appModule: Promise<AppModule> | null = null;
-
-// The one Raiden style on the GitHub page itself: font declarations inside the shadow root are
-// ignored. GitHub blocks web fonts from other hosts, so the font ships with the extension.
-function declareFont(): void {
-    if (document.getElementById(FONT_STYLE_ID)) {
-        return;
-    }
-    const style: HTMLStyleElement = document.createElement("style");
-    style.id = FONT_STYLE_ID;
-    style.textContent =
-        `@font-face{font-family:"Bricolage Grotesque";font-style:normal;font-weight:200 800;font-display:swap;` +
-        `src:url(${chrome.runtime.getURL("fonts/bricolage-grotesque.woff2")}) format("woff2")}`;
-    document.head.append(style);
-}
-
-// Extension storage is closed to content scripts (#169 D3), so these calls fail and a preference
-// reads as unset. #178 removes this store with the app mount.
-const prefs: PreferenceStore = {
-    async get(key: string): Promise<unknown> {
-        try {
-            return (await chrome.storage?.local.get(key))?.[key];
-        } catch {
-            return undefined;
-        }
-    },
-    async set(key: string, value: unknown): Promise<void> {
-        try {
-            await chrome.storage?.local.set({ [key]: value });
-        } catch {
-            // Closed to content scripts: the choice is not kept.
-        }
-    },
-};
-
-const runtime: RaidenRuntime = {
-    mount(root: ShadowRoot, repoUrl: string): void {
-        declareFont();
-        appModule ??= import(/* @vite-ignore */ chrome.runtime.getURL("app.js")) as Promise<AppModule>;
-        void appModule.then(async (app: AppModule) => {
-            if (!root.host.isConnected) {
-                return;
-            }
-            const unmount: () => void = await app.mountRaiden(root, prefs, repoUrl);
-            if (root.host.isConnected) {
-                unmounts.set(root, unmount);
-            } else {
-                unmount();
-            }
-        });
-    },
-    update(root: ShadowRoot, repoUrl: string): void {
-        void appModule?.then((app: AppModule) => app.setRepository(root, repoUrl));
-    },
-    unmount(root: ShadowRoot): void {
-        unmounts.get(root)?.();
-        unmounts.delete(root);
-    },
-};
+// The Raiden tab shows an extension page that frames the owner's web view (#169 D1). This script
+// gives that page only the repository and the theme. It uses no extension storage: the saved
+// addresses are closed to content scripts (D3).
+const runtime = frameRuntime(chrome.runtime.getURL("frame.html"));
 
 const dark: MediaQueryList = window.matchMedia("(prefers-color-scheme: dark)");
 

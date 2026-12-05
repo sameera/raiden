@@ -16,6 +16,11 @@ describe("manifest", () => {
         expect(exposed).not.toContain("settings.html");
         expect(exposed).not.toContain("settings.js");
     });
+    it("lets github.com load the frame page and nothing that mounts the app (D8)", () => {
+        const entries = manifest.web_accessible_resources as unknown as { resources: string[]; matches: string[] }[];
+        expect(entries.flatMap((e) => e.resources).sort()).toEqual(["frame.html", "frame.js", "raiden-16x.svg"]);
+        expect(entries.flatMap((e) => e.matches)).toEqual(["https://github.com/*"]);
+    });
     it("adds no permission for the saved addresses", () => {
         expect(manifest.permissions).toEqual(["storage", "identity"]);
     });
