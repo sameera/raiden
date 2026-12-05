@@ -31,11 +31,13 @@ async function start(): Promise<void> {
     const { notice } = await finishReturn(deps);
     const gateway = webGateway(deps);
     // Framed, sign-in goes through a popup. Otherwise the whole page goes to GitHub and back.
-    const port = isFramed(window) ? framedSignInPort(deps as unknown as FramedSignInDeps, gateway) : webSignInPort(deps, gateway);
+    const framed: boolean = isFramed(window);
+    const port = framed ? framedSignInPort(deps as unknown as FramedSignInDeps, gateway) : webSignInPort(deps, gateway);
     await boot(document, window, {
         css: `${tokensCss}\n${componentsCss}\n${appCss}`,
         prefs: webPreferences(),
         gateway,
+        framed,
         signIn: createSignInController(port, { notice, signedOut: wasSignedOut(deps.session) }),
     });
 }
