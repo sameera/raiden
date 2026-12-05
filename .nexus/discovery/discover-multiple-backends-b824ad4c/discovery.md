@@ -28,6 +28,7 @@ Beyond it: a hosted directory of backends or any multi-tenant service; changes t
 - **What happens to the build-time backend address and client ID, and to people already signed in?** — The extension build drops both values, the web view build keeps them, and people already signed in connect and sign in once more. Detail: `ticket-06-build-time-migration.md`
 - **What does the person do to connect a backend, on first load and on the settings page?** — The Raiden tab prompts for an unconnected owner, the settings page takes the address, and the web view then asks for sign-in. Detail: `ticket-07-connect-prompt.md`
 - **Does removing a connection also sign the person out of that web view?** — No: it only deletes the address, and the settings page tells the person to sign out first on a shared computer. Detail: `ticket-09-remove-connection.md`
+- **Which sites may frame a team's web view?** — Only the Raiden extension on github.com, through a response header that uses the extension ID from the settings command. Detail: `ticket-10-allowed-framing-sites.md`
 
 ## Not yet specified
 
