@@ -1,6 +1,6 @@
 ---
 concept: raiden-page-host
-source_sha: 6f29a5f4320d2fe69c5abb885fbde18cc78b7c4e
+source_sha: d02a704361936447d65f5d5f01fdcdec0606bed3
 generated: 2026-12-05
 ---
 
@@ -14,4 +14,4 @@ generated: 2026-12-05
 - `apps/extension/src/content.ts` — content script: places the frame page, no extension storage (#193)
 - `apps/extension/src/frame-runtime.ts` — places the frame page and rewrites only its fragment (#193)
 - `libs/shared/src/frame-fragment.ts` — writes the repository and theme fragment (#193)
-- `apps/extension/manifest.json` — frame page made loadable by github.com (#194)
+- `apps/extension/manifest.json` — frame page made loadable by github.com (#195)

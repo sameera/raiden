@@ -1,6 +1,6 @@
 ---
 concept: web-view-sign-out
-source_sha: 8f61ae6170180dee305171a03352ec38c4c372c5
+source_sha: d02a704361936447d65f5d5f01fdcdec0606bed3
 generated: 2026-12-05
 ---
 

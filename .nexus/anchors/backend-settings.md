@@ -1,6 +1,6 @@
 ---
 concept: backend-settings
-source_sha: c372b94dca5f8d08ee6215b0e95a3165d877137d
+source_sha: d02a704361936447d65f5d5f01fdcdec0606bed3
 generated: 2026-12-05
 ---
 
@@ -15,6 +15,6 @@ generated: 2026-12-05
 - `infra/src/terminal.ts` — hidden secret prompt; piped standard input answered line by line
 - `infra/src/commands/settings.ts` — `pnpm aws:settings` entry point; refuses every argument
 - `infra/src/backend-stack.ts` — creates the two stores with no value
-- `docs/setup/github-app.md` — points to the settings command for an AWS backend
-- `.env.backend.example` — example production file with the extension ID key (#187)
-- `docs/setup/deploy-aws.md` — deployment guide: settings prompts and the framing rule (#190)
+- `docs/setup/github-app.md` — points to the settings command for an AWS backend (#197)
+- `.env.backend.example` — example production file with the extension ID key (#197)
+- `docs/setup/deploy-aws.md` — deployment guide: settings prompts and the framing rule (#197)
