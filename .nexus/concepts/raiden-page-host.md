@@ -1,43 +1,45 @@
 ---
 title: Raiden Page Host
 aliases: [raiden tab, raiden address, raiden host]
-touches: [raiden-app-shell, raiden-web-view, grooming-github-links, github-sign-in, github-client, repository-context, raiden-host-theme]
-last_updated_by: "#168"
+touches: [raiden-app-shell, raiden-web-view, grooming-github-links, github-sign-in, github-client, repository-context, raiden-host-theme, owner-web-view-frame, raiden-tab-storage]
+last_updated_by: "#169"
 status: active
 verification: verified
 ---
 
 # Raiden Page Host
 
-The Raiden tab on a repository page opens the Raiden page in place of GitHub's content. The host decides when the Raiden page shows, where it sits, which colors it uses and where it keeps preferences. The host holds no page logic of its own.
+The Raiden tab on a repository page opens the Raiden page in place of GitHub's content. The host decides when the Raiden page shows, where it sits, which colors it uses and what reaches the Raiden page. What it may store has its own page. The host holds no page logic of its own.
 
 ## How It Works
 
-The Raiden tab and its More-menu entry point at the repository main page with a Raiden marker in the address. At that address, GitHub's content below the tab bar is hidden. The Raiden host is placed next to that content, not inside it, so a GitHub re-render of its content does not remove the host. The Raiden tab is marked as the current tab. The host reads the repository's web address from GitHub's Code tab link, with no network request, and writes it into the repository context at mount. It writes it again whenever a sync finds a different repository while the Raiden tab is showing, because GitHub's in-page navigation can keep the host alive across a repository change. The web view fills the context from its own menu instead, or, in framed mode, from the repository in its address fragment.
+The Raiden tab and its More-menu entry point at the repository main page with a Raiden marker in the address. At that address, GitHub's content below the tab bar is hidden. The Raiden host is placed next to that content, not inside it, so a GitHub re-render of its content does not remove the host. The Raiden tab is marked as the current tab. The host reads the repository's web address from GitHub's Code tab link, with no network request, and, on github.com, writes the repository and the resolved theme into the address of an extension page that frames the owner's web view. It rewrites them whenever a sync finds a different repository or theme while the Raiden tab is showing, because GitHub's in-page navigation can keep the host alive across a repository change. The web view fills the context from its own menu instead, or, in framed mode, from the repository in its address fragment.
 
 At any other address, the host is removed, GitHub's content is shown again, and the previous current tab is restored.
 
 Each host's colors have their own page.
 
-The app code loads only when the Raiden address opens, so every other github.com page runs the same small script as before. Switching sidebar pages never changes the address, so a reload always opens Grooming. On github.com, preferences are kept in the extension's own storage, never in github.com's. The web view keeps its own preferences in its own address's storage, apart from the extension's.
+The extension page loads only when the Raiden address opens, so every other github.com page runs the same small script as before.
 
 ## Key Invariants
 
 1. On github.com, the Raiden page shows only at the Raiden address, and GitHub's content shows at every other address. The web view shows the Raiden page at its own address.
 2. The host sits next to GitHub's content, never inside it.
 3. ~~On github.com, the host's colors always match GitHub's resolved color mode. In the web view, they match the system color preference.~~ Moved to raiden-host-theme.
-4. Raiden preferences are never written to github.com's own storage.
+4. ~~Raiden preferences are never written to github.com's own storage.~~ Replaced on raiden-tab-storage.
 5. The host logic does not depend on the extension, so a later web host can reuse it.
 
 ## Integration Points
 
-- [raiden-app-shell](raiden-app-shell.md) — the host mounts the shell and gives it the preference store and the repository context, which the host fills from the page without a network request.
+- [raiden-app-shell](raiden-app-shell.md) — on github.com the host no longer mounts the shell. The framed web view mounts it.
 - [raiden-web-view](raiden-web-view.md) — the web view is a second host beside this one, with its own theme and preference store.
 - [grooming-github-links](grooming-github-links.md) — the Grooming links are built from the repository address this host reads from GitHub's page.
-- [github-sign-in](github-sign-in.md) — the extension host signs in through its background worker and keeps the record in extension storage.
-- [github-client](github-client.md) — the extension host forwards gateway requests to its worker, which runs the client.
-- [repository-context](repository-context.md) — the extension host fills the shared repository from the github.com page and rewrites it when the page's repository changes.
+- [github-sign-in](github-sign-in.md) — the Raiden tab signs in inside the framed web view by popup. The worker's sign-in is unused until #171 removes it.
+- [github-client](github-client.md) — on github.com the framed web view runs the client. The extension forwards no requests.
+- [repository-context](repository-context.md) — the repository the host writes into the frame's address is what the framed web view puts in the shared repository.
 - [raiden-host-theme](raiden-host-theme.md) — the host-theme page states which colors this host sets.
+- [owner-web-view-frame](owner-web-view-frame.md) — on the Raiden address the host places the frame page and writes only the repository and the theme into its address.
+- [raiden-tab-storage](raiden-tab-storage.md) — the storage page states what this host's content script may keep and read.
 
 ## Decision Log
 
@@ -64,3 +66,6 @@ The Show issues choice is no longer read or stored, and the grooming-plan page i
 
 ### 2026-12-05 — #168 — The framed web view's repository comes from its fragment; colors split to raiden-host-theme
 Inside the Raiden tab, the framed web view cannot read GitHub's page, so its repository reaches it in its address fragment. The framed web view also takes its theme from the fragment, and that change pushed this page past the word cap. The colors of each host and invariant 3 moved to raiden-host-theme, where invariant 3 gains the framed case. A task about colors loads that page, and a task about placement, address and storage loads this one. Refuted alternative: pass the repository and theme by message after load. A reload of the frame would lose any value that arrived by message.
+
+### 2026-12-05 — #169 — The host frames an extension page and keeps no storage
+On the Raiden address the host now places an extension page and gives it only the repository and the resolved theme in its address. It no longer mounts the shell, and its content script no longer touches extension storage. Only an owner can be forged from github.com, so a web view address never crosses into the github.com tab. Rewriting only the fragment on navigation or a color change keeps the web view from reloading. The sentence that a reload always opens Grooming is dropped, because this host no longer shows the shell's pages. The new storage rule pushed this page past the word cap, so the storage rule and its invariant moved to the new raiden-tab-storage page. A task about placement and the address loads this page, and a task about what github.com can reach loads that one. The sidebar and backlog-width choices the Raiden tab kept are dropped once. The worker's sign-in code stays unused until #171 removes it. Refuted alternative: the content script asks the worker for the address and frames the web view itself. It removes one frame layer, but the address would cross into the github.com tab, and github.com's frame policy blocks a web view framed directly.

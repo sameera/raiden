@@ -2,7 +2,7 @@
 title: Raiden App Shell
 aliases: [raiden app, raiden pages frame]
 touches: [raiden-banner, raiden-page-host, grooming-backlog-view, raiden-web-view, raiden-sidebar, github-sign-in, github-client, repository-context, web-view-sign-out, live-backlog, grooming-sprint-bands, framed-web-view]
-last_updated_by: "#168"
+last_updated_by: "#169"
 status: active
 verification: verified
 ---
@@ -13,7 +13,7 @@ The shell is the frame shared by every Raiden page. It shows the sidebar of Raid
 
 ## How It Works
 
-The shell is built with Preact in its own library. The extension host only mounts it, gives it the stylesheet text, gives it a preference store and gives it a repository context that the host keeps current. The shell reads preferences only through that store. While the repository context is "none", the main area shows a pick prompt in place of the page. The sidebar and banner stay. It reads the sidebar choice and the backlog width in one pass before its first render, so the page does not flash the wrong state.
+The shell is built with Preact in its own library. Each host mounts it, gives it the stylesheet text, gives it a preference store and gives it a repository context that the host keeps current. In the Raiden tab the framed web view is that host, and the extension no longer mounts the shell. The shell reads preferences only through that store. While the repository context is "none", the main area shows a pick prompt in place of the page. The sidebar and banner stay. It reads the sidebar choice and the backlog width in one pass before its first render, so the page does not flash the wrong state.
 
 Switching sidebar pages changes only what the shell shows. Nothing in the address changes.
 
@@ -34,7 +34,7 @@ Reusable controls go into the design system, each with its own guideline page: s
 
 ## Integration Points
 
-- [raiden-page-host](raiden-page-host.md) — the host mounts the shell, supplies the stylesheet text, the preference store and the repository context, and resolves the theme.
+- [raiden-page-host](raiden-page-host.md) — on github.com the page host no longer mounts the shell. It frames the web view, which mounts the shell.
 - [grooming-backlog-view](grooming-backlog-view.md) — the shell reads the preferred backlog width before its first render and keeps it through the preference store.
 - [raiden-web-view](raiden-web-view.md) — the web view mounts the shell with the banner option set.
 - [raiden-banner](raiden-banner.md) — the shell draws the banner when the host sets the option, and the banner holds the repository breadcrumb and the avatar.
@@ -80,3 +80,6 @@ The sample Grooming page is deleted, so the shell no longer holds the in-memory 
 
 ### 2026-12-05 — #168 — Without a banner, the sidebar shows Sign out when the host supplies the step
 The framed web view mounts the shell with no banner, so its Sign out must sit in the sidebar. The rule keys on the host supplying a sign-out step, never on a framed flag, so the shell still knows nothing about its host. The extension supplies no step, so its sidebar is unchanged. Refuted alternative: a framed option on the shell. The new framed-web-view page names this page as a neighbour, so this page names it back.
+
+### 2026-12-05 — #169 — The extension stops mounting the shell
+The Raiden tab now shows the framed web view, and the framed web view mounts the shell. The extension no longer mounts it, because extension storage cannot be closed to content scripts while the content script still mounts the shell with a storage-backed preference store. Refuted alternative: keep the extension's own pages as a fallback when no owner is connected. The prompt replaces that case, and keeping the mount would leave extension storage open to content scripts.

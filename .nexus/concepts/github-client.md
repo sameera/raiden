@@ -2,7 +2,7 @@
 title: GitHub Client
 aliases: [github gateway, shared github client, github requests]
 touches: [github-sign-in, raiden-app-shell, raiden-page-host, raiden-web-view, web-repository-picker, web-view-sign-out, live-backlog, grooming-sync, sprint-goals]
-last_updated_by: "#82"
+last_updated_by: "#169"
 status: active
 verification: verified
 ---
@@ -13,7 +13,7 @@ Every GitHub request Raiden makes in either host goes through one shared client.
 
 ## How It Works
 
-Each host gives the shell a GitHub gateway, the same way it gives the preference store. A page asks the gateway for GitHub data. In the web view, the gateway runs the client in the page. In the extension, the gateway passes the request to the background worker, which runs the client. So the token stays out of the github.com tab.
+Each host gives the shell a GitHub gateway, the same way it gives the preference store. A page asks the gateway for GitHub data. In the web view, the gateway runs the client in the page. In the Raiden tab, the framed web view runs the client in its own page, on its own origin. So the token stays out of the github.com tab.
 
 The client accepts only a path on GitHub's API or on the team's configured backend, so it cannot send the token to another address. It adds the token and reads the answer. Before a request, it renews the token when the stored expiry has passed. After a rejected-credentials answer, it renews once and retries once. GitHub refresh tokens work once, so the client first checks whether another request or tab has already renewed. After a failed renewal it reads the storage again before it gives up.
 
@@ -31,7 +31,7 @@ The client never throws. It returns plain data: a success with its status and bo
 
 - [github-sign-in](github-sign-in.md) — the client reads the record the sign-in wrote, and renews it through the backend.
 - [raiden-app-shell](raiden-app-shell.md) — the shell receives the gateway from the host and gives it to pages.
-- [raiden-page-host](raiden-page-host.md) — the extension host forwards gateway requests to its worker.
+- [raiden-page-host](raiden-page-host.md) — on github.com the framed web view runs the client, and the extension forwards no requests.
 - [raiden-web-view](raiden-web-view.md) — the web view runs the client in the page.
 - [web-repository-picker](web-repository-picker.md) — the picker's list requests go through the client as the signed-in person.
 - [web-view-sign-out](web-view-sign-out.md) — sign out takes the client's refresh lock so a renewal cannot sign the person back in.
@@ -61,3 +61,6 @@ The Grooming sync runs in the backend as the signed-in lead, so the client gains
 
 ### 2026-11-28 — #82 — Reciprocal link from sprint-goals
 The sprint-goals page names this page as a neighbour, so this page names it back. The goal write uses the same backend destination, renewal and failure kinds as the sync. The backend answers an unknown sprint with a conflict, not a not-found, because this client reads a not-found as a permission failure and the card would wrongly say the lead is not allowed.
+
+### 2026-12-05 — #169 — In the Raiden tab the framed web view runs the client
+The extension no longer mounts the shell, so no gateway request passes through its worker. The framed web view runs the client on its own origin, and the token still stays out of the github.com tab. The worker's request handler stays unused until #171 removes it. Refuted alternative: none.
