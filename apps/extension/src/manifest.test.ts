@@ -27,6 +27,6 @@ describe("manifest", () => {
         expect(entries.flatMap((e) => e.matches)).toEqual(["https://github.com/*"]);
     });
     it("adds no permission for the saved addresses", () => {
-        expect(manifest.permissions).toEqual(["storage", "identity"]);
+        expect(manifest.permissions).toEqual(["storage"]);
     });
 });

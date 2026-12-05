@@ -2,7 +2,7 @@
 import { build } from "esbuild";
 import { execSync } from "node:child_process";
 import { FRONTEND_PROD_ENV_PATH, loadFrontendEnv } from "../../scripts/env.ts";
-import { teamManifest } from "./src/team.ts";
+import { keyedManifest } from "./src/manifest-key.ts";
 import { cp, mkdir, readFile, rm, writeFile } from "node:fs/promises";
 
 if (process.argv.length > 3 || (process.argv[2] && process.argv[2] !== "--prod")) {
@@ -15,13 +15,9 @@ if (!loadFrontendEnv(FRONTEND_PROD_ENV_PATH) && prod) {
 
 const out: string = `dist/apps/extension/${prod ? "prod" : "local"}`;
 
-// Team build settings (D10): fixed in the bundle when each team builds the extension.
-const team = {
-    clientId: process.env.RAIDEN_GITHUB_CLIENT_ID ?? "",
-    backendUrl: process.env.RAIDEN_BACKEND_URL ?? "",
-};
+// The one build input is the extension key, which fixes the extension ID. No team value is built
+// into any file (#171 D1).
 const extensionKey: string = process.env.RAIDEN_EXTENSION_KEY ?? "";
-const define = { __RAIDEN_TEAM__: JSON.stringify(team) };
 
 function git(args: string): string {
     return execSync(`git ${args}`, { encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] }).trim();
@@ -31,10 +27,7 @@ function git(args: string): string {
 // use the commit count so development builds have a valid Chrome version. `version_name` adds
 // the commit, latest merged PR, and dirty flag for chrome://extensions.
 async function stampedManifest(): Promise<Record<string, unknown>> {
-    const manifest = teamManifest(JSON.parse(await readFile("apps/extension/manifest.json", "utf8")), {
-        backendUrl: team.backendUrl,
-        extensionKey,
-    });
+    const manifest = keyedManifest(JSON.parse(await readFile("apps/extension/manifest.json", "utf8")), extensionKey);
     let sha: string;
     let dirty: boolean;
     let subjects: string;
@@ -65,14 +58,13 @@ await build({
     tsconfig: "apps/extension/tsconfig.json",
     outfile: `${out}/content.js`,
 });
-// The background worker owns the sign-in record and runs in its own context.
+// The background worker closes extension storage to content scripts. It holds no sign-in.
 await build({
     entryPoints: ["apps/extension/src/background.ts"],
     bundle: true,
     format: "iife",
     target: "chrome120",
     tsconfig: "apps/extension/tsconfig.json",
-    define,
     outfile: `${out}/background.js`,
 });
 // The frame page is a web-accessible extension page: the Raiden tab frames it and it frames the
