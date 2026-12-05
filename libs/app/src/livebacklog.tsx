@@ -4,6 +4,7 @@ import { WorkItemIcon, workItemKind } from "./workitemicon.tsx";
 import { ExternalLink, repoPage } from "./links.tsx";
 import type { GitHubGateway } from "./gateway.ts";
 import type { Repo } from "./repo.tsx";
+import { loadProjectBacklog } from "./projectbacklog.ts";
 import { loadBacklog, type BacklogCause, type BacklogLoad, type LiveIssue } from "./backlogload.ts";
 import type { ListGroup } from "./backloglist.ts";
 import { MOVE_MARKER } from "./moves.ts";
@@ -16,30 +17,38 @@ export interface LiveSource {
 
 // null while the load runs. A failure may be the backlog's or the Grooming sync's (D5).
 export type LoadCause = BacklogCause | "cannot-read-project" | "backend-unavailable";
-export type LoadState = { ok: true; issues: LiveIssue[]; hidden: number } | { ok: false; cause: LoadCause } | null;
+export type LoadState = { ok: true; issues: LiveIssue[]; hidden: number; unreadable?: number } | { ok: false; cause: LoadCause } | null;
 
-// Runs a backlog load for the current repository and person. A new load starts when either
-// changes, or on Try again. Each answer is stored with the repository, person and attempt it was
-// read for, and an answer stored for anything else reads as loading. So no render, not even the
-// first one after a change, shows an answer for an earlier repository or person (G12).
-export function useBacklogLoad(source: LiveSource, repo: Repo | null, attempt: number): BacklogLoad | null {
+// What the Grooming sync decided for the backlog: the project to read (epic #206, D1, D2). A null
+// sync is still loading; a failed one has no backlog to load.
+export type BacklogSync = { ok: true; backlogProject: string | null } | { ok: false } | null;
+
+// Runs a backlog load for the current repository and person, once the sync has answered. A sync
+// that names a project leads to the project read; one that names none leads to the repository
+// read; a failed sync starts no read. A new load starts when the repository, the person, the sync
+// answer or the attempt changes. Each answer is stored with what it was read for, and an answer
+// stored for anything else reads as loading. So no render, not even the first one after a change,
+// shows an answer for an earlier repository or person (G12).
+export function useBacklogLoad(source: LiveSource, repo: Repo | null, attempt: number, sync: BacklogSync): BacklogLoad | null {
     const key: string = JSON.stringify([source.login, repo?.owner, repo?.name, repo?.url, attempt]);
-    const [state, setState] = useState<{ key: string; load: BacklogLoad } | null>(null);
+    const [state, setState] = useState<{ key: string; sync: BacklogSync; load: BacklogLoad } | null>(null);
     useEffect(() => {
-        if (!repo) {
+        if (!repo || sync === null || !sync.ok) {
             return;
         }
         let live = true;
-        void loadBacklog(source.gateway, repo).then((result: BacklogLoad) => {
+        const read: Promise<BacklogLoad> =
+            sync.backlogProject !== null ? loadProjectBacklog(source.gateway, sync.backlogProject) : loadBacklog(source.gateway, repo);
+        void read.then((result: BacklogLoad) => {
             if (live) {
-                setState({ key, load: result });
+                setState({ key, sync, load: result });
             }
         });
         return () => {
             live = false;
         };
-    }, [source.gateway, key]);
-    return state !== null && state.key === key ? state.load : null;
+    }, [source.gateway, key, sync]);
+    return state !== null && state.key === key && state.sync === sync ? state.load : null;
 }
 
 const MESSAGES: Record<LoadCause, string> = {

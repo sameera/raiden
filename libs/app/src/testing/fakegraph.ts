@@ -29,9 +29,15 @@ export interface FakeIssue {
     moreFieldValues?: boolean;
 }
 
+// One item of a project: an issue of the current repository (a number), an issue of another
+// repository ("owner/name#n"), a draft item, a pull request, or an issue the lead cannot read.
+export type FakeItem = number | string | { draft: true } | { pull: true } | { unreadable: true };
+
 export interface FakeOptions {
     repo?: string;
     issues: FakeIssue[];
+    // The items of each project, by project identity, for the project read (epic #206, story #208).
+    projectItems?: Record<string, FakeItem[]>;
     // The total GitHub reports. Defaults to the number of query issues.
     total?: number;
     // Answers the request at this index instead of the fake, when it returns a result.
@@ -263,6 +269,32 @@ export function fakeGitHub(o: FakeOptions): FakeGitHub {
                             fieldValues: { pageInfo: { hasNextPage: issue.moreValues === true }, nodes: [{}, { iterationId: iteration, field: { id: field } }] },
                         })),
                 );
+                const start: number = vars.cursor ? Number(vars.cursor) : 0;
+                const page = items.slice(start, start + 100);
+                const end: number = start + page.length;
+                return {
+                    ok: true,
+                    status: 200,
+                    body: { data: { node: { items: { pageInfo: { hasNextPage: end < items.length, endCursor: String(end) }, nodes: page } } } },
+                };
+            }
+            if (body.query.startsWith("query ProjectBacklog")) {
+                const list = o.projectItems?.[vars.project as string];
+                if (!list) {
+                    return {
+                        ok: true,
+                        status: 200,
+                        body: { data: { node: null }, errors: [{ type: "NOT_FOUND", path: ["node"], message: "Could not resolve to a node" }] },
+                    };
+                }
+                const items = list.map((item) => {
+                    if (typeof item === "object") {
+                        return { content: "draft" in item ? { __typename: "DraftIssue" } : "pull" in item ? { __typename: "PullRequest" } : null };
+                    }
+                    const [repo, n] = typeof item === "number" ? [current, item] : item.split("#");
+                    const issue = byId.get(idOf(repo!, Number(n)))!;
+                    return { content: { __typename: "Issue", ...node(issue, 0, []) } };
+                });
                 const start: number = vars.cursor ? Number(vars.cursor) : 0;
                 const page = items.slice(start, start + 100);
                 const end: number = start + page.length;

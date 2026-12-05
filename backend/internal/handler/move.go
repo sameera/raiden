@@ -119,11 +119,13 @@ func saveMove(ctx context.Context, gh *graphClient, records store.Records, owner
 	if !isGoalEditor(data.Repository.ViewerPermission) {
 		return nil, false, errNotMoveEditor
 	}
-	// An issue the caller cannot see, or one that is not an issue of this repository (G27).
-	if data.Node == nil || data.Node.Repository == nil || data.Node.Repository.DatabaseID != data.Repository.DatabaseID {
+	// An issue the caller cannot see is refused (G27). An issue of another repository is checked
+	// against the sprint project below, once the records are read (epic #206, D7).
+	if data.Node == nil || data.Node.Repository == nil {
 		return nil, false, errUnknownIssue
 	}
-	pk := "repo#" + strconv.FormatInt(data.Repository.DatabaseID, 10)
+	foreign := data.Node.Repository.DatabaseID != data.Repository.DatabaseID
+	pk :="repo#" + strconv.FormatInt(data.Repository.DatabaseID, 10)
 	items, err := records.Query(ctx, pk)
 	if err != nil {
 		slog.ErrorContext(ctx, "failed to read repository partition")
@@ -137,6 +139,21 @@ func saveMove(ctx context.Context, gh *graphClient, records store.Records, owner
 	var source *syncSource
 	if rec, ok := byKey[sourceKey]; ok && rec.Attrs["project"] != "" && rec.Attrs["field"] != "" {
 		source = &syncSource{Project: rec.Attrs["project"], Field: rec.Attrs["field"]}
+	}
+	if foreign {
+		// D7, G15, G16: an issue of another repository is accepted only when it has an item in the
+		// sprint project, where the iteration is written. Otherwise it is an unknown issue.
+		if source == nil {
+			return nil, false, errUnknownIssue
+		}
+		w := &iterationWrite{gh: gh, project: source.Project, field: source.Field, issue: issue}
+		item, fail := w.item(ctx)
+		if fail != nil {
+			return nil, false, fail
+		}
+		if item == "" {
+			return nil, false, errUnknownIssue
+		}
 	}
 	attrs := map[string]string{noSprintAttr: "true"}
 	projectSprint := ""

@@ -7,7 +7,7 @@ import { createPortal } from "preact/compat";
 import { useEffect, useMemo, useRef, useState } from "preact/hooks";
 import { ExternalLink, repoPage } from "./links.tsx";
 import { useRepo, type Repo } from "./repo.tsx";
-import { LoadStatus, useBacklogLoad, type LiveSource, type LoadState } from "./livebacklog.tsx";
+import { LoadStatus, useBacklogLoad, type BacklogSync, type LiveSource, type LoadState } from "./livebacklog.tsx";
 import { syncGrooming, type Milestone, type Sprint, type SyncLoad } from "./groomingsync.ts";
 import { DEFAULT_BACKLOG_WIDTH, Divider, fit, limits } from "./grooming.tsx";
 import { assignBands, bandIds, bandItems, BandRows, shownBands } from "./bandrows.tsx";
@@ -431,7 +431,7 @@ function useSprintValues(live: LiveSource, backlog: BacklogLoad | null, sync: Sy
         let active = true;
         void loadSprintValues(live.gateway, backlog.issues, sync.source).then((read) => {
             if (active) {
-                setState({ backlog, sync, load: read.ok ? { ok: true, issues: read.issues, hidden: backlog.hidden } : read });
+                setState({ backlog, sync, load: read.ok ? { ok: true, issues: read.issues, hidden: backlog.hidden, unreadable: backlog.unreadable } : read });
             }
         });
         return () => {
@@ -480,18 +480,20 @@ function useGroomingLoad(live: LiveSource, repo: Repo | null, attempt: number): 
             const kept: Sprint[] = prev.for === loaded ? prev.list.filter((s: Sprint) => s.id !== sprint.id) : [];
             return { for: loaded, list: [...kept, sprint] };
         });
-    const backlog = useBacklogLoad(live, repo, attempt);
+    const backlogSync: BacklogSync = loaded === null ? null : loaded.ok ? { ok: true, backlogProject: loaded.backlogProject } : { ok: false };
+    const backlog = useBacklogLoad(live, repo, attempt, useMemo(() => backlogSync, [loaded]));
     const valued: BacklogLoad | null = useSprintValues(live, backlog, loaded);
     // Starts as soon as the sync answers, while the backlog may still be loading.
     const progress = useSprintProgress(live, repo, sync);
+    // The backlog waits for the sync (epic #206, D2), so a failed sync is shown as it is.
+    if (sync !== null && !sync.ok) {
+        return { state: { ok: false, cause: sync.cause }, sync: null, progress: null, addSprint };
+    }
     if (sync === null || backlog === null) {
         return { state: null, sync: null, progress: null, addSprint };
     }
     if (!backlog.ok) {
         return { state: backlog, sync: null, progress: null, addSprint };
-    }
-    if (!sync.ok) {
-        return { state: { ok: false, cause: sync.cause }, sync: null, progress: null, addSprint };
     }
     if (valued === null) {
         return { state: null, sync: null, progress: null, addSprint };
@@ -1075,6 +1077,11 @@ export function BandPage({ live, backlogWidth, onBacklogWidth, sheetWidth, onShe
                         {state.hidden > 0 && (
                             <p class="rd-lb-capped rd-text-small" role="note">
                                 {`${state.hidden} ${state.hidden === 1 ? "issue is" : "issues are"} not shown. GitHub search returns at most 1,000 issues. A later Settings page will let you narrow the query.`}
+                            </p>
+                        )}
+                        {state.unreadable !== undefined && state.unreadable > 0 && (
+                            <p class="rd-lb-unreadable rd-text-small" role="note">
+                                {`${state.unreadable} project ${state.unreadable === 1 ? "item" : "items"} could not be shown. You cannot read ${state.unreadable === 1 ? "its issue" : "their issues"}.`}
                             </p>
                         )}
                         {emptyText && <p class="rd-backlog__empty rd-text-small">{emptyText}</p>}
