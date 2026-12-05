@@ -162,7 +162,10 @@ describe("banner (G17, G18, G10)", () => {
         stubMedia(false);
         await open();
         const frame: Element = shadow().querySelector(".rd-frame")!;
-        expect(frame.firstElementChild!.classList.contains("rd-banner")).toBe(true);
+        // The alert slot (commit 8c5be6f) sits first; the banner follows it, above the sidebar.
+        const children: Element[] = Array.from(frame.children);
+        expect(children[0]!.classList.contains("rd-frame__alerts")).toBe(true);
+        expect(children[1]!.classList.contains("rd-banner")).toBe(true);
         const mark: Element = frame.querySelector(".rd-banner img")!;
         expect(mark.getAttribute("src")).toBe("raiden-128x.png");
         expect(frame.querySelector(".rd-banner__word")!.textContent).toBe("Raiden");

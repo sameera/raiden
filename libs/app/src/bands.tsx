@@ -10,7 +10,8 @@ import { useRepo, type Repo } from "./repo.tsx";
 import { LoadStatus, useBacklogLoad, type LiveSource, type LoadState } from "./livebacklog.tsx";
 import { syncGrooming, type Milestone, type Sprint, type SyncLoad } from "./groomingsync.ts";
 import { DEFAULT_BACKLOG_WIDTH, Divider, fit, limits } from "./grooming.tsx";
-import { assignBands, bandIds, BandRows, shownBands } from "./bandrows.tsx";
+import { assignBands, bandIds, bandItems, BandRows, shownBands } from "./bandrows.tsx";
+import { blockOf, dropOrder, gapAt, headerBlock } from "./backloglist.ts";
 import { MOVE_MARKER, onlyMarker, useMoves } from "./moves.ts";
 import { useOrderSaves, type OrderSaves } from "./bandorder.ts";
 import { currentSprint, loadProgress, localToday, type Progress } from "./progress.ts";
@@ -29,6 +30,8 @@ interface Insertion {
     band: string;
     before: string | null;
     after: string | null;
+    // The band's shown rows in page order, the rows the gaps sit between (epic #159, G13).
+    shown: string[];
 }
 
 export type BandEntry =
@@ -669,15 +672,14 @@ export function BandPage({ live, backlogWidth, onBacklogWidth, sheetWidth, onShe
     // The lead's order inside each band, in page memory only, kept with the repository and person.
     const orderKey: string = JSON.stringify([live.login, repo?.owner, repo?.name]);
     const [orders, setOrders] = useState<{ key: string; bands: Record<string, string[]> }>({ key: orderKey, bands: {} });
-    // Epic #149, D8, D9: a band that is not a project sprint starts from its saved order, and each
-    // change of its order is saved. A project-sprint band keeps its order in page memory only.
-    const projectBands: Set<string> = new Set((sync?.ok ? sync.sprints : []).filter((s: Sprint) => s.synced).map((s: Sprint) => s.id));
+    // Epic #149, D8, D9; epic #159, D7: every band, a project sprint's too, starts from its saved
+    // order, and each change of its order is saved.
     const orderSaves: OrderSaves = useOrderSaves(live.gateway, repo, orderKey);
     const bandOrder = (band: string): string[] | null =>
-        (orders.key === orderKey ? orders.bands[band] : undefined) ?? (sync?.ok && !projectBands.has(band) ? (sync.orders.get(band) ?? null) : null);
+        (orders.key === orderKey ? orders.bands[band] : undefined) ?? (sync?.ok ? (sync.orders.get(band) ?? null) : null);
     const setBandOrder = (band: string, ids: string[]): void => {
         setOrders((o) => ({ key: orderKey, bands: { ...(o.key === orderKey ? o.bands : {}), [band]: ids } }));
-        if (sync?.ok && sync.mayEdit && !projectBands.has(band)) {
+        if (sync?.ok && sync.mayEdit) {
             orderSaves.save(band, ids);
         }
     };
@@ -753,9 +755,15 @@ export function BandPage({ live, backlogWidth, onBacklogWidth, sheetWidth, onShe
     // Moves the dropped issue's subtree to the band as one drop (D1, D7). A leaf moves alone.
     // Returns the block in hierarchy order and the band's order without it, or null when nothing
     // moved.
-    const moveBlock = (id: string, to: string | null): { block: string[]; rest: string[]; parents: Map<string, string | null> } | null => {
+    // `roots` are the issues the drop names: one issue, or every row of a header's group (epic #159, D8).
+    // `from` is the source band's full order: a header's group keeps it, and rows found only in the
+    // hierarchy follow in hierarchy order (epic #159, G14).
+    const moveBlock = (id: string, to: string | null, roots: string[] = [id], from: string[] = []): { block: string[]; rest: string[]; parents: Map<string, string | null> } | null => {
         const { tree, parents } = hierarchy();
-        const block: string[] = subtreeOf(tree, id).filter((x: string) => assigned.has(x));
+        const rank = (x: string): number => (from.includes(x) ? from.indexOf(x) : from.length);
+        const block: string[] = [...new Set(roots.flatMap((root: string) => subtreeOf(tree, root)))]
+            .filter((x: string) => assigned.has(x))
+            .sort((a: string, b: string) => rank(a) - rank(b));
         if (moveAll(block, to).length === 0) {
             return null;
         }
@@ -774,16 +782,70 @@ export function BandPage({ live, backlogWidth, onBacklogWidth, sheetWidth, onShe
         return placeBlock(rest, block, anchor, under, end);
     };
     // A dropped block lands at the top of its new band (D8), or under its anchor (epic #143, D6).
-    const moveTo = (id: string, to: string | null): void => {
-        const moved = moveBlock(id, to);
-        if (moved !== null) {
-            const { block, rest, parents } = moved;
-            setBandOrder(to ?? "", underAnchor(id, parents, block, rest, false) ?? placeBlock(rest, block, null, () => false, false));
+    // True when an issue moved.
+    const moveTo = (id: string, to: string | null, roots?: string[], from?: string[]): boolean => {
+        const moved = moveBlock(id, to, roots, from);
+        if (moved === null) {
+            return false;
         }
+        const { block, rest, parents } = moved;
+        setBandOrder(to ?? "", underAnchor(id, parents, block, rest, false) ?? placeBlock(rest, block, null, () => false, false));
+        return true;
+    };
+    // A header dropped on another band moves every row of its group, hidden rows and their child rows
+    // included, as one group drop. It lands under the header's named parent when that shows in the
+    // band, else at the top (epic #159, D6, D8, G14, G15).
+    // `group` is every shown row of the header's group: with a filter on, one shown group can hold
+    // several groups of the full list (G10, G14).
+    const moveHeader = (first: string, group: string[], from: string | null, to: string | null): void => {
+        const items = bandItems(issues, assigned, from, bandOrder(from ?? ""));
+        moveTo(first, to, headerBlock(items, group), items.map((i) => i.issue.id));
+    };
+    // A drop inside the band the drag came from places the whole block at the gap under the marker
+    // (epic #159, D3, D5, G10, G11, G13). It writes the band's order and nothing to GitHub (G21).
+    // `shown` is the band's shown rows, the rows the gaps sit between (G13).
+    const reorder = (drag: { id: string; header: boolean; group: string[] }, key: string | null, before: string | null, shown: string[]): void => {
+        const items = bandItems(issues, assigned, key, bandOrder(key ?? ""));
+        const block: string[] = drag.header ? headerBlock(items, drag.group) : blockOf(items, drag.id);
+        const next: string[] | null = dropOrder(
+            items.map((i) => i.issue.id),
+            block,
+            before,
+            shown,
+        );
+        if (next !== null) {
+            setBandOrder(key ?? "", next);
+            setRefocus(drag.header ? null : drag.id);
+        }
+    };
+    // A parent row dropped inside its own band pulls in its child rows that sit in another band (G23).
+    // Its block still lands at the gap under the marker, as any reorder does (epic #159, D5, G10), and
+    // each pulled row goes under its own parent inside the block, after that parent's rows. False when
+    // no child row sits in another band.
+    const pullInto = (id: string, key: string | null, before: string | null, shown: string[]): boolean => {
+        const { tree, parents } = hierarchy();
+        const pulled: string[] = moveAll(
+            subtreeOf(tree, id).filter((x: string) => assigned.has(x) && assigned.get(x) !== key),
+            key,
+        );
+        if (pulled.length === 0) {
+            return false;
+        }
+        const items = bandItems(issues, assigned, key, bandOrder(key ?? ""));
+        const order: string[] = items.map((i) => i.issue.id);
+        let next: string[] = dropOrder(order, blockOf(items, id), before, shown) ?? order;
+        for (const x of pulled) {
+            const anchor: string | null = anchorOf(parents, x, (y: string) => next.includes(y));
+            const under = (y: string): boolean => anchorOf(parents, y, (z: string) => z === anchor) === anchor;
+            next = placeBlock(next, [x], anchor, under, true);
+        }
+        setBandOrder(key ?? "", next);
+        setRefocus(id);
+        return true;
     };
     // A sheet drop follows the same placement as any drop: the top of the band, or directly
     // under the anchor (epic #143, D6, G13). The insertion marker only shows the target band.
-    const moveAt = (id: string, to: string, _at: Insertion): void => moveTo(id, to);
+    const moveAt = (id: string, to: string, _at: Insertion): void => void moveTo(id, to);
     // Alt+Shift+Down and Alt+Shift+Up move a row to the next or previous band, at its top or under
     // its anchor (epic #143, D6, G13), in on-screen band order: sprint bands, then the side sheet (D2). Milestone
     // headers and the "No milestone" break are not bands (story #116, D9, G18, G20). A parent
@@ -805,7 +867,9 @@ export function BandPage({ live, backlogWidth, onBacklogWidth, sheetWidth, onShe
     };
     // The row an editor is dragging now, and where the drag started. A drop is taken only from it,
     // with only the marker (G6).
-    const dragging = useRef<{ id: string; from: "band" | "sheet" } | null>(null);
+    // `band` is the band the drag started in, null for the unplanned list; `header` is set when the
+    // whole group under a header is dragged (epic #159, D5, D6).
+    const dragging = useRef<{ id: string; from: "band" | "sheet"; band: string | null; header: boolean; group: string[] } | null>(null);
     const [over, setOver] = useState<string | null | undefined>(undefined);
     // The insertion marker of a sheet drag: the band, and the shown row it sits before, or the
     // shown row it sits after when it is below the last one (story #138, D6, G12).
@@ -820,49 +884,66 @@ export function BandPage({ live, backlogWidth, onBacklogWidth, sheetWidth, onShe
         setMark(next);
     };
     const dragFrom =
-        (from: "band" | "sheet") =>
-        (id: string | null): void => {
-            dragging.current = id === null ? null : { id, from };
+        (from: "band" | "sheet", band: string | null) =>
+        (id: string | null, header?: string[]): void => {
+            dragging.current = id === null ? null : { id, from, band, header: header !== undefined, group: header ?? [id] };
             setDragActive(id !== null);
             if (id === null) {
                 setOver(undefined);
                 showMark(null);
             }
         };
-    const onDragRow = mayEdit ? dragFrom("band") : undefined;
+    const onDragRow = (band: string): ((id: string | null, header?: string[]) => void) | undefined => (mayEdit ? dragFrom("band", band) : undefined);
     const [dragActive, setDragActive] = useState<boolean>(false);
     useEdgeScroll(dragActive, scrollRef);
-    const onDragSheetRow = mayEdit ? dragFrom("sheet") : undefined;
+    const onDragSheetRow = mayEdit ? dragFrom("sheet", null) : undefined;
     // A sheet drag drops at the gap nearest the pointer, by row midpoints. Over the card, or over a
     // band with no shown rows, it drops at the top of the band (D6).
+    // A drag inside its own band, the unplanned list included, marks the same way (epic #159, D5, G12).
     const pointAt = (key: string, e: DragEvent): void => {
-        if (dragging.current?.from !== "sheet") {
+        const drag = dragging.current;
+        if (drag === null || (drag.from !== "sheet" && (drag.band ?? "") !== key)) {
             return;
         }
         const target: Element = e.currentTarget as Element;
-        const rows: HTMLElement[] = Array.from(target.querySelectorAll<HTMLElement>(".rd-band__rows .rd-lb-row"));
+        const rows: HTMLElement[] = Array.from(target.querySelectorAll<HTMLElement>(".rd-lb-row"));
+        const ids: string[] = rows.map((r: HTMLElement) => r.dataset.id!);
         const onCard: boolean = (e.target as Element | null)?.closest?.(".rd-band__card") != null;
         if (onCard || rows.length === 0) {
-            showMark({ band: key, before: rows[0]?.dataset.id ?? null, after: null });
+            showMark({ band: key, before: rows[0]?.dataset.id ?? null, after: null, shown: ids });
             return;
         }
-        const y: number = e.clientY;
-        const below: HTMLElement | undefined = rows.find((r: HTMLElement) => {
-            const box: DOMRect = r.getBoundingClientRect();
-            return y < box.top + box.height / 2;
-        });
-        showMark(below ? { band: key, before: below.dataset.id!, after: null } : { band: key, before: null, after: rows[rows.length - 1]!.dataset.id! });
+        const at: number = gapAt(
+            rows.map((r: HTMLElement) => {
+                const box: DOMRect = r.getBoundingClientRect();
+                return box.top + box.height / 2;
+            }),
+            e.clientY,
+        );
+        showMark(at < rows.length ? { band: key, before: rows[at]!.dataset.id!, after: null, shown: ids } : { band: key, before: null, after: rows[rows.length - 1]!.dataset.id!, shown: ids });
     };
     const dropFor = (key: string | null): BandDrop | undefined =>
         mayEdit
             ? {
                   accepts: (dt: DataTransfer | null) => dragging.current !== null && onlyMarker(dt),
-                  onPoint: key === null ? undefined : (e: DragEvent) => pointAt(key, e),
+                  onPoint: (e: DragEvent) => pointAt(key ?? "", e),
                   onDrop: (id: string) => {
                       const drag = dragging.current;
                       const at: Insertion | null = markRef.current;
                       if (drag !== null && id !== "" && id === drag.id) {
-                          if (drag.from === "sheet" && key !== null && at !== null && at.band === key) {
+                          if (drag.band === key) {
+                              // Dropped in its own band: a reorder at the marker (D5). A parent row also pulls
+                              // in its child rows that sit in another band (G23), and still lands at the marker.
+                              if (at !== null && at.band === (key ?? "")) {
+                                  if (drag.header || !pullInto(id, key, at.before, at.shown)) {
+                                      reorder(drag, key, at.before, at.shown);
+                                  }
+                              } else if (!drag.header) {
+                                  moveTo(id, key);
+                              }
+                          } else if (drag.header) {
+                              moveHeader(id, drag.group, drag.band, key);
+                          } else if (drag.from === "sheet" && key !== null && at !== null && at.band === key) {
                               moveAt(id, key, at);
                           } else {
                               moveTo(id, key);
@@ -876,7 +957,7 @@ export function BandPage({ live, backlogWidth, onBacklogWidth, sheetWidth, onShe
                   over: over === key,
                   onOver: (on: boolean) => {
                       setOver((was) => (on ? key : was === key ? undefined : was));
-                      if (!on && markRef.current?.band === key) {
+                      if (!on && markRef.current?.band === (key ?? "")) {
                           showMark(null);
                       }
                   },
@@ -1052,7 +1133,7 @@ export function BandPage({ live, backlogWidth, onBacklogWidth, sheetWidth, onShe
                                             order={bandOrder(entry.sprint.id)}
                                             onOrder={mayEdit ? (ids: string[]) => setBandOrder(entry.sprint.id, ids) : undefined}
                                             current={repo}
-                                            onDragRow={onDragRow}
+                                            onDragRow={onDragRow(entry.sprint.id)}
                                             flags={flags}
                                             onShift={mayEdit ? shiftBand : undefined}
                                             mark={mark !== null && mark.band === entry.sprint.id ? mark.before : undefined}
@@ -1090,6 +1171,7 @@ export function BandPage({ live, backlogWidth, onBacklogWidth, sheetWidth, onShe
                         onDragRow={onDragSheetRow}
                         flags={flags}
                         onShift={mayEdit ? shiftBand : undefined}
+                        mark={mark !== null && mark.band === "" ? mark.before : undefined}
                         empty={<SheetEmpty total={unplanned} />}
                         bandName={bandName}
                     />

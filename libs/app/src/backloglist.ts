@@ -67,14 +67,144 @@ export function groupItems(items: ListItem[]): ListGroup[] {
     return out;
 }
 
-// The full order after moving `id` next to `target`. `items` is the full list in its current
-// order, so a move made while filtering keeps the hidden items where they were.
-export function moveItem(items: ListItem[], id: string, target: string, side: "before" | "after"): string[] {
-    const ids: string[] = items.map((i) => i.issue.id).filter((x) => x !== id);
-    const at: number = ids.indexOf(target);
-    if (at < 0 || id === target) {
-        return items.map((i) => i.issue.id);
+// How many items start at `at`: the item and the unbroken run directly below it that descend from it.
+function runLength(items: ListItem[], at: number): number {
+    const id: string = items[at]!.issue.id;
+    let end: number = at + 1;
+    while (end < items.length && items[end]!.parents.includes(id)) {
+        end++;
     }
-    ids.splice(side === "before" ? at : at + 1, 0, id);
-    return ids;
+    return end - at;
+}
+
+// The block a move carries (epic #159, D1): the item and the unbroken run of rows directly below
+// it that descend from it. `items` is the full list, so rows a filter or a collapse hides go with it.
+// A row that sits apart from its parent row is not in it.
+export function blockOf(items: ListItem[], id: string): string[] {
+    const at: number = items.findIndex((i) => i.issue.id === id);
+    if (at < 0) {
+        return [id];
+    }
+    return items.slice(at, at + runLength(items, at)).map((i) => i.issue.id);
+}
+
+// `order` with `block` taken out and put directly before `before`, or at the end when `before` is
+// null or not in the rest. The block and every other row keep their order (D3).
+export function insertBlock(order: string[], block: string[], before: string | null): string[] {
+    const rest: string[] = order.filter((x) => !block.includes(x));
+    const at: number = before === null ? -1 : rest.indexOf(before);
+    rest.splice(at < 0 ? rest.length : at, 0, ...block);
+    return rest;
+}
+
+// A header's block (epic #159, D1): every row of its group in the full list, indented rows and
+// rows a filter or a collapse hides included. `shown` names the rows of the group as shown; a group
+// of the full list that holds any of them goes with the header, in the order of the full list.
+// Each row brings the block of rows indented under it, so a row under it that draws as a group of
+// its own does not stay behind (G4, G29).
+export function headerBlock(items: ListItem[], shown: string[]): string[] {
+    const wanted: Set<string> = new Set(shown);
+    const block: Set<string> = new Set();
+    for (const group of groupItems(items)) {
+        if (group.items.some((i) => wanted.has(i.issue.id))) {
+            group.items.forEach((i) => blockOf(items, i.issue.id).forEach((x) => block.add(x)));
+        }
+    }
+    return items.map((i) => i.issue.id).filter((x) => block.has(x));
+}
+
+// The start of the largest unit that ends at `end` (inclusive) and does not hold `end + 1`: a block
+// of rows under a parent row, or a group under one header. `end` itself when it is neither.
+function unitEndingAt(visible: ListItem[], end: number): number {
+    let unit: number = end;
+    for (let j = 0; j < end; j++) {
+        if (j + runLength(visible, j) === end + 1) {
+            unit = j;
+            break;
+        }
+    }
+    const group: ListGroup | undefined = groupItems(visible).find((g) => g.items[g.items.length - 1] === visible[end]);
+    const start: number = group ? visible.indexOf(group.items[0]!) : end;
+    return group && group.chain.length > 0 && !group.items.includes(visible[end + 1]!) ? Math.min(unit, start) : unit;
+}
+
+// How many items the largest unit that starts at `at` holds: a block or a group.
+function unitStartingAt(visible: ListItem[], at: number): number {
+    const group: ListGroup | undefined = groupItems(visible).find((g) => g.items[0] === visible[at]);
+    return Math.max(runLength(visible, at), group && group.chain.length > 0 ? group.items.length : 1);
+}
+
+// The full order after a one-place keyboard step of `block` (epic #159, D2). `all` is the full list
+// and `visible` the shown items. With `unit` false the block is one row and passes one shown item.
+// Otherwise it passes the whole neighbouring unit: moving up, the largest group or block that ends
+// directly above and does not hold the moved one; moving down, the one that starts directly below.
+// The landing place is set in the full list, directly before a shown item, so a step never lands
+// between a collapsed parent row and its hidden rows. Null when nothing can move.
+function stepUnit(all: ListItem[], visible: ListItem[], block: string[], by: -1 | 1, unit: boolean): string[] | null {
+    const inBlock: Set<string> = new Set(block);
+    let first: number = -1;
+    let last: number = -1;
+    visible.forEach((item, i) => {
+        if (inBlock.has(item.issue.id)) {
+            first = first < 0 ? i : first;
+            last = i;
+        }
+    });
+    if (first < 0) {
+        return null;
+    }
+    const order: string[] = all.map((i) => i.issue.id);
+    if (by < 0) {
+        if (first === 0) {
+            return null;
+        }
+        return insertBlock(order, block, visible[unit ? unitEndingAt(visible, first - 1) : first - 1]!.issue.id);
+    }
+    const start: number = last + 1;
+    if (start >= visible.length) {
+        return null;
+    }
+    const length: number = unit ? unitStartingAt(visible, start) : 1;
+    return insertBlock(order, block, visible[start + length]?.issue.id ?? null);
+}
+
+// A one-place keyboard step of a row (epic #159, D1, D2, D3): a row with rows under it moves with
+// them past the whole neighbouring unit; a single row passes one shown item.
+export function stepBlock(all: ListItem[], visible: ListItem[], id: string, by: -1 | 1): string[] | null {
+    const block: string[] = blockOf(all, id);
+    return stepUnit(all, visible, block, by, block.length > 1);
+}
+
+// A one-place keyboard step of the header of the group whose first shown row is `first` (D1, D2, D4).
+// The whole group moves, and it passes the whole neighbouring group or block. The group is found
+// among the groups the list draws, from `shown`, the rows before a collapse hides any (G4, G6).
+export function stepHeader(all: ListItem[], shown: ListItem[], visible: ListItem[], first: string, by: -1 | 1): string[] | null {
+    const group: ListGroup | undefined = groupItems(shown).find((g) => g.items.some((i) => i.issue.id === first));
+    if (!group) {
+        return null;
+    }
+    return stepUnit(all, visible, headerBlock(all, group.items.map((i) => i.issue.id)), by, true);
+}
+
+// The full order after a drop of `block` at the gap before the shown row `before`, or at the end
+// of the band when `before` is null (epic #159, D3, D5). `shown` is the rows the gaps sit between,
+// the full order when nothing is hidden. Null when the drop changes nothing: a gap inside the block,
+// or one right next to it, rows hidden between them included (G13).
+export function dropOrder(order: string[], block: string[], before: string | null, shown: string[] = order): string[] | null {
+    if (before !== null && block.includes(before)) {
+        return null;
+    }
+    const at: number = before === null ? shown.length : shown.indexOf(before);
+    if (at > 0 && block.includes(shown[at - 1]!)) {
+        return null;
+    }
+    const next: string[] = insertBlock(order, block, before);
+    return next.length === order.length && next.every((x, i) => x === order[i]) ? null : next;
+}
+
+// The gap nearest the pointer among the shown rows (D5): the shown row below it, or null below the
+// last row. `middles` are the rows' vertical midpoints in page order.
+export function gapAt(middles: number[], y: number): number {
+    const at: number = middles.findIndex((m) => y < m);
+    return at < 0 ? middles.length : at;
 }
