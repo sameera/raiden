@@ -1,6 +1,6 @@
 ---
 concept: backend-settings
-source_sha: d02a704361936447d65f5d5f01fdcdec0606bed3
+source_sha: 51e3d8380988f4da8c4e33656adec5c86b3b465e
 generated: 2026-12-05
 ---
 
@@ -9,12 +9,15 @@ generated: 2026-12-05
 
 # Code Anchors: Backend Sign-In Settings
 
-- `backend/internal/handler/settings.go` — reads both stores at start; environment for local runs
+- `backend/internal/handler/settings.go` — reads both stores at start from either service; environment for local runs
 - `backend/cmd/lambda/main.go` — stops the instance when a store cannot be read
 - `infra/src/settings.ts` — settings command: prompts, extension ID check and report, store writes, function recycle, health (#190)
 - `infra/src/terminal.ts` — hidden secret prompt; piped standard input answered line by line
 - `infra/src/commands/settings.ts` — `pnpm aws:settings` entry point; refuses every argument
-- `infra/src/backend-stack.ts` — creates the two stores with no value
+- `infra/src/backend-stack.ts` — creates the two empty secrets, or names the two parameters
 - `docs/setup/github-app.md` — points to the settings command for an AWS backend (#197)
-- `.env.backend.example` — example production file with the extension ID key (#197)
-- `docs/setup/deploy-aws.md` — deployment guide: settings prompts and the framing rule (#197)
+- `.env.backend.example` — example production file with the extension ID and store choice keys
+- `docs/setup/deploy-aws.md` — deployment guide: settings prompts, store choice and the framing rule
+- `infra/src/secret-store.ts` — reads the store choice and refuses unknown values
+- `infra/src/aws.ts` — writes and reads a store in the service its identifier names
+- `infra/src/names.ts` — secret and parameter names of the two stores
