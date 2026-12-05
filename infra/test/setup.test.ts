@@ -21,8 +21,11 @@ function fake(
         bootstrap: async () => {
             calls.push("bootstrap");
         },
-        deploy: async (stack: string) => {
+        deploy: async (stack: string, env?: Record<string, string>) => {
             calls.push(`deploy ${stack}`);
+            if (env) {
+                calls.push(`stack-env ${JSON.stringify(env)}`);
+            }
         },
         outputs: async (stack: string) => {
             calls.push(`outputs ${stack}`);
@@ -84,6 +87,19 @@ describe("setup", () => {
         });
         await expect(runSetup(deps)).rejects.toThrow(/stack failed/);
         expect(calls.some((c) => c.startsWith("health"))).toBe(false);
+    });
+
+    it("deploys the web hosting stack with the stored extension ID (story 176)", async () => {
+        const EXT: string = "abcdefghijklmnopabcdefghijklmnop";
+        const { deps, calls } = fake({}, JSON.stringify({ clientId: "Iv1.abc", extensionId: EXT }));
+        await runSetup(deps);
+        expect(calls).toContain(`stack-env ${JSON.stringify({ RAIDEN_EXTENSION_ID: EXT })}`);
+    });
+
+    it("deploys the web hosting stack with a blank ID before settings exist (story 176)", async () => {
+        const { deps, calls } = fake();
+        await runSetup(deps);
+        expect(calls).toContain(`stack-env ${JSON.stringify({ RAIDEN_EXTENSION_ID: "" })}`);
     });
 
     it("deploys the backend stack, then the web hosting stack, and prints the web view address (D2)", async () => {

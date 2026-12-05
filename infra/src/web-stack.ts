@@ -8,14 +8,21 @@ import {
     CachePolicy,
     CacheQueryStringBehavior,
     Distribution,
+    ResponseHeadersPolicy,
     ViewerProtocolPolicy,
 } from "aws-cdk-lib/aws-cloudfront";
 import { S3BucketOrigin } from "aws-cdk-lib/aws-cloudfront-origins";
 import { BlockPublicAccess, Bucket, BucketEncryption } from "aws-cdk-lib/aws-s3";
 import type { Construct } from "constructs";
+import { frameAncestors } from "./framing.ts";
+
+export interface WebStackProps extends StackProps {
+    // The Raiden extension's ID. Blank or absent: no page may frame the web view.
+    extensionId?: string;
+}
 
 export class WebStack extends Stack {
-    constructor(scope: Construct, id: string, props: StackProps = {}) {
+    constructor(scope: Construct, id: string, props: WebStackProps = {}) {
         super(scope, id, props);
 
         // No public access and no website hosting: only the distribution reads the files (G17).
@@ -42,6 +49,18 @@ export class WebStack extends Stack {
             enableAcceptEncodingBrotli: true,
         });
 
+        // Every response says which pages may frame the web view. Only the frame-ancestors rule is
+        // sent, and it replaces any value the origin sends.
+        const framing: ResponseHeadersPolicy = new ResponseHeadersPolicy(this, "FramingRule", {
+            comment: "Raiden web view: which pages may frame it",
+            securityHeadersBehavior: {
+                contentSecurityPolicy: {
+                    contentSecurityPolicy: frameAncestors(props.extensionId ?? ""),
+                    override: true,
+                },
+            },
+        });
+
         // HTTPS on CloudFront's own address, the page at the root, and no request logging, so the
         // sign-in return address and its one-time code are written to no log (G18, G22).
         const distribution: Distribution = new Distribution(this, "Distribution", {
@@ -52,6 +71,7 @@ export class WebStack extends Stack {
                 origin: S3BucketOrigin.withOriginAccessControl(bucket),
                 viewerProtocolPolicy: ViewerProtocolPolicy.REDIRECT_TO_HTTPS,
                 cachePolicy,
+                responseHeadersPolicy: framing,
             },
         });
 
