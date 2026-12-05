@@ -17,3 +17,8 @@
 - **Choice:** Remove `app.ts`, its bundle and its web-accessible entries (`app.js`, the font). Keep `gateway.ts` and `port.ts`, the worker handlers and the identity permission.
 - **Why:** D7 names the mount, the bundle load and the content script's storage use, and leaves the rest to #171.
 - **Refuted alternative:** Remove `gateway.ts` and `port.ts` now, which is #171's scope.
+
+## 2026-12-05 — R1's refusal test is a source-level check, not a browser run
+- **Choice:** A test asserts the content script and its runtime hold no extension storage code, and #188's test asserts the worker makes the access-level call. Neither runs a real browser that refuses a content script's read and write.
+- **Why:** The unit suite runs in node and jsdom, which cannot enforce `setAccessLevel`.
+- **Refuted alternative:** A Chrome-driven test of the built extension, which the repository has no harness for.
