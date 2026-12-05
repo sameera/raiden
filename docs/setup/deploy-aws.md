@@ -76,6 +76,7 @@ If your team needs a narrower execution role, bootstrap the account yourself bef
 
 Do these steps in this order.
 Create `.env.backend.prod` and `.env.frontend.prod` in the repo root before running `pnpm aws:setup`.
+The extension build does not use them; it reads `.env.extension` (see [Build the extension](#build-the-extension-against-the-deployment)).
 
 1. **Create the deployment.** Run `pnpm aws:setup`. It builds the backend, bootstraps the account if needed, deploys
    both stacks and checks that the backend answers a health request with ok. It prints two addresses:
@@ -206,7 +207,7 @@ No command needs `secretsmanager:GetSecretValue` on `raiden/github-client-secret
 ## Build the extension against the deployment
 
 The extension is not deployed to AWS, and it holds no backend address or client ID. One build works for every team.
-Create `.env.frontend.prod` in the repo root with the extension key, and build:
+Create `.env.extension` in the repo root with the extension key (copy `.env.extension.example`), and build:
 
 ```sh
 pnpm exec nx run extension:prod
@@ -221,7 +222,7 @@ and it fails when `RAIDEN_EXTENSION_KEY` is not set.
 ## Release
 
 Run a release from a clean, up-to-date `main` checkout after the AWS deployment and GitHub App
-settings are configured. Set `RAIDEN_EXTENSION_KEY` in `.env.frontend.prod` or the environment so
+settings are configured. Set `RAIDEN_EXTENSION_KEY` in `.env.extension` or the environment so
 the release extension keeps its ID. The command fetches tags, chooses the next patch version
 (`v0.0.1` when no release tag exists), updates `package.json` and the extension manifest, and
 commits the version. To choose a version explicitly, use

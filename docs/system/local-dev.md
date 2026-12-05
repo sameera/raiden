@@ -72,12 +72,12 @@ In another shell, build and serve the web view:
 
 The dev target reads its web settings directly from `.env.frontend.local` and rebuilds
 `dist/apps/web-local` each time it starts. Restart the target after changing the file.
-`web:build` reads `.env.frontend.local`; `extension:build` reads `.env.frontend.prod`.
+`web:build` reads `.env.frontend.local`; `extension:build` and `extension:prod` read `.env.extension`.
 For both builds, exported values take precedence over the file.
 
 Open `http://localhost:4210/` and sign in. The callback URL must match `RAIDEN_WEB_RETURN_URL` and `RAIDEN_ALLOWED_REDIRECTS` exactly, including the trailing slash. `RAIDEN_ALLOWED_ORIGINS` uses the origin only, without that slash. The backend must be running for the code exchange.
 
-To test the unpacked extension against the local backend, [create its key](../setup/github-app.md#fix-the-extension-id) and add `RAIDEN_EXTENSION_KEY='<public-key>'` to `.env.frontend.local`. The extension build reads only that key. It takes no backend address or client ID. Export the key before building: `set -a; . ./.env.frontend.local; set +a; pnpm exec nx run extension:build --skip-nx-cache`. Load `dist/apps/extension/local` through `chrome://extensions` and copy its ID. The extension signs in to nothing, so it needs no callback URL and no allowed origin. The ID fixes which extension may frame a deployed web view: you enter it in `pnpm aws:settings` (see [Deploy Raiden to AWS](../setup/deploy-aws.md#change-the-settings)). The Raiden tab asks you to connect your web view's address, and the web view signs you in.
+To test the unpacked extension against the local backend, [create its key](../setup/github-app.md#fix-the-extension-id) and put it in `.env.extension` (copy `.env.extension.example`). The extension build reads only that key. It takes no backend address or client ID. Build with `pnpm exec nx run extension:build`. Load `dist/apps/extension/local` through `chrome://extensions` and copy its ID. The extension signs in to nothing, so it needs no callback URL and no allowed origin. The ID fixes which extension may frame a deployed web view: you enter it in `pnpm aws:settings` (see [Deploy Raiden to AWS](../setup/deploy-aws.md#change-the-settings)). The Raiden tab asks you to connect your web view's address, and the web view signs you in.
 
 ## Table
 
