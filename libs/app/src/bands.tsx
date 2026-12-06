@@ -4,12 +4,13 @@
 // Grooming sync and the backlog load both succeeded (D5).
 import { Fragment, type VNode } from "preact";
 import { createPortal } from "preact/compat";
-import { useEffect, useMemo, useRef, useState } from "preact/hooks";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "preact/hooks";
 import { ExternalLink, repoPage } from "./links.tsx";
 import { useRepo, type Repo } from "./repo.tsx";
 import { LoadStatus, useBacklogLoad, type BacklogSync, type LiveSource, type LoadState } from "./livebacklog.tsx";
 import { syncGrooming, type Milestone, type Sprint, type SyncLoad } from "./groomingsync.ts";
 import { DEFAULT_BACKLOG_WIDTH, Divider, fit, limits } from "./grooming.tsx";
+import { columnMax, fitIssueWidth, isColumn, useIssueLayout } from "./issuesheet.tsx";
 import { assignBands, bandIds, bandItems, BandRows, shownBands } from "./bandrows.tsx";
 import { blockOf, dropOrder, gapAt, headerBlock } from "./backloglist.ts";
 import { MOVE_MARKER, onlyMarker, useMoves } from "./moves.ts";
@@ -680,6 +681,17 @@ export function BandPage({ live, backlogWidth, onBacklogWidth, sheetWidth, onShe
     const { min, max } = limits(space);
     const sheetMax: number = bodyWidth > 0 ? Math.max(MIN_SHEET_WIDTH, bodyWidth - MIN_BAND_AREA - DIVIDER_W) : FALLBACK_SHEET_MAX;
     const shownSheetWidth: number = Math.min(sheetMax, Math.max(MIN_SHEET_WIDTH, sheetWidth ?? DEFAULT_SHEET_WIDTH));
+    // Epic #229: with the room, the Issue View sheet is a fourth grid track right of the side sheet.
+    const issue = useIssueLayout();
+    const issueOpen: boolean = issue?.open === true;
+    const asColumn: boolean = !drawer && isColumn(bodyWidth, shownSheetWidth);
+    const issueMax: number = columnMax(bodyWidth, shownSheetWidth);
+    const setHosted = issue?.host;
+    useLayoutEffect(() => {
+        setHosted?.(true);
+        return () => setHosted?.(false);
+    }, [setHosted]);
+    const issueColumnWidth: number = fitIssueWidth(issue?.width, issueMax);
     const placed: BandEntry[] = sync?.ok ? placeSprints(sync.sprints, sync.milestones) : [];
     const issues: LiveIssue[] = state?.ok ? state.issues : [];
     // Each row's GitHub sprint, and its band as loaded: Raiden's sprint when it holds one, else
@@ -1083,9 +1095,9 @@ export function BandPage({ live, backlogWidth, onBacklogWidth, sheetWidth, onShe
                 />
             )}
             <div
-                class={`rd-groom__body${drawer ? " rd-groom__body--drawer" : ""}`}
+                class={`rd-groom__body${drawer ? " rd-groom__body--drawer" : ""}${asColumn && issueOpen ? " rd-groom__body--issue" : ""}`}
                 ref={bodyRef}
-                style={drawer ? undefined : { "--rd-sheet-w": `${shownSheetWidth}px` }}
+                style={drawer ? undefined : { "--rd-sheet-w": `${shownSheetWidth}px`, "--rd-issue-w": `${issueColumnWidth}px` }}
             >
             <div class="rd-bands-scroll" ref={scrollRef}>
             <div
@@ -1222,6 +1234,7 @@ export function BandPage({ live, backlogWidth, onBacklogWidth, sheetWidth, onShe
                     />
                 </SideSheet>
             )}
+            {issue?.sheet(asColumn ? { max: issueMax } : null) ?? null}
             </div>
         </section>
     );

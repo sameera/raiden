@@ -334,15 +334,16 @@ describe("opening an issue in the side sheet (story #220)", () => {
         const tops: number[] = scrollers.map((el) => el.scrollTop);
         await click(ref(4));
         // Opening changes nothing inside the bands or the unplanned side sheet.
-        expect($<HTMLElement>(".rd-groom__body")!.innerHTML).toBe(before);
-        expect(issueSheet()!.closest(".rd-groom__body")).toBeNull();
+        const others = (): string => Array.from($<HTMLElement>(".rd-groom__body")!.children).filter((c) => !c.classList.contains("rd-issue-sheet")).map((c) => c.outerHTML).join("");
+        expect(others()).toBe(before);
+        expect(issueSheet()!.parentElement).toBe($<HTMLElement>(".rd-groom__body"));
         await key("Escape");
         expect($<HTMLElement>(".rd-groom__body")!.innerHTML).toBe(before);
         expect($$<HTMLElement>(".rd-bands-scroll, .rd-sheet__pane").map((el) => el.scrollTop)).toEqual(tops);
         expect($$(".rd-lb-row").map((r) => (r as HTMLElement).dataset.num)).toEqual(["1", "3", "4"]);
     });
 
-    it("takes the unplanned side sheet's slot at wide widths, sized from its column and width (219:G17)", async () => {
+    it("takes the unplanned side sheet's place at wide widths, at the sheet's own width and flush with its right edge (219:G17)", async () => {
         await open();
         const side: HTMLElement = $<HTMLElement>(".rd-sheet")!;
         side.getBoundingClientRect = () => ({ left: 700, top: 120, width: 380, height: 500, right: 1080, bottom: 620, x: 700, y: 120, toJSON: () => ({}) }) as DOMRect;
@@ -351,7 +352,7 @@ describe("opening an issue in the side sheet (story #220)", () => {
         try {
             await click(ref(4));
             const s: CSSStyleDeclaration = issueSheet()!.style;
-            expect([s.left, s.top, s.width, s.height]).toEqual(["700px", "120px", "380px", "500px"]);
+            expect([s.left, s.top, s.width, s.height]).toEqual(["560px", "120px", "520px", "500px"]);
         } finally {
             Object.defineProperty(window, "innerWidth", { configurable: true, value: width });
         }
@@ -363,7 +364,10 @@ describe("opening an issue in the side sheet (story #220)", () => {
         Object.defineProperty(window, "innerWidth", { configurable: true, value: 600 });
         try {
             await click(ref(4));
-            expect(issueSheet()!.style.width).toBe("");
+            // Below 760px the sheet sits at the window's edge at the fitted width, and keeps its handle.
+            expect(issueSheet()!.style.width).toBe("520px");
+            expect(issueSheet()!.style.left).toBe("");
+            expect(issueSheet()!.querySelector('[role="separator"]')).not.toBeNull();
         } finally {
             Object.defineProperty(window, "innerWidth", { configurable: true, value: width });
         }
