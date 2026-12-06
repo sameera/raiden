@@ -12,7 +12,7 @@
     "test": "nx run-many -t test && node --test scripts/release.test.ts",
     "affected": "nx affected -t typecheck test build",
     "local:server": "bash scripts/local-server.sh",
-    "local:web": "nx run web:dev",
+    "local:web": "nx run web:build && nx run web:dev",
     "aws:setup": "nx run infra:setup",
     "aws:settings": "nx run infra:settings",
     "aws:update-backend": "nx run infra:update-backend",

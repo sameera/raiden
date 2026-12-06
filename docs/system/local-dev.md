@@ -70,6 +70,7 @@ In another shell, build and serve the web view:
 
     pnpm local:web
 
+`pnpm local:web` runs `nx run web:build` before starting `web:dev`.
 The dev target reads its web settings directly from `.env.frontend.local` and rebuilds
 `dist/apps/web-local` each time it starts. Restart the target after changing the file.
 `web:build` reads `.env.frontend.local`; `extension:build` reads `.env.extension`; `extension:prod` reads `.env.extension.prod`.
