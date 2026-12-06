@@ -32,7 +32,7 @@ export function useIssueSheet(): IssueSheetApi | undefined {
 export const MIN_ISSUE_WIDTH: number = 360;
 export const DEFAULT_ISSUE_WIDTH: number = 520;
 // The room the bands keep as a column layout, and the Unplanned side sheet's divider beside them.
-export const BAND_ROOM_MIN: number = 1200;
+export const BAND_ROOM_MIN: number = 800;
 const GRID_DIVIDER: number = 16;
 
 export function fitIssueWidth(preferred: number | undefined, max: number): number {
