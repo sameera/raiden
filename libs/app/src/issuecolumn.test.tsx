@@ -8,8 +8,11 @@ import { columnMax, fitIssueWidth, isColumn } from "./issuesheet.tsx";
 import { createRepoStore, type Repo } from "./repo.tsx";
 import { createSignInController } from "./signin.ts";
 import { fakeGitHub } from "./testing/fakegraph.ts";
+import { readFileSync } from "node:fs";
+import { fileURLToPath, URL as NodeURL } from "node:url";
 import { showAllBands } from "./testing/prefs.ts";
 
+const CSS_TEXT: string = readFileSync(fileURLToPath(new NodeURL("./app.css", import.meta.url)), "utf8");
 const WIDGETS: Repo = { owner: "acme", name: "widgets", url: "https://github.com/acme/widgets" };
 const SYNC = {
     source: { project: "P", field: "F" },
@@ -42,9 +45,6 @@ beforeEach(() => {
         }
         if (this.classList.contains("rd-bands")) {
             return rect(0, 1500);
-        }
-        if (this.classList.contains("rd-issue-track")) {
-            return rect(room.body - 520, 520);
         }
         return original.call(this);
     });
@@ -117,11 +117,13 @@ describe("the layout cut-off (G1, G5)", () => {
         await openIssue();
         expect(sheet()!.classList.contains("rd-issue-sheet--column")).toBe(true);
         expect($(".rd-groom__body")!.classList.contains("rd-groom__body--issue")).toBe(true);
-        expect($(".rd-groom__body > .rd-issue-track")).not.toBeNull();
-        expect(sheet()!.closest(".rd-groom__body")).toBeNull();
+        expect(sheet()!.parentElement).toBe($(".rd-groom__body"));
+        expect(sheet()!.style.position).toBe("");
+        expect(sheet()!.style.left).toBe("");
         await resizeTo(2055);
         expect(sheet()!.classList.contains("rd-issue-sheet--column")).toBe(false);
-        expect($(".rd-issue-track")).toBeNull();
+        expect(sheet()!.parentElement).toBe($(".rd-groom__body"));
+        expect($(".rd-groom__body")!.classList.contains("rd-groom__body--issue")).toBe(false);
     });
     it("shows the overlay below the cut-off and takes the track back on close (G3)", async () => {
         room.body = 1500;
@@ -133,7 +135,6 @@ describe("the layout cut-off (G1, G5)", () => {
         await act(async () => void $<HTMLElement>(".rd-issue-sheet__close")!.click());
         await settle();
         expect(sheet()).toBeNull();
-        expect($(".rd-issue-track")).toBeNull();
         expect($(".rd-groom__body")!.classList.contains("rd-groom__body--issue")).toBe(false);
     });
     it("keeps the same sheet element, its issue and its scroll across the cut-off (G4)", async () => {
@@ -145,6 +146,8 @@ describe("the layout cut-off (G1, G5)", () => {
         content.scrollTop = 40;
         await resizeTo(1500);
         expect(sheet()).toBe(before);
+        expect(before.isConnected).toBe(true);
+        expect(before.parentElement).toBe($(".rd-groom__body"));
         expect($<HTMLElement>(".rd-issue-sheet__content")).toBe(content);
         expect(content.scrollTop).toBe(40);
         expect($(".rd-issue-sheet__title")!.textContent).toBe("Read");
@@ -165,6 +168,29 @@ describe("the layout cut-off (G1, G5)", () => {
 });
 
 describe("the width handle (G6 to G9)", () => {
+    it("works below 760px at the fitted width, up to the window width (F1, F2)", async () => {
+        room.body = 600;
+        await open();
+        await openIssue();
+        expect(handle()).not.toBeNull();
+        expect(width()).toBe(520);
+        await press("ArrowLeft", true);
+        expect(width()).toBe(584);
+        await press("End");
+        expect(width()).toBe(600);
+        expect(sheet()!.style.width).toBe("600px");
+        await press("Home");
+        expect(sheet()!.style.width).toBe("360px");
+        expect(stored["groomIssueWidth"]).toBe(360);
+    });
+    it("sits inside the sheet in column layout, so it does not overlap the side sheet (F3)", async () => {
+        room.body = 2200;
+        await open();
+        await openIssue();
+        expect(handle().closest(".rd-issue-sheet")).toBe(sheet());
+        expect(CSS_TEXT).toMatch(/\.rd-issue-sheet--column \.rd-issue-sheet__handle\s*\{[^}]*inset-inline-start:\s*0/);
+        expect(CSS_TEXT).not.toMatch(/759px\)\s*\{\s*\.rd-issue-sheet/);
+    });
     it("is a focusable separator that reports the width, 520 by default, in both layouts (G7)", async () => {
         room.body = 2200;
         await open();

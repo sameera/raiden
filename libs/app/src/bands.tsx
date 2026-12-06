@@ -686,12 +686,11 @@ export function BandPage({ live, backlogWidth, onBacklogWidth, sheetWidth, onShe
     const issueOpen: boolean = issue?.open === true;
     const asColumn: boolean = !drawer && isColumn(bodyWidth, shownSheetWidth);
     const issueMax: number = columnMax(bodyWidth, shownSheetWidth);
-    const issueTrack = useRef<HTMLDivElement>(null);
-    const setIssueColumn = issue?.setColumn;
+    const setHosted = issue?.host;
     useLayoutEffect(() => {
-        setIssueColumn?.(asColumn ? { max: issueMax, track: issueTrack.current } : null);
-        return () => setIssueColumn?.(null);
-    }, [setIssueColumn, asColumn, issueMax, issueOpen]);
+        setHosted?.(true);
+        return () => setHosted?.(false);
+    }, [setHosted]);
     const issueColumnWidth: number = fitIssueWidth(issue?.width, issueMax);
     const placed: BandEntry[] = sync?.ok ? placeSprints(sync.sprints, sync.milestones) : [];
     const issues: LiveIssue[] = state?.ok ? state.issues : [];
@@ -1235,7 +1234,7 @@ export function BandPage({ live, backlogWidth, onBacklogWidth, sheetWidth, onShe
                     />
                 </SideSheet>
             )}
-            {asColumn && issueOpen && <div class="rd-issue-track" ref={issueTrack} />}
+            {issue?.sheet(asColumn ? { max: issueMax } : null) ?? null}
             </div>
         </section>
     );

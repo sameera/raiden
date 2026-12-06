@@ -51,22 +51,24 @@ export function isColumn(groomingWidth: number, unplannedWidth: number): boolean
     return groomingWidth > 0 && groomingWidth - unplannedWidth - GRID_DIVIDER - DEFAULT_ISSUE_WIDTH >= BAND_ROOM_MIN;
 }
 
-// What the Grooming page tells the sheet: the room of a column layout and the grid track that holds it.
+// What the Grooming page tells the sheet when it lays it out as a column: the room it has.
 export interface IssueColumn {
     max: number;
-    track: HTMLElement | null;
 }
 
 interface IssueLayout {
     open: boolean;
     width: number | undefined;
-    setColumn(column: IssueColumn | null): void;
+    // The sheet as a node the Grooming page places in its own grid, in both layouts (D3, D5). The
+    // page reports whether it hosts the sheet; while none does, the provider places it itself.
+    sheet(column: IssueColumn | null): VNode | null;
+    host(hosted: boolean): void;
 }
 
 const IssueLayoutContext = createContext<IssueLayout | undefined>(undefined);
 
-// Read by the Grooming page: whether a sheet is open, the lead's width, and the way to report a
-// column layout. Outside a provider there is no sheet.
+// Read by the Grooming page: whether a sheet is open, the lead's width, and the sheet to place.
+// Outside a provider there is no sheet.
 export function useIssueLayout(): IssueLayout | undefined {
     return useContext(IssueLayoutContext);
 }
@@ -149,26 +151,18 @@ function measureSlot(): Slot | null {
     return r.width > 0 ? { left: r.left, top: r.top, width: r.width, height: r.height } : null;
 }
 
-function measureTrack(track: HTMLElement | null): Slot | null {
-    if (!track) {
-        return null;
-    }
-    const r: DOMRect = track.getBoundingClientRect();
-    return { left: r.left, top: r.top, width: r.width, height: r.height };
-}
-
-// Where the sheet sits: the grid track in column layout, the Unplanned side sheet's box in overlay
-// layout at wide widths. Followed on window resize, on the side sheet's resize and on the track's.
-function useSlot(track: HTMLElement | null): { slot: Slot | null; windowWidth: number } {
+// Where an overlay sits at wide widths: the Unplanned side sheet's box. Followed on window resize
+// and on the side sheet's resize. In column layout the grid places the sheet and nothing is measured.
+function useSlot(measure: boolean): { slot: Slot | null; windowWidth: number } {
     const [state, setState] = useState<{ slot: Slot | null; windowWidth: number }>(() => ({
-        slot: track ? measureTrack(track) : measureSlot(),
+        slot: measure ? measureSlot() : null,
         windowWidth: window.innerWidth,
     }));
     useLayoutEffect(() => {
-        const update = (): void => setState({ slot: track ? measureTrack(track) : measureSlot(), windowWidth: window.innerWidth });
+        const update = (): void => setState({ slot: measure ? measureSlot() : null, windowWidth: window.innerWidth });
         update();
         window.addEventListener("resize", update);
-        const watched: HTMLElement | null = track ?? document.querySelector<HTMLElement>(".rd-sheet");
+        const watched: HTMLElement | null = measure ? document.querySelector<HTMLElement>(".rd-sheet") : null;
         const observer: ResizeObserver | null = watched && typeof ResizeObserver !== "undefined" ? new ResizeObserver(update) : null;
         if (watched) {
             observer?.observe(watched);
@@ -177,13 +171,10 @@ function useSlot(track: HTMLElement | null): { slot: Slot | null; windowWidth: n
             window.removeEventListener("resize", update);
             observer?.disconnect();
         };
-    }, [track]);
+    }, [measure]);
     return state;
 }
 
-// The read-only issue sheet (story #220, D5): a non-modal panel on the right over Grooming. It
-// shows the number and title at once, reads the issue fresh each time it opens, and applies only
-// the answer for the issue shown now (G12).
 interface IssueSheetProps {
     shown: Shown;
     gateway: GitHubGateway;
@@ -198,20 +189,17 @@ function IssueSheet({ shown, gateway, onClose, column, width, onWidth }: IssueSh
     const current = useRepo();
     const [load, setLoad] = useState<Load>({ status: "loading" });
     const panel = useRef<HTMLElement>(null);
-    const { slot, windowWidth } = useSlot(column?.track ?? null);
+    const { slot, windowWidth } = useSlot(!column);
     // G6: never below the minimum, never above the room of the layout.
     const max: number = column ? column.max : windowWidth;
     const shownWidth: number = fitIssueWidth(width, max);
-    const covers: boolean = windowWidth < WIDE_MIN;
+    // Column: the grid places the sheet. Overlay: it sits in the side sheet's box at wide widths and
+    // at the window's edge below 760px, at the fitted width either way.
     const style: Record<string, string> | undefined = column
-        ? slot
-            ? { left: `${slot.left}px`, top: `${slot.top}px`, width: `${slot.width}px`, height: `${slot.height}px` }
-            : { width: `${shownWidth}px` }
-        : covers
-          ? undefined
-          : slot
-            ? { left: `${slot.left + slot.width - shownWidth}px`, top: `${slot.top}px`, width: `${shownWidth}px`, height: `${slot.height}px` }
-            : { width: `${shownWidth}px` };
+        ? undefined
+        : slot
+          ? { left: `${slot.left + slot.width - shownWidth}px`, top: `${slot.top}px`, width: `${shownWidth}px`, height: `${slot.height}px` }
+          : { width: `${shownWidth}px` };
     useEffect(() => {
         let live: boolean = true;
         setLoad({ status: "loading" });
@@ -256,8 +244,7 @@ function IssueSheet({ shown, gateway, onClose, column, width, onWidth }: IssueSh
             ref={panel}
             style={style}
         >
-            {!covers && (
-                <div class="rd-issue-sheet__handle">
+            <div class="rd-issue-sheet__handle">
                     <Divider
                         width={shownWidth}
                         min={MIN_ISSUE_WIDTH}
@@ -267,8 +254,7 @@ function IssueSheet({ shown, gateway, onClose, column, width, onWidth }: IssueSh
                         label="Resize issue"
                         onChange={onWidth}
                     />
-                </div>
-            )}
+            </div>
             <header class="rd-issue-sheet__head">
                 <span class="rd-issue-sheet__num rd-text-small">{ref}</span>
                 <h2 class="rd-issue-sheet__title">{title}</h2>
@@ -329,16 +315,22 @@ export function IssueSheetProvider({
         },
         [],
     );
-    const [column, setColumn] = useState<IssueColumn | null>(null);
+    const [hosted, setHosted] = useState<boolean>(false);
     const open: boolean = shown !== null && gateway !== undefined;
-    const layout = useMemo<IssueLayout>(() => ({ open, width, setColumn }), [open, width]);
-    // One sheet element serves both layouts (D5): only its class and box change, so it keeps its
-    // issue, its loaded body and its scroll when the window crosses the cut-off.
+    const onWidthRef = useRef(onWidth);
+    onWidthRef.current = onWidth;
+    const sheet = (column: IssueColumn | null): VNode | null =>
+        shown && gateway ? (
+            <IssueSheet shown={shown} gateway={gateway} onClose={close} column={column} width={width} onWidth={(v: number, final: boolean) => onWidthRef.current?.(v, final)} />
+        ) : null;
+    const layout: IssueLayout = { open, width, sheet, host: setHosted };
+    // D3, D5: the Grooming page places the sheet in its own grid, in both layouts, at one stable
+    // place, so a change of layout moves no node: the sheet keeps its issue, body and scroll.
     return (
         <IssueSheetContext.Provider value={api}>
             <IssueLayoutContext.Provider value={layout}>
                 {children}
-                {shown && gateway && <IssueSheet shown={shown} gateway={gateway} onClose={close} column={column} width={width} onWidth={(v: number, final: boolean) => onWidth?.(v, final)} />}
+                {!hosted && sheet(null)}
             </IssueLayoutContext.Provider>
         </IssueSheetContext.Provider>
     );

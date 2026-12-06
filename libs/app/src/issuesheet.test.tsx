@@ -334,8 +334,9 @@ describe("opening an issue in the side sheet (story #220)", () => {
         const tops: number[] = scrollers.map((el) => el.scrollTop);
         await click(ref(4));
         // Opening changes nothing inside the bands or the unplanned side sheet.
-        expect($<HTMLElement>(".rd-groom__body")!.innerHTML).toBe(before);
-        expect(issueSheet()!.closest(".rd-groom__body")).toBeNull();
+        const others = (): string => Array.from($<HTMLElement>(".rd-groom__body")!.children).filter((c) => !c.classList.contains("rd-issue-sheet")).map((c) => c.outerHTML).join("");
+        expect(others()).toBe(before);
+        expect(issueSheet()!.parentElement).toBe($<HTMLElement>(".rd-groom__body"));
         await key("Escape");
         expect($<HTMLElement>(".rd-groom__body")!.innerHTML).toBe(before);
         expect($$<HTMLElement>(".rd-bands-scroll, .rd-sheet__pane").map((el) => el.scrollTop)).toEqual(tops);
@@ -363,7 +364,10 @@ describe("opening an issue in the side sheet (story #220)", () => {
         Object.defineProperty(window, "innerWidth", { configurable: true, value: 600 });
         try {
             await click(ref(4));
-            expect(issueSheet()!.style.width).toBe("");
+            // Below 760px the sheet sits at the window's edge at the fitted width, and keeps its handle.
+            expect(issueSheet()!.style.width).toBe("520px");
+            expect(issueSheet()!.style.left).toBe("");
+            expect(issueSheet()!.querySelector('[role="separator"]')).not.toBeNull();
         } finally {
             Object.defineProperty(window, "innerWidth", { configurable: true, value: width });
         }
