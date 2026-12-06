@@ -20,7 +20,8 @@ export type GitHubFailureKind = "sign-in-needed" | "network" | "rate-limit" | "p
 // the backend says can carry a token or request detail to a page. "unknown-sprint" is a move to a
 // sprint the backend no longer holds (story #114). "linked-project" is a sprint create refused
 // because a linked project now supplies the repository's sprints (story #122). "title-taken" and
-// "milestone-write-refused" are a refused milestone create (story #216).
+// "milestone-write-refused" are a refused milestone create (story #216). "iterations-changed" is
+// an iteration create after which an earlier iteration was missing or changed (story #217).
 export const BACKEND_REASONS = [
     "project-unreadable",
     "unknown-sprint",
@@ -28,6 +29,7 @@ export const BACKEND_REASONS = [
     "project-write-refused",
     "title-taken",
     "milestone-write-refused",
+    "iterations-changed",
 ] as const;
 export type BackendReason = (typeof BACKEND_REASONS)[number];
 

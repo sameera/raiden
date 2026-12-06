@@ -414,6 +414,22 @@ func lastDay(start string, days int) (string, bool) {
 	return t.AddDate(0, 0, days-1).Format("2006-01-02"), true
 }
 
+// iterationRecord is an iteration as a synced sprint record. The sync and the iteration create
+// both write this form, so a sync after a create finds nothing to change (epic #214, D7).
+func iterationRecord(field string, it iteration, end string) store.Item {
+	return store.Item{SK: sprintPrefix + field + "#" + it.ID, Attrs: map[string]string{
+		"origin": originGitHub, "field": field, "iteration": it.ID, "name": it.Title, "start": it.StartDate, "end": end,
+	}}
+}
+
+// sprintAnswerOf is a sprint record as the page reads it.
+func sprintAnswerOf(it store.Item) map[string]string {
+	return map[string]string{
+		"id": strings.TrimPrefix(it.SK, sprintPrefix), "field": it.Attrs["field"], "iteration": it.Attrs["iteration"],
+		"name": it.Attrs["name"], "start": it.Attrs["start"], "end": it.Attrs["end"], "origin": origin(it.Attrs),
+	}
+}
+
 // readSprints reads every active and completed iteration of the source field as sprint records,
 // and sets the source's field name from the same read.
 func readSprints(ctx context.Context, gh *graphClient, src *syncSource) ([]store.Item, *syncError) {
@@ -442,9 +458,7 @@ func readSprints(ctx context.Context, gh *graphClient, src *syncSource) ([]store
 		if !ok || it.ID == "" {
 			return nil, errGitHub
 		}
-		out = append(out, store.Item{SK: sprintPrefix + src.Field + "#" + it.ID, Attrs: map[string]string{
-			"origin": originGitHub, "field": src.Field, "iteration": it.ID, "name": it.Title, "start": it.StartDate, "end": end,
-		}})
+		out = append(out, iterationRecord(src.Field, it, end))
 	}
 	return out, nil
 }
@@ -630,10 +644,7 @@ func partitionAnswer(repoID int64, source *syncSource, items map[string]store.It
 	for _, sk := range keys {
 		it := items[sk]
 		if strings.HasPrefix(sk, sprintPrefix) {
-			sprints = append(sprints, map[string]string{
-				"id": strings.TrimPrefix(sk, sprintPrefix), "field": it.Attrs["field"], "iteration": it.Attrs["iteration"],
-				"name": it.Attrs["name"], "start": it.Attrs["start"], "end": it.Attrs["end"], "origin": origin(it.Attrs),
-			})
+			sprints = append(sprints, sprintAnswerOf(it))
 		}
 	}
 	milestones := []map[string]any{}

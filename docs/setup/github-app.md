@@ -130,10 +130,12 @@ When a lead reorders a band that is not a project sprint, Grooming sends `POST /
 rows in order. The backend saves it only for the maintain or admin role, and only for a sprint made in Raiden or the
 band of issues with no sprint. It writes the order to Raiden's table only, never to GitHub.
 
-When a lead creates a sprint in a repository with no linked project that supplies sprints, Grooming sends
-`POST /grooming/sprint` with the sprint's name and dates. The backend asks GitHub for the user's role on the repository,
-and saves the sprint only for the maintain or admin role and only while the last sync recorded no linked project. It
-writes the sprint to Raiden's table only, never to GitHub, and a later sync never changes or deletes it. When a lead
+When a lead creates a sprint, Grooming sends `POST /grooming/sprint` with the sprint's name and dates. The backend
+asks GitHub for the user's role on the repository and acts only for the maintain or admin role. When the last sync
+recorded a linked project that supplies sprints, the backend adds an iteration to the linked project's sprint field as
+that user: it reads the field's iterations, sends them back unchanged with the new one, and checks that every earlier
+iteration survived. With no recorded linked project, it writes the sprint to Raiden's table only, never to GitHub, and
+a later sync never changes or deletes it. When a lead
 edits a sprint made in Raiden, Grooming sends the same request with the sprint's identity. The backend changes only that
 sprint's name and dates, and refuses an edit of a sprint synced from GitHub.
 

@@ -12,3 +12,13 @@
 - **Choice:** The backend answers 200 with an empty body, and the page closes the form.
 - **Why:** G14 requires success once GitHub accepts, and a failure would invite a duplicate.
 - **Refuted alternative:** Return a record built from the input, which has no GitHub identity.
+
+## 2026-12-05 — Cause for a failed preservation check
+- **Choice:** A new fixed cause, "iterations-changed", whose message sends the lead to GitHub and warns the sprint may already exist.
+- **Why:** The refusal and general causes would not tell the lead to check GitHub before saving again.
+- **Refuted alternative:** Reuse the general GitHub failure.
+
+## 2026-12-05 — First start date of the replaced iteration field
+- **Choice:** The earliest iteration's start, or the new one's when the field is empty.
+- **Why:** GitHub's field configuration reports a weekday (`startDay`) and no first start date; not yet tried on a scratch project (R1).
+- **Refuted alternative:** none

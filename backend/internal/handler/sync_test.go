@@ -72,6 +72,8 @@ type fakeField struct {
 	ID, Created, Name string
 	Iterations        []fakeIteration
 	Completed         []fakeIteration
+	// The field's default iteration length, in days.
+	Duration int
 }
 
 type fakeProject struct {
@@ -112,6 +114,10 @@ type graphGitHub struct {
 	createStatus int
 	createBody   string
 	createHeader map[string]string
+	// Epic #214: what GitHub does to the earlier iterations while it replaces a field's list, and
+	// whether it hides the sprint field from the caller.
+	tamper      func([]fakeIteration) []fakeIteration
+	hiddenField bool
 	// The variables of each mutation, in order.
 	writes  []map[string]any
 	queries []string
@@ -235,6 +241,14 @@ func (g *graphGitHub) server(t *testing.T) *httptest.Server {
 				return
 			}
 			write(map[string]any{"data": map[string]any{"node": map[string]any{"id": id}}})
+		case strings.HasPrefix(in.Query, "query SprintField"):
+			id, _ := in.Variables["field"].(string)
+			if f := g.field(id); f != nil && !g.hiddenField {
+				write(map[string]any{"data": map[string]any{"node": fieldJSON(f)}})
+				return
+			}
+			write(map[string]any{"data": map[string]any{"node": nil},
+				"errors": []any{map[string]any{"type": "NOT_FOUND", "path": []any{"node"}}}})
 		case strings.HasPrefix(in.Query, "query Iterations"):
 			id, _ := in.Variables["id"].(string)
 			for _, p := range g.projects {
@@ -266,6 +280,29 @@ func (g *graphGitHub) server(t *testing.T) *httptest.Server {
 				return
 			}
 			switch vars["op"] {
+			case "AddIteration":
+				id, _ := in.Variables["field"].(string)
+				f := g.field(id)
+				config, _ := in.Variables["config"].(map[string]any)
+				list, _ := config["iterations"].([]any)
+				var kept []fakeIteration
+				for i, raw := range list {
+					m, _ := raw.(map[string]any)
+					it := fakeIteration{ID: "new" + strconv.Itoa(i)}
+					if old, ok := m["id"].(string); ok {
+						it.ID = old
+					}
+					it.Title, _ = m["title"].(string)
+					it.Start, _ = m["startDate"].(string)
+					d, _ := m["duration"].(float64)
+					it.Duration = int(d)
+					kept = append(kept, it)
+				}
+				if g.tamper != nil {
+					kept = g.tamper(kept)
+				}
+				f.Iterations, f.Completed = kept, nil
+				write(map[string]any{"data": map[string]any{"updateProjectV2Field": map[string]any{"projectV2Field": fieldJSON(f)}}})
 			case "AddItem":
 				content, _ := in.Variables["content"].(string)
 				project, _ := in.Variables["project"].(string)
@@ -327,6 +364,23 @@ func (g *graphGitHub) createMilestone(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusCreated)
 	_ = json.NewEncoder(w).Encode(map[string]any{"node_id": m.ID, "number": m.Number, "title": m.Title, "due_on": due,
 		"description": m.Description, "state": "open"})
+}
+
+func (g *graphGitHub) field(id string) *fakeField {
+	for i := range g.projects {
+		for j := range g.projects[i].Fields {
+			if g.projects[i].Fields[j].ID == id {
+				return &g.projects[i].Fields[j]
+			}
+		}
+	}
+	return nil
+}
+
+func fieldJSON(f *fakeField) map[string]any {
+	return map[string]any{"id": f.ID, "name": f.Name, "configuration": map[string]any{
+		"duration": f.Duration, "iterations": iterJSON(f.Iterations), "completedIterations": iterJSON(f.Completed),
+	}}
 }
 
 func syncHandler(t *testing.T, g *graphGitHub, s *memStore) *Handler {

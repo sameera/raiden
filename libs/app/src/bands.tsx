@@ -707,9 +707,6 @@ export function BandPage({ live, backlogWidth, onBacklogWidth, sheetWidth, onShe
     const [refocus, setRefocus] = useState<string | null>(null);
     // Sprint moves, saved one at a time per row in Raiden's records (story #114, D6).
     const mayEdit: boolean = sync?.ok === true && sync.mayEdit;
-    // New sprint is offered only to a sprint editor, and only when no linked project supplies
-    // sprints (D3, D4, G2, G4).
-    const mayCreate: boolean = mayEdit && sync?.ok === true && sync.source === null;
     // Each row's GitHub sprint after a confirmed GitHub write, kept with the repository and person,
     // so the out-of-sync flag compares against it (epic #149, D6, G15).
     const [written, setWritten] = useState<{ key: string; github: Map<string, string | null> }>({ key: orderKey, github: new Map() });
@@ -1043,7 +1040,7 @@ export function BandPage({ live, backlogWidth, onBacklogWidth, sheetWidth, onShe
                         New milestone
                     </button>
                 )}
-                {state?.ok && mayCreate && !creating && (
+                {state?.ok && mayEdit && !creating && (
                     <button type="button" class="rd-btn rd-btn--sm rd-bands__new-sprint" onClick={() => setCreating(true)}>
                         New sprint
                     </button>
@@ -1067,7 +1064,7 @@ export function BandPage({ live, backlogWidth, onBacklogWidth, sheetWidth, onShe
                     onCancel={() => setCreatingMilestone(false)}
                 />
             )}
-            {state?.ok && mayCreate && creating && repo && (
+            {state?.ok && mayEdit && creating && repo && (
                 <SprintForm
                     key={`${repo.owner}/${repo.name}`}
                     title="New sprint"

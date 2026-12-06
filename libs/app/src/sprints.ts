@@ -1,6 +1,7 @@
-// The sprint write (stories #122 and #123, D1, D2, D6, D7). Raiden's backend creates a sprint in
-// its own store, beside the sprints GitHub supplies, or changes a Raiden sprint's name and dates.
-// Nothing is written to GitHub (G19).
+// The sprint write (stories #122 and #123, D1, D2, D6, D7; epic #214, D4). For a create, Raiden's
+// backend adds an iteration to the linked project as the lead, or with no linked project that
+// supplies sprints makes a sprint in its own store. An edit changes a Raiden sprint's name and
+// dates. The page never writes to GitHub itself.
 import type { GitHubResult } from "@raiden/shared";
 import type { GitHubGateway } from "./gateway.ts";
 import type { Repo } from "./repo.tsx";
@@ -58,10 +59,16 @@ export function checkSprint(input: SprintInput): SprintProblem | null {
     return null;
 }
 
-export type SprintCause = "not-allowed" | "linked-project" | "backend-unavailable" | "other";
+export type SprintCause = "not-allowed" | "linked-project" | "write-refused" | "iterations-changed" | "backend-unavailable" | "other";
 export type SprintSave = { ok: true; sprint: Sprint } | { ok: false; cause: SprintCause };
 
 function causeOf(result: GitHubResult & { ok: false }): SprintCause {
+    if (result.reason === "project-write-refused") {
+        return "write-refused";
+    }
+    if (result.reason === "iterations-changed") {
+        return "iterations-changed";
+    }
     switch (result.kind) {
         case "permission":
             return "not-allowed";
@@ -104,6 +111,8 @@ export async function saveSprint(gateway: GitHubGateway, repo: Repo, input: Spri
 export const SPRINT_CAUSE_TEXT: Record<SprintCause, string> = {
     "not-allowed": "You are not allowed to change this repository's sprints.",
     "linked-project": "A linked GitHub project now supplies this repository's sprints. Reload Grooming.",
+    "write-refused": "GitHub refused to add the iteration. Your team may need to grant Raiden permission to change project items, or you may lack write access to the project.",
+    "iterations-changed": "GitHub did not keep every earlier iteration unchanged. Check the project's iterations in GitHub and fix them there. The new sprint may already exist, so check before saving again.",
     "backend-unavailable": "Raiden's backend is unavailable.",
     other: "Something went wrong.",
 };
