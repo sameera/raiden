@@ -10,9 +10,13 @@ register the App.
 
 1. In GitHub, go to **Settings → Developer settings → GitHub Apps → New GitHub App**.
 2. Set these **repository permissions**:
-   - **Issues:** Read-only
+   - **Issues:** Read and write
    - **Projects:** Read-only
    - **Metadata:** Read-only
+
+   Raiden needs write on Issues only because GitHub has no milestone-only permission: GitHub offers no narrower
+   permission for milestones. Raiden uses it only to create milestones. The same access would also let a lead's
+   sign-in edit, close, label and comment on issues that the lead can already change in GitHub.
 3. Set this one **Organization permissions** entry, and nothing else:
    - **Projects:** Read and write
 
@@ -20,9 +24,17 @@ register the App.
    permission does not reach a project that an organization owns, so without this one no organization repository
    gets sprints. A project owned by a person stays unreadable to the App.
 
-   Read and write on project items lets a lead's move set an issue's iteration in the linked project. Raiden's only
-   writes to GitHub are: add the moved issue to the linked project, set its iteration, and clear its iteration.
-4. Grant no other write permission. Read and write on Projects is the only write Raiden asks for; it needs no other write permission.
+   Read and write on organization Projects lets a lead's move set an issue's iteration in the linked project, and lets
+   a lead add an iteration to that project.
+
+   Raiden makes exactly five writes to GitHub:
+   1. add a moved issue to the linked project
+   2. set its iteration
+   3. clear its iteration
+   4. create a milestone
+   5. add an iteration to the linked project
+4. Grant no other write permission. Read and write on repository Issues and on organization Projects are the only
+   write permissions Raiden asks for; it needs no other write permission.
 5. Keep **Expire user authorization tokens** turned **on**. Raiden renews tokens itself. A token that never expires is
    worth more to anyone who steals it (R3).
 6. Under **Callback URL**, add the web view's return address, for example `https://raiden.your-team.example/`. The
@@ -57,14 +69,19 @@ A user token reaches only repositories where the App is **installed**. On any ot
 2. Select the organization and the repositories Raiden should read.
 3. Users who can see a repository in GitHub then see it in Raiden. Users never see more than GitHub shows them.
 
-When you add the organization Projects permission to an App that is already installed, GitHub asks each
-organization's owner to approve the new permission. Sprints do not sync for an organization until its owner approves.
+When you add a permission to an App that is already installed, GitHub asks each
+organization's owner to approve the new permission. It does not apply to an organization until its owner approves.
 
 **Upgrading a deployment set up before moves were written to GitHub.** Change the organization **Projects** entry from
 Read-only to **Read and write**. Each organization's owner must then approve the new permission. After that, every lead
 must sign out and sign in again, so their token carries the new permission. Nothing else in the deployment changes.
 Until then, a move into a project sprint fails and the page says the team may need to grant Raiden permission to change
 project items.
+
+**Upgrading a deployment set up before Grooming created milestones.** Change the repository **Issues** entry from
+Read-only to **Read and write**. Each organization's owner must approve the new permission. After that, every lead must
+sign out and sign in again, so their token carries the new permission. Nothing else in the deployment changes. Until
+then, GitHub refuses a new milestone.
 
 ## Give the backend its settings
 
@@ -138,7 +155,8 @@ records share one partition, keyed by GitHub's permanent identity for the reposi
 `content-type` and `authorization` headers for the origins in `RAIDEN_ALLOWED_ORIGINS` only. If API Gateway handles
 CORS for you instead, allow the `authorization` header there too. The backend never stores, logs or returns the token.
 
-**The App's permission.** The organization-level **Projects** permission, read and write, from the registration steps above.
+**The App's permissions.** The repository **Issues** and organization **Projects** permissions, both read and write, from
+the registration steps above.
 
 ## Build settings for each host
 
