@@ -81,8 +81,8 @@ describe("stacking (story #92)", () => {
         await openAt(360);
         expect(root.querySelector(".rd-bands--stacked")).not.toBeNull();
         expect(CSS_TEXT).toMatch(/\.rd-bands--stacked \.rd-band[^{]*\{[^}]*grid-template-columns: minmax\(0, 1fr\)/);
-        expect(CSS_TEXT).toMatch(/\.rd-bands \.rd-ref__title[^{]*\{[^}]*overflow-wrap: anywhere/);
-        expect(CSS_TEXT).toMatch(/\.rd-bands \.rd-lb-head[^{]*\{[^}]*flex-wrap: wrap/);
+        expect(CSS_TEXT).toMatch(/\.rd-bands \.rd-lb-row \.rd-ref__title[^{]*\{[^}]*overflow-wrap: anywhere/);
+        expect(CSS_TEXT).toMatch(/\.rd-lb-trail[^{]*\{[^}]*white-space: nowrap/);
         expect(band().style.getPropertyValue("width")).toBe("");
     });
 

@@ -96,6 +96,13 @@ describe("new milestone (story #216)", () => {
         expect(form()).toBeNull();
     });
 
+    it("sits at the end of the Goals column head, not in the tool row", async () => {
+        await open();
+        const button: HTMLButtonElement = newButton()!;
+        expect(button.closest(".rd-bands__col--goals")).not.toBeNull();
+        expect($(".rd-bands__tools")!.contains(button)).toBe(false);
+    });
+
     it("offers no New milestone without the maintain or admin role (AC5, G4)", async () => {
         await open({ mayEdit: false });
         expect(newButton()).toBeUndefined();

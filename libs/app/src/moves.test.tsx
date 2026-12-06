@@ -423,7 +423,7 @@ describe("a created record keeps the moves saved since the load (epic #214, DV4)
         await submit('form[aria-label="New milestone"]', { title: "Later", due: "2027-03-01" });
     };
     const createSprint = async (): Promise<void> => {
-        await click("New sprint");
+        await act(async () => root.querySelector<HTMLButtonElement>("button.rd-bands__new-sprint")!.click());
         await submit("form.rd-sprint-form", { name: "Fresh", start: "2027-02-01", end: "2027-02-14" });
     };
 

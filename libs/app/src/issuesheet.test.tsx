@@ -150,6 +150,16 @@ describe("opening an issue in the side sheet (story #220)", () => {
         expect(reads.paths).toEqual(["/repos/acme/planning/issues/2"]);
     });
 
+    it("opens the issue from its own header icon link", async () => {
+        await open();
+        const icon = $<HTMLAnchorElement>('.rd-lb-crumb[data-num="2"] a.rd-lb-icon-link')!;
+        expect(icon.href).toBe(crumbRef(2).href);
+        expect(icon.getAttribute("aria-label")).toContain("acme/planning#2");
+        const event = await click(icon);
+        expect(event.defaultPrevented).toBe(true);
+        expect(reads.paths).toEqual(["/repos/acme/planning/issues/2"]);
+    });
+
     it("keeps every issue reference a link to the GitHub page of the issue's own repository (219:G5)", async () => {
         await open();
         const refs: HTMLAnchorElement[] = $$<HTMLAnchorElement>("a.rd-ref");

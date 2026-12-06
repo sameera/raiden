@@ -259,8 +259,10 @@ function IssueSheet({ shown, gateway, onClose, column, width, onWidth }: IssueSh
                 <span class="rd-issue-sheet__num rd-text-small">{ref}</span>
                 <h2 class="rd-issue-sheet__title">{title}</h2>
                 {load.status === "done" && <span class="rd-pill rd-issue-sheet__state">{stateText(load.read)}</span>}
-                <button type="button" class="rd-btn rd-btn--sm rd-issue-sheet__close" aria-label="Close issue" onClick={onClose}>
-                    Close
+                <button type="button" class="rd-btn rd-btn--sm rd-btn--ghost rd-issue-sheet__close" aria-label="Close issue" onClick={onClose}>
+                    <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true">
+                        <path d="M4 4l8 8M12 4l-8 8" />
+                    </svg>
                 </button>
             </header>
             <div class="rd-issue-sheet__content">
