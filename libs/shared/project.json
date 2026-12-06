@@ -10,7 +10,7 @@
         },
         "test": {
             "executor": "nx:run-commands",
-            "options": { "command": "vitest run --root libs/shared", "cwd": "{workspaceRoot}" }
+            "options": { "command": "vitest run --root libs/shared --reporter=default --reporter=junit --outputFile.junit=../../dist/test-reports/shared.xml", "cwd": "{workspaceRoot}" }
         }
     }
 }

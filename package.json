@@ -9,7 +9,7 @@
     "build": "nx run-many -t build",
     "release": "node scripts/release.ts",
     "typecheck": "nx run-many -t typecheck && tsc --noEmit -p scripts/tsconfig.json",
-    "test": "nx run-many -t test && node --test scripts/release.test.ts",
+    "test": "node scripts/test.ts",
     "affected": "nx affected -t typecheck test build",
     "local:server": "bash scripts/local-server.sh",
     "local:web": "nx run web:build && nx run web:dev",

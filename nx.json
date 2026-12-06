@@ -22,6 +22,9 @@
     },
     "test": {
       "cache": true,
+      "outputs": [
+        "{workspaceRoot}/dist/test-reports/{projectName}.xml"
+      ],
       "inputs": [
         "default",
         "^default"

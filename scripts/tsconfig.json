@@ -4,5 +4,5 @@
         "verbatimModuleSyntax": true,
         "erasableSyntaxOnly": true
     },
-    "include": ["release.ts", "release.test.ts"]
+    "include": ["release.ts", "release.test.ts", "test.ts", "test-report.ts", "test-report.test.ts", "go-test.ts"]
 }
