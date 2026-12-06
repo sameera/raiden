@@ -11,6 +11,8 @@ export interface GitHubRequest {
     method?: "GET" | "POST";
     query?: Record<string, string>;
     body?: unknown;
+    // "html" asks GitHub for the rendered HTML of an issue's text, next to the JSON (story #220).
+    accept?: "html";
 }
 
 // "sign-in-needed" covers a missing, rejected or unrenewable sign-in. The rest stay apart from it (G19).
@@ -174,7 +176,7 @@ export function createGitHubClient(deps: GitHubClientDeps): GitHubClient {
                 ? { authorization: `Bearer ${record.accessToken}` }
                 : {
                       authorization: `Bearer ${record.accessToken}`,
-                      accept: "application/vnd.github+json",
+                      accept: request.accept === "html" ? "application/vnd.github.html+json" : "application/vnd.github+json",
                       "x-github-api-version": API_VERSION,
                   };
         const init: RequestInit = { method: request.method ?? "GET", headers };

@@ -1,7 +1,7 @@
 import { Fragment, type VNode } from "preact";
 import { useEffect, useState } from "preact/hooks";
 import { WorkItemIcon, workItemKind } from "./workitemicon.tsx";
-import { ExternalLink, repoPage } from "./links.tsx";
+import { IssueLink, repoPage } from "./links.tsx";
 import type { GitHubGateway } from "./gateway.ts";
 import type { Repo } from "./repo.tsx";
 import { loadProjectBacklog } from "./projectbacklog.ts";
@@ -91,7 +91,13 @@ function LiveRef({ issue, current, icon = false }: { issue: LiveIssue; current: 
         </>
     );
     const href: string | null = issueHref(current?.url, issue);
-    return href === null ? <span class="rd-ref">{body}</span> : <ExternalLink class="rd-ref" href={href}>{body}</ExternalLink>;
+    return href === null ? (
+        <span class="rd-ref">{body}</span>
+    ) : (
+        <IssueLink class="rd-ref" href={href} repo={issue.repo} num={issue.number} title={issue.title}>
+            {body}
+        </IssueLink>
+    );
 }
 
 // One ancestor on a header row. A parent the query did not return is muted and carries a text

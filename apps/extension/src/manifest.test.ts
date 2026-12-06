@@ -5,6 +5,8 @@ const manifest = JSON.parse(readFileSync(new URL("../manifest.json", import.meta
     options_page?: string;
     action?: { default_popup?: string };
     permissions: string[];
+    host_permissions?: string[];
+    optional_host_permissions?: string[];
     web_accessible_resources: { resources: string[] }[];
 };
 
@@ -28,5 +30,10 @@ describe("manifest", () => {
     });
     it("adds no permission for the saved addresses", () => {
         expect(manifest.permissions).toEqual(["storage"]);
+    });
+    it("adds no permission and no host access for the issue sheet (219:G15)", () => {
+        expect(manifest.permissions).toEqual(["storage"]);
+        expect(manifest.host_permissions).toBeUndefined();
+        expect(manifest.optional_host_permissions).toBeUndefined();
     });
 });
