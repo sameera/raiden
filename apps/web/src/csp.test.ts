@@ -37,14 +37,33 @@ describe("web view content security policy (G22)", () => {
 });
 
 describe("web view content security policy for the avatar (G7)", () => {
-    it("allows images from GitHub's avatar host and nothing else new", () => {
-        expect(policy(html).get("img-src")).toEqual(["'self'", "data:", "https://avatars.githubusercontent.com"]);
+    it("allows images from GitHub's avatar host and the hosts of issue body images (219:G13)", () => {
+        expect(policy(html).get("img-src")).toEqual([
+            "'self'",
+            "data:",
+            "https://avatars.githubusercontent.com",
+            "https://camo.githubusercontent.com",
+            "https://user-images.githubusercontent.com",
+            "https://private-user-images.githubusercontent.com",
+            "https://objects.githubusercontent.com",
+            "https://github.com/user-attachments/",
+        ]);
     });
-    it("leaves scripts, connections, styles and fonts as they were", () => {
+    it("leaves scripts, connections, styles and fonts as they were (219:G13)", () => {
         const csp = policy(withBackend(html, ""));
         expect(csp.get("script-src")).toEqual(["'self'"]);
         expect(csp.get("connect-src")).toEqual(["'self'", "https://api.github.com"]);
         expect(csp.get("style-src")).toEqual(["'self'", "'unsafe-inline'"]);
         expect(csp.get("font-src")).toEqual(["'self'"]);
+    });
+});
+
+describe("web view content security policy for issue body images (story #220)", () => {
+    it("widens image sources only and none of them is a wildcard (219:G13)", () => {
+        const csp = policy(withBackend(html, ""));
+        expect(csp.get("img-src")!.filter((v) => v.includes("*"))).toEqual([]);
+        expect(csp.get("default-src")).toEqual(["'self'"]);
+        expect(csp.get("script-src")).toEqual(["'self'"]);
+        expect(csp.get("object-src")).toEqual(["'none'"]);
     });
 });

@@ -1,5 +1,6 @@
 import type { VNode } from "preact";
 import { useMemo, useState } from "preact/hooks";
+import { IssueSheetProvider } from "./issuesheet.tsx";
 import { GatewayContext, type GitHubGateway } from "./gateway.ts";
 import { Account } from "./account.tsx";
 import { useSignIn, type SignInController } from "./signin.ts";
@@ -184,7 +185,11 @@ function Shell({
     ) : (
         layout
     );
-    return <GatewayContext.Provider value={protectedGateway}>{framed}</GatewayContext.Provider>;
+    return (
+        <GatewayContext.Provider value={protectedGateway}>
+            <IssueSheetProvider>{framed}</IssueSheetProvider>
+        </GatewayContext.Provider>
+    );
 }
 
 // What the main area shows while the current repository is "none" (D2). No page renders then.

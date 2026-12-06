@@ -276,3 +276,32 @@ describe("refreshTokens", () => {
         await expect(refreshTokens(settings, fetchFn, { accessToken: "a", refreshToken: "r", login: "o" })).rejects.toThrow();
     });
 });
+
+describe("GitHub client: reading an issue as rendered HTML (story #220)", () => {
+    it("asks GitHub for the rendered body when the request says html, and sends only a read (219:G7, 219:G14)", async () => {
+        const { fetchFn, calls } = fakeFetch(() => ok({ title: "T", body_html: "<p>x</p>" }));
+        const client = createGitHubClient({ settings, records: memoryStore(signed), fetch: fetchFn, now: () => 0 });
+        const res: GitHubResult = await client.request({ path: "/repos/acme/widgets/issues/7", accept: "html" });
+        expect(res).toEqual({ ok: true, status: 200, body: { title: "T", body_html: "<p>x</p>" } });
+        expect(calls).toHaveLength(1);
+        expect(calls[0]!.url).toBe("https://api.github.com/repos/acme/widgets/issues/7");
+        expect(calls[0]!.init.method).toBe("GET");
+        expect(calls[0]!.init.body).toBeUndefined();
+        expect(headerOf(calls[0]!, "accept")).toBe("application/vnd.github.html+json");
+        expect(headerOf(calls[0]!, "authorization")).toBe("Bearer at1");
+    });
+
+    it("keeps the JSON accept header for every other request (219:G7)", async () => {
+        const { fetchFn, calls } = fakeFetch(() => ok());
+        const client = createGitHubClient({ settings, records: memoryStore(signed), fetch: fetchFn, now: () => 0 });
+        await client.request({ path: "/repos/acme/widgets/issues/7" });
+        expect(headerOf(calls[0]!, "accept")).toBe("application/vnd.github+json");
+    });
+
+    it("sends the backend no html accept header (219:G14)", async () => {
+        const { fetchFn, calls } = fakeFetch(() => ok());
+        const client = createGitHubClient({ settings, records: memoryStore(signed), fetch: fetchFn, now: () => 0 });
+        await client.request({ to: "backend", path: "/grooming/sync", method: "POST", body: {}, accept: "html" });
+        expect(headerOf(calls[0]!, "accept")).toBeUndefined();
+    });
+});
