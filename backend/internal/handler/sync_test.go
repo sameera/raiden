@@ -106,6 +106,12 @@ type graphGitHub struct {
 	value map[string]string
 	// GitHub refuses every project write, as it does without the permission.
 	refuseWrite bool
+	// Epic #214: the body of each REST milestone create, and what GitHub answers it when the status
+	// is set. A created milestone also shows in later syncs.
+	creates      []map[string]any
+	createStatus int
+	createBody   string
+	createHeader map[string]string
 	// The variables of each mutation, in order.
 	writes  []map[string]any
 	queries []string
@@ -127,6 +133,10 @@ func (g *graphGitHub) server(t *testing.T) *httptest.Server {
 		g.methods = append(g.methods, r.Method)
 		g.paths = append(g.paths, r.URL.Path)
 		g.auths = append(g.auths, r.Header.Get("authorization"))
+		if strings.HasPrefix(r.URL.Path, "/repos/") {
+			g.createMilestone(w, r)
+			return
+		}
 		var in struct {
 			Query     string         `json:"query"`
 			Variables map[string]any `json:"variables"`
@@ -288,6 +298,35 @@ func (g *graphGitHub) server(t *testing.T) *httptest.Server {
 			w.WriteHeader(http.StatusBadRequest)
 		}
 	}))
+}
+
+// createMilestone plays GitHub's REST milestone create.
+func (g *graphGitHub) createMilestone(w http.ResponseWriter, r *http.Request) {
+	var body map[string]any
+	_ = json.NewDecoder(r.Body).Decode(&body)
+	g.creates = append(g.creates, body)
+	w.Header().Set("content-type", "application/json")
+	if g.createStatus != 0 {
+		for k, v := range g.createHeader {
+			w.Header().Set(k, v)
+		}
+		w.WriteHeader(g.createStatus)
+		_, _ = w.Write([]byte(g.createBody))
+		return
+	}
+	n := len(g.milestones) + 1
+	str := func(k string) string { v, _ := body[k].(string); return v }
+	m := fakeMilestone{ID: "MI_new" + strconv.Itoa(n), Number: n, Title: str("title"), Description: str("description"), State: "OPEN"}
+	var due any
+	// GitHub keeps the day it was sent and sets its own time of day.
+	if d := str("due_on"); d != "" {
+		m.Due = d[:10] + "T08:00:00Z"
+		due = m.Due
+	}
+	g.milestones = append(g.milestones, m)
+	w.WriteHeader(http.StatusCreated)
+	_ = json.NewEncoder(w).Encode(map[string]any{"node_id": m.ID, "number": m.Number, "title": m.Title, "due_on": due,
+		"description": m.Description, "state": "open"})
 }
 
 func syncHandler(t *testing.T, g *graphGitHub, s *memStore) *Handler {

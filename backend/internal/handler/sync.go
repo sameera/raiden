@@ -114,7 +114,7 @@ func (h *Handler) groomingSync(ctx context.Context, req events.APIGatewayV2HTTPR
 	return authRespond(http.StatusOK, answer, cors)
 }
 
-// graphClient sends read-only GraphQL queries to GitHub's API with the caller's token.
+// graphClient sends requests to GitHub's API with the caller's token.
 type graphClient struct {
 	api   string
 	http  *http.Client
@@ -221,6 +221,24 @@ const milestonesQuery = `query Milestones($owner: String!, $name: String!, $curs
   }
 }`
 
+// milestoneRecord is a milestone as a synced record. The sync and the milestone create both write
+// this form, so a sync after a create finds nothing to change (epic #214, D7).
+func milestoneRecord(id string, number int, title, due, description, state string) store.Item {
+	return store.Item{SK: milestonePrefix + id, Attrs: map[string]string{
+		"origin": originGitHub, "number": strconv.Itoa(number), "title": title, "due": due,
+		"description": description, "state": state,
+	}}
+}
+
+// milestoneAnswer is a milestone record as the page reads it.
+func milestoneAnswer(it store.Item) map[string]any {
+	number, _ := strconv.Atoi(it.Attrs["number"])
+	return map[string]any{
+		"id": strings.TrimPrefix(it.SK, milestonePrefix), "number": number, "title": it.Attrs["title"], "due": it.Attrs["due"],
+		"description": it.Attrs["description"], "state": it.Attrs["state"], "origin": origin(it.Attrs),
+	}
+}
+
 // readMilestones reads every milestone, open and closed, page by page, as milestone records (D4).
 func readMilestones(ctx context.Context, gh *graphClient, owner, name string) ([]store.Item, *syncError) {
 	var out []store.Item
@@ -268,10 +286,7 @@ func readMilestones(ctx context.Context, gh *graphClient, owner, name string) ([
 			if m.Description != nil {
 				description = *m.Description
 			}
-			out = append(out, store.Item{SK: milestonePrefix + m.ID, Attrs: map[string]string{
-				"origin": originGitHub, "number": strconv.Itoa(m.Number), "title": m.Title, "due": due,
-				"description": description, "state": m.State,
-			}})
+			out = append(out, milestoneRecord(m.ID, m.Number, m.Title, due, description, m.State))
 		}
 		info := data.Repository.Milestones.PageInfo
 		if !info.HasNextPage {
@@ -625,11 +640,7 @@ func partitionAnswer(repoID int64, source *syncSource, items map[string]store.It
 	for _, sk := range keys {
 		it := items[sk]
 		if strings.HasPrefix(sk, milestonePrefix) {
-			number, _ := strconv.Atoi(it.Attrs["number"])
-			milestones = append(milestones, map[string]any{
-				"id": strings.TrimPrefix(sk, milestonePrefix), "number": number, "title": it.Attrs["title"], "due": it.Attrs["due"],
-				"description": it.Attrs["description"], "state": it.Attrs["state"], "origin": origin(it.Attrs),
-			})
+			milestones = append(milestones, milestoneAnswer(it))
 		}
 	}
 	goals := []map[string]string{}

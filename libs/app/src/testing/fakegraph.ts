@@ -58,6 +58,9 @@ export interface FakeOptions {
     // What Raiden's backend answers to a sprint write, when it returns a result. Otherwise the
     // sprint is saved in `sprints`, which every later sync answer of this fake returns (story #122).
     sprint?: (request: GitHubRequest) => GitHubResult | undefined | Promise<GitHubResult | undefined>;
+    // What Raiden's backend answers to a milestone create, when it returns a result. Otherwise the
+    // milestone is saved and every later sync answer of this fake returns it (story #216).
+    milestone?: (request: GitHubRequest) => GitHubResult | undefined | Promise<GitHubResult | undefined>;
     // What Raiden's backend answers to a band order write, when it returns a result. Otherwise the
     // order is saved in `orders`, which every later sync answer returns (epic #149).
     order?: (request: GitHubRequest) => GitHubResult | undefined | Promise<GitHubResult | undefined>;
@@ -89,6 +92,8 @@ export interface FakeGitHub extends GitHubGateway {
     assignments: Record<string, string | null>;
     // The Raiden sprints the fake backend's sprint write saved, in the sync answer's form.
     sprints: Record<string, unknown>[];
+    // The milestones the fake backend's milestone create saved, in the sync answer's form.
+    milestones: Record<string, unknown>[];
     // The band orders the fake backend holds, by band key ("" for no sprint).
     orders: Map<string, string[]>;
 }
@@ -172,6 +177,7 @@ export function fakeGitHub(o: FakeOptions): FakeGitHub {
         goals: typeof o.sync === "object" ? { ...(o.sync.goals ?? {}) } : {},
         assignments: typeof o.sync === "object" ? { ...(o.sync.assignments ?? {}) } : {},
         sprints: [],
+        milestones: [],
         orders: new Map((typeof o.sync === "object" ? (o.sync.orders ?? []) : []).map((x) => [x.band ?? "", x.issues])),
         async request(request: GitHubRequest): Promise<GitHubResult> {
             if (request.to === "backend") {
@@ -229,6 +235,20 @@ export function fakeGitHub(o: FakeOptions): FakeGitHub {
                     gateway.sprints = [...gateway.sprints.filter((x) => x.id !== id), record];
                     return { ok: true, status: 200, body: record };
                 }
+                if (request.path === "/grooming/milestone") {
+                    const forced = await o.milestone?.(request);
+                    if (forced) {
+                        return forced;
+                    }
+                    const b = request.body as { title: string; due: string; description: string };
+                    const number: number = 100 + gateway.milestones.length;
+                    const record = {
+                        id: `MI_${number}`, number, title: b.title, due: b.due === "" ? "" : `${b.due}T08:00:00Z`,
+                        description: b.description, state: "OPEN", origin: "github",
+                    };
+                    gateway.milestones = [...gateway.milestones, record];
+                    return { ok: true, status: 200, body: record };
+                }
                 if (typeof o.sync === "function") {
                     return o.sync(request);
                 }
@@ -241,7 +261,7 @@ export function fakeGitHub(o: FakeOptions): FakeGitHub {
                         source: sync.source ?? null,
                         backlogProject: sync.backlogProject ?? null,
                         sprints: [...(sync.sprints ?? []), ...gateway.sprints],
-                        milestones: sync.milestones ?? [],
+                        milestones: [...(sync.milestones ?? []), ...gateway.milestones],
                         goals: Object.entries(gateway.goals).map(([sprint, text]) => ({ sprint, text })),
                         assignments: Object.entries(gateway.assignments).map(([issue, sprint]) => ({ issue, sprint })),
                         orders: [...gateway.orders].map(([band, issues]) => ({ band: band === "" ? null : band, issues })),

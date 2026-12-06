@@ -137,6 +137,10 @@ writes the sprint to Raiden's table only, never to GitHub, and a later sync neve
 edits a sprint made in Raiden, Grooming sends the same request with the sprint's identity. The backend changes only that
 sprint's name and dates, and refuses an edit of a sprint synced from GitHub.
 
+When a lead creates a milestone, Grooming sends `POST /grooming/milestone` with its title, optional due date and
+optional description. The backend asks GitHub for the user's role on the repository and, only for the maintain or admin
+role, creates the milestone in GitHub as that user. It then writes the record the next sync would write.
+
 **The table.** The backend keeps Raiden's records in one DynamoDB table. Name it in `RAIDEN_TABLE` (default `raiden`).
 It has a string partition key `pk` and a string sort key `sk`, as in `backend/local/table.json`. Each repository's
 records share one partition, keyed by GitHub's permanent identity for the repository.
@@ -151,7 +155,7 @@ records share one partition, keyed by GitHub's permanent identity for the reposi
 | `dynamodb:DeleteItem` | Deletes a sprint or milestone that GitHub no longer has, or a cleared sprint goal |
 
 **The request header.** The browser sends the signed-in user's GitHub token on the data request, in the
-`authorization` header. The backend answers the cross-origin preflight for `/grooming/sync`, `/grooming/goal`, `/grooming/move`, `/grooming/order` and `/grooming/sprint` itself, and allows the
+`authorization` header. The backend answers the cross-origin preflight for `/grooming/sync`, `/grooming/goal`, `/grooming/move`, `/grooming/order`, `/grooming/sprint` and `/grooming/milestone` itself, and allows the
 `content-type` and `authorization` headers for the origins in `RAIDEN_ALLOWED_ORIGINS` only. If API Gateway handles
 CORS for you instead, allow the `authorization` header there too. The backend never stores, logs or returns the token.
 

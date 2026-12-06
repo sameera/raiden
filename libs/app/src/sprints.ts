@@ -28,7 +28,7 @@ export function normalizeSprintName(raw: string): string {
     return raw.replace(/[\r\n]+/g, " ").trim();
 }
 
-function calendarDay(v: string): boolean {
+export function calendarDay(v: string): boolean {
     if (!/^\d{4}-\d{2}-\d{2}$/.test(v)) {
         return false;
     }

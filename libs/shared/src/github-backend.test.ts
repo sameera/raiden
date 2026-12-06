@@ -91,6 +91,16 @@ describe("GitHub client: the backend route (D1, G1)", () => {
         });
     });
 
+    // Story #216, D8: the milestone create names its two fixed causes.
+    it.each([["title-taken", 409, "other"], ["milestone-write-refused", 403, "permission"]] as const)(
+        "carries the backend's %s cause on a refused create",
+        async (reason: string, status: number, kind: string) => {
+            const { fetchFn } = fake(() => new Response(JSON.stringify({ error: reason }), { status }));
+            const client = createGitHubClient({ settings, records: memory(signed), fetch: fetchFn, now: () => 0 });
+            expect(await client.request({ to: "backend", path: "/grooming/milestone", method: "POST", body: {} })).toEqual({ ok: false, kind, reason });
+        },
+    );
+
     it("never passes on an unknown cause text from the backend", async () => {
         const { fetchFn } = fake(() => new Response(JSON.stringify({ error: "token ghu_123 bad" }), { status: 403 }));
         const client = createGitHubClient({ settings, records: memory(signed), fetch: fetchFn, now: () => 0 });
