@@ -42,12 +42,14 @@ afterEach(() => {
 });
 
 describe("New initiative in GitHub link", () => {
-    it("sits in the band view's tool row, above the bands", async () => {
+    it("sits in the Unplanned header, beside the issues it would join", async () => {
         await open();
         const a: HTMLAnchorElement = link()!;
         expect(a).toBeTruthy();
-        expect(a.textContent!.trim()).toBe("New initiative in GitHub");
-        expect($(".rd-bands__tools").contains(a)).toBe(true);
+        expect(a.textContent!.trim()).toBe("New initiative");
+        expect(a.querySelector("svg")?.getAttribute("aria-hidden")).toBe("true");
+        expect($(".rd-sheet__head").contains(a)).toBe(true);
+        expect($(".rd-bands__tools").contains(a)).toBe(false);
     });
 
     it("opens the create-issue page of the current repository in a new tab", async () => {
@@ -107,7 +109,7 @@ describe("New initiative in GitHub link", () => {
     it("is not shown when no repository is known; the page asks for one instead (G3)", async () => {
         await open("");
         expect(link()).toBeNull();
-        expect(root.textContent).not.toContain("New initiative in GitHub");
+        expect(root.textContent).not.toContain("New initiative");
         expect(root.querySelector(".rd-pick-prompt")).not.toBeNull();
     });
 

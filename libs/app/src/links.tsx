@@ -36,6 +36,7 @@ export function ExternalLink({ href, class: className, children }: ExternalLinkP
 interface IssueLinkProps {
     href: string;
     class?: string;
+    label?: string;
     // The issue the link stands for: its repository ("owner/name"), number and the title shown.
     repo: string;
     num: number;
@@ -51,7 +52,7 @@ function plainClick(e: MouseEvent): boolean {
 // The one link every issue reference is built from (story #220, D2). It is a native link to the
 // issue's GitHub page. A plain click opens the issue in the issue sheet instead. Every other way of
 // following it, a modified click, a middle click or the context menu, is left to the browser (D1).
-export function IssueLink({ href, class: className, repo, num, title, children }: IssueLinkProps): VNode {
+export function IssueLink({ href, class: className, repo, num, title, label, children }: IssueLinkProps): VNode {
     const sheet = useIssueSheet();
     return (
         <a
@@ -60,6 +61,7 @@ export function IssueLink({ href, class: className, repo, num, title, children }
             target="_blank"
             rel="noopener noreferrer"
             draggable={false}
+            aria-label={label}
             aria-description={sheet ? "Opens a preview of the issue. Ctrl+Click opens it on GitHub." : undefined}
             onClick={(e: MouseEvent) => {
                 e.stopPropagation();

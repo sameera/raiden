@@ -51,3 +51,25 @@ export function PersonIcon(): VNode {
         </svg>
     );
 }
+
+export function PlusIcon(): VNode {
+    return (
+        <svg {...SVG} stroke-linecap="round">
+            <path d="M8 3v10M3 8h10" />
+        </svg>
+    );
+}
+export function MilestoneIcon(): VNode {
+    return (
+        <svg {...SVG} stroke-linecap="round" stroke-linejoin="round">
+            <path d="M8 1.5v13M3 3.5h8l2 2-2 2H3z" />
+        </svg>
+    );
+}
+export function ExternalIcon(): VNode {
+    return (
+        <svg {...SVG} stroke-linecap="round" stroke-linejoin="round">
+            <path d="M9.5 2.5h4v4M13.5 2.5l-6 6M11.5 9.5v4h-9v-9h4" />
+        </svg>
+    );
+}

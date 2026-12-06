@@ -238,6 +238,32 @@ describe("the list (D3)", () => {
         expect($<HTMLAnchorElement>('.rd-lb-crumb[data-num="20"] a.rd-ref').href).toBe("https://github.com/acme/widgets/issues/20");
     });
 
+    it("compacts the header when the full trail no longer fits and expands it again on resize", async () => {
+        let resize = () => {};
+        vi.stubGlobal("ResizeObserver", class {
+            constructor(private readonly measure: () => void) {}
+            observe(element: HTMLElement) {
+                if (element.classList.contains("rd-lb-trail")) resize = this.measure;
+            }
+            disconnect() {}
+        });
+        await open(fakeGitHub({ issues: CRUMB_TREE }));
+        const trail = $<HTMLElement>(".rd-lb-trail");
+        vi.spyOn(trail, "scrollWidth", "get").mockImplementation(() => {
+            expect(trail.classList.contains("is-compact")).toBe(false);
+            expect(trail.classList.contains("is-measuring")).toBe(true);
+            return 300;
+        });
+        const width = vi.spyOn(trail, "clientWidth", "get").mockReturnValue(220);
+        resize();
+        expect(trail.classList.contains("is-compact")).toBe(true);
+        expect(trail.classList.contains("is-measuring")).toBe(false);
+
+        width.mockReturnValue(300);
+        resize();
+        expect(trail.classList.contains("is-compact")).toBe(false);
+    });
+
     it("filters at every level: a match shows under its chain, with its descendants", async () => {
         await open(fakeGitHub({ issues: CRUMB_TREE }));
         await type("story ELEVEN");

@@ -63,7 +63,7 @@ function live(o: LiveOptions = {}): FakeGitHub {
 
 const $ = <T extends Element>(sel: string): T | null => root.querySelector<T>(sel);
 const $$ = <T extends Element>(sel: string): T[] => Array.from(root.querySelectorAll<T>(sel));
-const newButton = (): HTMLButtonElement | undefined => $$<HTMLButtonElement>("button").find((b) => b.textContent === "New sprint");
+const newButton = (): HTMLButtonElement | undefined => $<HTMLButtonElement>("button.rd-bands__new-sprint") ?? undefined;
 const form = (): HTMLFormElement | null => $<HTMLFormElement>("form.rd-sprint-form");
 const input = (name: string): HTMLInputElement => form()!.querySelector<HTMLInputElement>(`input[name="${name}"]`)!;
 const saveButton = (): HTMLButtonElement => form()!.querySelector<HTMLButtonElement>('button[type="submit"]')!;
@@ -108,6 +108,26 @@ describe("new sprint (story #122)", () => {
     it("offers no New sprint to a lead without the maintain or admin role (G2)", async () => {
         await open(live({ mayEdit: false }));
         expect(newButton()).toBeUndefined();
+    });
+
+    it("closes the goal column below the last band, naming the dates the next sprint starts with", async () => {
+        await open(live({ sprints: [raiden("rc", "Last", "2026-11-02", "2026-11-15"), raiden("ra", "First", "2026-10-05", "2026-10-18")] }));
+        const button: HTMLButtonElement = newButton()!;
+        expect($(".rd-bands__tools")!.contains(button)).toBe(false);
+        expect(button.closest(".rd-bands__add")?.previousElementSibling?.getAttribute("data-sprint")).not.toBeNull();
+        expect(button.querySelector(".rd-bands__new-dates")?.textContent).toBe("Nov 16, 2026 – Nov 29, 2026");
+        await startNew();
+        expect(input("name").value).toBe("");
+        expect(input("start").value).toBe("2026-11-16");
+        expect(input("end").value).toBe("2026-11-29");
+    });
+
+    it("names no dates and opens an empty form when there is no sprint yet", async () => {
+        await open(live());
+        expect(newButton()!.querySelector(".rd-bands__new-dates")).toBeNull();
+        await startNew();
+        expect(input("start").value).toBe("");
+        expect(input("end").value).toBe("");
     });
 
     it("sends one sprint write and shows the new band in date order under its milestone (AC2, G11, D7)", async () => {
