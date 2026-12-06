@@ -1,8 +1,8 @@
 ---
 title: GitHub Sign-In
 aliases: [sign in with github, github sign-in, sign-in flow, signed-in user]
-touches: [github-client, raiden-app-shell, raiden-page-host, raiden-web-view, web-repository-picker, web-view-sign-out, grooming-sync, project-iteration-write, framed-popup-sign-in, raiden-tab-storage, sign-in-exchange]
-last_updated_by: "#171"
+touches: [github-client, raiden-app-shell, raiden-page-host, raiden-web-view, web-repository-picker, web-view-sign-out, grooming-sync, project-iteration-write, framed-popup-sign-in, raiden-tab-storage, sign-in-exchange, grooming-milestone-create, raiden-github-writes]
+last_updated_by: "#214"
 status: active
 verification: verified
 ---
@@ -13,7 +13,7 @@ A person signs in with GitHub from the web view, either on its own page or frame
 
 ## How It Works
 
-The web view uses the GitHub App web sign-in flow. It builds GitHub's authorize address with a random state, a one-time verifier and its challenge. The address asks for no scope. The access comes from the App's registration: Issues, Projects and Metadata on the repository, read only, and Projects on the organization, read and write.
+The web view uses the GitHub App web sign-in flow. It builds GitHub's authorize address with a random state, a one-time verifier and its challenge. The address asks for no scope. The access comes from the App's registration: Issues on the repository, read and write, used only to create milestones; Projects and Metadata on the repository, read only; and Projects on the organization, read and write.
 
 The code comes back to the web view. The web view checks the state, then sends the code and verifier to the team backend for the tokens. The backend's side has its own page.
 
@@ -44,6 +44,8 @@ The extension keeps no sign-in record. On install or update it deletes any recor
 - [framed-popup-sign-in](framed-popup-sign-in.md) — the framed web view's popup sign-in uses this flow's attempt and backend exchange.
 - [raiden-tab-storage](raiden-tab-storage.md) — on install or update, the extension deletes the sign-in record an older version left in its storage.
 - [sign-in-exchange](sign-in-exchange.md) — the web view sends its code and verifier to the backend exchange, which returns the tokens.
+- [grooming-milestone-create](grooming-milestone-create.md) — the milestone create uses the lead's token, and needs the App's repository Issues permission at read and write.
+- [raiden-github-writes](raiden-github-writes.md) — the App's two write permissions here are the only ones Raiden's five GitHub writes need.
 
 ## Decision Log
 
@@ -73,3 +75,6 @@ The framed web view signs in through a popup that relays the code to the frame, 
 
 ### 2026-12-05 — #171 — The extension no longer signs in
 The framed web view signs in for the Raiden tab, so the extension's sign-in, renewal and request code could no longer be reached, and it is deleted. This reverses the earlier use of the browser's sign-in window and a background worker to keep the code and token away from github.com. The web view's own origin now gives that separation. The shared sign-in and GitHub client code stays in the shared library, because the web view uses it and a move would churn code for no visible change. Refuted alternative: move that code into the web view app, which shrinks the shared library but shuts out a future second host. These changes pushed this page past the word cap, so the backend's code exchange, its origin rule and its settings edge moved to the new sign-in-exchange page. A task about the backend loads that page, and a task about how a person signs in loads this one.
+
+### 2026-12-06 — #214 — The App asks for read and write on repository Issues
+Epic #214 lets a lead create a GitHub milestone from Grooming. GitHub allows a milestone create only under repository Issues write or Pull requests write, and offers nothing narrower. Issues write is the smaller, so the App asks for it, used only to create milestones. A lead's token can now edit issues the lead could already change in GitHub. The sign-in request still asks for no scope. An existing deployment needs the organization owner to approve the change, and every lead must sign out and sign in again. The new grooming-milestone-create page uses this permission, and the new raiden-github-writes page lists both write permissions. Both are neighbours. Refuted alternative: Pull requests read and write. It allows the same issue edits plus pull request writes, so it grants more.

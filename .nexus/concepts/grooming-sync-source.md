@@ -1,8 +1,8 @@
 ---
 title: Grooming Sync Source
 aliases: [sync source, source pick, linked project pick, iteration field pick, unreadable project]
-touches: [grooming-sync, raiden-sprints, project-iteration-write, backlog-project]
-last_updated_by: "#206"
+touches: [grooming-sync, raiden-sprints, project-iteration-write, backlog-project, project-iteration-create]
+last_updated_by: "#214"
 status: active
 verification: verified
 ---
@@ -23,9 +23,10 @@ When no sync source is recorded, the backend picks the earliest-created readable
 ## Integration Points
 
 - [grooming-sync](grooming-sync.md) — the sync reads sprints from the recorded source, and keeps its records unchanged when the lead cannot read it.
-- [raiden-sprints](raiden-sprints.md) — a create is refused while a sync source is recorded, and an edit ignores it.
-- [project-iteration-write](project-iteration-write.md) — the recorded source names the only project and iteration field a move may write in GitHub.
+- [raiden-sprints](raiden-sprints.md) — a create adds an iteration to the recorded sync source when one is recorded, and an edit ignores it.
+- [project-iteration-write](project-iteration-write.md) — the recorded source names the only project and iteration field a move or a sprint create may write in GitHub.
 - [backlog-project](backlog-project.md) — the recorded sprint project is the backlog project whenever one is recorded.
+- [project-iteration-create](project-iteration-create.md) — a sprint create adds its iteration only to the recorded source's project and field.
 
 ## Decision Log
 
@@ -37,3 +38,6 @@ The iteration write takes its project and iteration field only from the recorded
 
 ### 2026-12-05 — #206 — Reciprocal link from backlog-project
 The backlog lists the recorded sprint project's open issues whenever a sync source is recorded, which backlog-project records. The pick itself is unchanged.
+
+### 2026-12-06 — #214 — A sprint create adds an iteration to the recorded source
+Epic #214 turns a sprint create in a repository with a recorded sync source from a refusal into an iteration added to that source's field in GitHub. The recorded source is the only project and field the create may change, as it already is for a move. The pick itself is unchanged. The new project-iteration-create page is a neighbour. Refuted alternative: none.
