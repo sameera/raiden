@@ -12,3 +12,4 @@ generated: 2026-12-06
 - `libs/app/src/bands.tsx` — drops closed milestones (#226), places sprints under the open milestone with the earliest due date on or after their start, the "No milestone" separator, and the header with its edit link
 - `libs/app/src/bands.test.tsx` — headers, sprint placement under milestones and the separator
 - `libs/app/src/app.css` — milestone header styles
+- `libs/app/src/milestones.ts` — a created milestone joins the loaded milestones so its header appears without a reload
