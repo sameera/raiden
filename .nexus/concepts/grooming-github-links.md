@@ -2,7 +2,7 @@
 title: Grooming GitHub Links
 aliases: [issue links, issue reference link, new initiative link, open issue on github]
 touches: [raiden-page-host, repository-context, live-backlog-rows, grooming-milestone-headers]
-last_updated_by: "#136"
+last_updated_by: "#206"
 status: active
 verification: verified
 ---
@@ -25,7 +25,7 @@ Each link opens in a new tab and gives that tab no handle back to Raiden. A clic
 4. ~~Issue links and the New initiative link point at the current repository's github.com pages.~~ Replaced by invariant 7.
 5. A link is never dragged. A drag that starts on one moves its row.
 6. The links need no new extension permission and no new host access.
-7. Each issue link points at the github.com page of the issue's own repository, which for every issue the backlog query returns is the current repository. The New initiative link points at the current repository's github.com pages.
+7. ~~Each issue link points at the github.com page of the issue's own repository, which for every issue the backlog query returns is the current repository. The New initiative link points at the current repository's github.com pages.~~ Each issue link points at the github.com page of the issue's own repository, which for an issue from the linked project may be another repository. The New initiative link points at the current repository's github.com pages.
 
 ## Integration Points
 
@@ -53,3 +53,6 @@ The sample goals, the plan and the sample initiatives are deleted, so issue link
 
 ### 2026-11-28 — #136 — Reciprocal link moves to grooming-milestone-headers
 The milestone headers split out of grooming-sprint-bands into grooming-milestone-headers. The header link is this page's only interaction with the band view, so the edge moves to the new page. The link rules are unchanged.
+
+### 2026-12-05 — #206 — Backlog issues from other repositories link to their own repository
+A linked project can hold issues from several repositories, and each such backlog row shows its repository-qualified reference. Its link follows the rule parents in another repository already use: that repository's issue page, on the current repository's GitHub server. Invariant 7 is struck and rewritten in place as the record states. The New initiative link is unchanged. Refuted alternative: none.

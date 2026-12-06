@@ -1,8 +1,8 @@
 ---
 title: Grooming Sync
 aliases: [sprint sync, milestone sync, raiden records, repository partition, origin marker]
-touches: [grooming-sprint-bands, github-client, github-sign-in, sprint-goals, grooming-sprint-assignments, raiden-sprints, grooming-sync-source, grooming-band-order]
-last_updated_by: "#149"
+touches: [grooming-sprint-bands, github-client, github-sign-in, sprint-goals, grooming-sprint-assignments, raiden-sprints, grooming-sync-source, grooming-band-order, backlog-project]
+last_updated_by: "#206"
 status: active
 verification: verified
 ---
@@ -19,7 +19,7 @@ Records are held in one partition per repository, keyed by GitHub's permanent id
 
 That project and field are the sync source, which grooming-sync-source picks and keeps.
 
-A sync updates renamed or re-dated items in place and deletes items GitHub no longer has. It answers only after every write succeeded. The answer also carries every sprint goal record, every saved band order and the caller's may-edit flag.
+A sync updates renamed or re-dated items in place and deletes items GitHub no longer has. It answers only after every write succeeded. The answer also carries every sprint goal record, every saved band order, the caller's may-edit flag and the backlog project.
 
 ## Key Invariants
 
@@ -39,6 +39,7 @@ A sync updates renamed or re-dated items in place and deletes items GitHub no lo
 - [raiden-sprints](raiden-sprints.md) — the answer carries Raiden sprints beside synced ones, and the recorded sync source decides whether a lead may create one.
 - [grooming-sync-source](grooming-sync-source.md) — the sync reads sprints from the recorded source, and keeps its records unchanged when the lead cannot read it.
 - [grooming-band-order](grooming-band-order.md) — the answer carries every saved band order, and a sync never changes or deletes one.
+- [backlog-project](backlog-project.md) — the answer names the project the backlog lists, picked in the same pass from the linked projects the sync already reads.
 
 ## Decision Log
 
@@ -59,3 +60,6 @@ Epic #84 lets a lead create sprints in Raiden when no linked project supplies th
 
 ### 2026-11-29 — #149 — The answer carries every saved band order
 Epic #149 saves the order of every band that is not a project sprint in the repository's records. The sync returns those order records with the rest, so each band starts from its saved order, and a sync never changes or deletes one, as it treats goals and assignments. The App's organization Projects permission is now read and write, so the github-sign-in bullet no longer calls it read-only. The new grooming-band-order page is a neighbour. Refuted alternative: none.
+
+### 2026-12-05 — #206 — The answer names the backlog project
+The sync already reads the linked projects and the recorded sprint project, so the backend picks the backlog project in the same pass and returns it, or "none". One rule in one place keeps the backlog and the bands on the same project. The new backlog-project page is a neighbour. Refuted alternative: the page picks the project from the linked projects itself. It lost because the page cannot see the recorded sprint project.
