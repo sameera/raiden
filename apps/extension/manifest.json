@@ -1,7 +1,7 @@
 {
     "manifest_version": 3,
     "name": "Raiden",
-    "version": "0.0.0",
+    "version": "1.0.0",
     "description": "Sprint goals and a hierarchical timeline for GitHub Projects.",
     "icons": {
         "128": "raiden-128x.png"
