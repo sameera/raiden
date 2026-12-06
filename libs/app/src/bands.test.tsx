@@ -100,7 +100,12 @@ describe("band view (story #88)", () => {
                     sprint("s3", "2026-11-30", "2026-12-13"),
                     sprint("s4", "2027-01-05", "2027-01-18"),
                 ],
-                milestones: [milestone(2, "Two", "2026-12-31T08:00:00Z"), milestone(1, "One", "2026-11-20T00:00:00Z")],
+                milestones: [
+                    milestone(2, "Two", "2026-12-31T08:00:00Z"),
+                    milestone(1, "One", "2026-11-20T00:00:00Z"),
+                    { ...milestone(3, "Closed with a due date", "2026-11-10T00:00:00Z"), state: "CLOSED" },
+                    { ...milestone(4, "Closed without a due date", null), state: "CLOSED" },
+                ],
             },
         });
         await open(gateway);

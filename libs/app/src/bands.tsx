@@ -57,7 +57,8 @@ function bySprintDate(a: Sprint, b: Sprint): number {
 // sprint band (D9, G28, G30).
 export function placeSprints(sprints: Sprint[], milestones: Milestone[]): BandEntry[] {
     const sorted: Sprint[] = [...sprints].sort(bySprintDate);
-    const dated = milestones
+    const openMilestones = milestones.filter((m) => m.state !== "CLOSED");
+    const dated = openMilestones
         .filter((m) => dueDate(m) !== null)
         .map((m) => ({ m, due: dueDate(m)! }))
         .sort((a, b) => a.due.localeCompare(b.due) || a.m.number - b.m.number);
@@ -78,7 +79,7 @@ export function placeSprints(sprints: Sprint[], milestones: Milestone[]): BandEn
         own.forEach((s) => out.push({ kind: "sprint", sprint: s, milestone: m }));
     }
     loose.forEach((s) => out.push({ kind: "sprint", sprint: s, milestone: null }));
-    milestones
+    openMilestones
         .filter((m) => dueDate(m) === null)
         .sort((a, b) => a.number - b.number)
         .forEach((m) => out.push({ kind: "milestone", milestone: m, sprints: [], start: null }));
