@@ -6,6 +6,7 @@ import { cleanBody } from "./cleanbody.ts";
 import { useGateway, type GitHubGateway } from "./gateway.ts";
 import { useRepo } from "./repo.tsx";
 import { Divider } from "./grooming.tsx";
+import { IssueLink } from "./links.tsx";
 
 // The issue the sheet is opened for: its repository ("owner/name"), its number, the title Raiden
 // already shows and the address of its GitHub page (story #220, D1, D3).
@@ -106,6 +107,44 @@ function readIssue(result: GitHubResult): IssueRead | null {
     };
 }
 
+// One direct sub-issue: where it lives, its number, title and state (story #240, D1).
+interface Child {
+    repo: string;
+    num: number;
+    title: string;
+    state: string;
+    href: string;
+}
+
+// The sub-issue count GitHub gives inside the issue read, or null when it gave none (D1).
+function subIssueTotal(result: GitHubResult): number | null {
+    const body = result.ok && typeof result.body === "object" && result.body !== null ? (result.body as { sub_issues_summary?: { total?: unknown } }) : null;
+    const total: unknown = body?.sub_issues_summary?.total;
+    return typeof total === "number" ? total : null;
+}
+
+// The listed children, or null when the answer is not a list of issues.
+function readChildren(result: GitHubResult): Child[] | null {
+    if (!result.ok || !Array.isArray(result.body)) {
+        return null;
+    }
+    const out: Child[] = [];
+    for (const item of result.body as unknown[]) {
+        const c = item as { number?: unknown; title?: unknown; state?: unknown; html_url?: unknown; repository_url?: unknown } | null;
+        if (!c || typeof c.number !== "number" || typeof c.title !== "string" || typeof c.state !== "string" || typeof c.html_url !== "string") {
+            return null;
+        }
+        const fromUrl: RegExpMatchArray | null = typeof c.repository_url === "string" ? c.repository_url.match(/\/repos\/([^/]+\/[^/]+)$/) : c.html_url.match(/^https:\/\/github\.com\/([^/]+\/[^/]+)\/issues\//);
+        if (!fromUrl || !REPO_NAME.test(fromUrl[1]!)) {
+            return null;
+        }
+        out.push({ repo: fromUrl[1]!, num: c.number, title: c.title, state: c.state, href: c.html_url });
+    }
+    return out;
+}
+
+type ChildLoad = { status: "none" } | { status: "loading" } | { status: "failed" } | { status: "done"; children: Child[] };
+
 function stateText(read: IssueRead): string {
     if (read.state !== "closed") {
         return "Open";
@@ -188,6 +227,7 @@ function IssueSheet({ shown, gateway, onClose, column, width, onWidth }: IssueSh
     const { target } = shown;
     const current = useRepo();
     const [load, setLoad] = useState<Load>({ status: "loading" });
+    const [kids, setKids] = useState<ChildLoad>({ status: "none" });
     const panel = useRef<HTMLElement>(null);
     const { slot, windowWidth } = useSlot(!column);
     // G6: never below the minimum, never above the room of the layout.
@@ -203,6 +243,7 @@ function IssueSheet({ shown, gateway, onClose, column, width, onWidth }: IssueSh
     useEffect(() => {
         let live: boolean = true;
         setLoad({ status: "loading" });
+        setKids({ status: "none" });
         if (!REPO_NAME.test(target.repo)) {
             setLoad({ status: "failed", message: REASONS.other });
             return;
@@ -214,6 +255,21 @@ function IssueSheet({ shown, gateway, onClose, column, width, onWidth }: IssueSh
                 }
                 const read: IssueRead | null = readIssue(result);
                 setLoad(read ? { status: "done", read } : { status: "failed", message: result.ok ? REASONS.other : REASONS[result.kind] });
+                // D1: a second, separate read, skipped when GitHub counts no sub-issues. A late
+                // answer for an issue no longer shown is dropped with the issue read's.
+                if (!read || subIssueTotal(result) === 0) {
+                    return;
+                }
+                setKids({ status: "loading" });
+                gateway.request({ path: `/repos/${target.repo}/issues/${target.num}/sub_issues`, query: { per_page: "100" } }).then(
+                    (answer: GitHubResult) => {
+                        if (live) {
+                            const children: Child[] | null = readChildren(answer);
+                            setKids(children === null ? { status: "failed" } : children.length === 0 ? { status: "none" } : { status: "done", children });
+                        }
+                    },
+                    () => live && setKids({ status: "failed" }),
+                );
             },
             () => live && setLoad({ status: "failed", message: REASONS.network }),
         );
@@ -275,6 +331,24 @@ function IssueSheet({ shown, gateway, onClose, column, width, onWidth }: IssueSh
                     </p>
                 )}
                 {load.status === "done" && (load.read.html.trim() === "" ? <p class="rd-issue-sheet__status rd-text-small">No description provided.</p> : <Body html={load.read.html} />)}
+                {kids.status === "failed" && (
+                    <p class="rd-issue-sheet__status" role="alert">
+                        The child issues could not be loaded.
+                    </p>
+                )}
+                {kids.status === "done" && (
+                    <ul class="rd-issue-sheet__children" aria-label="Child issues">
+                        {kids.children.map((c: Child) => (
+                            <li key={`${c.repo}#${c.num}`}>
+                                <IssueLink class="rd-ref" href={c.href} repo={c.repo} num={c.num} title={c.title}>
+                                    <span class="rd-ref__num">{current !== null && c.repo.toLowerCase() === `${current.owner}/${current.name}`.toLowerCase() ? `#${c.num}` : `${c.repo}#${c.num}`}</span>
+                                    <span class="rd-ref__title">{c.title}</span>
+                                </IssueLink>
+                                <span class="rd-pill">{c.state === "closed" ? "Closed" : "Open"}</span>
+                            </li>
+                        ))}
+                    </ul>
+                )}
                 <p class="rd-issue-sheet__github rd-text-small">
                     <a href={target.href} target="_blank" rel="noopener noreferrer">
                         Open on GitHub
