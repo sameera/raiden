@@ -1,6 +1,6 @@
 ---
 concept: grooming-issue-sheet
-source_sha: 2aaafb07bd402fd4cc33304c62bae01e7ee3f0dd
+source_sha: 7950ec0922b2166893242a071f3da7d8dc13806e
 generated: 2026-12-06
 ---
 
@@ -9,11 +9,11 @@ generated: 2026-12-06
 
 # Code Anchors: Grooming Issue View Sheet
 
-- `libs/app/src/issuesheet.tsx` — the sheet, its layout test and the 800-pixel band room, width limits, fitting and the resize handle (#234)
-- `libs/app/src/bands.tsx` — hosts the sheet in the Grooming grid as a column or overlay (#234)
-- `libs/app/src/app.tsx` — the shell holds the sheet's width (#234)
-- `libs/app/src/mount.tsx` — reads and stores the width in the preference store (#234)
-- `libs/app/src/app.css` — column track, overlay and handle styles (#234)
-- `libs/app/src/issuesheet.test.tsx` — sheet and handle tests (#234)
-- `libs/app/src/issuecolumn.test.tsx` — column layout, cut-off and width-limit tests (#234)
-- `apps/web/src/issuewidth.test.ts` — stored width in the web view (#234)
+- `libs/app/src/issuesheet.tsx` — the sheet, its layout test and the 800-pixel band room, width limits, fitting and the resize handle
+- `libs/app/src/bands.tsx` — hosts the sheet in the Grooming grid as a column or overlay
+- `libs/app/src/app.tsx` — the shell holds the sheet's width
+- `libs/app/src/mount.tsx` — reads and stores the width in the preference store
+- `libs/app/src/app.css` — column track, overlay and handle styles
+- `libs/app/src/issuesheet.test.tsx` — sheet and handle tests
+- `libs/app/src/issuecolumn.test.tsx` — column layout, cut-off and width-limit tests
+- `apps/web/src/issuewidth.test.ts` — stored width in the web view
