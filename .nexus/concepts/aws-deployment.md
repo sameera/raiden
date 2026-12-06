@@ -2,7 +2,7 @@
 title: AWS Deployment
 aliases: [deploy to aws, aws setup, backend update, web view update, raiden deployment]
 touches: [web-view-hosting, backend-settings]
-last_updated_by: "#203"
+last_updated_by: "#131"
 status: active
 verification: verified
 ---
@@ -46,3 +46,6 @@ The hosting part now depends on one value from the sign-in settings store. Setup
 
 ### 2026-12-05 — #203 — The backend part may hold no settings store
 Secrets Manager bills per secret, so a team may keep its settings in SSM Parameter Store instead. CloudFormation cannot create an encrypted parameter, so the backend part then creates no store and only lets the backend function read the two parameters.
+
+### 2026-12-06 — #131 — One release command raises the version and deploys
+A lead needed a way to raise the release version without editing it by hand. One release command takes the next patch number after the last release tag, writes it into the package and the extension, runs the checks, deploys, and only then pushes the commit and the tag. The extension's version in Chrome is now the release version instead of a count of commits. Refuted alternative: none.
