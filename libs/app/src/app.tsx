@@ -25,6 +25,8 @@ export interface AppProps {
     onBacklogWidth?: (value: number) => void;
     sheetWidth?: number;
     onSheetWidth?: (value: number) => void;
+    issueWidth?: number;
+    onIssueWidth?: (value: number) => void;
     bandFilters?: BandFilters;
     onBandFilters?: (value: BandFilters) => void;
     // When set, the shell draws the banner above the sidebar and the page. The extension never sets it.
@@ -44,6 +46,8 @@ function Shell({
     onBacklogWidth,
     sheetWidth: initialSheetWidth,
     onSheetWidth,
+    issueWidth: initialIssueWidth,
+    onIssueWidth,
     bandFilters: initialFilters,
     onBandFilters,
     banner,
@@ -54,6 +58,7 @@ function Shell({
 }: Omit<AppProps, "repo">): VNode {
     const [backlogWidth, setBacklogWidth] = useState<number | undefined>(initialWidth);
     const [sheetWidth, setSheetWidth] = useState<number | undefined>(initialSheetWidth);
+    const [issueWidth, setIssueWidth] = useState<number | undefined>(initialIssueWidth);
     const [bandFilters, setBandFilters] = useState<BandFilters | undefined>(initialFilters);
     const [collapsed, setCollapsed] = useState<boolean>(sidebarCollapsed);
     const [alertSlot, setAlertSlot] = useState<HTMLDivElement | null>(null);
@@ -187,7 +192,17 @@ function Shell({
     );
     return (
         <GatewayContext.Provider value={protectedGateway}>
-            <IssueSheetProvider>{framed}</IssueSheetProvider>
+            <IssueSheetProvider
+                width={issueWidth}
+                onWidth={(value: number, final: boolean) => {
+                    setIssueWidth(value);
+                    if (final) {
+                        onIssueWidth?.(value);
+                    }
+                }}
+            >
+                {framed}
+            </IssueSheetProvider>
         </GatewayContext.Provider>
     );
 }

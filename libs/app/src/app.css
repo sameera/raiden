@@ -253,6 +253,9 @@
     grid-template-rows: minmax(0, 1fr);
     gap: 0;
 }
+/* Epic #229: with the room, the Issue View sheet is a fourth track; the sheet fills this track's box. */
+.rd-groom__body--issue { grid-template-columns: minmax(0, 1fr) 16px var(--rd-sheet-w) var(--rd-issue-w); }
+.rd-issue-track { grid-column: 4; min-width: 0; min-height: 0; }
 .rd-bands-scroll, .rd-sheet__pane { overflow-y: auto; overscroll-behavior: contain; }
 .rd-bands-scroll, .rd-sheet__pane { scrollbar-color: transparent transparent; }
 .rd-bands-scroll:hover, .rd-sheet:hover .rd-sheet__pane { scrollbar-color: var(--rd-border-control) transparent; }
@@ -309,6 +312,11 @@
 }
 /* At 760px and wider it takes the unplanned side sheet's slot; the panel sets its box from that slot. */
 .rd-issue-sheet--slotted { inset: auto; box-shadow: none; }
+/* As a column it sits in the grid's fourth track, so nothing is covered. */
+.rd-issue-sheet--column { inset: auto; box-shadow: none; z-index: 1; }
+/* The left edge is the resize handle in both layouts; it straddles the edge. */
+.rd-issue-sheet__handle { position: absolute; inset-block: 0; inset-inline-start: -8px; display: flex; z-index: 1; }
+@media (max-width: 759px) { .rd-issue-sheet__handle { display: none; } }
 @media (max-width: 759px) { .rd-issue-sheet { width: 100vw; border-left: 0; } }
 .rd-issue-sheet__head { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--rd-space-2); padding: var(--rd-space-3) var(--rd-space-4); border-bottom: 1px solid var(--rd-border); background: var(--rd-canvas-subtle); }
 .rd-issue-sheet__num { color: var(--rd-fg-muted); }
