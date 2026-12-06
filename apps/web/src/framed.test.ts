@@ -99,7 +99,7 @@ describe("framed web view follows the fragment (D1, D2, D7)", () => {
 });
 
 describe("framed layout (D5, G12, G13)", () => {
-    it("shows the username and Sign out in the sidebar, with no banner or repository menu", async () => {
+    it("shows the username in the sidebar and signs out from Settings", async () => {
         const signOut = vi.fn(async () => undefined);
         window.location.hash = "#repo=acme/widgets&theme=light";
         await act(async () => {
@@ -114,7 +114,9 @@ describe("framed layout (D5, G12, G13)", () => {
         await act(async () => undefined);
         expect(shadow().querySelector(".rd-banner")).toBeNull();
         expect(shadow().querySelector(".rd-nav__user")!.textContent).toBe("octo");
-        const button = Array.from(shadow().querySelectorAll<HTMLButtonElement>(".rd-nav__account button")).find((b) => b.textContent?.trim() === "Sign out");
+        expect(shadow().querySelector(".rd-nav__account button")).toBeNull();
+        await act(async () => shadow().querySelector<HTMLButtonElement>('button[aria-label="Settings"]')!.click());
+        const button = Array.from(shadow().querySelectorAll<HTMLButtonElement>(".rd-main button")).find((b) => b.textContent?.trim() === "Sign Out from Raiden");
         await act(async () => button!.click());
         expect(signOut).toHaveBeenCalledTimes(1);
     });
