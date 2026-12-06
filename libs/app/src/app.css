@@ -289,3 +289,36 @@
 .rd-sprint-form__actions { display: flex; gap: var(--rd-space-2); }
 .rd-band__edit { margin-left: auto; }
 .rd-band__card .rd-sprint-form { margin: 0; padding: 0; border: 0; background: none; }
+
+/* The issue sheet (story #220, D5): a read-only panel on the right over Grooming. It is out of the
+   layout, so the bands and the unplanned side sheet keep their rows and scroll. Below 760px it
+   covers the window. */
+.rd-issue-sheet {
+    position: fixed;
+    inset-block: 0;
+    inset-inline-end: 0;
+    z-index: 20;
+    display: flex;
+    flex-direction: column;
+    width: min(520px, 100vw);
+    background: var(--rd-canvas);
+    border-left: 1px solid var(--rd-border);
+    box-shadow: var(--rd-shadow-overlay);
+    outline: none;
+}
+@media (max-width: 759px) { .rd-issue-sheet { width: 100vw; border-left: 0; } }
+.rd-issue-sheet__head { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--rd-space-2); padding: var(--rd-space-3) var(--rd-space-4); border-bottom: 1px solid var(--rd-border); background: var(--rd-canvas-subtle); }
+.rd-issue-sheet__num { color: var(--rd-fg-muted); }
+.rd-issue-sheet__title { flex: 1 1 12rem; margin: 0; font-size: 1rem; overflow-wrap: anywhere; }
+.rd-issue-sheet__content { flex: 1 1 0; min-height: 0; overflow-y: auto; padding: var(--rd-space-4); overscroll-behavior: contain; }
+.rd-issue-sheet__status { margin: 0 0 var(--rd-space-3); color: var(--rd-fg-muted); }
+.rd-issue-sheet__github { margin: var(--rd-space-4) 0 0; }
+.rd-issue-sheet__github a, .rd-issue-sheet__body a { color: var(--rd-accent); }
+.rd-issue-sheet__body { overflow-wrap: anywhere; line-height: 1.5; }
+.rd-issue-sheet__body img { max-width: 100%; height: auto; }
+.rd-issue-sheet__body pre { overflow-x: auto; padding: var(--rd-space-3); border-radius: var(--rd-radius-md); background: var(--rd-canvas-inset); }
+.rd-issue-sheet__body code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 0.875em; }
+.rd-issue-sheet__body table { border-collapse: collapse; display: block; overflow-x: auto; }
+.rd-issue-sheet__body th, .rd-issue-sheet__body td { padding: var(--rd-space-1) var(--rd-space-2); border: 1px solid var(--rd-border); }
+.rd-issue-sheet__body blockquote { margin-inline: 0; padding-inline: var(--rd-space-3); border-left: 3px solid var(--rd-border); color: var(--rd-fg-muted); }
+.rd-issue-sheet__body li:has(> input[type="checkbox"]) { list-style: none; margin-inline-start: calc(-1 * var(--rd-space-4)); }
