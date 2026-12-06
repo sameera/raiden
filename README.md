@@ -18,3 +18,10 @@ compare the terminal's `Raiden build` timestamp with the `raiden-build` meta tag
 in DevTools Elements and the `Raiden build` message in DevTools Console. All three
 show the build time in the build machine's local timezone, with milliseconds and
 the UTC offset.
+
+## License
+
+Raiden is free software: you can redistribute it and/or modify it under the terms
+of the GNU General Public License as published by the Free Software Foundation,
+either version 3 of the License, or (at your option) any later version. See
+[LICENSE](LICENSE) for the full text.
