@@ -1,6 +1,6 @@
 ---
 concept: grooming-issue-sheet
-source_sha: cb94a5b00d73d618e6f643c9ebc775493f38d325
+source_sha: 2aaafb07bd402fd4cc33304c62bae01e7ee3f0dd
 generated: 2026-12-06
 ---
 
@@ -9,7 +9,7 @@ generated: 2026-12-06
 
 # Code Anchors: Grooming Issue View Sheet
 
-- `libs/app/src/issuesheet.tsx` — the sheet, its layout test, width limits, fitting and the resize handle (#234)
+- `libs/app/src/issuesheet.tsx` — the sheet, its layout test and the 800-pixel band room, width limits, fitting and the resize handle (#234)
 - `libs/app/src/bands.tsx` — hosts the sheet in the Grooming grid as a column or overlay (#234)
 - `libs/app/src/app.tsx` — the shell holds the sheet's width (#234)
 - `libs/app/src/mount.tsx` — reads and stores the width in the preference store (#234)

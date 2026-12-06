@@ -1,6 +1,6 @@
 ---
 concept: grooming-sprint-bands
-source_sha: cb94a5b00d73d618e6f643c9ebc775493f38d325
+source_sha: 2aaafb07bd402fd4cc33304c62bae01e7ee3f0dd
 generated: 2026-12-06
 ---
 
