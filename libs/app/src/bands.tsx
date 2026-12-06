@@ -26,6 +26,7 @@ import { saveSprint, type SprintInput } from "./sprints.ts";
 import { MilestoneForm } from "./milestoneform.tsx";
 import { createMilestone, type MilestoneInput } from "./milestones.ts";
 import { useEdgeScroll } from "./edgescroll.ts";
+import { ExternalIcon, MilestoneIcon, PlusIcon } from "./icons.tsx";
 
 // Where a sheet drag would drop: the band, the shown row the marker sits before, or the shown row it
 // sits after when it is below the last one. Both null is the top of a band with no shown rows.
@@ -119,6 +120,25 @@ export function filterEntries(entries: BandEntry[], filters: BandFilters, today:
 
 export function formatDate(date: string): string {
     return new Date(`${date}T00:00:00Z`).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric", timeZone: "UTC" });
+}
+
+const EMPTY_SPRINT: SprintInput = { name: "", start: "", end: "" };
+const DAY_MS: number = 24 * 60 * 60 * 1000;
+
+function shiftDay(date: string, days: number): string {
+    return new Date(Date.parse(`${date}T00:00:00Z`) + days * DAY_MS).toISOString().slice(0, 10);
+}
+
+// The dates a new sprint starts with: the day after the latest sprint ends, for as many days as
+// that sprint lasts. With no sprint the form starts empty.
+export function nextSprintDates(sprints: Sprint[]): SprintInput {
+    const last: Sprint | undefined = sprints.reduce<Sprint | undefined>((a: Sprint | undefined, s: Sprint) => (a === undefined || s.end > a.end ? s : a), undefined);
+    if (last === undefined) {
+        return EMPTY_SPRINT;
+    }
+    const days: number = Math.round((Date.parse(`${last.end}T00:00:00Z`) - Date.parse(`${last.start}T00:00:00Z`)) / DAY_MS);
+    const start: string = shiftDay(last.end, 1);
+    return { name: "", start, end: shiftDay(start, days) };
 }
 
 // A milestone header: title, start, due date, the description as read-only text, and a link that
@@ -318,6 +338,8 @@ interface SideSheetProps {
     drop?: BandDrop;
     // Below 760 pixels the sheet sits below the backlog.
     drawer: boolean;
+    // A link at the end of the header, such as New initiative.
+    action?: VNode | null;
 }
 
 // What the side sheet says when it shows no row (G4, G5). `total` counts the issues with no
@@ -331,7 +353,7 @@ function SheetEmpty({ total }: { total: number }): VNode {
 // Its pane scrolls on its own and stays in view: sticky below the host's header in the panel, fixed
 // to the window's bottom in the drawer. The switch only changes classes, so the pane, its rows and
 // its scroll position stay (D4, G20, G34).
-function SideSheet({ children, drop, drawer }: SideSheetProps): VNode {
+function SideSheet({ children, drop, drawer, action }: SideSheetProps): VNode {
     return (
         <aside
             class={`rd-sheet${drawer ? " rd-sheet--drawer" : ""}${drop?.over ? " is-over" : ""}`}
@@ -343,6 +365,7 @@ function SideSheet({ children, drop, drawer }: SideSheetProps): VNode {
                 <header class="rd-sheet__head">
                     <h2 class="rd-text-axis rd-sheet__title">Unplanned</h2>
                     <span class="rd-sheet__sub rd-text-small">Issues with no sprint</span>
+                    {action}
                 </header>
                 <div class="rd-sheet__rows">{children}</div>
             </div>
@@ -558,8 +581,6 @@ export function stacks(windowWidth: number, bandArea: number): boolean {
 }
 
 // The gap kept between a focused row and the drawer's top edge (G36).
-
-const EMPTY_SPRINT: SprintInput = { name: "", start: "", end: "" };
 
 function BandFilterMenu({ filters, onChange }: { filters: BandFilters; onChange: (value: BandFilters) => void }): VNode {
     const [open, setOpen] = useState(false);
@@ -1010,6 +1031,14 @@ export function BandPage({ live, backlogWidth, onBacklogWidth, sheetWidth, onShe
     const count: number = issues.filter((i) => i.inQuery).length;
     const unplanned: number = useMemo(() => bandIds(issues, assigned, null, null).length, [issues, assigned]);
     const newInitiative: string | null = repoPage(repo?.url, "issues/new");
+    const nextDates: SprintInput = useMemo(() => nextSprintDates(sync?.ok ? sync.sprints : []), [sync]);
+    const newMilestone: VNode | null =
+        state?.ok && mayEdit && !creatingMilestone ? (
+            <button type="button" class="rd-btn rd-btn--ghost rd-btn--sm rd-bands__new-milestone" onClick={() => setCreatingMilestone(true)}>
+                <MilestoneIcon />
+                New milestone
+            </button>
+        ) : null;
     const moveError = state?.ok && !saving ? notice : null;
     const toolbarNotice = (saving ? notice : null) ?? orderSaves.notice;
     const iterationUnavailable = state?.ok && sync?.ok && sync.source === null && sync.sprints.some((sprint) => !sprint.synced);
@@ -1055,21 +1084,6 @@ export function BandPage({ live, backlogWidth, onBacklogWidth, sheetWidth, onShe
                         {toolbarNotice}
                     </p>
                 )}
-                {state?.ok && mayEdit && !creatingMilestone && (
-                    <button type="button" class="rd-btn rd-btn--sm rd-bands__new-milestone" onClick={() => setCreatingMilestone(true)}>
-                        New milestone
-                    </button>
-                )}
-                {state?.ok && mayEdit && !creating && (
-                    <button type="button" class="rd-btn rd-btn--sm rd-bands__new-sprint" onClick={() => setCreating(true)}>
-                        New sprint
-                    </button>
-                )}
-                {newInitiative !== null && (
-                    <ExternalLink class="rd-backlog__new rd-text-small" href={newInitiative}>
-                        New initiative in GitHub
-                    </ExternalLink>
-                )}
             </div>
             {state?.ok && mayEdit && creatingMilestone && repo && (
                 <MilestoneForm
@@ -1082,19 +1096,6 @@ export function BandPage({ live, backlogWidth, onBacklogWidth, sheetWidth, onShe
                         setCreatingMilestone(false);
                     }}
                     onCancel={() => setCreatingMilestone(false)}
-                />
-            )}
-            {state?.ok && mayEdit && creating && repo && (
-                <SprintForm
-                    key={`${repo.owner}/${repo.name}`}
-                    title="New sprint"
-                    initial={EMPTY_SPRINT}
-                    save={(input: SprintInput) => saveSprint(live.gateway, repo, input)}
-                    onSaved={(sprint: Sprint) => {
-                        addSprint(sprint);
-                        setCreating(false);
-                    }}
-                    onCancel={() => setCreating(false)}
                 />
             )}
             <div
@@ -1111,10 +1112,14 @@ export function BandPage({ live, backlogWidth, onBacklogWidth, sheetWidth, onShe
                 {!state?.ok && <LoadStatus state={state} onRetry={() => setAttempt(attempt + 1)} />}
                 {state?.ok && (
                     <>
+                        {stacked && newMilestone !== null && <div class="rd-bands__stack-head">{newMilestone}</div>}
                         {!stacked && (
                             <>
                                 <div class="rd-bands__head">
-                                    <h2 class="rd-text-axis rd-bands__col rd-bands__col--goals">Goals</h2>
+                                    <div class="rd-bands__col rd-bands__col--goals">
+                                        <h2 class="rd-text-axis rd-bands__title">Goals</h2>
+                                        {newMilestone}
+                                    </div>
                                     <h2 class="rd-text-axis rd-bands__col rd-bands__col--backlog">Backlog</h2>
                                 </div>
                                 <Divider
@@ -1203,6 +1208,31 @@ export function BandPage({ live, backlogWidth, onBacklogWidth, sheetWidth, onShe
                                 </Fragment>
                             ),
                         )}
+                        {mayEdit && repo && (
+                            <div class="rd-bands__add">
+                                {creating ? (
+                                    <SprintForm
+                                        key={`${repo.owner}/${repo.name}`}
+                                        title="New sprint"
+                                        initial={nextDates}
+                                        save={(input: SprintInput) => saveSprint(live.gateway, repo, input)}
+                                        onSaved={(sprint: Sprint) => {
+                                            addSprint(sprint);
+                                            setCreating(false);
+                                        }}
+                                        onCancel={() => setCreating(false)}
+                                    />
+                                ) : (
+                                    <button type="button" class="rd-bands__new-sprint" onClick={() => setCreating(true)}>
+                                        <PlusIcon />
+                                        <span class="rd-bands__new-label">New sprint</span>
+                                        {nextDates.start !== "" && (
+                                            <span class="rd-bands__new-dates rd-text-small">{`${formatDate(nextDates.start)} – ${formatDate(nextDates.end)}`}</span>
+                                        )}
+                                    </button>
+                                )}
+                            </div>
+                        )}
                     </>
                 )}
             </div>
@@ -1219,7 +1249,18 @@ export function BandPage({ live, backlogWidth, onBacklogWidth, sheetWidth, onShe
                 />
             )}
             {state?.ok && (
-                <SideSheet drop={dropFor(null)} drawer={drawer}>
+                <SideSheet
+                    drop={dropFor(null)}
+                    drawer={drawer}
+                    action={
+                        newInitiative !== null ? (
+                            <ExternalLink class="rd-backlog__new rd-text-small" href={newInitiative}>
+                                New initiative
+                                <ExternalIcon />
+                            </ExternalLink>
+                        ) : null
+                    }
+                >
                     <BandRows
                         issues={issues}
                         band={null}

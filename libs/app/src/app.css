@@ -62,7 +62,8 @@
 
 /* ---------- Menus ---------- */
 .rd-menu-wrap { position: relative; flex: none; }
-.rd-backlog__new { color: var(--rd-accent); text-decoration: none; }
+.rd-backlog__new { display: inline-flex; align-items: center; gap: var(--rd-space-1); color: var(--rd-accent); text-decoration: none; }
+.rd-sheet__head .rd-backlog__new { margin-left: auto; }
 .rd-backlog__new:hover { text-decoration: underline; }
 .rd-backlog__new:focus-visible { outline: 2px solid var(--rd-accent); outline-offset: 2px; }
 
@@ -84,8 +85,15 @@
 /* Issues are siblings, not sections: a dotted rule between them, and none at the list's edges. */
 .rd-lb-group + .rd-lb-group, .rd-lb-group > .rd-lb-row + .rd-lb-row { border-top: 1px dotted var(--rd-border-muted); }
 /* Reserve the same toggle width and gap as a parent row, so provenance references align. */
-.rd-lb-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--rd-space-1); padding: 0 2px 0 calc(2px + 16px + var(--rd-space-2)); color: var(--rd-fg-muted); }
-.rd-lb-step { display: inline-flex; align-items: center; gap: var(--rd-space-1); min-width: 0; max-width: 100%; }
+.rd-lb-head { padding: 0 2px 0 calc(2px + 16px + var(--rd-space-2)); color: var(--rd-fg-muted); }
+.rd-lb-trail { display: flex; align-items: center; gap: var(--rd-space-1); overflow-x: auto; white-space: nowrap; }
+.rd-lb-step { display: flex; flex: none; align-items: center; gap: var(--rd-space-1); }
+.rd-lb-trail:not(.is-measuring) .rd-lb-step:last-child { flex: 0 1 auto; min-width: 0; }
+.rd-lb-trail.is-compact .rd-lb-step:not(:last-child) .rd-ref__title,
+.rd-lb-trail.is-compact .rd-lb-sep { display: none; }
+.rd-lb-icon-link { display: inline-flex; flex: none; border-radius: var(--rd-radius-sm); }
+.rd-lb-icon-link:hover { background: var(--rd-canvas-inset); }
+.rd-lb-trail a:focus-visible { outline: 2px solid var(--rd-accent); outline-offset: -2px; }
 .rd-lb-toggle { flex: none; display: inline-grid; place-items: center; width: 16px; height: 16px; padding: 0; border: 0; border-radius: var(--rd-radius-sm); background: transparent; color: var(--rd-fg-subtle); font: inherit; font-size: 12px; line-height: 1; cursor: pointer; }
 .rd-lb-toggle-space { flex: none; width: 16px; }
 .rd-lb-toggle:hover { background: var(--rd-canvas-inset); color: var(--rd-fg); }
@@ -94,7 +102,8 @@
 .rd-lb-head .rd-ref { gap: var(--rd-space-1); color: inherit; font-size: inherit; line-height: 16px; }
 .rd-lb-head .rd-ref__num { font-size: inherit; line-height: inherit; color: inherit; }
 .rd-lb-head .rd-ref__title { font-weight: 500; color: inherit; }
-.rd-lb-crumb { min-width: 0; }
+.rd-lb-crumb { display: flex; align-items: center; gap: var(--rd-space-1); min-width: 0; }
+.rd-lb-head .rd-lb-hidden { display: block; overflow: hidden; text-overflow: ellipsis; }
 .rd-lb-sep { display: inline-flex; flex: none; align-items: center; height: 18px; color: var(--rd-fg-subtle); }
 .rd-lb-sep svg { display: block; }
 .rd-lb-row { position: relative; }
@@ -120,6 +129,7 @@
 /* An ancestor that sits in another band: the muted foreground at its normal weight, a tooltip and
    a text label naming that band (epic #143, D10, D11). */
 .rd-lb-crumb.is-detached .rd-ref__num, .rd-lb-crumb.is-detached .rd-ref__title { color: var(--rd-fg-muted); }
+.rd-ref.needs-refinement .rd-ref__num, .rd-ref.needs-refinement .rd-ref__title { color: var(--rd-fg-muted); font-weight: 600; }
 
 /* The band view (story #88): one band per sprint. The goal column is on the left and holds the
    milestone headers and each band's sprint card. The backlog column is on the right and holds only
@@ -143,6 +153,34 @@
 .rd-bands__head, .rd-sheet__head { position: sticky; top: 0; z-index: 2; }
 .rd-bands__head { align-items: center; background: var(--rd-canvas); }
 .rd-bands__col { margin: 0; }
+/* The goal column's head carries New milestone at its end; on a stacked page the button sits alone
+   above the bands. */
+.rd-bands__col--goals { display: flex; align-items: center; justify-content: space-between; gap: var(--rd-space-2); min-height: 28px; }
+.rd-bands__title { margin: 0; }
+.rd-bands__new-milestone svg, .rd-bands__new-sprint svg { width: 16px; height: 16px; flex: none; }
+.rd-backlog__new svg { width: 12px; height: 12px; flex: none; }
+.rd-bands__stack-head { display: flex; justify-content: flex-end; }
+/* New sprint closes the goal column: a dashed row where the next sprint will appear, with the
+   dates it starts with. Its form spans the whole row. */
+.rd-bands__add {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) var(--rd-divider-w) minmax(0, var(--rd-backlog-w, calc(75% - var(--rd-divider-w))));
+    padding-top: var(--rd-space-2);
+}
+.rd-bands--stacked .rd-bands__add { grid-template-columns: minmax(0, 1fr); }
+.rd-bands__add .rd-sprint-form { grid-column: 1 / -1; margin: 0; }
+.rd-bands__new-sprint {
+    grid-column: 1;
+    display: flex; align-items: center; gap: var(--rd-space-2);
+    min-height: 44px; padding: 0 var(--rd-space-3);
+    border: 1px dashed var(--rd-border); border-radius: var(--rd-radius-md);
+    background: transparent; color: var(--rd-brand-fg); font: inherit; font-weight: 600; text-align: left; cursor: pointer;
+    transition: background-color 120ms ease, border-color 120ms ease;
+}
+.rd-bands__new-sprint:hover { background: var(--rd-brand-muted); border-color: var(--rd-brand); }
+.rd-bands__new-sprint:focus-visible { outline: 2px solid var(--rd-accent); outline-offset: 2px; }
+.rd-bands__new-dates { margin-left: auto; color: var(--rd-fg-muted); font-weight: 400; font-variant-numeric: tabular-nums; }
+@media (prefers-reduced-motion: reduce) { .rd-bands__new-sprint { transition: none; } }
 .rd-bands__col--goals, .rd-band__card, .rd-milestone > * { grid-column: 1; }
 .rd-bands__col--backlog, .rd-band__rows { grid-column: 3; }
 /* A dotted rule between sprints; the rule after a milestone stays solid, so a milestone reads as a
@@ -178,10 +216,9 @@
 .rd-band__goal-failed .rd-band__goal-state { color: var(--rd-danger); }
 
 /* Below 760px the columns stack (story #92, D11): each band shows its card above its rows, the
-   divider hides, and long titles and crumbs wrap, so a 360px page never scrolls sideways. */
+   divider hides, and long issue titles wrap, so a 360px page never scrolls sideways. */
 .rd-bands, .rd-band, .rd-band__card, .rd-band__rows, .rd-band__list, .rd-lb-row, .rd-lb-head { min-width: 0; max-width: 100%; }
-.rd-bands .rd-ref__title, .rd-bands .rd-lb-crumb, .rd-bands .rd-ref { overflow-wrap: anywhere; white-space: normal; }
-.rd-bands .rd-lb-head { display: flex; flex-wrap: wrap; }
+.rd-bands .rd-lb-row .rd-ref__title { overflow-wrap: anywhere; white-space: normal; }
 .rd-bands--stacked .rd-band, .rd-bands--stacked .rd-milestone { grid-template-columns: minmax(0, 1fr); gap: var(--rd-space-2); }
 .rd-bands--stacked .rd-band__card, .rd-bands--stacked .rd-band__rows, .rd-bands--stacked .rd-milestone > * { grid-column: 1; }
 
@@ -268,8 +305,7 @@
 .rd-sheet__sub, .rd-sheet__empty { color: var(--rd-fg-muted); }
 .rd-sheet__empty { margin: 0; }
 .rd-sheet__rows { min-width: 0; }
-.rd-sheet .rd-ref__title, .rd-sheet .rd-lb-crumb, .rd-sheet .rd-ref { overflow-wrap: anywhere; white-space: normal; }
-.rd-sheet .rd-lb-head { display: flex; flex-wrap: wrap; }
+.rd-sheet .rd-lb-row .rd-ref__title { overflow-wrap: anywhere; white-space: normal; }
 .rd-sheet.is-over { box-shadow: var(--rd-shadow-glow); }
 
 /* On narrow windows the sheet takes a separate row below the backlog. */
@@ -322,6 +358,8 @@
 .rd-issue-sheet__title { flex: 1 1 12rem; margin: 0; font-size: 1rem; overflow-wrap: anywhere; }
 .rd-issue-sheet__content { flex: 1 1 0; min-height: 0; overflow-y: auto; padding: var(--rd-space-4); overscroll-behavior: contain; }
 .rd-issue-sheet__status { margin: 0 0 var(--rd-space-3); color: var(--rd-fg-muted); }
+.rd-issue-sheet__children { list-style: none; margin: var(--rd-space-4) 0 0; padding: 0; display: grid; gap: var(--rd-space-2); }
+.rd-issue-sheet__children li { display: flex; gap: var(--rd-space-2); align-items: baseline; justify-content: space-between; }
 .rd-issue-sheet__github { margin: var(--rd-space-4) 0 0; }
 .rd-issue-sheet__github a, .rd-issue-sheet__body a { color: var(--rd-accent); }
 .rd-issue-sheet__body { overflow-wrap: anywhere; line-height: 1.5; }

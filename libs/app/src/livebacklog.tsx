@@ -1,5 +1,5 @@
 import { Fragment, type VNode } from "preact";
-import { useEffect, useState } from "preact/hooks";
+import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import { WorkItemIcon, workItemKind } from "./workitemicon.tsx";
 import { IssueLink, repoPage } from "./links.tsx";
 import type { GitHubGateway } from "./gateway.ts";
@@ -82,24 +82,39 @@ function sameRepoName(issue: LiveIssue, current: Repo | null): boolean {
 
 // An issue's number and title, linked to its page. An issue in another repository shows its
 // repository-qualified reference (D3).
-function LiveRef({ issue, current, icon = false }: { issue: LiveIssue; current: Repo | null; icon?: boolean }): VNode {
+function LiveRef({ issue, current, separateIcon = false }: { issue: LiveIssue; current: Repo | null; separateIcon?: boolean }): VNode {
     const ref: string = sameRepoName(issue, current) ? `#${issue.number}` : `${issue.repo}#${issue.number}`;
-    const kind = workItemKind(issue.issueType ?? null, issue.labels ?? []);
+    const labels = issue.labels ?? [];
+    const kind = workItemKind(issue.issueType ?? null, labels);
+    const referenceClass = kind === "epic" && labels.some((label) => label.toLowerCase() === "needs-refinement")
+        ? "rd-ref needs-refinement"
+        : "rd-ref";
+    const icon = <span class="rd-ref__icon" data-kind={kind ?? "unknown"} role="img" aria-label={kind ?? "Issue"}><WorkItemIcon kind={kind} /></span>;
     const body: VNode = (
         <>
-            {icon && <span class="rd-ref__icon" data-kind={kind ?? "unknown"} role="img" aria-label={kind ?? "Issue"}><WorkItemIcon kind={kind} /></span>}
+            {!separateIcon && icon}
             <span class="rd-ref__num">{ref}</span>
             <span class="rd-ref__title">{issue.title}</span>
         </>
     );
     const href: string | null = issueHref(current?.url, issue);
-    return href === null ? (
-        <span class="rd-ref">{body}</span>
+    const reference = href === null ? (
+        <span class={referenceClass}>{body}</span>
     ) : (
-        <IssueLink class="rd-ref" href={href} repo={issue.repo} num={issue.number} title={issue.title}>
+        <IssueLink class={referenceClass} href={href} repo={issue.repo} num={issue.number} title={issue.title} label={separateIcon ? `${ref} ${issue.title}` : undefined}>
             {body}
         </IssueLink>
     );
+    return separateIcon ? (
+        <>
+            {href === null ? icon : (
+                <IssueLink class="rd-lb-icon-link" href={href} repo={issue.repo} num={issue.number} title={issue.title} label={`Open ${ref} ${issue.title}`}>
+                    {icon}
+                </IssueLink>
+            )}
+            {reference}
+        </>
+    ) : reference;
 }
 
 // One ancestor on a header row. A parent the query did not return is muted and carries a text
@@ -121,9 +136,53 @@ function Crumb({ issue, current }: { issue: LiveIssue; current: Repo | null }): 
             data-num={issue.hidden ? "" : issue.number}
             title={label ?? undefined}
         >
-            {issue.hidden ? <span class="rd-ref rd-lb-hidden">Parent not visible</span> : <LiveRef issue={issue} current={current} icon />}
+            {issue.hidden ? <span class="rd-ref rd-lb-hidden">Parent not visible</span> : <LiveRef issue={issue} current={current} separateIcon />}
             {label !== null && <span class="rd-lb-outside">{` (${label})`}</span>}
         </span>
+    );
+}
+
+// Measure the full trail before letting its last title shrink.
+function fitHeaderTrail(trail: HTMLDivElement): void {
+    trail.classList.remove("is-compact");
+    trail.classList.add("is-measuring");
+    const compact = trail.scrollWidth > trail.clientWidth;
+    trail.classList.remove("is-measuring");
+    trail.classList.toggle("is-compact", compact);
+}
+
+function HeaderTrail({ chain, current }: { chain: LiveIssue[]; current: Repo | null }): VNode {
+    const ref = useRef<HTMLDivElement>(null);
+    useLayoutEffect(() => {
+        if (ref.current) fitHeaderTrail(ref.current);
+    });
+    useEffect(() => {
+        const trail = ref.current;
+        if (!trail) return;
+        const measure = () => fitHeaderTrail(trail);
+        const observer = typeof ResizeObserver === "function" ? new ResizeObserver(measure) : null;
+        observer?.observe(trail);
+        document.fonts?.addEventListener("loadingdone", measure);
+        return () => {
+            observer?.disconnect();
+            document.fonts?.removeEventListener("loadingdone", measure);
+        };
+    }, []);
+    return (
+        <div class="rd-lb-trail" ref={ref}>
+            {chain.map((issue, i) => (
+                <span class="rd-lb-step" key={issue.id}>
+                    {i > 0 && (
+                        <span class="rd-lb-sep" aria-hidden="true">
+                            <svg width="8" height="12" viewBox="0 0 8 12" fill="none">
+                                <path d="m2 2 4 4-4 4" stroke="currentColor" stroke-width="1.25" stroke-linecap="round" stroke-linejoin="round" />
+                            </svg>
+                        </span>
+                    )}
+                    <Crumb issue={issue} current={current} />
+                </span>
+            ))}
+        </div>
     );
 }
 
@@ -223,18 +282,7 @@ export function List({ groups, current, collapsed, onToggle, onStep, onDragRow, 
                             }}
                             style={{ paddingLeft: `calc(2px + 16px + var(--rd-space-2) + ${(group.items[0]!.depth ?? 0)} * var(--rd-space-8))` }}
                         >
-                            {group.chain.map((issue: LiveIssue, i: number) => (
-                                <span class="rd-lb-step" key={issue.id}>
-                                    {i > 0 && (
-                                        <span class="rd-lb-sep" aria-hidden="true">
-                                            <svg width="8" height="12" viewBox="0 0 8 12" fill="none">
-                                                <path d="m2 2 4 4-4 4" stroke="currentColor" stroke-width="1.25" stroke-linecap="round" stroke-linejoin="round" />
-                                            </svg>
-                                        </span>
-                                    )}
-                                    <Crumb issue={issue} current={current} />
-                                </span>
-                            ))}
+                            <HeaderTrail chain={group.chain} current={current} />
                         </div>
                     )}
                     {group.items.filter((item) => !item.parents.some((id) => collapsed.has(id))).map(({ issue, depth }) => (
@@ -277,7 +325,7 @@ export function List({ groups, current, collapsed, onToggle, onStep, onDragRow, 
                             }}
                         >
                             {control(issue) ?? <span class="rd-lb-toggle-space" aria-hidden="true" />}
-                            <LiveRef issue={issue} current={current} icon />
+                            <LiveRef issue={issue} current={current} />
                             {flags?.has(issue.id) && <span class="rd-pill rd-pill--attention rd-lb-flag">{flags.get(issue.id)}</span>}
                         </div>
                         </Fragment>
