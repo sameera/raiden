@@ -1,7 +1,7 @@
 // Run from the repo root: node apps/extension/build.ts
 import { build } from "esbuild";
 import { execSync } from "node:child_process";
-import { EXTENSION_ENV_PATH, loadFrontendEnv } from "../../scripts/env.ts";
+import { EXTENSION_ENV_PATH, EXTENSION_PROD_ENV_PATH, loadFrontendEnv } from "../../scripts/env.ts";
 import { keyedManifest } from "./src/manifest-key.ts";
 import { cp, mkdir, readFile, rm, writeFile } from "node:fs/promises";
 
@@ -10,7 +10,7 @@ if (process.argv.length > 3 || (process.argv[2] && process.argv[2] !== "--prod")
 }
 const prod: boolean = process.argv[2] === "--prod";
 // The file is optional: an exported RAIDEN_EXTENSION_KEY works alone and takes precedence.
-loadFrontendEnv(EXTENSION_ENV_PATH);
+loadFrontendEnv(prod ? EXTENSION_PROD_ENV_PATH : EXTENSION_ENV_PATH);
 
 const out: string = `dist/apps/extension/${prod ? "prod" : "local"}`;
 

@@ -72,7 +72,7 @@ In another shell, build and serve the web view:
 
 The dev target reads its web settings directly from `.env.frontend.local` and rebuilds
 `dist/apps/web-local` each time it starts. Restart the target after changing the file.
-`web:build` reads `.env.frontend.local`; `extension:build` and `extension:prod` read `.env.extension`.
+`web:build` reads `.env.frontend.local`; `extension:build` reads `.env.extension`; `extension:prod` reads `.env.extension.prod`.
 For both builds, exported values take precedence over the file.
 
 Open `http://localhost:4210/` and sign in. The callback URL must match `RAIDEN_WEB_RETURN_URL` and `RAIDEN_ALLOWED_REDIRECTS` exactly, including the trailing slash. `RAIDEN_ALLOWED_ORIGINS` uses the origin only, without that slash. The backend must be running for the code exchange.

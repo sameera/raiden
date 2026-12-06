@@ -28,7 +28,7 @@
                 "{workspaceRoot}/docs/assets/raiden-128x.png",
                 "{workspaceRoot}/docs/assets/raiden-16x.svg",
                 { "runtime": "git rev-parse HEAD" },
-                "{workspaceRoot}/.env.extension",
+                "{workspaceRoot}/.env.extension.prod",
                 { "env": "RAIDEN_EXTENSION_KEY" }
             ],
             "outputs": ["{workspaceRoot}/dist/apps/extension/prod"]
