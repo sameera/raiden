@@ -1,8 +1,8 @@
 ---
 title: Grooming Side Sheet
 aliases: [side sheet, unplanned issues, unplanned, no-sprint band, drawer, insertion marker, edge scroll, drop at a chosen point]
-touches: [grooming-sprint-bands, live-backlog-rows, grooming-sprint-assignments, grooming-backlog-view, grooming-sprint-moves, grooming-parent-drops, grooming-band-order]
-last_updated_by: "#149"
+touches: [grooming-sprint-bands, live-backlog-rows, grooming-sprint-assignments, grooming-backlog-view, grooming-sprint-moves, grooming-parent-drops, grooming-band-order, grooming-issue-sheet]
+last_updated_by: "#229"
 status: active
 verification: verified
 ---
@@ -39,6 +39,7 @@ During a drag, the page scrolls near the edges as grooming-sprint-moves describe
 - [grooming-sprint-moves](grooming-sprint-moves.md) — a drag from the side sheet is a sprint move, and edge scroll stops above the drawer.
 - [grooming-parent-drops](grooming-parent-drops.md) — a side-sheet drop lands at the band's top or under its ancestor, and a parent takes its subtree.
 - [grooming-band-order](grooming-band-order.md) — the side sheet starts from its saved row order.
+- [grooming-issue-sheet](grooming-issue-sheet.md) — the Issue View sheet sits right of the side sheet as a column or covers it as an overlay, and its layout point moves with the side sheet's width.
 
 ## Decision Log
 
@@ -47,3 +48,6 @@ A lead planning an issue with no sprint had to scroll to the last band, pick the
 
 ### 2026-11-29 — #143 — A side-sheet drop no longer picks its place
 Invariant 3 is struck and rewritten, because epic #143 allows only two placements for any drop: the band's top, or directly under the nearest ancestor that shows in the band. The line still shows which band takes the drop. A parent dropped on the side sheet takes its subtree, as on a band. The new grooming-parent-drops page names this page as a neighbour, so this page names it back. Refuted alternative: keep the marked point when no ancestor shows in the band. It lost because it gives a side-sheet drop a third placement rule.
+
+### 2026-12-06 — #229 — Reciprocal link from grooming-issue-sheet
+The new grooming-issue-sheet page names this page as a neighbour, so this page names it back.

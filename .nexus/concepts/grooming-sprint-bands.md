@@ -1,8 +1,8 @@
 ---
 title: Grooming Sprint Bands
 aliases: [band view, sprint bands, sprint card, goal column, backlog column, hide empty iterations]
-touches: [live-backlog, grooming-backlog-view, grooming-sync, live-backlog-rows, sprint-goals, raiden-app-shell, grooming-sprint-assignments, raiden-sprints, grooming-side-sheet, grooming-milestone-headers, grooming-sprint-progress, grooming-parent-drops, grooming-band-order]
-last_updated_by: "#149"
+touches: [live-backlog, grooming-backlog-view, grooming-sync, live-backlog-rows, sprint-goals, raiden-app-shell, grooming-sprint-assignments, raiden-sprints, grooming-side-sheet, grooming-milestone-headers, grooming-sprint-progress, grooming-parent-drops, grooming-band-order, grooming-issue-sheet]
+last_updated_by: "#229"
 status: active
 verification: verified
 ---
@@ -46,6 +46,7 @@ From 760 pixels of window width up, each band stacks its card above its rows whe
 - [grooming-sprint-progress](grooming-sprint-progress.md) — the current sprint's card shows the glow and the progress bar.
 - [grooming-parent-drops](grooming-parent-drops.md) — every sprint band and the side sheet take a parent drop under the same rules.
 - [grooming-band-order](grooming-band-order.md) — each Raiden sprint band and the side sheet start from their saved row order.
+- [grooming-issue-sheet](grooming-issue-sheet.md) — as a column the Issue View sheet takes width from the bands, which always keep at least 1200 pixels.
 
 ## Decision Log
 
@@ -72,3 +73,6 @@ Every sprint band and the side sheet take a parent drop, which grooming-parent-d
 
 ### 2026-11-29 — #149 — Reciprocal link from grooming-band-order
 Each Raiden sprint band and the side sheet now start from their saved order, which grooming-band-order records.
+
+### 2026-12-06 — #229 — Reciprocal link from grooming-issue-sheet
+The new grooming-issue-sheet page names this page as a neighbour, so this page names it back.
