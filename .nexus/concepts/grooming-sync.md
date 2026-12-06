@@ -1,15 +1,15 @@
 ---
 title: Grooming Sync
 aliases: [sprint sync, milestone sync, raiden records, repository partition, origin marker]
-touches: [grooming-sprint-bands, github-client, github-sign-in, sprint-goals, grooming-sprint-assignments, raiden-sprints, grooming-sync-source, grooming-band-order, backlog-project]
-last_updated_by: "#206"
+touches: [grooming-sprint-bands, github-client, github-sign-in, sprint-goals, grooming-sprint-assignments, raiden-sprints, grooming-sync-source, grooming-band-order, backlog-project, grooming-milestone-create, project-iteration-create]
+last_updated_by: "#214"
 status: active
 verification: verified
 ---
 
 # Grooming Sync
 
-When Grooming opens, Raiden's backend reads the repository's milestones and sprints from GitHub as the signed-in lead, updates Raiden's own records of them, and returns every record for the repository. Raiden owns these records. The sync writes nothing to GitHub.
+When Grooming opens, Raiden's backend reads the repository's milestones and sprints from GitHub as the signed-in lead, updates Raiden's own records of them, and returns every record for the repository. Raiden owns these records. The sync writes nothing to GitHub. A milestone or sprint created from Grooming is recorded in the same synced form the sync would write.
 
 ## How It Works
 
@@ -36,10 +36,12 @@ A sync updates renamed or re-dated items in place and deletes items GitHub no lo
 - [github-sign-in](github-sign-in.md) — the backend reads GitHub with the token the sign-in issued, and the App's organization Projects permission lets it read organization projects.
 - [sprint-goals](sprint-goals.md) — the answer carries every goal record and the may-edit flag, and a sync never changes a goal.
 - [grooming-sprint-assignments](grooming-sprint-assignments.md) — the answer carries every sprint assignment of the repository, and a sync never changes one.
-- [raiden-sprints](raiden-sprints.md) — the answer carries Raiden sprints beside synced ones, and the recorded sync source decides whether a lead may create one.
+- [raiden-sprints](raiden-sprints.md) — the answer carries Raiden sprints beside synced ones, and the recorded sync source decides whether a create makes one or adds an iteration.
 - [grooming-sync-source](grooming-sync-source.md) — the sync reads sprints from the recorded source, and keeps its records unchanged when the lead cannot read it.
 - [grooming-band-order](grooming-band-order.md) — the answer carries every saved band order, and a sync never changes or deletes one.
 - [backlog-project](backlog-project.md) — the answer names the project the backlog lists, picked in the same pass from the linked projects the sync already reads.
+- [grooming-milestone-create](grooming-milestone-create.md) — a created milestone is written in the same synced form, so the next sync finds nothing to change.
+- [project-iteration-create](project-iteration-create.md) — a created iteration is written as the same synced sprint record, so the next sync finds nothing to change.
 
 ## Decision Log
 
@@ -63,3 +65,6 @@ Epic #149 saves the order of every band that is not a project sprint in the repo
 
 ### 2026-12-05 — #206 — The answer names the backlog project
 The sync already reads the linked projects and the recorded sprint project, so the backend picks the backlog project in the same pass and returns it, or "none". One rule in one place keeps the backlog and the bands on the same project. The new backlog-project page is a neighbour. Refuted alternative: the page picks the project from the linked projects itself. It lost because the page cannot see the recorded sprint project.
+
+### 2026-12-06 — #214 — A create writes the same synced record the sync would write
+Epic #214 lets a lead create a GitHub milestone and a project iteration from Grooming. After GitHub accepts, the backend writes the new item as a synced record in exactly the form this sync writes. A move into a new sprint needs a sprint record Raiden holds, and an identical record means the next sync finds nothing to change, so Raiden keeps no copy that differs from GitHub. The sync itself still writes nothing to GitHub. The grooming-milestone-create and project-iteration-create pages are neighbours. Refuted alternative: run a full sync inside each create. It keeps the sync as the only writer of synced records, but adds every sync read to each create.
