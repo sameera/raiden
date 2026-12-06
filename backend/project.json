@@ -5,7 +5,8 @@
     "targets": {
         "test": {
             "executor": "nx:run-commands",
-            "options": { "command": "go test ./...", "cwd": "backend" }
+            "inputs": ["default", "{workspaceRoot}/scripts/go-test.ts", "{workspaceRoot}/scripts/test-report.ts"],
+            "options": { "command": "node ../scripts/go-test.ts ../dist/test-reports/backend.xml ./...", "cwd": "backend" }
         },
         "build": {
             "executor": "nx:run-commands",

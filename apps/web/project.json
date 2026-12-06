@@ -37,7 +37,7 @@
         },
         "test": {
             "executor": "nx:run-commands",
-            "options": { "command": "vitest run --root apps/web", "cwd": "{workspaceRoot}" }
+            "options": { "command": "vitest run --root apps/web --reporter=default --reporter=junit --outputFile.junit=../../dist/test-reports/web.xml", "cwd": "{workspaceRoot}" }
         }
     }
 }

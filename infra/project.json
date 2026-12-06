@@ -21,7 +21,7 @@
                 "{workspaceRoot}/scripts/emulator.sh"
             ],
             "options": {
-                "command": "vitest run --root infra",
+                "command": "vitest run --root infra --reporter=default --reporter=junit --outputFile.junit=../dist/test-reports/infra.xml",
                 "cwd": "{workspaceRoot}"
             }
         },
