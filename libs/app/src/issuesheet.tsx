@@ -171,6 +171,12 @@ interface Shown {
     opener: HTMLElement;
 }
 
+// D4: the element focus returns to on close. A request from inside the sheet keeps the first opener,
+// because the clicked link leaves the page; a request from outside sets a new one.
+export function keepOpener(held: HTMLElement | undefined, requested: HTMLElement, fromInside: boolean): HTMLElement {
+    return fromInside && held ? held : requested;
+}
+
 interface Slot {
     left: number;
     top: number;
@@ -277,9 +283,11 @@ function IssueSheet({ shown, gateway, onClose, column, width, onWidth }: IssueSh
             live = false;
         };
     }, [shown, gateway]);
+    // G8: the clicked child link leaves the page when the issue is swapped, so focus goes to the sheet
+    // each time the shown issue changes.
     useEffect(() => {
         panel.current?.focus();
-    }, []);
+    }, [shown]);
     useEffect(() => {
         const onKey = (e: KeyboardEvent): void => {
             if (e.key === "Escape" && !e.defaultPrevented) {
@@ -374,7 +382,15 @@ export function IssueSheetProvider({
     const gateway: GitHubGateway | undefined = useGateway();
     const [shown, setShown] = useState<Shown | null>(null);
     const api = useMemo<IssueSheetApi | undefined>(
-        () => (gateway ? { open: (target: SheetTarget, opener: HTMLElement) => setShown({ target, opener }) } : undefined),
+        () =>
+            gateway
+                ? {
+                      open: (target: SheetTarget, opener: HTMLElement) => {
+                          const fromInside: boolean = opener.closest(".rd-issue-sheet") !== null;
+                          setShown((prev: Shown | null) => ({ target, opener: keepOpener(prev?.opener, opener, fromInside) }));
+                      },
+                  }
+                : undefined,
         [gateway],
     );
     const shownRef = useRef<Shown | null>(null);
