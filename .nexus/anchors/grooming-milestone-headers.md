@@ -1,6 +1,6 @@
 ---
 concept: grooming-milestone-headers
-source_sha: 5ce502fc5b1b656d037d9976371873bbcc645816
+source_sha: 9fc5742811947881dc803b6ed1ae47bac3a9c555
 generated: 2026-12-06
 ---
 
@@ -9,7 +9,7 @@ generated: 2026-12-06
 
 # Code Anchors: Grooming Milestone Headers
 
-- `libs/app/src/bands.tsx` — places sprints under the milestone with the earliest due date on or after their start, the "No milestone" separator, and the header with its edit link
+- `libs/app/src/bands.tsx` — drops closed milestones (#226), places sprints under the open milestone with the earliest due date on or after their start, the "No milestone" separator, and the header with its edit link
 - `libs/app/src/bands.test.tsx` — headers, sprint placement under milestones and the separator
 - `libs/app/src/app.css` — milestone header styles
 - `libs/app/src/milestones.ts` — a created milestone joins the loaded milestones so its header appears without a reload

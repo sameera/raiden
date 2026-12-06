@@ -2,7 +2,7 @@
 title: Grooming Milestone Headers
 aliases: [milestone headers, milestone header, no milestone separator, milestone due date]
 touches: [grooming-sprint-bands, grooming-github-links, grooming-milestone-create]
-last_updated_by: "#214"
+last_updated_by: "#226"
 status: active
 verification: verified
 ---
@@ -35,3 +35,6 @@ Epic #136 added the side sheet's layout to grooming-sprint-bands and put that pa
 
 ### 2026-12-06 — #214 — Reciprocal link from grooming-milestone-create
 A milestone created from Grooming joins the loaded milestones, so its header appears without a reload and sprints sit under it by the rules on this page, which grooming-milestone-create records.
+
+### 2026-12-06 — #226 — Closed milestones get no header
+Closed milestones showed as headers and pulled sprints under releases that were already finished, so the plan showed work as open when it was done. The band view now leaves closed milestones out, with or without a due date, and places sprints only under open ones. Refuted alternative: none.
