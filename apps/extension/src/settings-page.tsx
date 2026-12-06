@@ -113,7 +113,7 @@ export function SettingsPage({ store, owner: hint = "" }: Props) {
                 )}
                 <p class="rd-text-small rd-settings__muted">
                     Removing an address deletes it from this browser only. You stay signed in to that web view. On a shared
-                    computer, sign out in the Raiden tab first.
+                    computer, open Settings in the Raiden tab and sign out first.
                 </p>
             </section>
             <section aria-labelledby="rd-settings-form">

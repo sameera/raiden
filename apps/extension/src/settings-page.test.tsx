@@ -116,7 +116,7 @@ describe("settings page", () => {
         const store = fakeStore({ ...acme, beta: { owner: "beta", address: "https://b.example/" } });
         await open(store);
         expect(root.textContent).toMatch(/stay signed in/);
-        expect(root.textContent).toMatch(/sign out in the Raiden tab first/);
+        expect(root.textContent).toMatch(/open Settings in the Raiden tab and sign out first/);
         await press(root.querySelector<HTMLElement>("button[aria-label='Remove the address for Acme']"));
         expect(Object.keys(store.saved)).toEqual(["beta"]);
         expect(rows()).toHaveLength(1);

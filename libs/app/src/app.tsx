@@ -120,7 +120,21 @@ function Shell({
                 }}
             />
             <main class="rd-main">
-                {!current ? (
+                {page === "settings" && !banner && signIn?.signOut && auth?.login ? (
+                    <section class="rd-page" aria-labelledby="rd-page-settings">
+                        <h1 class="rd-text-view-title" id="rd-page-settings">Settings</h1>
+                        <p id="rd-settings-sign-out">You’ll stay signed in to GitHub.</p>
+                        <button
+                            type="button"
+                            class="rd-btn rd-btn--danger"
+                            aria-describedby="rd-settings-sign-out"
+                            disabled={auth.busy}
+                            onClick={signIn.signOut}
+                        >
+                            Sign Out from Raiden
+                        </button>
+                    </section>
+                ) : !current ? (
                     <PickPrompt />
                 ) : page === "grooming" ? (
                     <GroomingPage
