@@ -3,6 +3,7 @@
 import type { GitHubResult } from "@raiden/shared";
 import type { GitHubGateway } from "./gateway.ts";
 import type { Repo } from "./repo.tsx";
+import type { SyncSource } from "./groomingsync.ts";
 import { logTiming, span, timingMode } from "./timing.ts";
 
 // The fixed backlog query. A later Settings page replaces this text only. Raiden adds the
@@ -37,8 +38,9 @@ export interface LiveIssue {
     elsewhere?: boolean;
     // The name of the band an elsewhere issue sits in, for its crumb (epic #143, D11).
     elsewhereBand?: string;
-    // A query issue's iteration values on the sync source's field (D6). Read for query issues only,
-    // after the search, by the sprint values step (sprintvalues.ts).
+    // A query issue's iteration values on the sync source's field (D6). Read for query issues only:
+    // by the project read when it can (projectbacklog.ts), else after it by the sprint values step
+    // (sprintvalues.ts).
     iterations?: IterationValue[];
 }
 
@@ -50,8 +52,10 @@ export interface IterationValue {
 
 export type BacklogLoad =
     // `hidden` counts issues past the search cap. `unreadable` counts project items whose issue the
-    // lead cannot read (epic #206, D4); only a project read sets it.
-    | { ok: true; issues: LiveIssue[]; hidden: number; unreadable?: number }
+    // lead cannot read (epic #206, D4); only a project read sets it. `sprintSource` names the sync
+    // source whose sprint values every query issue already carries; only a project read sets it,
+    // and the sprint values step is then skipped for that source.
+    | { ok: true; issues: LiveIssue[]; hidden: number; unreadable?: number; sprintSource?: SyncSource }
     | { ok: false; cause: BacklogCause };
 
 // The fields read for each issue. A parent read by identity is read in full with its ancestor

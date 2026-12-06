@@ -424,12 +424,15 @@ function useSprintProgress(live: LiveSource, repo: Repo | null, sync: SyncWithCu
 
 // The backlog with each query issue's sprint value, read once the backlog and the sync have both
 // answered and the sync names a source. With no source no issue has a sprint value, so the step
-// is skipped and the backlog stands as read. The answer is kept with the backlog and sync answers
-// it was read for, so an answer for an earlier repository, person or attempt reads as loading.
+// is skipped and the backlog stands as read. The step is skipped too when the backlog already
+// carries the values for this very source, read in the project pages. The answer is kept with the
+// backlog and sync answers it was read for, so an answer for an earlier repository, person or
+// attempt reads as loading.
 function useSprintValues(live: LiveSource, backlog: BacklogLoad | null, sync: SyncWithCurrent | null): BacklogLoad | null {
     const [state, setState] = useState<{ backlog: BacklogLoad; sync: SyncWithCurrent; load: BacklogLoad } | null>(null);
+    const inline: boolean = backlog?.ok === true && sync?.ok === true && sync.source !== null && backlog.sprintSource === sync.source;
     useEffect(() => {
-        if (!backlog?.ok || !sync?.ok || !sync.source) {
+        if (!backlog?.ok || !sync?.ok || !sync.source || inline) {
             return;
         }
         let active = true;
@@ -442,7 +445,7 @@ function useSprintValues(live: LiveSource, backlog: BacklogLoad | null, sync: Sy
             active = false;
         };
     }, [live.gateway, backlog, sync]);
-    if (!backlog?.ok || !sync?.ok || !sync.source) {
+    if (!backlog?.ok || !sync?.ok || !sync.source || inline) {
         return backlog;
     }
     return state !== null && state.backlog === backlog && state.sync === sync ? state.load : null;
@@ -500,7 +503,7 @@ function useGroomingLoad(live: LiveSource, repo: Repo | null, attempt: number): 
     const addSprint = (sprint: Sprint): void => keep((kept: Saved) => ({ ...kept, sprints: merged(kept.sprints, [sprint]) }));
     const addMilestone = (milestone: Milestone): void =>
         keep((kept: Saved) => ({ ...kept, milestones: merged(kept.milestones, [milestone]) }));
-    const backlogSync: BacklogSync = loaded === null ? null : loaded.ok ? { ok: true, backlogProject: loaded.backlogProject } : { ok: false };
+    const backlogSync: BacklogSync = loaded === null ? null : loaded.ok ? { ok: true, backlogProject: loaded.backlogProject, source: loaded.source } : { ok: false };
     const backlog = useBacklogLoad(live, repo, attempt, useMemo(() => backlogSync, [loaded]));
     const valued: BacklogLoad | null = useSprintValues(live, backlog, loaded);
     // Starts as soon as the sync answers, while the backlog may still be loading.

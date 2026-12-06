@@ -307,13 +307,25 @@ export function fakeGitHub(o: FakeOptions): FakeGitHub {
                         body: { data: { node: null }, errors: [{ type: "NOT_FOUND", path: ["node"], message: "Could not resolve to a node" }] },
                     };
                 }
+                // The fake ignores GitHub's item filter and returns every item, so the read's own
+                // checks of each item stay under test. Real GitHub narrows the items by it.
+                // With a field name, each item carries its value of the field by that name, the
+                // way the sprint values read finds it.
+                const name: string | null = typeof vars.field === "string" ? vars.field : null;
+                const withValue = (out: Record<string, unknown>, issue?: FakeIssue): Record<string, unknown> => {
+                    if (name === null) {
+                        return out;
+                    }
+                    const own = (issue?.sprints ?? []).find(([project, field]) => project === vars.project && nameOf(field) === name);
+                    return { ...out, fieldValueByName: own ? { iterationId: own[2], field: { id: own[1] } } : null };
+                };
                 const items = list.map((item) => {
                     if (typeof item === "object") {
-                        return { content: "draft" in item ? { __typename: "DraftIssue" } : "pull" in item ? { __typename: "PullRequest" } : null };
+                        return withValue({ content: "draft" in item ? { __typename: "DraftIssue" } : "pull" in item ? { __typename: "PullRequest" } : null });
                     }
                     const [repo, n] = typeof item === "number" ? [current, item] : item.split("#");
                     const issue = byId.get(idOf(repo!, Number(n)))!;
-                    return { content: { __typename: "Issue", ...node(issue, 0, []) } };
+                    return withValue({ content: { __typename: "Issue", ...node(issue, 0, []) } }, issue);
                 });
                 const start: number = vars.cursor ? Number(vars.cursor) : 0;
                 const page = items.slice(start, start + 100);

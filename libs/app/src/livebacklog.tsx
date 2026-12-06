@@ -4,6 +4,7 @@ import { WorkItemIcon, workItemKind } from "./workitemicon.tsx";
 import { IssueLink, repoPage } from "./links.tsx";
 import type { GitHubGateway } from "./gateway.ts";
 import type { Repo } from "./repo.tsx";
+import type { SyncSource } from "./groomingsync.ts";
 import { loadProjectBacklog } from "./projectbacklog.ts";
 import { loadBacklog, type BacklogCause, type BacklogLoad, type LiveIssue } from "./backlogload.ts";
 import type { ListGroup } from "./backloglist.ts";
@@ -19,9 +20,10 @@ export interface LiveSource {
 export type LoadCause = BacklogCause | "cannot-read-project" | "backend-unavailable";
 export type LoadState = { ok: true; issues: LiveIssue[]; hidden: number; unreadable?: number } | { ok: false; cause: LoadCause } | null;
 
-// What the Grooming sync decided for the backlog: the project to read (epic #206, D1, D2). A null
-// sync is still loading; a failed one has no backlog to load.
-export type BacklogSync = { ok: true; backlogProject: string | null } | { ok: false } | null;
+// What the Grooming sync decided for the backlog: the project to read (epic #206, D1, D2), and the
+// sync source, whose sprint values the project read may carry. A null sync is still loading; a
+// failed one has no backlog to load.
+export type BacklogSync = { ok: true; backlogProject: string | null; source: SyncSource | null } | { ok: false } | null;
 
 // Runs a backlog load for the current repository and person, once the sync has answered. A sync
 // that names a project leads to the project read; one that names none leads to the repository
@@ -38,7 +40,7 @@ export function useBacklogLoad(source: LiveSource, repo: Repo | null, attempt: n
         }
         let live = true;
         const read: Promise<BacklogLoad> =
-            sync.backlogProject !== null ? loadProjectBacklog(source.gateway, sync.backlogProject) : loadBacklog(source.gateway, repo);
+            sync.backlogProject !== null ? loadProjectBacklog(source.gateway, sync.backlogProject, sync.source) : loadBacklog(source.gateway, repo);
         void read.then((result: BacklogLoad) => {
             if (live) {
                 setState({ key, sync, load: result });

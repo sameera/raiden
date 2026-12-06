@@ -5,7 +5,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { mountApp } from "./mount.tsx";
 import { createRepoStore, type Repo } from "./repo.tsx";
 import { createSignInController } from "./signin.ts";
-import { loadProjectBacklog } from "./projectbacklog.ts";
+import { loadProjectBacklog, PROJECT_FILTER } from "./projectbacklog.ts";
+import { loadSprintValues } from "./sprintvalues.ts";
 import { fakeGitHub, type FakeGitHub, type FakeIssue, type FakeItem } from "./testing/fakegraph.ts";
 
 const WIDGETS: Repo = { owner: "acme", name: "widgets", url: "https://github.com/acme/widgets" };
@@ -130,6 +131,18 @@ describe("Project read: contents (epic #206, story #208)", () => {
         expect(root.textContent).toMatch(/The backlog could not load/);
     });
 
+    it("sends GitHub's open-issue filter with every page, and still checks each item itself", async () => {
+        const issues: FakeIssue[] = Array.from({ length: 150 }, (_, i) => ({ n: i + 1, state: i === 0 ? "CLOSED" as const : "OPEN" as const }));
+        const gateway = fakeGitHub({ issues, projectItems: { P: [...issues.map((i) => i.n), { draft: true }] }, sync: SYNC });
+        await open(gateway);
+        const reads = gateway.requests.map((r) => r.body as { query: string; variables: Record<string, unknown> }).filter((b) => b.query.startsWith("query ProjectBacklog"));
+        expect(PROJECT_FILTER).toBe("is:open is:issue");
+        expect(reads).toHaveLength(2);
+        expect(reads.every((b) => b.variables.filter === PROJECT_FILTER && b.query.includes("query: $filter"))).toBe(true);
+        // The fake ignores the filter, so the closed issue and the draft are left out by Raiden's own checks.
+        expect(rows()).toHaveLength(149);
+    });
+
     it("reads every page of a project with more than one page of items (206:G9)", async () => {
         const issues: FakeIssue[] = Array.from({ length: 230 }, (_, i) => ({ n: i + 1 }));
         const gateway = fakeGitHub({ issues, projectItems: { P: issues.map((i) => i.n) }, sync: SYNC });
@@ -222,5 +235,100 @@ describe("Project read: GitHub's errors for unreadable items", () => {
             request: async () => ({ ok: true as const, status: 200, body: { data: { node: null }, errors: [{ type: "NOT_FOUND", path: ["node"], message: "Could not resolve to a node" }] } }),
         };
         expect(await loadProjectBacklog(gateway as never, "P")).toEqual({ ok: false, cause: "cannot-read" });
+    });
+});
+
+describe("Project read: sprint values in the project pages", () => {
+    const NAMED = { project: "P", field: "F", fieldName: "Iteration" };
+    const key = (i: { repo: string; number: number }): string => `${i.repo}#${i.number}`;
+
+    it("gives every query issue the same iterations the sprint values step gives, whatever the values", async () => {
+        for (let seed = 1; seed <= 40; seed++) {
+            const next = rng(seed);
+            const issues: FakeIssue[] = [];
+            const items: FakeItem[] = [];
+            const count: number = 1 + Math.floor(next() * 10);
+            for (let i = 1; i <= count; i++) {
+                const sprints: [string, string, string][] = [];
+                // At most one value per project, as an issue has one item per project.
+                const onP: number = Math.floor(next() * 4);
+                if (onP === 1) {
+                    sprints.push(["P", "F", `it${Math.floor(next() * 3)}`]);
+                } else if (onP === 2) {
+                    // Another field of the same name on the backlog's project.
+                    sprints.push(["P", "G", "a"]);
+                }
+                if (next() < 0.5) {
+                    sprints.push(["Q", "F", "q"]);
+                }
+                const parent: number | undefined = i > 1 && next() < 0.4 ? 1 + Math.floor(next() * (i - 1)) : undefined;
+                const state: "OPEN" | "CLOSED" = next() < 0.8 ? "OPEN" : "CLOSED";
+                issues.push({ n: i, sprints, state, parent });
+                items.push(i);
+            }
+            if (next() < 0.5) {
+                items.push({ unreadable: true }, { draft: true });
+            }
+            const options = { issues, projectItems: { P: items }, fieldNames: { F: "Iteration", G: "Iteration" }, sync: { source: NAMED } };
+            const inline = await loadProjectBacklog(fakeGitHub(options), "P", NAMED);
+            const plain = await loadProjectBacklog(fakeGitHub(options), "P");
+            expect(inline.ok && plain.ok).toBe(true);
+            if (!inline.ok || !plain.ok) {
+                continue;
+            }
+            expect(inline.sprintSource).toBe(NAMED);
+            expect(plain.sprintSource).toBeUndefined();
+            const stepped = await loadSprintValues(fakeGitHub(options), plain.issues, NAMED);
+            expect(stepped.ok).toBe(true);
+            if (stepped.ok) {
+                const want = new Map(stepped.issues.map((i) => [key(i), i.iterations]));
+                expect(new Map(inline.issues.map((i) => [key(i), i.iterations]))).toEqual(want);
+            }
+        }
+    });
+
+    it("reads no value inline for a source on another project, or with no field name", async () => {
+        const gateway = fakeGitHub({ issues: [{ n: 1, sprints: [["P", "F", "a"]] }], projectItems: { P: [1] } });
+        for (const source of [{ ...NAMED, project: "Q" }, { project: "P", field: "F" }, { ...NAMED, fieldName: "" }, null]) {
+            const out = await loadProjectBacklog(gateway, "P", source);
+            expect(out.ok).toBe(true);
+            if (out.ok) {
+                expect(out.sprintSource).toBeUndefined();
+                expect(out.issues[0]!.iterations).toBeUndefined();
+            }
+        }
+        const bodies = gateway.requests.map((r) => r.body as { query: string; variables: Record<string, unknown> });
+        expect(bodies.every((b) => !b.query.includes("fieldValueByName") && b.variables.field === undefined)).toBe(true);
+    });
+
+    const ISSUE = {
+        content: { __typename: "Issue", id: "I_1", number: 1, title: "One", state: "OPEN", issueType: null, labels: { nodes: [] }, repository: { nameWithOwner: "acme/widgets" }, parent: null },
+    };
+    const page = (nodes: unknown[], errors?: unknown[]) => ({
+        request: async () => ({
+            ok: true as const,
+            status: 200,
+            body: { data: { node: { items: { pageInfo: { hasNextPage: false, endCursor: null }, nodes } } }, ...(errors ? { errors } : {}) },
+        }),
+    });
+
+    it("counts an unreadable item whose field value GitHub also denies", async () => {
+        const errors = [
+            { type: "FORBIDDEN", path: ["node", "items", "nodes", 1, "content"], message: "no" },
+            { type: "FORBIDDEN", path: ["node", "items", "nodes", 1, "fieldValueByName"], message: "no" },
+        ];
+        const out = await loadProjectBacklog(page([{ ...ISSUE, fieldValueByName: null }, { content: null, fieldValueByName: null }], errors) as never, "P", NAMED);
+        expect(out).toMatchObject({ ok: true, unreadable: 1, issues: [{ id: "I_1", iterations: [] }] });
+    });
+
+    it("fails when GitHub denies the field value of an item it shows", async () => {
+        const errors = [{ type: "FORBIDDEN", path: ["node", "items", "nodes", 0, "fieldValueByName"], message: "no" }];
+        const out = await loadProjectBacklog(page([{ ...ISSUE, fieldValueByName: null }], errors) as never, "P", NAMED);
+        expect(out).toEqual({ ok: false, cause: "other" });
+    });
+
+    it("fails on a field value that is not an object", async () => {
+        const out = await loadProjectBacklog(page([{ ...ISSUE, fieldValueByName: "a" }]) as never, "P", NAMED);
+        expect(out).toEqual({ ok: false, cause: "other" });
     });
 });
