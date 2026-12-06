@@ -452,6 +452,8 @@ function useSprintValues(live: LiveSource, backlog: BacklogLoad | null, sync: Sy
 interface GroomingLoad {
     state: LoadState;
     sync: SyncWithCurrent | null;
+    // The sync answer as read, before saved records are merged in. It changes only on a new load.
+    answered: SyncWithCurrent | null;
     progress: { sprint: string; progress: SprintProgress } | null;
     // Puts a sprint the lead just saved into the loaded sprints, in place of the record with its
     // identity, so its band appears or moves without a new sync (story #122, D7).
@@ -503,21 +505,21 @@ function useGroomingLoad(live: LiveSource, repo: Repo | null, attempt: number): 
     const progress = useSprintProgress(live, repo, sync);
     // The backlog waits for the sync (epic #206, D2), so a failed sync is shown as it is.
     if (sync !== null && !sync.ok) {
-        return { state: { ok: false, cause: sync.cause }, sync: null, progress: null, addSprint, addMilestone };
+        return { state: { ok: false, cause: sync.cause }, sync: null, answered: loaded, progress: null, addSprint, addMilestone };
     }
     if (sync === null || backlog === null) {
-        return { state: null, sync: null, progress: null, addSprint, addMilestone };
+        return { state: null, sync: null, answered: loaded, progress: null, addSprint, addMilestone };
     }
     if (!backlog.ok) {
-        return { state: backlog, sync: null, progress: null, addSprint, addMilestone };
+        return { state: backlog, sync: null, answered: loaded, progress: null, addSprint, addMilestone };
     }
     if (valued === null) {
-        return { state: null, sync: null, progress: null, addSprint, addMilestone };
+        return { state: null, sync: null, answered: loaded, progress: null, addSprint, addMilestone };
     }
     if (!valued.ok) {
-        return { state: valued, sync: null, progress: null, addSprint, addMilestone };
+        return { state: valued, sync: null, answered: loaded, progress: null, addSprint, addMilestone };
     }
-    return { state: valued, sync, progress, addSprint, addMilestone };
+    return { state: valued, sync, answered: loaded, progress, addSprint, addMilestone };
 }
 
 interface BandPageProps {
@@ -623,7 +625,7 @@ export function BandPage({ live, backlogWidth, onBacklogWidth, sheetWidth, onShe
         setFilters(value);
         onBandFilters?.(value);
     };
-    const { state, sync, progress, addSprint, addMilestone } = useGroomingLoad(live, repo, attempt);
+    const { state, sync, answered, progress, addSprint, addMilestone } = useGroomingLoad(live, repo, attempt);
     // The sprint form for a new sprint, open or closed (story #122).
     const [creating, setCreating] = useState<boolean>(false);
     // The milestone form, open or closed (story #216).
@@ -715,6 +717,8 @@ export function BandPage({ live, backlogWidth, onBacklogWidth, sheetWidth, onShe
         repo,
         pageKey: orderKey,
         loaded,
+        // A saved sprint or milestone rebuilds `loaded` but is not a new load, so moves survive it.
+        loadKey: [answered, state],
         mayEdit,
         numberOf: (id: string) => issues.find((i) => i.id === id)?.number ?? null,
         onGitHub: (key: string, id: string, sprint: string | null) =>

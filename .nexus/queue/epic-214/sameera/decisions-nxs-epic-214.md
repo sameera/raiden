@@ -22,3 +22,8 @@
 - **Choice:** The earliest iteration's start, or the new one's when the field is empty.
 - **Why:** GitHub's field configuration reports a weekday (`startDay`) and no first start date; not yet tried on a scratch project (R1).
 - **Refuted alternative:** none
+
+## 2026-12-05 — Move book resets on the load, not on the band map
+- **Choice:** useMoves takes a `loadKey` (the raw sync answer and the backlog state) to memoize the book; `loaded` still feeds the band overlay.
+- **Why:** A created milestone or sprint rebuilds `loaded` without a new load, and keying on `loaded` dropped the moves saved since the load.
+- **Refuted alternative:** Keep keying on `loaded` and re-apply saved moves in bands.tsx after each create.

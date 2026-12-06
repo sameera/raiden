@@ -108,8 +108,11 @@ interface MovesArgs {
     repo: Repo | null;
     // The repository and person the page shows; a change starts a fresh book.
     pageKey: string;
-    // Each query issue's band as loaded. A new load starts a fresh book.
+    // Each query issue's band as loaded, with any record the page added since (a created sprint or
+    // milestone). It can change without a new load, and the book then keeps its moves.
     loaded: Map<string, string | null>;
+    // The reads this page load answered. A new load starts a fresh book; `loaded` changing does not.
+    loadKey: readonly unknown[];
     mayEdit: boolean;
     // The issue's number, for the failure message.
     numberOf: (id: string) => number | null;
@@ -120,8 +123,9 @@ interface MovesArgs {
     onGitHub?: (pageKey: string, id: string, sprint: string | null) => void;
 }
 
-export function useMoves({ gateway, repo, pageKey, loaded, mayEdit, numberOf, onRollback, onGitHub }: MovesArgs): Moves {
-    const book: MoveBook = useMemo(() => ({ saved: new Map(), targets: new Map(), inFlight: new Set(), queued: new Map() }), [pageKey, loaded]);
+export function useMoves({ gateway, repo, pageKey, loaded, loadKey, mayEdit, numberOf, onRollback, onGitHub }: MovesArgs): Moves {
+    // Keyed on the load, not on `loaded`: a created record rebuilds `loaded` and must keep the moves.
+    const book: MoveBook = useMemo(() => ({ saved: new Map(), targets: new Map(), inFlight: new Set(), queued: new Map() }), [pageKey, ...loadKey]);
     const current = useRef<MoveBook>(book);
     current.current = book;
     // The save limit holds across books, so a page change never lets more than four run (G8).
