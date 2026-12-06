@@ -85,6 +85,45 @@ interface Shown {
     opener: HTMLElement;
 }
 
+interface Slot {
+    left: number;
+    top: number;
+    width: number;
+    height: number;
+}
+
+// Below this window width the issue sheet covers the window.
+const WIDE_MIN: number = 760;
+
+function measureSlot(): Slot | null {
+    const side: HTMLElement | null = document.querySelector<HTMLElement>(".rd-sheet:not(.rd-sheet--drawer)");
+    if (!side || window.innerWidth < WIDE_MIN) {
+        return null;
+    }
+    const r: DOMRect = side.getBoundingClientRect();
+    return r.width > 0 ? { left: r.left, top: r.top, width: r.width, height: r.height } : null;
+}
+
+// At wide widths the issue sheet takes the unplanned side sheet's place (D5): its column and the
+// width the lead set with the divider. Followed on window resize and on the side sheet's resize.
+function useSideSheetSlot(): Slot | null {
+    const [slot, setSlot] = useState<Slot | null>(measureSlot);
+    useEffect(() => {
+        const update = (): void => setSlot(measureSlot());
+        window.addEventListener("resize", update);
+        const side: HTMLElement | null = document.querySelector<HTMLElement>(".rd-sheet");
+        const observer: ResizeObserver | null = side && typeof ResizeObserver !== "undefined" ? new ResizeObserver(update) : null;
+        if (side) {
+            observer?.observe(side);
+        }
+        return () => {
+            window.removeEventListener("resize", update);
+            observer?.disconnect();
+        };
+    }, []);
+    return slot;
+}
+
 // The read-only issue sheet (story #220, D5): a non-modal panel on the right over Grooming. It
 // shows the number and title at once, reads the issue fresh each time it opens, and applies only
 // the answer for the issue shown now (G12).
@@ -93,6 +132,7 @@ function IssueSheet({ shown, gateway, onClose }: { shown: Shown; gateway: GitHub
     const current = useRepo();
     const [load, setLoad] = useState<Load>({ status: "loading" });
     const panel = useRef<HTMLElement>(null);
+    const slot: Slot | null = useSideSheetSlot();
     useEffect(() => {
         let live: boolean = true;
         setLoad({ status: "loading" });
@@ -130,7 +170,13 @@ function IssueSheet({ shown, gateway, onClose }: { shown: Shown; gateway: GitHub
     const ref: string = sameRepo ? `#${target.num}` : `${target.repo}#${target.num}`;
     const title: string = load.status === "done" ? load.read.title : target.title;
     return (
-        <aside class="rd-issue-sheet" aria-label="Issue" tabIndex={-1} ref={panel}>
+        <aside
+            class={`rd-issue-sheet${slot ? " rd-issue-sheet--slotted" : ""}`}
+            aria-label="Issue"
+            tabIndex={-1}
+            ref={panel}
+            style={slot ? { left: `${slot.left}px`, top: `${slot.top}px`, width: `${slot.width}px`, height: `${slot.height}px` } : undefined}
+        >
             <header class="rd-issue-sheet__head">
                 <span class="rd-issue-sheet__num rd-text-small">{ref}</span>
                 <h2 class="rd-issue-sheet__title">{title}</h2>

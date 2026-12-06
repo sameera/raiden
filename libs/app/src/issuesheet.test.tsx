@@ -342,6 +342,33 @@ describe("opening an issue in the side sheet (story #220)", () => {
         expect($$(".rd-lb-row").map((r) => (r as HTMLElement).dataset.num)).toEqual(["1", "3", "4"]);
     });
 
+    it("takes the unplanned side sheet's slot at wide widths, sized from its column and width (219:G17)", async () => {
+        await open();
+        const side: HTMLElement = $<HTMLElement>(".rd-sheet")!;
+        side.getBoundingClientRect = () => ({ left: 700, top: 120, width: 380, height: 500, right: 1080, bottom: 620, x: 700, y: 120, toJSON: () => ({}) }) as DOMRect;
+        const width: number = window.innerWidth;
+        Object.defineProperty(window, "innerWidth", { configurable: true, value: 1280 });
+        try {
+            await click(ref(4));
+            const s: CSSStyleDeclaration = issueSheet()!.style;
+            expect([s.left, s.top, s.width, s.height]).toEqual(["700px", "120px", "380px", "500px"]);
+        } finally {
+            Object.defineProperty(window, "innerWidth", { configurable: true, value: width });
+        }
+    });
+
+    it("covers the window below 760px instead of taking the side sheet's slot (219:G17)", async () => {
+        await open();
+        const width: number = window.innerWidth;
+        Object.defineProperty(window, "innerWidth", { configurable: true, value: 600 });
+        try {
+            await click(ref(4));
+            expect(issueSheet()!.style.width).toBe("");
+        } finally {
+            Object.defineProperty(window, "innerWidth", { configurable: true, value: width });
+        }
+    });
+
     it("does not open the sheet when a drag starts on a reference, and the reference is not itself draggable (219:G18)", async () => {
         await open({ mayEdit: true });
         const a: HTMLAnchorElement = ref(4);

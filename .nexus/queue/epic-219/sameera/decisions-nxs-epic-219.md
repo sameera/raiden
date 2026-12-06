@@ -12,3 +12,8 @@
 - **Choice:** One test over every button and Ctrl/Cmd/Shift/Alt combination, plus the existing G2-G4 tests; no code change.
 - **Why:** The repo has no property library, and the input space is small enough to enumerate.
 - **Refuted alternative:** Add fast-check; the story forbids new dependencies.
+
+## 2026-12-06 — Issue sheet takes the side sheet's slot by measuring it
+- **Choice:** The fixed issue sheet copies the unplanned side sheet's box (getBoundingClientRect) at 760px and wider, followed on resize.
+- **Why:** The sheet is mounted at the app root, outside Grooming's grid, so it cannot inherit grid column 3 or the inline width var; measuring keeps the Grooming DOM untouched (G17).
+- **Refuted alternative:** Render the issue sheet inside `.rd-groom__body` column 3 — changes the bands' subtree and moves the sheet's ownership into Grooming.

@@ -292,7 +292,7 @@
 
 /* The issue sheet (story #220, D5): a read-only panel on the right over Grooming. It is out of the
    layout, so the bands and the unplanned side sheet keep their rows and scroll. Below 760px it
-   covers the window. */
+   covers the window; wider, it takes the side sheet's slot. */
 .rd-issue-sheet {
     position: fixed;
     inset-block: 0;
@@ -306,6 +306,8 @@
     box-shadow: var(--rd-shadow-overlay);
     outline: none;
 }
+/* At 760px and wider it takes the unplanned side sheet's slot; the panel sets its box from that slot. */
+.rd-issue-sheet--slotted { inset: auto; box-shadow: none; }
 @media (max-width: 759px) { .rd-issue-sheet { width: 100vw; border-left: 0; } }
 .rd-issue-sheet__head { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--rd-space-2); padding: var(--rd-space-3) var(--rd-space-4); border-bottom: 1px solid var(--rd-border); background: var(--rd-canvas-subtle); }
 .rd-issue-sheet__num { color: var(--rd-fg-muted); }
