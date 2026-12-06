@@ -4,23 +4,23 @@
 
 # Concept Atlas
 
-Orientation map of the concept store — 45 active concepts. Each links to its full page
+Orientation map of the concept store — 46 active concepts. Each links to its full page
 (behavior, invariants, decision history); code locations live in the matching
 `.nexus/anchors/<slug>.md` sidecar.
 
-## GitHub Sign-In
+## Grooming Sprint Bands
 
-- [GitHub Sign-In](../.nexus/concepts/github-sign-in.md) — A person signs in with GitHub from the web view, either on its own page or framed inside the Raiden tab.
 - [Grooming Sprint Bands](../.nexus/concepts/grooming-sprint-bands.md) — For a signed-in lead, Grooming shows the backlog as one band per sprint, under headers for the milestones that contain the sprints.
+- [GitHub Sign-In](../.nexus/concepts/github-sign-in.md) — A person signs in with GitHub from the web view, either on its own page or framed inside the Raiden tab.
 - [Raiden App Shell](../.nexus/concepts/raiden-app-shell.md) — The shell is the frame shared by every Raiden page.
 - [Grooming Sync](../.nexus/concepts/grooming-sync.md) — When Grooming opens, Raiden's backend reads the repository's milestones and sprints from GitHub as the signed-in lead, updates Raiden's own records of them, and returns every record for the repository.
 - [Raiden Web View](../.nexus/concepts/raiden-web-view.md) — The web view is the Raiden pages on a web page of their own, with no GitHub page around them.
 - [Grooming Sprint Assignments](../.nexus/concepts/grooming-sprint-assignments.md) — A lead with the maintain or admin role moves an issue to another sprint in Grooming, by drag or with Alt+Shift+Down and Alt+Shift+Up.
 - [GitHub Client](../.nexus/concepts/github-client.md) — Every GitHub request Raiden makes in either host goes through one shared client.
 - [Raiden Page Host](../.nexus/concepts/raiden-page-host.md) — The Raiden tab on a repository page opens the Raiden page in place of GitHub's content.
+- [Grooming Side Sheet](../.nexus/concepts/grooming-side-sheet.md) — Grooming lists the issues with no sprint in a side sheet beside the bands, not in a band.
 - [Live Backlog Rows](../.nexus/concepts/live-backlog-rows.md) — The live backlog shows each loaded issue once as a row, under a crumb of its parent issues, which live-backlog-crumbs describes.
 - [Framed Web View](../.nexus/concepts/framed-web-view.md) — A team's web view runs in framed mode when the Raiden tab on github.com frames it.
-- [Grooming Side Sheet](../.nexus/concepts/grooming-side-sheet.md) — Grooming lists the issues with no sprint in a side sheet beside the bands, not in a band.
 - [Live Backlog](../.nexus/concepts/live-backlog.md) — For a signed-in person, the Grooming backlog loads the open issues of the linked backlog project, or of the current repository when there is none, with each issue's full chain of parent issues and its sprint values.
 - [Raiden Sprints](../.nexus/concepts/raiden-sprints.md) — In a repository with no linked project that supplies sprints, a lead with the maintain or admin role creates sprints in Grooming and edits their name and dates.
 - [Repository Context](../.nexus/concepts/repository-context.md) — Every Raiden page reads the repository it works on from one shared place.
@@ -41,6 +41,7 @@ Orientation map of the concept store — 45 active concepts. Each links to its f
 - [Raiden GitHub Writes](../.nexus/concepts/raiden-github-writes.md) — Raiden writes to GitHub in exactly five ways: add a moved issue to the linked project, set its iteration, clear its iteration, create a milestone, and add an iteration to the linked project.
 - [Backlog Project](../.nexus/concepts/backlog-project.md) — The backlog project is the linked GitHub project whose open issues the Grooming backlog lists.
 - [Extension Build](../.nexus/concepts/extension-build.md) — One extension build works for every team.
+- [Grooming Issue View Sheet](../.nexus/concepts/grooming-issue-sheet.md) — On Grooming, a plain click on an issue opens the Issue View sheet, which shows the issue without leaving Raiden.
 - [Grooming Milestone Headers](../.nexus/concepts/grooming-milestone-headers.md) — In the Grooming band view, the sprint bands sit under headers for the milestones that contain them.
 - [Grooming Sprint Moves](../.nexus/concepts/grooming-sprint-moves.md) — An editor moves an issue to another sprint in Grooming by dragging its row or with Alt+Shift+Down and Alt+Shift+Up.
 - [Owner Web View Frame](../.nexus/concepts/owner-web-view-frame.md) — In the Raiden tab, an extension page picks the web view of the repository's owner and frames it.

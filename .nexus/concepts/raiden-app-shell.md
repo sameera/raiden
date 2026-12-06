@@ -1,8 +1,8 @@
 ---
 title: Raiden App Shell
 aliases: [raiden app, raiden pages frame]
-touches: [raiden-banner, raiden-page-host, grooming-backlog-view, raiden-web-view, raiden-sidebar, github-sign-in, github-client, repository-context, web-view-sign-out, live-backlog, grooming-sprint-bands, framed-web-view]
-last_updated_by: "#169"
+touches: [raiden-banner, raiden-page-host, grooming-backlog-view, raiden-web-view, raiden-sidebar, github-sign-in, github-client, repository-context, web-view-sign-out, live-backlog, grooming-sprint-bands, framed-web-view, grooming-issue-sheet]
+last_updated_by: "#229"
 status: active
 verification: verified
 ---
@@ -46,6 +46,7 @@ Reusable controls go into the design system, each with its own guideline page: s
 - [live-backlog](live-backlog.md) — the shell gives Grooming the gateway and the signed-in person for the live backlog.
 - [grooming-sprint-bands](grooming-sprint-bands.md) — Grooming is the first page the shell shows on every load: the band view, or a sign-in note without a live connection.
 - [framed-web-view](framed-web-view.md) — the framed web view mounts the shell with no banner and supplies a sign-out step, so the sidebar shows Sign out.
+- [grooming-issue-sheet](grooming-issue-sheet.md) — the shell holds the Issue View sheet's width and stores it with the other Grooming widths.
 
 ## Decision Log
 
@@ -83,3 +84,6 @@ The framed web view mounts the shell with no banner, so its Sign out must sit in
 
 ### 2026-12-05 — #169 — The extension stops mounting the shell
 The Raiden tab now shows the framed web view, and the framed web view mounts the shell. The extension no longer mounts it, because extension storage cannot be closed to content scripts while the content script still mounts the shell with a storage-backed preference store. Refuted alternative: keep the extension's own pages as a fallback when no owner is connected. The prompt replaces that case, and keeping the mount would leave extension storage open to content scripts.
+
+### 2026-12-06 — #229 — Reciprocal link from grooming-issue-sheet
+The new grooming-issue-sheet page names this page as a neighbour, so this page names it back.
