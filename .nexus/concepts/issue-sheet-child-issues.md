@@ -1,0 +1,39 @@
+---
+title: Issue View Sheet Child Issues
+aliases: [child issues, sub-issues, child-issues list, open a child issue, first opener]
+touches: [grooming-issue-sheet]
+last_updated_by: "#239"
+status: active
+verification: verified
+---
+
+# Issue View Sheet Child Issues
+
+The Issue View sheet lists the shown issue's direct sub-issues below its body, in GitHub's order. A plain click on a child shows that child in the same sheet, and Ctrl+Click opens the child's GitHub page in a new tab. A lead can walk down an epic's stories without leaving Grooming.
+
+## How It Works
+
+GitHub's answer for the shown issue says how many sub-issues it has. When that count is zero, the sheet makes no second read and shows no list. Otherwise the sheet makes a second, separate read of the direct sub-issues. Grandchildren are not listed. Each row shows the child's reference, title and open or closed state. A child in another repository shows its repository name in its reference.
+
+Each row is the same issue reference Raiden uses everywhere else, so modified clicks, middle click and the context menu behave as on any reference. A plain click replaces the shown issue at the same width and layout. There is no back control. To return to the parent, the lead opens the parent again.
+
+The sheet remembers the page element that first opened it. Closing the sheet returns focus to that element.
+
+## Key Invariants
+
+1. An issue with a sub-issue count of zero shows no child-issues list and makes no child read.
+2. A failed child read leaves the title, state and body shown and adds a line saying the child issues could not be loaded.
+3. A child read that returns after the shown issue changed is discarded.
+4. After the shown issue changes, keyboard focus is inside the sheet.
+5. An open request from inside the sheet keeps the first opener. An open request from outside the sheet sets a new one.
+6. Showing a child leaves the layout, the sheet's width limits and the lead's stored width unchanged.
+7. The child read and the issue read are made as the signed-in lead, and neither writes to GitHub.
+
+## Integration Points
+
+- [grooming-issue-sheet](grooming-issue-sheet.md) — the child list sits below the body in this sheet, and a child click replaces the shown issue there.
+
+## Decision Log
+
+### 2026-12-06 — #239 — Split from grooming-issue-sheet: list and open child issues
+A lead who opened an epic in the sheet could not see its stories without leaving Raiden. The children come from a second read after the issue read, skipped when the count is zero, so an issue with no children costs no extra request and never shows a child-list error. The two reads fail on their own, so a failed child read never blanks the body. Rows reuse the shared issue reference, so clicks and the repository name match every other reference. A plain click replaces the shown issue, because a back stack adds state and keyboard design no story asked for. Clicks inside the sheet keep the first opener, because the clicked child link leaves the page when the issue swaps. Refuted alternative: one GraphQL query for the body and the children together. It saves a round trip, but one failure would blank both.
