@@ -97,22 +97,22 @@ async function resizeTo(body: number): Promise<void> {
 }
 
 describe("the layout cut-off (G1, G5)", () => {
-    it("is a column exactly when the room left after the side sheet, its divider and 520 is at least 1200", () => {
-        // 320 + 16 + 520 + 1200 = 2056.
-        expect(isColumn(2056, 320)).toBe(true);
-        expect(isColumn(2055, 320)).toBe(false);
-        expect(isColumn(2056 + 100, 420)).toBe(true);
-        expect(isColumn(2056 + 99, 420)).toBe(false);
+    it("is a column exactly when the room left after the side sheet, its divider and 520 is at least 800", () => {
+        // 320 + 16 + 520 + 800 = 1656.
+        expect(isColumn(1656, 320)).toBe(true);
+        expect(isColumn(1655, 320)).toBe(false);
+        expect(isColumn(1656 + 100, 420)).toBe(true);
+        expect(isColumn(1656 + 99, 420)).toBe(false);
         expect(isColumn(0, 320)).toBe(false);
-        expect(columnMax(2056, 320)).toBe(520);
+        expect(columnMax(1656, 320)).toBe(520);
     });
     it("fits the lead's width between 360 and the room, and uses 520 when none is set (G6)", () => {
         expect(fitIssueWidth(undefined, 900)).toBe(520);
         expect(fitIssueWidth(100, 900)).toBe(360);
         expect(fitIssueWidth(2000, 900)).toBe(900);
     });
-    it("opens as a fourth grid track at 2056 and as an overlay at 2055 (G1, G2)", async () => {
-        room.body = 2056;
+    it("opens as a fourth grid track at 1656 and as an overlay at 1655 (G1, G2)", async () => {
+        room.body = 1656;
         await open();
         await openIssue();
         expect(sheet()!.classList.contains("rd-issue-sheet--column")).toBe(true);
@@ -120,7 +120,7 @@ describe("the layout cut-off (G1, G5)", () => {
         expect(sheet()!.parentElement).toBe($(".rd-groom__body"));
         expect(sheet()!.style.position).toBe("");
         expect(sheet()!.style.left).toBe("");
-        await resizeTo(2055);
+        await resizeTo(1655);
         expect(sheet()!.classList.contains("rd-issue-sheet--column")).toBe(false);
         expect(sheet()!.parentElement).toBe($(".rd-groom__body"));
         expect($(".rd-groom__body")!.classList.contains("rd-groom__body--issue")).toBe(false);
@@ -156,7 +156,7 @@ describe("the layout cut-off (G1, G5)", () => {
         expect($(".rd-issue-sheet__title")!.textContent).toBe("Read");
     });
     it("never flips the layout when a width change is dragged or keyed (G5)", async () => {
-        room.body = 2056;
+        room.body = 1656;
         await open();
         await openIssue();
         stored["groomIssueWidth"] = 900;
@@ -215,8 +215,8 @@ describe("the width handle (G6 to G9)", () => {
         await press("ArrowRight", true);
         expect(width()).toBe(520);
     });
-    it("stops at 360 and at the column room, and a column's room leaves the bands 1200 (G6)", async () => {
-        room.body = 2200;
+    it("stops at 360 and at the column room, and a column's room leaves the bands 800 (G6)", async () => {
+        room.body = 1800;
         await open();
         await openIssue();
         await press("Home");
@@ -224,7 +224,7 @@ describe("the width handle (G6 to G9)", () => {
         await press("ArrowRight", true);
         expect(width()).toBe(360);
         await press("End");
-        // 2200 - 320 - 16 - 1200
+        // 1800 - 320 - 16 - 800
         expect(width()).toBe(664);
         expect(handle().getAttribute("aria-valuemax")).toBe("664");
         await press("ArrowLeft", true);
@@ -258,7 +258,7 @@ describe("the width handle (G6 to G9)", () => {
     });
     it("fits the shown width without overwriting the stored one (G9)", async () => {
         stored["groomIssueWidth"] = 2000;
-        room.body = 2200;
+        room.body = 1800;
         await open();
         await openIssue();
         expect(width()).toBe(664);
