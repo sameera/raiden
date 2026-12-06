@@ -194,6 +194,26 @@ describe("opening an issue in the side sheet (story #220)", () => {
         expect(reads.paths).toEqual([]);
     });
 
+    it("decides every button and modifier combination the same way: only a plain primary click opens the sheet, a property over all combinations (219:G2, 219:G3, 219:G4)", async () => {
+        await open();
+        const opened: Array<[string, boolean]> = [];
+        for (const button of [0, 1, 2]) {
+            for (let mask = 0; mask < 16; mask++) {
+                const init: MouseEventInit = { button, ctrlKey: (mask & 1) !== 0, metaKey: (mask & 2) !== 0, shiftKey: (mask & 4) !== 0, altKey: (mask & 8) !== 0 };
+                const event: MouseEvent = await click(ref(4), init);
+                const plain: boolean = button === 0 && mask === 0;
+                expect(event.defaultPrevented, JSON.stringify(init)).toBe(plain);
+                expect(issueSheet() !== null, JSON.stringify(init)).toBe(plain);
+                opened.push([JSON.stringify(init), issueSheet() !== null]);
+                await key("Escape");
+                expect(issueSheet()).toBeNull();
+            }
+        }
+        expect(opened.filter(([, o]) => o)).toHaveLength(1);
+        expect(ref(4).getAttribute("href")).toBe("https://github.com/acme/widgets/issues/4");
+        expect(ref(4).getAttribute("target")).toBe("_blank");
+    });
+
     it("still opens the milestone edit, New initiative and sign-out links in a new tab on a plain click (219:G6)", async () => {
         await open();
         const links: HTMLAnchorElement[] = [$<HTMLAnchorElement>("a.rd-backlog__new")!];

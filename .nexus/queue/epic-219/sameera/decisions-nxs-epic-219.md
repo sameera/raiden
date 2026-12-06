@@ -7,3 +7,8 @@
 - **Choice:** img-src gains camo, user-images, private-user-images, objects.githubusercontent.com and github.com/user-attachments/.
 - **Why:** These are the hosts GitHub's rendered bodies and attachments use; no wildcard is added. Not verified against a private repository from this checkout (R2 follow-up).
 - **Refuted alternative:** A `*.githubusercontent.com` wildcard.
+
+## 2026-12-06 — Pin modified-click paths with one exhaustive property test
+- **Choice:** One test over every button and Ctrl/Cmd/Shift/Alt combination, plus the existing G2-G4 tests; no code change.
+- **Why:** The repo has no property library, and the input space is small enough to enumerate.
+- **Refuted alternative:** Add fast-check; the story forbids new dependencies.
