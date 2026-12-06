@@ -91,6 +91,12 @@ func (h *Handler) Handle(ctx context.Context, req events.APIGatewayV2HTTPRequest
 			return h.groomingSprint(ctx, req), nil
 		}
 		return respond(http.StatusNotFound, map[string]string{"error": "not found"}), nil
+	case "POST /grooming/milestone", "OPTIONS /grooming/milestone":
+		route = routeKey
+		if h.Auth != nil && h.Store != nil {
+			return h.groomingMilestone(ctx, req), nil
+		}
+		return respond(http.StatusNotFound, map[string]string{"error": "not found"}), nil
 	default:
 		return respond(http.StatusNotFound, map[string]string{"error": "not found"}), nil
 	}

@@ -211,21 +211,6 @@ func TestSprintRefusesNonEditors(t *testing.T) {
 	}
 }
 
-// AC5, G5, D4: a create for a repository whose last sync recorded a sync source is refused, and
-// nothing is written.
-func TestSprintCreateRefusedWithSyncSource(t *testing.T) {
-	s := seeded()
-	before := snapshot(s)
-	res, a := runSprint(t, syncHandler(t, &graphGitHub{databaseID: 7, permission: "ADMIN"}, s),
-		sprintReq(webOrigin, secretToken, sprintBody("Sprint 9", "2026-12-01", "2026-12-14")))
-	if res.StatusCode != 409 || a.Error != "linked-project" {
-		t.Fatalf("status %d error %q", res.StatusCode, a.Error)
-	}
-	if !reflect.DeepEqual(before, snapshot(s)) {
-		t.Fatal("store changed")
-	}
-}
-
 // G15, D6: the backend refuses an empty name, a name over 100 characters, a date that is not a real
 // calendar date, or an end before the start, before it reads anything.
 func TestSprintRefusesBadInput(t *testing.T) {

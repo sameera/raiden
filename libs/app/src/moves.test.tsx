@@ -402,3 +402,69 @@ describe("drag a row onto another sprint's band (story #114)", () => {
         expect(rowsIn("c")).toEqual(["4"]);
     });
 });
+
+describe("a created record keeps the moves saved since the load (epic #214, DV4)", () => {
+    async function submit(form: string, values: Record<string, string>): Promise<void> {
+        await act(async () => {
+            const f: HTMLFormElement = $<HTMLFormElement>(form)!;
+            for (const [name, value] of Object.entries(values)) {
+                const el: HTMLInputElement = f.querySelector<HTMLInputElement>(`[name="${name}"]`)!;
+                el.value = value;
+                el.dispatchEvent(new Event("input", { bubbles: true }));
+            }
+        });
+        await act(async () => $<HTMLFormElement>(form)!.requestSubmit());
+        await settle();
+    }
+    const click = async (label: string): Promise<void> =>
+        act(async () => $$<HTMLButtonElement>("button").find((b) => b.textContent === label)!.click());
+    const createMilestone = async (): Promise<void> => {
+        await click("New milestone");
+        await submit('form[aria-label="New milestone"]', { title: "Later", due: "2027-03-01" });
+    };
+    const createSprint = async (): Promise<void> => {
+        await click("New sprint");
+        await submit("form.rd-sprint-form", { name: "Fresh", start: "2027-02-01", end: "2027-02-14" });
+    };
+
+    it("keeps a saved move's band after a milestone and a sprint are created", async () => {
+        const gateway = live();
+        await open(gateway);
+        await dragOnto(row(4), band("c"));
+        expect(rowsIn("c")).toEqual(["4"]);
+        await createMilestone();
+        expect($(".rd-milestone[data-title='Later']")).not.toBeNull();
+        expect(rowsIn("c")).toEqual(["4"]);
+        await createSprint();
+        expect($$(".rd-band__name").some((e) => e.textContent === "Fresh")).toBe(true);
+        expect(rowsIn("c")).toEqual(["4"]);
+        expect(rowsIn("b")).toEqual([]);
+        expect(moves(gateway)).toHaveLength(1);
+    });
+
+    it("shows a move that resolves after a create, and rolls back a failure after a create", async () => {
+        const d = deferred();
+        const gateway = live({ move: d.move });
+        await open(gateway);
+        await dragOnto(row(4), band("c"));
+        await dragOnto(row(3), band("a"));
+        await createMilestone();
+        expect(rowsIn("c")).toEqual(["4"]);
+        expect(rowsIn("a")).toContain("3");
+        await d.answer(undefined);
+        await d.answer({ ok: false, kind: "network" });
+        expect(rowsIn("c")).toEqual(["4"]);
+        expect(rowsIn("a")).not.toContain("3");
+        expect(rowsIn("none")).toContain("3");
+        expect(d.pending()).toBe(0);
+    });
+
+    it("starts a fresh book on a new load", async () => {
+        const gateway = live();
+        await open(gateway);
+        await dragOnto(row(4), band("c"));
+        await createMilestone();
+        await open(live());
+        expect(rowsIn("b")).toEqual(["4"]);
+    });
+});

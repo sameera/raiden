@@ -10,9 +10,13 @@ register the App.
 
 1. In GitHub, go to **Settings → Developer settings → GitHub Apps → New GitHub App**.
 2. Set these **repository permissions**:
-   - **Issues:** Read-only
+   - **Issues:** Read and write
    - **Projects:** Read-only
    - **Metadata:** Read-only
+
+   Raiden needs write on Issues only because GitHub has no milestone-only permission: GitHub offers no narrower
+   permission for milestones. Raiden uses it only to create milestones. The same access would also let a lead's
+   sign-in edit, close, label and comment on issues that the lead can already change in GitHub.
 3. Set this one **Organization permissions** entry, and nothing else:
    - **Projects:** Read and write
 
@@ -20,9 +24,17 @@ register the App.
    permission does not reach a project that an organization owns, so without this one no organization repository
    gets sprints. A project owned by a person stays unreadable to the App.
 
-   Read and write on project items lets a lead's move set an issue's iteration in the linked project. Raiden's only
-   writes to GitHub are: add the moved issue to the linked project, set its iteration, and clear its iteration.
-4. Grant no other write permission. Read and write on Projects is the only write Raiden asks for; it needs no other write permission.
+   Read and write on organization Projects lets a lead's move set an issue's iteration in the linked project, and lets
+   a lead add an iteration to that project.
+
+   Raiden makes exactly five writes to GitHub:
+   1. add a moved issue to the linked project
+   2. set its iteration
+   3. clear its iteration
+   4. create a milestone
+   5. add an iteration to the linked project
+4. Grant no other write permission. Read and write on repository Issues and on organization Projects are the only
+   write permissions Raiden asks for; it needs no other write permission.
 5. Keep **Expire user authorization tokens** turned **on**. Raiden renews tokens itself. A token that never expires is
    worth more to anyone who steals it (R3).
 6. Under **Callback URL**, add the web view's return address, for example `https://raiden.your-team.example/`. The
@@ -57,14 +69,19 @@ A user token reaches only repositories where the App is **installed**. On any ot
 2. Select the organization and the repositories Raiden should read.
 3. Users who can see a repository in GitHub then see it in Raiden. Users never see more than GitHub shows them.
 
-When you add the organization Projects permission to an App that is already installed, GitHub asks each
-organization's owner to approve the new permission. Sprints do not sync for an organization until its owner approves.
+When you add a permission to an App that is already installed, GitHub asks each
+organization's owner to approve the new permission. It does not apply to an organization until its owner approves.
 
 **Upgrading a deployment set up before moves were written to GitHub.** Change the organization **Projects** entry from
 Read-only to **Read and write**. Each organization's owner must then approve the new permission. After that, every lead
 must sign out and sign in again, so their token carries the new permission. Nothing else in the deployment changes.
 Until then, a move into a project sprint fails and the page says the team may need to grant Raiden permission to change
 project items.
+
+**Upgrading a deployment set up before Grooming created milestones.** Change the repository **Issues** entry from
+Read-only to **Read and write**. Each organization's owner must approve the new permission. After that, every lead must
+sign out and sign in again, so their token carries the new permission. Nothing else in the deployment changes. Until
+then, GitHub refuses a new milestone.
 
 ## Give the backend its settings
 
@@ -113,12 +130,18 @@ When a lead reorders a band that is not a project sprint, Grooming sends `POST /
 rows in order. The backend saves it only for the maintain or admin role, and only for a sprint made in Raiden or the
 band of issues with no sprint. It writes the order to Raiden's table only, never to GitHub.
 
-When a lead creates a sprint in a repository with no linked project that supplies sprints, Grooming sends
-`POST /grooming/sprint` with the sprint's name and dates. The backend asks GitHub for the user's role on the repository,
-and saves the sprint only for the maintain or admin role and only while the last sync recorded no linked project. It
-writes the sprint to Raiden's table only, never to GitHub, and a later sync never changes or deletes it. When a lead
+When a lead creates a sprint, Grooming sends `POST /grooming/sprint` with the sprint's name and dates. The backend
+asks GitHub for the user's role on the repository and acts only for the maintain or admin role. When the last sync
+recorded a linked project that supplies sprints, the backend adds an iteration to the linked project's sprint field as
+that user: it reads the field's iterations, sends them back unchanged with the new one, and checks that every earlier
+iteration survived. With no recorded linked project, it writes the sprint to Raiden's table only, never to GitHub, and
+a later sync never changes or deletes it. When a lead
 edits a sprint made in Raiden, Grooming sends the same request with the sprint's identity. The backend changes only that
 sprint's name and dates, and refuses an edit of a sprint synced from GitHub.
+
+When a lead creates a milestone, Grooming sends `POST /grooming/milestone` with its title, optional due date and
+optional description. The backend asks GitHub for the user's role on the repository and, only for the maintain or admin
+role, creates the milestone in GitHub as that user. It then writes the record the next sync would write.
 
 **The table.** The backend keeps Raiden's records in one DynamoDB table. Name it in `RAIDEN_TABLE` (default `raiden`).
 It has a string partition key `pk` and a string sort key `sk`, as in `backend/local/table.json`. Each repository's
@@ -134,11 +157,12 @@ records share one partition, keyed by GitHub's permanent identity for the reposi
 | `dynamodb:DeleteItem` | Deletes a sprint or milestone that GitHub no longer has, or a cleared sprint goal |
 
 **The request header.** The browser sends the signed-in user's GitHub token on the data request, in the
-`authorization` header. The backend answers the cross-origin preflight for `/grooming/sync`, `/grooming/goal`, `/grooming/move`, `/grooming/order` and `/grooming/sprint` itself, and allows the
+`authorization` header. The backend answers the cross-origin preflight for `/grooming/sync`, `/grooming/goal`, `/grooming/move`, `/grooming/order`, `/grooming/sprint` and `/grooming/milestone` itself, and allows the
 `content-type` and `authorization` headers for the origins in `RAIDEN_ALLOWED_ORIGINS` only. If API Gateway handles
 CORS for you instead, allow the `authorization` header there too. The backend never stores, logs or returns the token.
 
-**The App's permission.** The organization-level **Projects** permission, read and write, from the registration steps above.
+**The App's permissions.** The repository **Issues** and organization **Projects** permissions, both read and write, from
+the registration steps above.
 
 ## Build settings for each host
 

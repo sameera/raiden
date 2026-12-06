@@ -92,7 +92,7 @@ export function readSprint(v: unknown): Sprint | null {
     };
 }
 
-function readMilestone(v: unknown): Milestone | null {
+export function readMilestone(v: unknown): Milestone | null {
     if (!isRecord(v) || !str(v.id) || typeof v.number !== "number" || !str(v.title) || !str(v.state)) {
         return null;
     }

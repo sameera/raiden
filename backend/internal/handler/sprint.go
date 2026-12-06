@@ -18,9 +18,11 @@ import (
 	"github.com/raiden/raiden/backend/internal/store"
 )
 
-// The sprint write (stories #122 and #123, D1-D6, D8). It creates a Raiden sprint in the
-// repository's partition, or changes one Raiden sprint's name and dates. It reads GitHub only to learn the repository's identity and the caller's role, with
-// the caller's token, and never writes to GitHub (G19, G20).
+// The sprint write (stories #122 and #123, D1-D6, D8; epic #214, D4). A create makes a Raiden
+// sprint in the repository's partition, or, when the partition holds a recorded sync source, adds
+// an iteration to that source's field in GitHub (iterationcreate.go). An edit changes one Raiden
+// sprint's name and dates. A Raiden sprint reads GitHub only for the repository's identity and the
+// caller's role, with the caller's token, and writes nothing to it.
 
 const (
 	// SprintNameCap is the longest sprint name Raiden accepts, in characters (D6, G15).
@@ -32,9 +34,8 @@ const (
 )
 
 var (
-	errLinkedProject = &syncError{http.StatusConflict, "linked-project"}
-	lineBreaks       = regexp.MustCompile(`[\r\n]+`)
-	isoDay           = regexp.MustCompile(`^\d{4}-\d{2}-\d{2}$`)
+	lineBreaks = regexp.MustCompile(`[\r\n]+`)
+	isoDay     = regexp.MustCompile(`^\d{4}-\d{2}-\d{2}$`)
 )
 
 // sprintFields is the checked input of one sprint write.
@@ -167,7 +168,8 @@ func editorPartition(ctx context.Context, gh *graphClient, owner, name string) (
 	return "repo#" + strconv.FormatInt(repo.Repository.DatabaseID, 10), nil
 }
 
-// createSprint writes one Raiden sprint when the partition holds no recorded sync source (D4, G5).
+// createSprint makes one sprint for a sprint editor. The recorded sync source decides what it is:
+// an iteration of that source's field, or with none a Raiden sprint (epic #214, D4, G12).
 func createSprint(ctx context.Context, gh *graphClient, records store.Records, owner, name string, f sprintFields) (map[string]string, *syncError) {
 	pk, fail := editorPartition(ctx, gh, owner, name)
 	if fail != nil {
@@ -180,7 +182,7 @@ func createSprint(ctx context.Context, gh *graphClient, records store.Records, o
 	}
 	for _, it := range items {
 		if it.SK == sourceKey && it.Attrs["project"] != "" && it.Attrs["field"] != "" {
-			return nil, errLinkedProject
+			return createIteration(ctx, gh, records, pk, syncSource{Project: it.Attrs["project"], Field: it.Attrs["field"]}, f)
 		}
 	}
 	id, err := newSprintID()

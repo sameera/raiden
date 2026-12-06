@@ -99,10 +99,10 @@ describe("new sprint (story #122)", () => {
         expect(form()).toBeNull();
     });
 
-    it("offers no New sprint when a linked project supplies sprints (AC5, G4)", async () => {
+    it("offers New sprint to an editor when a linked project supplies sprints too (story #217 AC1)", async () => {
         await open(live({ source: SOURCE, sprints: [{ ...raiden("s", "Synced", "2026-10-05", "2026-10-18"), field: "F", iteration: "s", origin: "github" }] }));
         expect($$(".rd-band[data-sprint]").length).toBe(1);
-        expect(newButton()).toBeUndefined();
+        expect(newButton()).toBeDefined();
     });
 
     it("offers no New sprint to a lead without the maintain or admin role (G2)", async () => {
@@ -262,5 +262,59 @@ describe("new sprint (story #122)", () => {
         await act(async () => $$<HTMLButtonElement>("form.rd-sprint-form button").find((b) => b.textContent === "Cancel")!.click());
         expect(form()).toBeNull();
         expect(sprintWrites(gateway)).toEqual([]);
+    });
+});
+
+// Story #217: with a linked project the backend answers a create with the new iteration.
+describe("new sprint in the linked project (story #217)", () => {
+    const iteration = (id: string, name: string, start: string, end: string) => ({
+        id: `F#${id}`, field: "F", iteration: id, name, start, end, origin: "github",
+    });
+    const added = iteration("n1", "Middle", "2026-10-19", "2026-11-01");
+    const linked = (sprint: FakeOptions["sprint"]): FakeGitHub =>
+        live({
+            source: SOURCE,
+            sprints: [iteration("a", "First", "2026-10-05", "2026-10-18"), iteration("c", "Last", "2026-11-02", "2026-11-15")],
+            sprint,
+        });
+
+    async function create(): Promise<void> {
+        await startNew();
+        await fill({ name: "Middle", start: "2026-10-19", end: "2026-11-01" });
+        await save();
+    }
+
+    it("offers no New sprint to a lead without the maintain or admin role (AC1, G4)", async () => {
+        await open(live({ source: SOURCE, mayEdit: false }));
+        expect(newButton()).toBeUndefined();
+    });
+
+    it("sends the same fields and shows the band in date order without a reload (AC2, G6, G10)", async () => {
+        const gateway = linked(() => ({ ok: true, status: 200, body: added }));
+        await open(gateway);
+        const syncs: number = gateway.backend.filter((r) => r.path === "/grooming/sync").length;
+        await create();
+        expect(sprintWrites(gateway).map((r) => r.body)).toEqual([
+            { owner: "acme", name: "widgets", title: "Middle", start: "2026-10-19", end: "2026-11-01" },
+        ]);
+        expect(bandNames()).toEqual(["First", "Middle", "Last"]);
+        expect(form()).toBeNull();
+        expect(gateway.backend.filter((r) => r.path === "/grooming/sync").length).toBe(syncs);
+        // A synced sprint is edited in GitHub.
+        expect($('.rd-band[data-sprint="F#n1"] .rd-band__edit')).toBeNull();
+    });
+
+    it.each([
+        [{ ok: false, kind: "permission", reason: "project-write-refused" }, /GitHub refused/],
+        [{ ok: false, kind: "other", reason: "iterations-changed" }, /Check the project's iterations in GitHub/],
+        [{ ok: false, kind: "other" }, /Something went wrong/],
+    ] as [GitHubResult, RegExp][])("keeps the values and names a fixed cause on %j (AC4, G13, G15)", async (result: GitHubResult, text: RegExp) => {
+        await open(linked(() => result));
+        await create();
+        expect(form()!.querySelector('[role="alert"]')!.textContent).toMatch(text);
+        expect(input("name").value).toBe("Middle");
+        expect(input("start").value).toBe("2026-10-19");
+        expect(input("end").value).toBe("2026-11-01");
+        expect(bandNames()).toEqual(["First", "Last"]);
     });
 });

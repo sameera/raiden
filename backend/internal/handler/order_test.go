@@ -165,15 +165,17 @@ func TestSyncLeavesRaidenRecords(t *testing.T) {
 }
 
 func TestRaidenSprintWhileLinked(t *testing.T) {
+	// Epic #214, D4: with a linked project a create adds an iteration and makes no Raiden sprint.
 	t.Run("a Raiden sprint is created only with no linked project and stays editable after (149:G25)", func(t *testing.T) {
 		s := unlinked()
-		h := syncHandler(t, &graphGitHub{databaseID: 7, permission: "ADMIN"}, s)
+		g := linkedGitHub()
+		h := syncHandler(t, g, s)
 		res, a := runSprint(t, h, sprintReq(webOrigin, secretToken, sprintBody("Mine", "2026-12-01", "2026-12-14")))
 		if res.StatusCode != 200 || a.ID == "" {
 			t.Fatalf("create %d", res.StatusCode)
 		}
 		s.parts["repo#7"]["source"] = store.Item{SK: "source", Attrs: map[string]string{"origin": "github", "project": "P", "field": "F"}}
-		if res, b := runSprint(t, h, sprintReq(webOrigin, secretToken, sprintBody("Other", "2026-12-01", "2026-12-14"))); res.StatusCode != 409 || b.Error != "linked-project" {
+		if res, b := runSprint(t, h, sprintReq(webOrigin, secretToken, sprintBody("Other", "2026-12-01", "2026-12-14"))); res.StatusCode != 200 || b.Origin != "github" || len(g.writes) != 1 || len(raidenSprints(s, "repo#7")) != 1 {
 			t.Fatalf("create while linked %d", res.StatusCode)
 		}
 		if res, b := runSprint(t, h, sprintReq(webOrigin, secretToken, editBody(a.ID, "Renamed", "2026-12-01", "2026-12-14"))); res.StatusCode != 200 || b.Name != "Renamed" {

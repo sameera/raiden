@@ -43,7 +43,14 @@ Raiden has no code yet. These are the decisions already made. Add exemplar paths
 
 ## Prohibitions
 
-- **Never** write to GitHub beyond the write-back Raiden owns: setting or clearing an issue's iteration in the linked project when a lead moves the issue on the Grooming page ([#149](https://github.com/sameera/raiden/issues/149)). Do not write issues, milestones, other project fields, or the iterations themselves. Users edit those in GitHub. Write back as the signed-in lead, never with an installation token. Request no GitHub App write permission other than project items.
+- **Never** write to GitHub beyond the write-back Raiden owns. Raiden makes exactly five writes to GitHub:
+  1. add a moved issue to the linked project
+  2. set its iteration
+  3. clear its iteration
+  4. create a milestone
+  5. add an iteration to the linked project
+- **Never** write issues, other project fields, or an existing milestone or iteration. Users edit those in GitHub. Write back as the signed-in lead, never with an installation token.
+- **Never** request a GitHub App write permission beyond exactly two write permissions: read and write on repository Issues, used only to create milestones, and read and write on organization Projects ([#149](https://github.com/sameera/raiden/issues/149), [#214](https://github.com/sameera/raiden/issues/214)).
 - **Never** authenticate with personal access tokens or a classic OAuth App — use the GitHub App.
 - **Never** let a sync change a Raiden-owned record — a sync writes only records marked as synced from GitHub.
 - **Never** commit `package-lock.json` or `yarn.lock` — use `pnpm-lock.yaml`.

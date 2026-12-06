@@ -22,6 +22,8 @@ import { loadShown, loadStarted, logTiming, span } from "./timing.ts";
 import { SprintGoal } from "./goalcard.tsx";
 import { SprintForm } from "./sprintform.tsx";
 import { saveSprint, type SprintInput } from "./sprints.ts";
+import { MilestoneForm } from "./milestoneform.tsx";
+import { createMilestone, type MilestoneInput } from "./milestones.ts";
 import { useEdgeScroll } from "./edgescroll.ts";
 
 // Where a sheet drag would drop: the band, the shown row the marker sits before, or the shown row it
@@ -450,36 +452,52 @@ function useSprintValues(live: LiveSource, backlog: BacklogLoad | null, sync: Sy
 interface GroomingLoad {
     state: LoadState;
     sync: SyncWithCurrent | null;
+    // The sync answer as read, before saved records are merged in. It changes only on a new load.
+    answered: SyncWithCurrent | null;
     progress: { sprint: string; progress: SprintProgress } | null;
     // Puts a sprint the lead just saved into the loaded sprints, in place of the record with its
     // identity, so its band appears or moves without a new sync (story #122, D7).
     addSprint: (sprint: Sprint) => void;
+    // Puts a created milestone among the loaded ones, so its header appears without a new sync
+    // (story #216, D7).
+    addMilestone: (milestone: Milestone) => void;
 }
 
-const NO_SPRINTS: Sprint[] = [];
+// What the page saved since the sync answered.
+interface Saved {
+    sprints: Sprint[];
+    milestones: Milestone[];
+}
 
-// The loaded sync with the sprints saved since it answered. The current sprint is found again over
+const NOTHING_SAVED: Saved = { sprints: [], milestones: [] };
+
+// The list with each saved record in place of the one with its identity, or added.
+function merged<T extends { id: string }>(list: T[], saved: T[]): T[] {
+    const ids: Set<string> = new Set(saved.map((x: T) => x.id));
+    return [...list.filter((x: T) => !ids.has(x.id)), ...saved];
+}
+
+// The loaded sync with what was saved since it answered. The current sprint is found again over
 // the whole list, so the earliest start still wins (G24).
-function withSaved(sync: SyncWithCurrent | null, saved: Sprint[]): SyncWithCurrent | null {
-    if (!sync?.ok || saved.length === 0) {
+function withSaved(sync: SyncWithCurrent | null, saved: Saved): SyncWithCurrent | null {
+    if (!sync?.ok || saved === NOTHING_SAVED) {
         return sync;
     }
-    const ids: Set<string> = new Set(saved.map((s: Sprint) => s.id));
-    const sprints: Sprint[] = [...sync.sprints.filter((s: Sprint) => !ids.has(s.id)), ...saved];
-    return { ...sync, sprints, current: currentSprint(sprints, localToday()) };
+    const sprints: Sprint[] = merged(sync.sprints, saved.sprints);
+    return { ...sync, sprints, milestones: merged(sync.milestones, saved.milestones), current: currentSprint(sprints, localToday()) };
 }
 
 function useGroomingLoad(live: LiveSource, repo: Repo | null, attempt: number): GroomingLoad {
     const loaded: SyncWithCurrent | null = useGroomingSync(live, repo, attempt);
-    // Saved sprints belong to the sync answer they were saved over; a new load returns them itself.
-    const [saved, setSaved] = useState<{ for: SyncWithCurrent | null; list: Sprint[] }>({ for: null, list: NO_SPRINTS });
-    const list: Sprint[] = saved.for === loaded ? saved.list : NO_SPRINTS;
-    const sync: SyncWithCurrent | null = useMemo(() => withSaved(loaded, list), [loaded, list]);
-    const addSprint = (sprint: Sprint): void =>
-        setSaved((prev) => {
-            const kept: Sprint[] = prev.for === loaded ? prev.list.filter((s: Sprint) => s.id !== sprint.id) : [];
-            return { for: loaded, list: [...kept, sprint] };
-        });
+    // Saved records belong to the sync answer they were saved over; a new load returns them itself.
+    const [saved, setSaved] = useState<{ for: SyncWithCurrent | null; records: Saved }>({ for: null, records: NOTHING_SAVED });
+    const records: Saved = saved.for === loaded ? saved.records : NOTHING_SAVED;
+    const sync: SyncWithCurrent | null = useMemo(() => withSaved(loaded, records), [loaded, records]);
+    const keep = (add: (kept: Saved) => Saved): void =>
+        setSaved((prev) => ({ for: loaded, records: add(prev.for === loaded ? prev.records : NOTHING_SAVED) }));
+    const addSprint = (sprint: Sprint): void => keep((kept: Saved) => ({ ...kept, sprints: merged(kept.sprints, [sprint]) }));
+    const addMilestone = (milestone: Milestone): void =>
+        keep((kept: Saved) => ({ ...kept, milestones: merged(kept.milestones, [milestone]) }));
     const backlogSync: BacklogSync = loaded === null ? null : loaded.ok ? { ok: true, backlogProject: loaded.backlogProject } : { ok: false };
     const backlog = useBacklogLoad(live, repo, attempt, useMemo(() => backlogSync, [loaded]));
     const valued: BacklogLoad | null = useSprintValues(live, backlog, loaded);
@@ -487,21 +505,21 @@ function useGroomingLoad(live: LiveSource, repo: Repo | null, attempt: number): 
     const progress = useSprintProgress(live, repo, sync);
     // The backlog waits for the sync (epic #206, D2), so a failed sync is shown as it is.
     if (sync !== null && !sync.ok) {
-        return { state: { ok: false, cause: sync.cause }, sync: null, progress: null, addSprint };
+        return { state: { ok: false, cause: sync.cause }, sync: null, answered: loaded, progress: null, addSprint, addMilestone };
     }
     if (sync === null || backlog === null) {
-        return { state: null, sync: null, progress: null, addSprint };
+        return { state: null, sync: null, answered: loaded, progress: null, addSprint, addMilestone };
     }
     if (!backlog.ok) {
-        return { state: backlog, sync: null, progress: null, addSprint };
+        return { state: backlog, sync: null, answered: loaded, progress: null, addSprint, addMilestone };
     }
     if (valued === null) {
-        return { state: null, sync: null, progress: null, addSprint };
+        return { state: null, sync: null, answered: loaded, progress: null, addSprint, addMilestone };
     }
     if (!valued.ok) {
-        return { state: valued, sync: null, progress: null, addSprint };
+        return { state: valued, sync: null, answered: loaded, progress: null, addSprint, addMilestone };
     }
-    return { state: valued, sync, progress, addSprint };
+    return { state: valued, sync, answered: loaded, progress, addSprint, addMilestone };
 }
 
 interface BandPageProps {
@@ -607,9 +625,11 @@ export function BandPage({ live, backlogWidth, onBacklogWidth, sheetWidth, onShe
         setFilters(value);
         onBandFilters?.(value);
     };
-    const { state, sync, progress, addSprint } = useGroomingLoad(live, repo, attempt);
+    const { state, sync, answered, progress, addSprint, addMilestone } = useGroomingLoad(live, repo, attempt);
     // The sprint form for a new sprint, open or closed (story #122).
     const [creating, setCreating] = useState<boolean>(false);
+    // The milestone form, open or closed (story #216).
+    const [creatingMilestone, setCreatingMilestone] = useState<boolean>(false);
     // The Raiden sprint whose form is open for an edit, if any (story #123).
     const [editing, setEditing] = useState<string | null>(null);
     // Effects run after the browser paints, so this marks when the bands or the failure are on screen.
@@ -689,9 +709,6 @@ export function BandPage({ live, backlogWidth, onBacklogWidth, sheetWidth, onShe
     const [refocus, setRefocus] = useState<string | null>(null);
     // Sprint moves, saved one at a time per row in Raiden's records (story #114, D6).
     const mayEdit: boolean = sync?.ok === true && sync.mayEdit;
-    // New sprint is offered only to a sprint editor, and only when no linked project supplies
-    // sprints (D3, D4, G2, G4).
-    const mayCreate: boolean = mayEdit && sync?.ok === true && sync.source === null;
     // Each row's GitHub sprint after a confirmed GitHub write, kept with the repository and person,
     // so the out-of-sync flag compares against it (epic #149, D6, G15).
     const [written, setWritten] = useState<{ key: string; github: Map<string, string | null> }>({ key: orderKey, github: new Map() });
@@ -700,6 +717,8 @@ export function BandPage({ live, backlogWidth, onBacklogWidth, sheetWidth, onShe
         repo,
         pageKey: orderKey,
         loaded,
+        // A saved sprint or milestone rebuilds `loaded` but is not a new load, so moves survive it.
+        loadKey: [answered, state],
         mayEdit,
         numberOf: (id: string) => issues.find((i) => i.id === id)?.number ?? null,
         onGitHub: (key: string, id: string, sprint: string | null) =>
@@ -1020,7 +1039,12 @@ export function BandPage({ live, backlogWidth, onBacklogWidth, sheetWidth, onShe
                         {toolbarNotice}
                     </p>
                 )}
-                {state?.ok && mayCreate && !creating && (
+                {state?.ok && mayEdit && !creatingMilestone && (
+                    <button type="button" class="rd-btn rd-btn--sm rd-bands__new-milestone" onClick={() => setCreatingMilestone(true)}>
+                        New milestone
+                    </button>
+                )}
+                {state?.ok && mayEdit && !creating && (
                     <button type="button" class="rd-btn rd-btn--sm rd-bands__new-sprint" onClick={() => setCreating(true)}>
                         New sprint
                     </button>
@@ -1031,7 +1055,20 @@ export function BandPage({ live, backlogWidth, onBacklogWidth, sheetWidth, onShe
                     </ExternalLink>
                 )}
             </div>
-            {state?.ok && mayCreate && creating && repo && (
+            {state?.ok && mayEdit && creatingMilestone && repo && (
+                <MilestoneForm
+                    key={`${repo.owner}/${repo.name}`}
+                    save={(input: MilestoneInput) => createMilestone(live.gateway, repo, input)}
+                    onSaved={(milestone: Milestone | null) => {
+                        if (milestone !== null) {
+                            addMilestone(milestone);
+                        }
+                        setCreatingMilestone(false);
+                    }}
+                    onCancel={() => setCreatingMilestone(false)}
+                />
+            )}
+            {state?.ok && mayEdit && creating && repo && (
                 <SprintForm
                     key={`${repo.owner}/${repo.name}`}
                     title="New sprint"

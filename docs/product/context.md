@@ -23,7 +23,14 @@ Raiden is a self-hostable Chrome extension that injects agile views into GitHub 
 
 - **No multi-tenant SaaS.** Each team self-hosts.
 - **No standalone app replacing GitHub.** Users stay on github.com.
-- **No general issue editing in Raiden.** Raiden writes back to GitHub only what a lead's Grooming actions change: when a lead moves an issue into or out of a sprint, Raiden sets the issue's iteration in the linked project ([#149](https://github.com/sameera/raiden/issues/149)). Every other issue field, and the iterations themselves, are edited in GitHub directly. Raiden also keeps its own records, such as sprint goals and band order.
+- **No general issue editing in Raiden.** Raiden writes back to GitHub only what a lead's Grooming actions change, in exactly five writes to GitHub:
+  1. add a moved issue to the linked project
+  2. set its iteration
+  3. clear its iteration
+  4. create a milestone
+  5. add an iteration to the linked project
+
+  Every issue field other than the iteration, and every existing milestone and iteration, is edited in GitHub directly ([#149](https://github.com/sameera/raiden/issues/149), [#214](https://github.com/sameera/raiden/issues/214)). Raiden also keeps its own records, such as sprint goals and band order.
 - **No generic-project feature that degrades the Nexus experience.**
 
 ## Personas
@@ -65,7 +72,7 @@ Runs sprints on GitHub Projects iterations.
 
 | Area | Requirement | Applies When |
 | ---- | ----------- | ------------ |
-| GitHub App permissions | Minimal scopes; read access to issues, read and write access to project items, no issue write | Always |
+| GitHub App permissions | Minimal scopes; read and write on repository Issues (used only to create milestones, as GitHub has no milestone-only permission) and on organization Projects, and no other write | Always |
 | Chrome Web Store | Privacy disclosure; host permissions limited to `github.com` and the team's Raiden host | Publishing to the store |
 | Data residency | Raiden data stays in the team's own AWS account | Self-hosting; regulated teams apply their own policies |
 
