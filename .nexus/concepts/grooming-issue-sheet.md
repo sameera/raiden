@@ -1,8 +1,8 @@
 ---
 title: Grooming Issue View Sheet
 aliases: [issue view, issue sheet, issue view sheet, fourth column, issue width, read an issue]
-touches: [grooming-side-sheet, grooming-sprint-bands, raiden-app-shell]
-last_updated_by: "#236"
+touches: [grooming-side-sheet, grooming-sprint-bands, raiden-app-shell, issue-sheet-child-issues]
+last_updated_by: "#239"
 status: active
 verification: verified
 ---
@@ -32,6 +32,7 @@ The sheet's left edge is a handle. Dragging it sets the width, and the arrow key
 - [grooming-side-sheet](grooming-side-sheet.md) — the sheet sits right of the side sheet as a column, covers it as an overlay, and its layout point moves with the side sheet's width.
 - [grooming-sprint-bands](grooming-sprint-bands.md) — as a column the sheet takes width from the bands, which always keep at least 800 pixels.
 - [raiden-app-shell](raiden-app-shell.md) — the shell holds the sheet's width and stores it with the other Grooming widths.
+- [issue-sheet-child-issues](issue-sheet-child-issues.md) — the sheet shows the child-issues list below the body, and a child click replaces the shown issue in this sheet.
 
 ## Decision Log
 
@@ -40,3 +41,6 @@ On a wide window the sheet covered the Unplanned side sheet even though the wind
 
 ### 2026-12-06 — #236 — The bands keep 800 pixels beside the Issue View column
 The lead lowered the room the bands keep beside the Issue View column from 1200 to 800 pixels. This replaces the 1200-pixel choice that #229 made. With the side sheet at its default width, the sheet now becomes a column from about 1656 pixels, not about 2056. The same 800 pixels caps the column's width, so a column never leaves the bands less than 800 pixels. 800 is above the 760 pixels below which the bands stack, so opening the column never stacks the bands. Invariants 1 and 5 now say 800 pixels where they said 1200. Refuted alternative: keep 1200 pixels of band room, as #229 chose. The bands stay wider, but the sheet becomes a column only from about 2056 pixels.
+
+### 2026-12-06 — #239 — Child issues split to their own page
+The sheet now lists an issue's child issues and opens a child in place. That behaviour lives on the issue-sheet-child-issues page, not here, because this page was at its word cap and the seam is clean. This page keeps the sheet's layout, width and handle. The new page holds the child read, the child list, opening a child and the first-opener focus rule. Tasks about layout load this page alone, and tasks about child issues load the new page. No statement on this page changed.
