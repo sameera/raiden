@@ -2,7 +2,7 @@
 title: Grooming Milestone Headers
 aliases: [milestone headers, milestone header, no milestone separator, milestone due date]
 touches: [grooming-sprint-bands, grooming-github-links]
-last_updated_by: "#136"
+last_updated_by: "#226"
 status: active
 verification: verified
 ---
@@ -31,3 +31,6 @@ A header shows the title, due date, first sprint's start, description and a link
 
 ### 2026-11-28 — #136 — split from grooming-sprint-bands
 Epic #136 added the side sheet's layout to grooming-sprint-bands and put that page over the 400-word cap. How sprints sit under milestones is read on its own, so it moved here unchanged. The link to grooming-github-links moved with it, because the only link the band page had was on a header. The grooming-sprint-bands Decision Log keeps the earlier reasons. Refuted alternative: none.
+
+### 2026-12-06 — #226 — Closed milestones get no header
+Closed milestones showed as headers and pulled sprints under releases that were already finished, so the plan showed work as open when it was done. The band view now leaves closed milestones out, with or without a due date, and places sprints only under open ones. Refuted alternative: none.
