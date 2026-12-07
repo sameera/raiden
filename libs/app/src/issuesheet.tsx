@@ -347,17 +347,20 @@ function IssueSheet({ shown, gateway, onClose, column, width, onWidth }: IssueSh
                     </p>
                 )}
                 {kids.status === "done" && (
-                    <ul class="rd-issue-sheet__children" aria-label="Child issues">
-                        {kids.children.map((c: Child) => (
-                            <li key={`${c.repo}#${c.num}`}>
-                                <IssueLink class="rd-ref" href={c.href} repo={c.repo} num={c.num} title={c.title}>
-                                    <span class="rd-ref__num">{current !== null && c.repo.toLowerCase() === `${current.owner}/${current.name}`.toLowerCase() ? `#${c.num}` : `${c.repo}#${c.num}`}</span>
-                                    <span class="rd-ref__title">{c.title}</span>
-                                </IssueLink>
-                                <span class="rd-pill">{c.state === "closed" ? "Closed" : "Open"}</span>
-                            </li>
-                        ))}
-                    </ul>
+                    <section class="rd-issue-sheet__subissues" aria-labelledby="rd-issue-sheet-subissues-heading">
+                        <h3 id="rd-issue-sheet-subissues-heading" class="rd-issue-sheet__subissues-heading">Sub-issues</h3>
+                        <ul class="rd-issue-sheet__children" aria-label="Child issues">
+                            {kids.children.map((c: Child) => (
+                                <li key={`${c.repo}#${c.num}`}>
+                                    <IssueLink class="rd-ref" href={c.href} repo={c.repo} num={c.num} title={c.title}>
+                                        <span class="rd-ref__num">{current !== null && c.repo.toLowerCase() === `${current.owner}/${current.name}`.toLowerCase() ? `#${c.num}` : `${c.repo}#${c.num}`}</span>
+                                        <span class="rd-ref__title">{c.title}</span>
+                                    </IssueLink>
+                                    <span class="rd-pill">{c.state === "closed" ? "Closed" : "Open"}</span>
+                                </li>
+                            ))}
+                        </ul>
+                    </section>
                 )}
                 <p class="rd-issue-sheet__github rd-text-small">
                     <a href={target.href} target="_blank" rel="noopener noreferrer">
