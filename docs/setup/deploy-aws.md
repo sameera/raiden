@@ -250,12 +250,12 @@ The key fixes the extension ID. Your web view allows framing only by that ID, so
 (see [Change the settings](#change-the-settings)). One team builds the extension. Every team whose people use that build
 enters that build's ID in its own settings. The command that builds the extension for a release,
 `node infra/src/commands/build-extension.ts`, reads only the key. It needs no deployed backend and no sign-in settings,
-and it fails when `RAIDEN_EXTENSION_KEY` is not set.
+and it fails when `.env.extension.prod` is missing or `RAIDEN_EXTENSION_KEY` is empty.
 
 ## Release
 
 Run a release from a clean, up-to-date `main` checkout after the AWS deployment and GitHub App
-settings are configured. Set `RAIDEN_EXTENSION_KEY` in `.env.extension.prod` or the environment so
+settings are configured. Set `RAIDEN_EXTENSION_KEY` in `.env.extension.prod` (required) so
 the release extension keeps its ID. The command fetches tags, chooses the next patch version
 (`v0.0.1` when no release tag exists), updates `package.json` and the extension manifest, and
 commits the version. Use `pnpm release --version 1.2.3` to set both files to the specified

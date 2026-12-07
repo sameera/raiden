@@ -1,7 +1,7 @@
 // Run from the repo root: node apps/extension/build.ts
 import { build } from "esbuild";
 import { execSync } from "node:child_process";
-import { EXTENSION_ENV_PATH, EXTENSION_PROD_ENV_PATH, loadFrontendEnv } from "../../scripts/env.ts";
+import { EXTENSION_ENV_PATH, EXTENSION_PROD_ENV_PATH, loadExtensionEnv } from "../../scripts/env.ts";
 import { keyedManifest } from "./src/manifest-key.ts";
 import { cp, mkdir, readFile, rm, writeFile } from "node:fs/promises";
 
@@ -9,14 +9,15 @@ if (process.argv.length > 3 || (process.argv[2] && process.argv[2] !== "--prod")
     throw new Error("Usage: node apps/extension/build.ts [--prod]");
 }
 const prod: boolean = process.argv[2] === "--prod";
-// The file is optional: an exported RAIDEN_EXTENSION_KEY works alone and takes precedence.
-loadFrontendEnv(prod ? EXTENSION_PROD_ENV_PATH : EXTENSION_ENV_PATH);
+// The env file is required (.env.extension.local, or .env.extension.prod with --prod) and must
+// give a key. An exported RAIDEN_EXTENSION_KEY takes precedence over the file value.
+loadExtensionEnv(prod ? EXTENSION_PROD_ENV_PATH : EXTENSION_ENV_PATH);
 
 const out: string = `dist/apps/extension/${prod ? "prod" : "local"}`;
 
 // The one build input is the extension key, which fixes the extension ID. No team value is built
 // into any file (#171 D1).
-const extensionKey: string = process.env.RAIDEN_EXTENSION_KEY ?? "";
+const extensionKey: string = process.env.RAIDEN_EXTENSION_KEY as string;
 
 function git(args: string): string {
     return execSync(`git ${args}`, { encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] }).trim();

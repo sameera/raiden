@@ -17,8 +17,8 @@ describe("extension manifest", () => {
         expect(keyedManifest(base, "KEY").key).toBe("KEY");
         expect(keyedManifest(base, "KEY")).toEqual(keyedManifest({ ...base }, "KEY"));
     });
-    it("adds nothing but the key, and nothing without a key (G1, G5)", () => {
-        expect(keyedManifest(base, "")).toEqual(base);
+    it("adds nothing but the key, and refuses to build without a key (G1, G5)", () => {
+        expect(() => keyedManifest(base, "")).toThrow("RAIDEN_EXTENSION_KEY is empty");
         expect(keyedManifest(base, "KEY")).toEqual({ ...base, key: "KEY" });
     });
 });

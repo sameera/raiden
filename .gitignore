@@ -5,5 +5,4 @@ dist/
 .nx/
 .env.*.local
 .env.*.prod
-.env.extension
 .claude/tmp/

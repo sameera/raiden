@@ -23,7 +23,7 @@ const statuses: number[] = [
         "--test",
         "--test-reporter=spec", "--test-reporter-destination=stdout",
         "--test-reporter=junit", `--test-reporter-destination=${join(REPORT_DIR, "scripts.xml")}`,
-        "scripts/release.test.ts", "scripts/test-report.test.ts",
+        "scripts/release.test.ts", "scripts/test-report.test.ts", "scripts/env.test.ts",
     ]),
 ];
 

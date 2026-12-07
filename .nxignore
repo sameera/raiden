@@ -1,5 +1,5 @@
 # Gitignored files Nx must still hash as task inputs.
 !.env.frontend.local
 !.env.frontend.prod
-!.env.extension
+!.env.extension.local
 !.env.extension.prod

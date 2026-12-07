@@ -48,7 +48,7 @@ An unpacked extension gets an ID that depends on its folder. Your team's web vie
 extension with one ID, so that ID must not change from build to build (R1).
 
 1. Make a key pair for the extension and keep the private key out of the repository.
-2. Put the public key in `RAIDEN_EXTENSION_KEY` in `.env.extension` for local builds or `.env.extension.prod` for production builds (copy `.env.extension.example`), or export it when you build.
+2. Put the public key in `RAIDEN_EXTENSION_KEY` in `.env.extension.local` for local builds or `.env.extension.prod` for production builds (copy `.env.extension.example`). Each build needs its file and fails without a key. An exported `RAIDEN_EXTENSION_KEY` takes precedence over the file value.
 3. Read the extension ID from `chrome://extensions`. It is now the same on every machine.
 4. Enter that ID in your team's settings command (`pnpm aws:settings`). The web view then lets that extension frame it.
 
@@ -167,7 +167,7 @@ the registration steps above.
 ## Build settings for each host
 
 The extension is one shared build. Each team builds its own web view. Set these before `pnpm build`. The web view reads
-`.env.frontend.local` or `.env.frontend.prod`; the extension reads `.env.extension` or `.env.extension.prod`:
+`.env.frontend.local` or `.env.frontend.prod`; the extension reads `.env.extension.local` or `.env.extension.prod`:
 
 | Name | Used by | Value |
 |---|---|---|

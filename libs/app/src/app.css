@@ -49,6 +49,15 @@
 .rd-bl-row .rd-ref { flex: 1; min-width: 0; }
 .rd-ref__icon { display: inline-flex; flex: none; align-items: center; color: var(--rd-accent); }
 .rd-ref__icon svg { display: block; width: 18px; height: 18px; }
+/* Hierarchy colors from the design system. Kinds without one borrow a semantic token. */
+.rd-ref__icon[data-kind="epic"] { color: var(--rd-epic); }
+.rd-ref__icon[data-kind="story"] { color: var(--rd-story); }
+.rd-ref__icon[data-kind="decision"] { color: var(--rd-decision); }
+.rd-ref__icon[data-kind="bug"] { color: var(--rd-danger); }
+.rd-ref__icon[data-kind="task"] { color: var(--rd-success); }
+.rd-ref__icon[data-kind="milestone"] { color: var(--rd-brand); }
+.rd-ref__icon[data-kind="initiative"] { color: var(--rd-done); }
+.rd-ref__icon[data-kind="unknown"] { color: var(--rd-fg-muted); }
 /* A title that wraps keeps the toggle, icon and number on its first line. */
 .rd-bl-row { align-items: flex-start; }
 .rd-bl-row .rd-ref { align-items: flex-start; }
