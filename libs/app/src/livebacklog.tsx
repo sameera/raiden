@@ -9,11 +9,17 @@ import { loadProjectBacklog } from "./projectbacklog.ts";
 import { loadBacklog, type BacklogCause, type BacklogLoad, type LiveIssue } from "./backlogload.ts";
 import type { ListGroup } from "./backloglist.ts";
 import { MOVE_MARKER } from "./moves.ts";
+import type { PreferenceStore } from "./mount.tsx";
+import { sameHint, type BacklogHint } from "./syncmemory.ts";
+import { logTiming } from "./timing.ts";
 
 // What a page needs to read the live backlog: the gateway and the signed-in person (D1, G12).
 export interface LiveSource {
     gateway: GitHubGateway;
     login: string;
+    // The host's preference store. It holds the last sync's answer, so the backlog read can start
+    // before the sync answers.
+    prefs?: PreferenceStore;
 }
 
 // null while the load runs. A failure may be the backlog's or the Grooming sync's (D5).
@@ -31,16 +37,48 @@ export type BacklogSync = { ok: true; backlogProject: string | null; source: Syn
 // answer or the attempt changes. Each answer is stored with what it was read for, and an answer
 // stored for anything else reads as loading. So no render, not even the first one after a change,
 // shows an answer for an earlier repository or person (G12).
-export function useBacklogLoad(source: LiveSource, repo: Repo | null, attempt: number, sync: BacklogSync): BacklogLoad | null {
+// With a hint (what the last sync named), the read starts at once, while the sync still runs. Its
+// result is held back. When the sync names the same project and source, the held read is used.
+// Otherwise it is dropped and the read starts from the answer. A failed sync starts no read, and
+// the held one is never shown.
+export function useBacklogLoad(
+    source: LiveSource,
+    repo: Repo | null,
+    attempt: number,
+    sync: BacklogSync,
+    hint: BacklogHint | null = null,
+): BacklogLoad | null {
     const key: string = JSON.stringify([source.login, repo?.owner, repo?.name, repo?.url, attempt]);
     const [state, setState] = useState<{ key: string; sync: BacklogSync; load: BacklogLoad } | null>(null);
+    const early = useRef<{ key: string; hint: BacklogHint; read: Promise<BacklogLoad> } | null>(null);
+    // A hint that arrives after the sync answered starts nothing, so it must not restart the read.
+    const waiting: BacklogHint | null = sync === null ? hint : null;
     useEffect(() => {
-        if (!repo || sync === null || !sync.ok) {
+        if (!repo) {
             return;
         }
+        if (sync === null) {
+            const held = early.current;
+            if (waiting !== null && (held === null || held.key !== key || !sameHint(held.hint, waiting))) {
+                early.current = { key, hint: waiting, read: readBacklog(source.gateway, repo, waiting.backlogProject, waiting.source) };
+                logTiming("backlog early", { early: "started" });
+            }
+            return;
+        }
+        const held = early.current !== null && early.current.key === key ? early.current : null;
+        early.current = null;
+        if (!sync.ok) {
+            if (held !== null) {
+                logTiming("backlog early", { early: "discarded", why: "sync failed" });
+            }
+            return;
+        }
+        const used: boolean = held !== null && sameHint(held.hint, sync);
+        if (held !== null) {
+            logTiming("backlog early", used ? { early: "used" } : { early: "discarded", why: "sync differs" });
+        }
         let live = true;
-        const read: Promise<BacklogLoad> =
-            sync.backlogProject !== null ? loadProjectBacklog(source.gateway, sync.backlogProject, sync.source) : loadBacklog(source.gateway, repo);
+        const read: Promise<BacklogLoad> = held !== null && used ? held.read : readBacklog(source.gateway, repo, sync.backlogProject, sync.source);
         void read.then((result: BacklogLoad) => {
             if (live) {
                 setState({ key, sync, load: result });
@@ -49,11 +87,16 @@ export function useBacklogLoad(source: LiveSource, repo: Repo | null, attempt: n
         return () => {
             live = false;
         };
-    }, [source.gateway, key, sync]);
+    }, [source.gateway, key, sync, waiting]);
     return state !== null && state.key === key && state.sync === sync ? state.load : null;
 }
 
-const MESSAGES: Record<LoadCause, string> = {
+// The project read when a project is named, else the repository read.
+function readBacklog(gateway: GitHubGateway, repo: Repo, project: string | null, source: SyncSource | null): Promise<BacklogLoad> {
+    return project !== null ? loadProjectBacklog(gateway, project, source) : loadBacklog(gateway, repo);
+}
+
+export const MESSAGES: Record<LoadCause, string> = {
     "signed-out": "You are signed out of GitHub. Sign in to see the backlog.",
     "cannot-read": "Raiden's GitHub App cannot read this repository's issues.",
     "rate-limit": "GitHub's rate limit was reached. Wait a few minutes, then try again.",

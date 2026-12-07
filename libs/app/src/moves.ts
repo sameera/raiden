@@ -111,7 +111,8 @@ interface MovesArgs {
     // Each query issue's band as loaded, with any record the page added since (a created sprint or
     // milestone). It can change without a new load, and the book then keeps its moves.
     loaded: Map<string, string | null>;
-    // The reads this page load answered. A new load starts a fresh book; `loaded` changing does not.
+    // A change here starts a fresh book; `loaded` changing does not. The page keeps the book across a
+    // refresh behind cached bands, so its moves stay on top of the fresh answer.
     loadKey: readonly unknown[];
     mayEdit: boolean;
     // The issue's number, for the failure message.
@@ -121,9 +122,12 @@ interface MovesArgs {
     // Hears the issue's GitHub sprint after a confirmed GitHub write, with the page key the move
     // was made under (epic #149, D6).
     onGitHub?: (pageKey: string, id: string, sprint: string | null) => void;
+    // Hears every confirmed save, also one that lands after the page changed: the band Raiden saved
+    // and the GitHub sprint when GitHub was written too.
+    onSaved?: (id: string, band: string | null, github?: string | null) => void;
 }
 
-export function useMoves({ gateway, repo, pageKey, loaded, loadKey, mayEdit, numberOf, onRollback, onGitHub }: MovesArgs): Moves {
+export function useMoves({ gateway, repo, pageKey, loaded, loadKey, mayEdit, numberOf, onRollback, onGitHub, onSaved }: MovesArgs): Moves {
     // Keyed on the load, not on `loaded`: a created record rebuilds `loaded` and must keep the moves.
     const book: MoveBook = useMemo(() => ({ saved: new Map(), targets: new Map(), inFlight: new Set(), queued: new Map() }), [pageKey, ...loadKey]);
     const current = useRef<MoveBook>(book);
@@ -156,6 +160,7 @@ export function useMoves({ gateway, repo, pageKey, loaded, loadKey, mayEdit, num
             book.queued.delete(id);
             if (result.ok) {
                 book.saved.set(id, to);
+                onSaved?.(id, to, result.github);
                 if (result.github !== undefined && current.current === book) {
                     onGitHub?.(key, id, result.github);
                 }

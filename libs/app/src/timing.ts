@@ -76,8 +76,9 @@ export function loadStarted(): void {
 }
 
 // The page has drawn the outcome of the load that began last: the bands, or the failure. Logs
-// once per load, with the time from navigation, from app start and from load start.
-export function loadShown(ok: boolean): void {
+// once per load, with the time from navigation, from app start and from load start. `cached` says
+// that the page showed the last finished load first, so this is when the refresh finished.
+export function loadShown(ok: boolean, cached: boolean = false): void {
     if (loadStart === null) {
         return;
     }
@@ -96,5 +97,6 @@ export function loadShown(ok: boolean): void {
         fromLoadStartMs: Math.round(at - started),
         appStartMs: appStart === null ? null : Math.round(appStart),
         loadStartMs: Math.round(started),
+        fromCache: cached,
     });
 }

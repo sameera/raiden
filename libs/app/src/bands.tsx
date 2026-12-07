@@ -7,7 +7,8 @@ import { createPortal } from "preact/compat";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "preact/hooks";
 import { ExternalLink, repoPage } from "./links.tsx";
 import { useRepo, type Repo } from "./repo.tsx";
-import { LoadStatus, useBacklogLoad, type BacklogSync, type LiveSource, type LoadState } from "./livebacklog.tsx";
+import { LoadStatus, MESSAGES, useBacklogLoad, type BacklogSync, type LiveSource, type LoadCause, type LoadState } from "./livebacklog.tsx";
+import { applyEdits, finishedFor, movedBands, recordEdit, storeFinished, writtenSprints, type Edit, type EditInput, type Finished } from "./groomingcache.ts";
 import { syncGrooming, type Milestone, type Sprint, type SyncLoad } from "./groomingsync.ts";
 import { DEFAULT_BACKLOG_WIDTH, Divider, fit, limits } from "./grooming.tsx";
 import { columnMax, fitIssueWidth, isColumn, useIssueLayout } from "./issuesheet.tsx";
@@ -19,7 +20,8 @@ import { currentSprint, loadProgress, localToday, type Progress } from "./progre
 import { buildTree, filterTree, type BacklogCause, type BacklogLoad, type LiveIssue, type TreeNode } from "./backlogload.ts";
 import { loadSprintValues } from "./sprintvalues.ts";
 import { anchorOf, parentMap, placeBlock, subtreeOf } from "./subtree.ts";
-import { loadShown, loadStarted, logTiming, span } from "./timing.ts";
+import { loadShown, loadStarted, logTiming, now, span } from "./timing.ts";
+import { sameSource, useRememberedSync, writeRememberedSync, type BacklogHint } from "./syncmemory.ts";
 import { SprintGoal } from "./goalcard.tsx";
 import { SprintForm } from "./sprintform.tsx";
 import { saveSprint, type SprintInput } from "./sprints.ts";
@@ -453,7 +455,7 @@ function useSprintProgress(live: LiveSource, repo: Repo | null, sync: SyncWithCu
 // attempt reads as loading.
 function useSprintValues(live: LiveSource, backlog: BacklogLoad | null, sync: SyncWithCurrent | null): BacklogLoad | null {
     const [state, setState] = useState<{ backlog: BacklogLoad; sync: SyncWithCurrent; load: BacklogLoad } | null>(null);
-    const inline: boolean = backlog?.ok === true && sync?.ok === true && sync.source !== null && backlog.sprintSource === sync.source;
+    const inline: boolean = backlog?.ok === true && sync?.ok === true && sync.source !== null && sameSource(backlog.sprintSource, sync.source);
     useEffect(() => {
         if (!backlog?.ok || !sync?.ok || !sync.source || inline) {
             return;
@@ -477,12 +479,22 @@ function useSprintValues(live: LiveSource, backlog: BacklogLoad | null, sync: Sy
 // The reads of a Grooming load as one state. The backlog and the sync start together; the sprint
 // values follow once both answered. Loading until all answered, then the first failure, else the
 // backlog (D5, G18). The current sprint's progress follows on its own and never holds the bands back.
+// When the last finished load of this person and repository is remembered, its bands show at once
+// and the full load runs behind them (`refresh`). A failed refresh keeps those bands.
 interface GroomingLoad {
     state: LoadState;
     sync: SyncWithCurrent | null;
-    // The sync answer as read, before saved records are merged in. It changes only on a new load.
-    answered: SyncWithCurrent | null;
     progress: { sprint: string; progress: SprintProgress } | null;
+    // Set while the shown bands are the remembered ones: the refresh is running, or it failed.
+    refresh: { status: "running" } | { status: "failed"; cause: LoadCause } | null;
+    // True when this visit began with remembered bands, also after the refresh replaced them.
+    cached: boolean;
+    // Each issue's band as the lead moved it, and its GitHub sprint after a confirmed GitHub write.
+    moved: Map<string, string | null>;
+    written: Map<string, string | null>;
+    // Keeps a change the lead made on top of every answer and in the remembered load, so neither a
+    // fresh answer read before the change nor a later visit undoes it.
+    edit: (edit: EditInput) => void;
     // Puts a sprint the lead just saved into the loaded sprints, in place of the record with its
     // identity, so its band appears or moves without a new sync (story #122, D7).
     addSprint: (sprint: Sprint) => void;
@@ -491,63 +503,83 @@ interface GroomingLoad {
     addMilestone: (milestone: Milestone) => void;
 }
 
-// What the page saved since the sync answered.
-interface Saved {
-    sprints: Sprint[];
-    milestones: Milestone[];
-}
-
-const NOTHING_SAVED: Saved = { sprints: [], milestones: [] };
-
-// The list with each saved record in place of the one with its identity, or added.
-function merged<T extends { id: string }>(list: T[], saved: T[]): T[] {
-    const ids: Set<string> = new Set(saved.map((x: T) => x.id));
-    return [...list.filter((x: T) => !ids.has(x.id)), ...saved];
-}
-
-// The loaded sync with what was saved since it answered. The current sprint is found again over
-// the whole list, so the earliest start still wins (G24).
-function withSaved(sync: SyncWithCurrent | null, saved: Saved): SyncWithCurrent | null {
-    if (!sync?.ok || saved === NOTHING_SAVED) {
-        return sync;
-    }
-    const sprints: Sprint[] = merged(sync.sprints, saved.sprints);
-    return { ...sync, sprints, milestones: merged(sync.milestones, saved.milestones), current: currentSprint(sprints, localToday()) };
-}
+const NO_EDITS: Edit[] = [];
+const isSprintEdit = (edit: Edit): boolean => edit.kind === "sprint" || edit.kind === "milestone";
 
 function useGroomingLoad(live: LiveSource, repo: Repo | null, attempt: number): GroomingLoad {
     const loaded: SyncWithCurrent | null = useGroomingSync(live, repo, attempt);
-    // Saved records belong to the sync answer they were saved over; a new load returns them itself.
-    const [saved, setSaved] = useState<{ for: SyncWithCurrent | null; records: Saved }>({ for: null, records: NOTHING_SAVED });
-    const records: Saved = saved.for === loaded ? saved.records : NOTHING_SAVED;
-    const sync: SyncWithCurrent | null = useMemo(() => withSaved(loaded, records), [loaded, records]);
-    const keep = (add: (kept: Saved) => Saved): void =>
-        setSaved((prev) => ({ for: loaded, records: add(prev.for === loaded ? prev.records : NOTHING_SAVED) }));
-    const addSprint = (sprint: Sprint): void => keep((kept: Saved) => ({ ...kept, sprints: merged(kept.sprints, [sprint]) }));
-    const addMilestone = (milestone: Milestone): void =>
-        keep((kept: Saved) => ({ ...kept, milestones: merged(kept.milestones, [milestone]) }));
+    const [, setVersion] = useState<number>(0);
+    // The remembered load of this person and repository, read once when either changes.
+    const viewKey: string = JSON.stringify([live.login, repo?.owner, repo?.name, repo?.url]);
+    const first = useRef<{ key: string; entry: Finished | null }>({ key: "", entry: null });
+    if (first.current.key !== viewKey) {
+        first.current = { key: viewKey, entry: repo ? (finishedFor(live.login, repo) ?? null) : null };
+    }
+    const cached: Finished | null = first.current.entry;
+    // When the load that is running began: a change saved before it is in its answer.
+    const loadKey: string = JSON.stringify([viewKey, attempt]);
+    const began = useRef<{ key: string; at: number }>({ key: "", at: 0 });
+    if (began.current.key !== loadKey) {
+        began.current = { key: loadKey, at: now() };
+    }
+    // The changes made since the remembered or finished load was read, also by an earlier visit.
+    const edits: Edit[] = (repo ? finishedFor(live.login, repo)?.edits : undefined) ?? NO_EDITS;
+    const edit = (change: EditInput): void => {
+        if (repo) {
+            recordEdit(live.login, repo, { ...change, at: now() } as Edit);
+            setVersion((v: number) => v + 1);
+        }
+    };
+    const addSprint = (sprint: Sprint): void => edit({ kind: "sprint", sprint });
+    const addMilestone = (milestone: Milestone): void => edit({ kind: "milestone", milestone });
+    const sync: SyncWithCurrent | null = useMemo(() => (loaded?.ok ? applyEdits(loaded, edits) : loaded), [loaded, edits]);
+    // Progress reads again when the sprints change, but not for a move, an order or a goal.
+    const sprintEdits: number = edits.filter(isSprintEdit).length;
+    const forProgress: SyncWithCurrent | null = useMemo(
+        () => (loaded?.ok ? applyEdits(loaded, edits.filter(isSprintEdit)) : loaded),
+        [loaded, sprintEdits],
+    );
     const backlogSync: BacklogSync = loaded === null ? null : loaded.ok ? { ok: true, backlogProject: loaded.backlogProject, source: loaded.source } : { ok: false };
-    const backlog = useBacklogLoad(live, repo, attempt, useMemo(() => backlogSync, [loaded]));
+    const hint: BacklogHint | null = useRememberedSync(live, repo, attempt);
+    const backlog = useBacklogLoad(live, repo, attempt, useMemo(() => backlogSync, [loaded]), hint);
+    // Remember what a good sync named, so the next load can start the backlog read at once.
+    useEffect(() => {
+        if (repo && loaded?.ok) {
+            writeRememberedSync(live.prefs, live.login, repo, { backlogProject: loaded.backlogProject, source: loaded.source });
+        }
+    }, [loaded]);
     const valued: BacklogLoad | null = useSprintValues(live, backlog, loaded);
     // Starts as soon as the sync answers, while the backlog may still be loading.
-    const progress = useSprintProgress(live, repo, sync);
+    const progress = useSprintProgress(live, repo, forProgress);
+    const moved: Map<string, string | null> = useMemo(() => movedBands(edits), [edits]);
+    const written: Map<string, string | null> = useMemo(() => writtenSprints(edits), [edits]);
+    const shownCache: SyncWithCurrent | null = useMemo(() => (cached ? applyEdits(cached.sync, edits) : null), [cached, edits]);
+    // Remember this load once it finished, for the next visit.
+    const readyProgress: { sprint: string; progress: SprintProgress } | null = progress?.progress.status === "ready" ? progress : null;
+    useEffect(() => {
+        if (repo && loaded?.ok && valued?.ok) {
+            const dropped: boolean = storeFinished(live.login, repo, { sync: loaded, state: valued, progress: readyProgress }, began.current.at);
+            if (dropped) {
+                setVersion((v: number) => v + 1);
+            }
+        }
+    }, [valued, loaded, readyProgress?.sprint]);
+    const shown = { moved, written, edit, addSprint, addMilestone };
     // The backlog waits for the sync (epic #206, D2), so a failed sync is shown as it is.
+    let fresh: LoadState = null;
     if (sync !== null && !sync.ok) {
-        return { state: { ok: false, cause: sync.cause }, sync: null, answered: loaded, progress: null, addSprint, addMilestone };
+        fresh = { ok: false, cause: sync.cause };
+    } else if (sync !== null && backlog !== null) {
+        fresh = !backlog.ok ? backlog : valued;
     }
-    if (sync === null || backlog === null) {
-        return { state: null, sync: null, answered: loaded, progress: null, addSprint, addMilestone };
+    if (fresh?.ok && sync?.ok) {
+        return { state: fresh, sync, progress, refresh: null, cached: cached !== null, ...shown };
     }
-    if (!backlog.ok) {
-        return { state: backlog, sync: null, answered: loaded, progress: null, addSprint, addMilestone };
+    if (cached !== null && shownCache !== null) {
+        const refresh: GroomingLoad["refresh"] = fresh === null ? { status: "running" } : { status: "failed", cause: (fresh as { ok: false; cause: LoadCause }).cause };
+        return { state: cached.state, sync: shownCache, progress: cached.progress, refresh, cached: true, ...shown };
     }
-    if (valued === null) {
-        return { state: null, sync: null, answered: loaded, progress: null, addSprint, addMilestone };
-    }
-    if (!valued.ok) {
-        return { state: valued, sync: null, answered: loaded, progress: null, addSprint, addMilestone };
-    }
-    return { state: valued, sync, answered: loaded, progress, addSprint, addMilestone };
+    return { state: fresh, sync: null, progress: null, refresh: null, cached: false, ...shown };
 }
 
 interface BandPageProps {
@@ -651,7 +683,7 @@ export function BandPage({ live, backlogWidth, onBacklogWidth, sheetWidth, onShe
         setFilters(value);
         onBandFilters?.(value);
     };
-    const { state, sync, answered, progress, addSprint, addMilestone } = useGroomingLoad(live, repo, attempt);
+    const { state, sync, progress, refresh, cached, moved, written: editedGitHub, edit, addSprint, addMilestone } = useGroomingLoad(live, repo, attempt);
     // The sprint form for a new sprint, open or closed (story #122).
     const [creating, setCreating] = useState<boolean>(false);
     // The milestone form, open or closed (story #216).
@@ -659,11 +691,17 @@ export function BandPage({ live, backlogWidth, onBacklogWidth, sheetWidth, onShe
     // The Raiden sprint whose form is open for an edit, if any (story #123).
     const [editing, setEditing] = useState<string | null>(null);
     // Effects run after the browser paints, so this marks when the bands or the failure are on screen.
+    // Remembered bands count as shown at once; `loadShown` marks the fresh bands or the failure.
     useEffect(() => {
-        if (state !== null) {
-            loadShown(state.ok);
+        if (state === null) {
+            return;
         }
-    }, [state]);
+        if (refresh?.status === "running") {
+            logTiming("bands from cache", { fromNavigationMs: Math.round(now()) });
+        } else {
+            loadShown(refresh === null && state.ok, cached);
+        }
+    }, [state, refresh?.status]);
     const pageRef = useRef<HTMLElement>(null);
     const bodyRef = useRef<HTMLDivElement>(null);
     // The band area: the goal column, the divider and the backlog column, without the side sheet.
@@ -724,10 +762,16 @@ export function BandPage({ live, backlogWidth, onBacklogWidth, sheetWidth, onShe
         () => (sync?.ok ? assignBands(issues, sync.sprints, sync.source) : new Map()),
         [issues, sync],
     );
-    const loaded: Map<string, string | null> = useMemo(
-        () => (sync?.ok ? shownBands(github, sync.sprints, sync.assignments, sync.source !== null) : new Map()),
-        [github, sync],
-    );
+    // The lead's confirmed moves stay on top, so an answer read before them does not undo them.
+    const loaded: Map<string, string | null> = useMemo(() => {
+        const bands: Map<string, string | null> = sync?.ok ? shownBands(github, sync.sprints, sync.assignments, sync.source !== null) : new Map();
+        for (const [id, band] of moved) {
+            if (bands.has(id)) {
+                bands.set(id, band);
+            }
+        }
+        return bands;
+    }, [github, sync, moved]);
     // The lead's order inside each band, in page memory only, kept with the repository and person.
     const orderKey: string = JSON.stringify([live.login, repo?.owner, repo?.name]);
     const [orders, setOrders] = useState<{ key: string; bands: Record<string, string[]> }>({ key: orderKey, bands: {} });
@@ -740,6 +784,7 @@ export function BandPage({ live, backlogWidth, onBacklogWidth, sheetWidth, onShe
         setOrders((o) => ({ key: orderKey, bands: { ...(o.key === orderKey ? o.bands : {}), [band]: ids } }));
         if (sync?.ok && sync.mayEdit) {
             orderSaves.save(band, ids);
+            edit({ kind: "order", band, ids });
         }
     };
     // The row that takes focus once the next render shows it in its new band.
@@ -754,10 +799,12 @@ export function BandPage({ live, backlogWidth, onBacklogWidth, sheetWidth, onShe
         repo,
         pageKey: orderKey,
         loaded,
-        // A saved sprint or milestone rebuilds `loaded` but is not a new load, so moves survive it.
-        loadKey: [answered, state],
+        // A saved sprint or milestone rebuilds `loaded`, and a fresh answer replaces the remembered
+        // one. Neither starts a new book, so moves survive both.
+        loadKey: [],
         mayEdit,
         numberOf: (id: string) => issues.find((i) => i.id === id)?.number ?? null,
+        onSaved: (id: string, band: string | null, github?: string | null) => edit({ kind: "move", id, band, github }),
         onGitHub: (key: string, id: string, sprint: string | null) =>
             setWritten((w) => ({ key, github: new Map(w.key === key ? w.github : []).set(id, sprint) })),
         // Focus stays on the row wherever it shows, also after a rollback took it from the lead (D6).
@@ -780,7 +827,7 @@ export function BandPage({ live, backlogWidth, onBacklogWidth, sheetWidth, onShe
     const flags: Map<string, string> = useMemo(() => {
         const names: Map<string, string> = new Map((sync?.ok ? sync.sprints : []).map((s: Sprint) => [s.id, s.name]));
         const out: Map<string, string> = new Map();
-        const confirmed: Map<string, string | null> = written.key === orderKey ? written.github : new Map();
+        const confirmed: Map<string, string | null> = new Map([...editedGitHub, ...(written.key === orderKey ? written.github : [])]);
         for (const [id, band] of assigned) {
             const theirs: string | null = confirmed.has(id) ? confirmed.get(id)! : (github.get(id) ?? null);
             if (band !== theirs) {
@@ -788,7 +835,7 @@ export function BandPage({ live, backlogWidth, onBacklogWidth, sheetWidth, onShe
             }
         }
         return out;
-    }, [assigned, github, sync, written, orderKey]);
+    }, [assigned, github, sync, written, editedGitHub, orderKey]);
     // A band's shown name, for a crumb naming the band its issue sits in (epic #143, D11).
     const bandName = useMemo(() => {
         const names: Map<string, string> = new Map((sync?.ok ? sync.sprints : []).map((s: Sprint) => [s.id, s.name]));
@@ -1079,6 +1126,19 @@ export function BandPage({ live, backlogWidth, onBacklogWidth, sheetWidth, onShe
                 />
                 <BandFilterMenu filters={bandFilters} onChange={setBandFilters} />
                 {state?.ok && <span class="rd-panel__sub">{`${count} ${count === 1 ? "issue" : "issues"}`}</span>}
+                {state?.ok && refresh?.status === "running" && (
+                    <span class="rd-bands__notice rd-text-small" role="status">
+                        Refreshing from GitHub…
+                    </span>
+                )}
+                {state?.ok && refresh?.status === "failed" && (
+                    <p class="rd-bands__notice rd-text-small" role="status" title={MESSAGES[refresh.cause]}>
+                        The refresh failed. These bands may be out of date.{" "}
+                        <button type="button" class="rd-btn rd-btn--ghost rd-btn--sm" onClick={() => setAttempt(attempt + 1)}>
+                            Try again
+                        </button>
+                    </p>
+                )}
                 {state?.ok && toolbarNotice !== null && (
                     <p class="rd-bands__notice rd-text-small" role="status">
                         {toolbarNotice}
@@ -1186,6 +1246,7 @@ export function BandPage({ live, backlogWidth, onBacklogWidth, sheetWidth, onShe
                                                     sprintName={entry.sprint.name}
                                                     saved={sync.goals[entry.sprint.id] ?? ""}
                                                     mayEdit={sync.mayEdit}
+                                                    onSaved={(text: string) => edit({ kind: "goal", sprint: entry.sprint.id, text })}
                                                 />
                                             ) : null
                                         }

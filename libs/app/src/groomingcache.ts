@@ -1,0 +1,127 @@
+// The last finished Grooming load of each signed-in person and repository, kept in module memory.
+// It lives as long as the page and is lost on reload. It is never written to any storage: it holds
+// issue titles, and titles stay in page memory (live-backlog invariant 6).
+import type { Milestone, Sprint, SyncLoad } from "./groomingsync.ts";
+import type { LoadState } from "./livebacklog.tsx";
+import type { SprintProgress } from "./bands.tsx";
+import { currentSprint, localToday } from "./progress.ts";
+import type { Repo } from "./repo.tsx";
+
+export type SyncOk = Extract<SyncLoad, { ok: true }> & { current: Sprint | null };
+export type StateOk = Extract<LoadState, { ok: true }>;
+export type CurrentProgress = { sprint: string; progress: SprintProgress };
+
+// A change the lead made on the page, with the time it was saved (page clock, milliseconds). A
+// change is kept on top of every answer that was read before it was saved.
+export type Edit =
+    | { kind: "sprint"; at: number; sprint: Sprint }
+    | { kind: "milestone"; at: number; milestone: Milestone }
+    | { kind: "goal"; at: number; sprint: string; text: string }
+    | { kind: "order"; at: number; band: string; ids: string[] }
+    // The band Raiden confirmed for an issue, and its GitHub sprint when GitHub was written too.
+    | { kind: "move"; at: number; id: string; band: string | null; github?: string | null };
+
+export type EditInput = Edit extends infer E ? (E extends Edit ? Omit<E, "at"> : never) : never;
+
+// One finished load, and the changes made since it was read that it may not contain.
+export interface Finished {
+    sync: SyncOk;
+    state: StateOk;
+    progress: CurrentProgress | null;
+    edits: Edit[];
+}
+
+const NO_EDITS: Edit[] = [];
+// By person, then by repository.
+const finished: Map<string, Map<string, Finished>> = new Map();
+
+const repoKey = (repo: Repo): string => JSON.stringify([repo.owner, repo.name, repo.url]);
+
+export function finishedFor(login: string, repo: Repo): Finished | undefined {
+    return finished.get(login)?.get(repoKey(repo));
+}
+
+function put(login: string, repo: Repo, entry: Finished): void {
+    const person: Map<string, Finished> = finished.get(login) ?? new Map();
+    person.set(repoKey(repo), entry);
+    finished.set(login, person);
+}
+
+// Replaces the entry with a load that just finished. `startedAt` is when that load began: a change
+// saved before it is in the answer, so only later changes stay. Returns true when changes were dropped.
+export function storeFinished(login: string, repo: Repo, load: Omit<Finished, "edits">, startedAt: number): boolean {
+    const was: Edit[] = finishedFor(login, repo)?.edits ?? NO_EDITS;
+    const kept: Edit[] = was.filter((edit: Edit) => edit.at >= startedAt);
+    put(login, repo, { ...load, edits: kept.length === was.length ? was : kept });
+    return kept.length !== was.length;
+}
+
+// Adds a change to the entry, so the next visit starts from it. Without an entry there is nothing to update.
+export function recordEdit(login: string, repo: Repo, edit: Edit): void {
+    const entry: Finished | undefined = finishedFor(login, repo);
+    if (entry !== undefined) {
+        put(login, repo, { ...entry, edits: [...entry.edits, edit] });
+    }
+}
+
+// Sign-out: nothing of this person stays.
+export function dropPerson(login: string): void {
+    finished.delete(login);
+}
+
+export function clearGroomingCache(): void {
+    finished.clear();
+}
+
+// The list with each saved record in place of the one with its identity, or added.
+export function merged<T extends { id: string }>(list: T[], saved: T[]): T[] {
+    const ids: Set<string> = new Set(saved.map((x: T) => x.id));
+    return [...list.filter((x: T) => !ids.has(x.id)), ...saved];
+}
+
+// The sync answer with the changes applied in the order they were made. The current sprint is found
+// again over the whole list, so the earliest start still wins (G24).
+export function applyEdits(sync: SyncOk, edits: Edit[]): SyncOk {
+    let sprints: Sprint[] = sync.sprints;
+    let milestones: Milestone[] = sync.milestones;
+    let goals: Record<string, string> = sync.goals;
+    let orders: Map<string, string[]> = sync.orders;
+    let changed: boolean = false;
+    for (const edit of edits) {
+        if (edit.kind === "sprint") {
+            sprints = merged(sprints, [edit.sprint]);
+        } else if (edit.kind === "milestone") {
+            milestones = merged(milestones, [edit.milestone]);
+        } else if (edit.kind === "goal") {
+            goals = { ...goals, [edit.sprint]: edit.text };
+        } else if (edit.kind === "order") {
+            orders = new Map(orders).set(edit.band, edit.ids);
+        } else {
+            continue;
+        }
+        changed = true;
+    }
+    return changed ? { ...sync, sprints, milestones, goals, orders, current: currentSprint(sprints, localToday()) } : sync;
+}
+
+// The confirmed band of each moved issue, the last move winning.
+export function movedBands(edits: Edit[]): Map<string, string | null> {
+    const out: Map<string, string | null> = new Map();
+    for (const edit of edits) {
+        if (edit.kind === "move") {
+            out.set(edit.id, edit.band);
+        }
+    }
+    return out;
+}
+
+// The GitHub sprint of each issue whose move wrote GitHub.
+export function writtenSprints(edits: Edit[]): Map<string, string | null> {
+    const out: Map<string, string | null> = new Map();
+    for (const edit of edits) {
+        if (edit.kind === "move" && edit.github !== undefined) {
+            out.set(edit.id, edit.github);
+        }
+    }
+    return out;
+}
