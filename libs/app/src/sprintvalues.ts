@@ -2,6 +2,7 @@
 // both answered. The search pages run one after another, so the sprint values are read here
 // instead, by issue identity, in batches sent all at once, the way the ancestor rounds are.
 // Only the value the bands use is read: the iteration on the sync source's project and field.
+// When the project read already carried those values (projectbacklog.ts), this step is skipped.
 import type { GitHubGateway } from "./gateway.ts";
 import { graphql, isRecord, LoadFailed, type BacklogCause, type IterationValue, type LiveIssue } from "./backlogload.ts";
 import type { SyncSource } from "./groomingsync.ts";
@@ -11,7 +12,7 @@ import { logTiming, span } from "./timing.ts";
 // 25 to 50 took 0.7 to 1.0 s in all; 100 was slower and 10 less steady.
 export const SPRINT_BATCH: number = 25;
 const ITEMS: number = 50;
-const ITERATION: string = "... on ProjectV2ItemFieldIterationValue { iterationId field { ... on ProjectV2IterationField { id } } }";
+export const ITERATION: string = "... on ProjectV2ItemFieldIterationValue { iterationId field { ... on ProjectV2IterationField { id } } }";
 
 // The field's value by its name, one value per project item. GitHub has no read by field identity,
 // so the identity is still checked below. A project with no field of that name gives no value.
@@ -31,7 +32,9 @@ const ALL_VALUES: string = `query SprintValues($ids: [ID!]!) {
 
 export type SprintValuesLoad = { ok: true; issues: LiveIssue[] } | { ok: false; cause: BacklogCause };
 
-function iterationOf(value: unknown, source: SyncSource, project: string): IterationValue | null {
+// The source's iteration in one item's value, or null. The project read uses it too, so both reads
+// apply the same identity check.
+export function iterationOf(value: unknown, source: SyncSource, project: string): IterationValue | null {
     if (value === null || value === undefined) {
         return null;
     }

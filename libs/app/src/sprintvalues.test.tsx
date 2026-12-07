@@ -243,3 +243,109 @@ describe("the sprint values step", () => {
         expect(bandNums("F#a")).toEqual([]);
     });
 });
+
+describe("sprint values read in the project pages", () => {
+    const NAMED = { ...SOURCE, fieldName: "Iteration" };
+    const isProjectRead = (r: GitHubRequest): boolean => (r.body as Body).query.startsWith("query ProjectBacklog");
+    const projectReads = (gateway: FakeGitHub): Body[] => gateway.requests.filter(isProjectRead).map((r) => r.body as Body);
+
+    it("reads each item's value in the project pages and skips the sprint values step", async () => {
+        const gateway = await open(
+            [{ n: 1, sprints: [inA] }, { n: 2, sprints: [inB] }, { n: 3 }],
+            { source: NAMED, backlogProject: "P", sprints: SPRINTS },
+            { projectItems: { P: [1, 2, 3] } },
+        );
+        const reads: Body[] = projectReads(gateway);
+        expect(reads.length).toBeGreaterThan(0);
+        expect(reads.every((b) => b.variables.field === "Iteration" && b.query.includes("fieldValueByName"))).toBe(true);
+        expect(sprintReads(gateway)).toHaveLength(0);
+        expect(bandNums("F#a")).toEqual(["1"]);
+        expect(bandNums("F#b")).toEqual(["2"]);
+    });
+
+    it("keeps a value only when its field is the source's field", async () => {
+        // Another field of the same name on the same project: its value is not the source's.
+        const gateway = await open(
+            [{ n: 1, sprints: [["P", "G", "a"]] }, { n: 2, sprints: [inB] }],
+            { source: NAMED, backlogProject: "P", sprints: SPRINTS },
+            { projectItems: { P: [1, 2] }, fieldNames: { F: "Iteration", G: "Iteration" } },
+        );
+        expect(sprintReads(gateway)).toHaveLength(0);
+        expect(bandNums("F#a")).toEqual([]);
+        expect(bandNums("F#b")).toEqual(["2"]);
+    });
+
+    it("still runs the step when the source is on another project than the backlog", async () => {
+        const gateway = await open(
+            [{ n: 1, sprints: [inA] }],
+            { source: NAMED, backlogProject: "Q", sprints: SPRINTS },
+            { projectItems: { Q: [1] } },
+        );
+        expect(projectReads(gateway).every((b) => b.variables.field === undefined && !b.query.includes("fieldValueByName"))).toBe(true);
+        expect(sprintReads(gateway).length).toBeGreaterThan(0);
+        expect(bandNums("F#a")).toEqual(["1"]);
+    });
+
+    it("still runs the step when the sync names no field name", async () => {
+        const gateway = await open([{ n: 1, sprints: [inA] }], { source: SOURCE, backlogProject: "P", sprints: SPRINTS }, { projectItems: { P: [1] } });
+        expect(projectReads(gateway).every((b) => !b.query.includes("fieldValueByName"))).toBe(true);
+        expect(sprintReads(gateway).length).toBeGreaterThan(0);
+        expect(bandNums("F#a")).toEqual(["1"]);
+    });
+
+    it("still runs the step on the repository read", async () => {
+        const gateway = await open([{ n: 1, sprints: [inA] }], { source: NAMED, backlogProject: null, sprints: SPRINTS });
+        expect(projectReads(gateway)).toHaveLength(0);
+        expect(sprintReads(gateway).length).toBeGreaterThan(0);
+        expect(bandNums("F#a")).toEqual(["1"]);
+    });
+
+    it("fails the whole load when a later page fails, and Try again loads it (G13)", async () => {
+        let failing: boolean = true;
+        const issues: FakeIssue[] = Array.from({ length: 150 }, (_, i) => ({ n: i + 1, sprints: [inA] }));
+        const gateway = await open(issues, { source: NAMED, backlogProject: "P", sprints: SPRINTS }, {
+            projectItems: { P: issues.map((i) => i.n) },
+            override: (_i, request) =>
+                failing && isProjectRead(request) && (request.body as Body).variables.cursor ? ({ ok: false, kind: "network" } as never) : undefined,
+        });
+        failed();
+        failing = false;
+        await act(async () => tryAgain()[0]!.click());
+        await settle();
+        expect(bandNums("F#a")).toHaveLength(150);
+        expect(sprintReads(gateway)).toHaveLength(0);
+    });
+
+    it("drops a project read held for an earlier repository (G12)", async () => {
+        let release: () => void = () => undefined;
+        const held = new Promise<void>((r) => (release = r));
+        let reads: number = 0;
+        const gateway = fakeGitHub({
+            issues: [{ n: 1, sprints: [inA] }],
+            projectItems: { P: [1] },
+            sync: { source: NAMED, backlogProject: "P", sprints: SPRINTS },
+            override: async (_i, request) => {
+                if (!isProjectRead(request)) {
+                    return undefined;
+                }
+                if (++reads === 1) {
+                    // The earlier repository's answer arrives last, and says sprint a.
+                    await held;
+                    return undefined;
+                }
+                const nodes = [{ content: { __typename: "Issue", id: idOf("acme/widgets", 1), number: 1, title: "One", state: "OPEN", issueType: null, labels: { nodes: [] }, repository: { nameWithOwner: "acme/widgets" }, parent: null }, fieldValueByName: { iterationId: "b", field: { id: "F" } } }];
+                return { ok: true, status: 200, body: { data: { node: { items: { pageInfo: { hasNextPage: false, endCursor: null }, nodes } } } } };
+            },
+        });
+        const repo: RepoStore = await mount(gateway);
+        expect(root.querySelector(".rd-band")).toBeNull();
+        await act(() => repo.set(GADGETS));
+        await settle();
+        expect(bandNums("F#b")).toEqual(["1"]);
+        release();
+        await settle();
+        expect(bandNums("F#b")).toEqual(["1"]);
+        expect(bandNums("F#a")).toEqual([]);
+        expect(sprintReads(gateway)).toHaveLength(0);
+    });
+});
