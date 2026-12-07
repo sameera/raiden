@@ -1,5 +1,5 @@
 import type { VNode } from "preact";
-import { useMemo, useState } from "preact/hooks";
+import { useEffect, useMemo, useRef, useState } from "preact/hooks";
 import { IssueSheetProvider } from "./issuesheet.tsx";
 import { GatewayContext, type GitHubGateway } from "./gateway.ts";
 import { Account } from "./account.tsx";
@@ -14,6 +14,7 @@ import { RepoContext, useRepo, useRepoStore, type RepoStore } from "./repo.tsx";
 import { useRepoList } from "./repolist.ts";
 import { pickRepository, REMEMBERED, useRemembered } from "./remember.ts";
 import type { PreferenceStore } from "./mount.tsx";
+import { dropPerson } from "./groomingcache.ts";
 import { Sidebar, type PageId } from "./sidebar.tsx";
 
 export interface AppProps {
@@ -68,6 +69,15 @@ function Shell({
     const current = useRepo();
     const repoStore = useRepoStore();
     const auth = useSignIn(signIn);
+    // Signing out drops what Grooming remembers of that person.
+    const lastLogin = useRef<string | undefined>(auth?.login ?? undefined);
+    useEffect(() => {
+        const was: string | undefined = lastLogin.current;
+        lastLogin.current = auth?.login ?? undefined;
+        if (was !== undefined && was !== auth?.login) {
+            dropPerson(was);
+        }
+    }, [auth?.login]);
     const protectedGateway = useMemo<GitHubGateway | undefined>(() => {
         if (!gateway || !signIn) {
             return gateway;
@@ -98,8 +108,8 @@ function Shell({
     }, prefs);
     // The live backlog reads GitHub as the signed-in person, through the shell's gateway (G1).
     const live = useMemo(
-        () => (protectedGateway && signIn && auth?.login ? { gateway: protectedGateway, login: auth.login } : undefined),
-        [protectedGateway, signIn, auth?.login],
+        () => (protectedGateway && signIn && auth?.login ? { gateway: protectedGateway, login: auth.login, prefs } : undefined),
+        [protectedGateway, signIn, auth?.login, prefs],
     );
     const account = signIn && auth ? <Account signIn={signIn} state={auth} showUser={!banner} /> : undefined;
     if (signIn && !auth?.login) {
