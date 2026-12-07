@@ -7,7 +7,8 @@ import { mountApp, type PreferenceStore } from "./mount.tsx";
 import { showAllBands } from "./testing/prefs.ts";
 import { createRepoStore, type Repo } from "./repo.tsx";
 import { createSignInController } from "./signin.ts";
-import { fakeGitHub, type FakeGitHub, type FakeIssue } from "./testing/fakegraph.ts";
+import { fakeGitHub, idOf, type FakeGitHub, type FakeIssue } from "./testing/fakegraph.ts";
+import { clearGroomingCache } from "./groomingcache.ts";
 
 const WIDGETS: Repo = { owner: "acme", name: "widgets", url: "https://github.com/acme/widgets" };
 const SPRINTS = [{ id: "a", field: "F", iteration: "a", name: "Sprint a", start: "2026-10-05", end: "2026-10-18", origin: "github" }];
@@ -17,6 +18,7 @@ const ISSUES: FakeIssue[] = [
 ];
 
 interface Child {
+    id?: string;
     number: number;
     title: string;
     state: string;
@@ -42,10 +44,12 @@ const issueBody = (): GitHubResult => ({
     status: 200,
     body: { number: 4, title: "Loose, as GitHub has it", state: "open", state_reason: null, body_html: "<p>The body</p>", html_url: "x", sub_issues_summary: summary },
 });
+
 const childList = (children: Child[]): GitHubResult => ({
     ok: true,
     status: 200,
     body: children.map((c: Child) => ({
+        node_id: c.id,
         number: c.number,
         title: c.title,
         state: c.state,
@@ -55,28 +59,13 @@ const childList = (children: Child[]): GitHubResult => ({
 });
 const childReads = (): GitHubRequest[] => all.filter((r: GitHubRequest) => /\/sub_issues$/.test(r.path));
 
-beforeEach(async () => {
-    root = document.createElement("div");
-    document.body.appendChild(root);
-    const stored: Record<string, unknown> = showAllBands();
-    prefs = { get: async (k: string) => stored[k], set: async (k: string, v: unknown) => void (stored[k] = v) };
-    Object.defineProperty(window, "innerWidth", { configurable: true, value: 1200 });
-    all = [];
-    summary = { total: 1, completed: 0, percent_completed: 0 };
-    childAnswer = () => childList([]);
-    github = fakeGitHub({
-        issues: ISSUES,
-        sync: { source: { project: "P", field: "F" }, sprints: SPRINTS, milestones: [], mayEdit: true },
-    });
+async function mountWith(issues: FakeIssue[], mayEdit = true, move?: (request: GitHubRequest) => GitHubResult | undefined): Promise<void> {
+    github = fakeGitHub({ issues, sync: { source: { project: "P", field: "F" }, sprints: SPRINTS, milestones: [], mayEdit }, move });
     const gateway = {
         async request(request: GitHubRequest): Promise<GitHubResult> {
             all.push(request);
-            if (request.to !== "backend" && /^\/repos\/[^/]+\/[^/]+\/issues\/\d+$/.test(request.path)) {
-                return issueBody();
-            }
-            if (request.to !== "backend" && /^\/repos\/[^/]+\/[^/]+\/issues\/\d+\/sub_issues$/.test(request.path)) {
-                return childAnswer();
-            }
+            if (request.to !== "backend" && /^\/repos\/[^/]+\/[^/]+\/issues\/\d+$/.test(request.path)) return issueBody();
+            if (request.to !== "backend" && /^\/repos\/[^/]+\/[^/]+\/issues\/\d+\/sub_issues$/.test(request.path)) return childAnswer();
             return github.request(request);
         },
     };
@@ -89,6 +78,18 @@ beforeEach(async () => {
         });
     });
     await settle();
+}
+
+beforeEach(async () => {
+    root = document.createElement("div");
+    document.body.appendChild(root);
+    const stored: Record<string, unknown> = showAllBands();
+    prefs = { get: async (k: string) => stored[k], set: async (k: string, v: unknown) => void (stored[k] = v) };
+    Object.defineProperty(window, "innerWidth", { configurable: true, value: 1200 });
+    all = [];
+    summary = { total: 1, completed: 0, percent_completed: 0 };
+    childAnswer = () => childList([]);
+    await mountWith(ISSUES);
 });
 afterEach(() => {
     unmount?.();
@@ -212,5 +213,75 @@ describe("child issues in the Issue View sheet (story #240)", () => {
             expect(r.method ?? "GET").toBe("GET");
             expect(r.body).toBeUndefined();
         }
+    });
+});
+
+describe("adding sub-issues to the parent's sprint", () => {
+    const child = (n: number, repo = "acme/widgets"): Child => ({ id: idOf(repo, n), number: n, title: `Child ${n}`, state: "open", repo });
+    async function remount(issues: FakeIssue[], mayEdit = true, move?: (request: GitHubRequest) => GitHubResult | undefined): Promise<void> {
+        unmount?.();
+        unmount = undefined;
+        root.replaceChildren();
+        clearGroomingCache();
+        all = [];
+        await mountWith(issues, mayEdit, move);
+    }
+
+    it("adds only children outside the parent's sprint and hides the action after saving", async () => {
+        childAnswer = () => childList([child(31), child(32), child(33)]);
+        await remount([
+            { n: 4, title: "Parent", sprints: [["P", "F", "a"]] },
+            { n: 31, sprints: [["P", "F", "a"]] },
+            { n: 32 },
+            { n: 33, sprints: [["P", "F", "b"]] },
+        ]);
+        await openSheet();
+        const button = $<HTMLButtonElement>(".rd-issue-sheet__subissues button")!;
+        expect(button.textContent).toBe("Add all to Sprint a");
+        await act(async () => void button.click());
+        await settle();
+        expect(github.backend.filter((r) => r.path === "/grooming/move").map((r) => (r.body as { issue: string }).issue).sort()).toEqual([idOf("acme/widgets", 32), idOf("acme/widgets", 33)]);
+        expect($(".rd-issue-sheet__subissues button")).toBeNull();
+    });
+
+    it("does not offer the action when the parent has no sprint or editing is unavailable", async () => {
+        childAnswer = () => childList([child(31)]);
+        await remount([{ n: 4, title: "Parent" }, { n: 31 }]);
+        await openSheet();
+        expect($(".rd-issue-sheet__subissues button")).toBeNull();
+        await remount([{ n: 4, title: "Parent", sprints: [["P", "F", "a"]] }, { n: 31 }], false);
+        await openSheet();
+        expect($(".rd-issue-sheet__subissues button")).toBeNull();
+    });
+
+    it("checks a child outside the backlog and saves it by its GitHub identity", async () => {
+        childAnswer = () => childList([child(7, "acme/planning")]);
+        await remount([{ n: 4, title: "Parent", sprints: [["P", "F", "a"]] }, { n: 7, repo: "acme/planning", inQuery: false, sprints: [["P", "F", "b"]] }]);
+        await openSheet();
+        const button = $<HTMLButtonElement>(".rd-issue-sheet__subissues button")!;
+        expect(button?.textContent).toBe("Add all to Sprint a");
+        await act(async () => void button.click());
+        await settle();
+        expect(github.backend.find((r) => r.path === "/grooming/move")?.body).toMatchObject({ owner: "acme", name: "widgets", issue: idOf("acme/planning", 7), sprint: "a" });
+    });
+
+    it("keeps failed children available for retry without moving successful children twice", async () => {
+        childAnswer = () => childList([child(31), child(32)]);
+        let fail = true;
+        await remount([{ n: 4, title: "Parent", sprints: [["P", "F", "a"]] }, { n: 31 }, { n: 32 }], true, (request) => {
+            const body = request.body as { issue: string };
+            if (body.issue === idOf("acme/widgets", 32) && fail) return { ok: false, kind: "permission" };
+            return undefined;
+        });
+        await openSheet();
+        await act(async () => void $<HTMLButtonElement>(".rd-issue-sheet__subissues button")!.click());
+        await settle();
+        expect($<HTMLElement>(".rd-issue-sheet__subissues [role=alert]")?.textContent).toContain("could not be added");
+        fail = false;
+        await act(async () => void $<HTMLButtonElement>(".rd-issue-sheet__subissues button")!.click());
+        await settle();
+        const moved = github.backend.filter((r) => r.path === "/grooming/move").map((r) => (r.body as { issue: string }).issue);
+        expect(moved).toEqual([idOf("acme/widgets", 31), idOf("acme/widgets", 32), idOf("acme/widgets", 32)]);
+        expect($(".rd-issue-sheet__subissues button")).toBeNull();
     });
 });

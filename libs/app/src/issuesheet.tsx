@@ -7,6 +7,19 @@ import { useGateway, type GitHubGateway } from "./gateway.ts";
 import { useRepo } from "./repo.tsx";
 import { Divider } from "./grooming.tsx";
 import { IssueLink } from "./links.tsx";
+import type { LiveIssue } from "./backlogload.ts";
+import type { Sprint, SyncLoad } from "./groomingsync.ts";
+import { loadSprintValues } from "./sprintvalues.ts";
+import { saveMove, MOVE_CAUSE_TEXT, SAVE_LIMIT } from "./moves.ts";
+import { assignBands, shownBands } from "./bandrows.tsx";
+import { createLimiter, type Limiter } from "./subtree.ts";
+
+export interface IssueSprintData {
+    issues: LiveIssue[];
+    assigned: Map<string, string | null>;
+    sync: Extract<SyncLoad, { ok: true }>;
+    onMoved: (id: string, sprint: string, github?: string | null) => void;
+}
 
 // The issue the sheet is opened for: its repository ("owner/name"), its number, the title Raiden
 // already shows and the address of its GitHub page (story #220, D1, D3).
@@ -64,6 +77,7 @@ interface IssueLayout {
     // page reports whether it hosts the sheet; while none does, the provider places it itself.
     sheet(column: IssueColumn | null): VNode | null;
     host(hosted: boolean): void;
+    sprintData(data: IssueSprintData | null): void;
 }
 
 const IssueLayoutContext = createContext<IssueLayout | undefined>(undefined);
@@ -85,6 +99,7 @@ const REASONS: Record<GitHubFailureKind, string> = {
 };
 
 interface IssueRead {
+    id: string | null;
     title: string;
     state: string;
     reason: string | null;
@@ -95,11 +110,12 @@ function readIssue(result: GitHubResult): IssueRead | null {
     if (!result.ok || typeof result.body !== "object" || result.body === null) {
         return null;
     }
-    const b = result.body as { title?: unknown; state?: unknown; state_reason?: unknown; body_html?: unknown };
+    const b = result.body as { node_id?: unknown; title?: unknown; state?: unknown; state_reason?: unknown; body_html?: unknown };
     if (typeof b.title !== "string" || typeof b.state !== "string") {
         return null;
     }
     return {
+        id: typeof b.node_id === "string" ? b.node_id : null,
         title: b.title,
         state: b.state,
         reason: typeof b.state_reason === "string" ? b.state_reason : null,
@@ -109,6 +125,7 @@ function readIssue(result: GitHubResult): IssueRead | null {
 
 // One direct sub-issue: where it lives, its number, title and state (story #240, D1).
 interface Child {
+    id: string | null;
     repo: string;
     num: number;
     title: string;
@@ -130,7 +147,7 @@ function readChildren(result: GitHubResult): Child[] | null {
     }
     const out: Child[] = [];
     for (const item of result.body as unknown[]) {
-        const c = item as { number?: unknown; title?: unknown; state?: unknown; html_url?: unknown; repository_url?: unknown } | null;
+        const c = item as { node_id?: unknown; number?: unknown; title?: unknown; state?: unknown; html_url?: unknown; repository_url?: unknown } | null;
         if (!c || typeof c.number !== "number" || typeof c.title !== "string" || typeof c.state !== "string" || typeof c.html_url !== "string") {
             return null;
         }
@@ -138,7 +155,7 @@ function readChildren(result: GitHubResult): Child[] | null {
         if (!fromUrl || !REPO_NAME.test(fromUrl[1]!)) {
             return null;
         }
-        out.push({ repo: fromUrl[1]!, num: c.number, title: c.title, state: c.state, href: c.html_url });
+        out.push({ id: typeof c.node_id === "string" ? c.node_id : null, repo: fromUrl[1]!, num: c.number, title: c.title, state: c.state, href: c.html_url });
     }
     return out;
 }
@@ -227,13 +244,21 @@ interface IssueSheetProps {
     column: IssueColumn | null;
     width: number | undefined;
     onWidth: (value: number, final: boolean) => void;
+    sprintData: IssueSprintData | null;
 }
 
-function IssueSheet({ shown, gateway, onClose, column, width, onWidth }: IssueSheetProps): VNode {
+function IssueSheet({ shown, gateway, onClose, column, width, onWidth, sprintData }: IssueSheetProps): VNode {
     const { target } = shown;
     const current = useRepo();
     const [load, setLoad] = useState<Load>({ status: "loading" });
     const [kids, setKids] = useState<ChildLoad>({ status: "none" });
+    const [extraBands, setExtraBands] = useState<Map<string, string | null> | null>(null);
+    const [extraParent, setExtraParent] = useState<{ id: string; band: string | null } | null>(null);
+    const [savedBands, setSavedBands] = useState<Map<string, string>>(new Map());
+    const [savingChildren, setSavingChildren] = useState(false);
+    const [moveError, setMoveError] = useState<string | null>(null);
+    const shownNow = useRef(shown);
+    shownNow.current = shown;
     const panel = useRef<HTMLElement>(null);
     const { slot, windowWidth } = useSlot(!column);
     // G6: never below the minimum, never above the room of the layout.
@@ -250,6 +275,11 @@ function IssueSheet({ shown, gateway, onClose, column, width, onWidth }: IssueSh
         let live: boolean = true;
         setLoad({ status: "loading" });
         setKids({ status: "none" });
+        setExtraBands(null);
+        setExtraParent(null);
+        setSavedBands(new Map());
+        setMoveError(null);
+        setSavingChildren(false);
         if (!REPO_NAME.test(target.repo)) {
             setLoad({ status: "failed", message: REASONS.other });
             return;
@@ -283,6 +313,83 @@ function IssueSheet({ shown, gateway, onClose, column, width, onWidth }: IssueSh
             live = false;
         };
     }, [shown, gateway]);
+    const parent: LiveIssue | undefined = sprintData?.issues.find((i) => i.repo.toLowerCase() === target.repo.toLowerCase() && i.number === target.num);
+    const parentId = parent?.id ?? (load.status === "done" ? load.read.id : null);
+    useEffect(() => {
+        if (!sprintData || !parentId || sprintData.assigned.has(parentId)) return;
+        if (!sprintData.sync.source) {
+            setExtraParent({ id: parentId, band: sprintData.sync.assignments.get(parentId) ?? null });
+            return;
+        }
+        let live = true;
+        const issue: LiveIssue = { id: parentId, number: target.num, title: target.title, state: "OPEN", repo: target.repo, parentId: null, inQuery: true };
+        void loadSprintValues(gateway, [issue], sprintData.sync.source).then((read) => {
+            if (!live || !read.ok) return;
+            const github = assignBands(read.issues, sprintData.sync.sprints, sprintData.sync.source);
+            setExtraParent({ id: parentId, band: shownBands(github, sprintData.sync.sprints, sprintData.sync.assignments, true).get(parentId) ?? null });
+        });
+        return () => { live = false; };
+    }, [parentId, sprintData?.sync, gateway]);
+    const parentBand = parentId && sprintData?.assigned.has(parentId) ? sprintData.assigned.get(parentId) : extraParent?.id === parentId ? extraParent.band : null;
+    const parentSprint: Sprint | undefined = sprintData?.sync.sprints.find((s) => s.id === parentBand);
+    const childId = (child: Child): string | null => child.id ?? sprintData?.issues.find((i) => i.repo.toLowerCase() === child.repo.toLowerCase() && i.number === child.num)?.id ?? null;
+    // Children outside the backlog still have an iteration. Read those values by GitHub identity.
+    useEffect(() => {
+        if (kids.status !== "done" || !sprintData || !parentSprint) return;
+        const unknown = kids.children.filter((c) => childId(c) !== null && !sprintData.assigned.has(childId(c)!));
+        if (unknown.length === 0 || !sprintData.sync.source) {
+            setExtraBands(new Map());
+            return;
+        }
+        let live = true;
+        setExtraBands(null);
+        const issues: LiveIssue[] = unknown.map((c) => ({ id: childId(c)!, number: c.num, title: c.title, state: c.state, repo: c.repo, parentId: null, inQuery: true }));
+        void loadSprintValues(gateway, issues, sprintData.sync.source).then((read) => {
+            if (!live) return;
+            if (!read.ok) { setExtraBands(null); return; }
+            const github = assignBands(read.issues, sprintData.sync.sprints, sprintData.sync.source);
+            setExtraBands(shownBands(github, sprintData.sync.sprints, sprintData.sync.assignments, true));
+        });
+        return () => { live = false; };
+    }, [kids, sprintData?.sync, parentSprint?.id, gateway]);
+    const childBand = (c: Child): string | null | undefined => {
+        const id = childId(c);
+        if (!id) return undefined;
+        if (savedBands.has(id)) return savedBands.get(id)!;
+        if (sprintData?.assigned.has(id)) return sprintData.assigned.get(id)!;
+        if (extraBands?.has(id)) return extraBands.get(id)!;
+        return extraBands && !sprintData?.sync.source ? sprintData?.sync.assignments.get(id) ?? null : undefined;
+    };
+    const mismatched: Child[] = kids.status === "done" && parentSprint && extraBands !== null
+        ? kids.children.filter((c) => childBand(c) !== undefined && childBand(c) !== parentSprint.id) : [];
+    const canAddAll = sprintData?.sync.mayEdit === true && parentSprint !== undefined && kids.status === "done"
+        && kids.children.every((c) => childBand(c) !== undefined) && mismatched.length > 0;
+    const addAll = async (): Promise<void> => {
+        if (!canAddAll || !parentSprint || !sprintData || savingChildren) return;
+        setSavingChildren(true);
+        setMoveError(null);
+        const at = shown;
+        const limiter: Limiter = createLimiter(SAVE_LIMIT);
+        const results = await Promise.all(mismatched.map((c) => limiter.run(async () => {
+            const id = childId(c)!;
+            const [owner, name] = target.repo.split("/");
+            const result = await saveMove(gateway, { owner: owner!, name: name!, url: `https://github.com/${target.repo}` }, id, parentSprint.id);
+            return { id, result };
+        })));
+        const succeeded = new Map(savedBands);
+        const failures = new Set<string>();
+        for (const { id, result } of results) {
+            if (result.ok) {
+                succeeded.set(id, parentSprint.id);
+                sprintData.onMoved(id, parentSprint.id, result.github);
+            } else failures.add(MOVE_CAUSE_TEXT[result.cause]);
+        }
+        if (shownNow.current === at) {
+            setSavedBands(succeeded);
+            setMoveError(failures.size ? [...failures].join(" ") : null);
+            setSavingChildren(false);
+        }
+    };
     // G8: the clicked child link leaves the page when the issue is swapped, so focus goes to the sheet
     // each time the shown issue changes.
     useEffect(() => {
@@ -348,7 +455,11 @@ function IssueSheet({ shown, gateway, onClose, column, width, onWidth }: IssueSh
                 )}
                 {kids.status === "done" && (
                     <section class="rd-issue-sheet__subissues" aria-labelledby="rd-issue-sheet-subissues-heading">
-                        <h3 id="rd-issue-sheet-subissues-heading" class="rd-issue-sheet__subissues-heading">Sub-issues</h3>
+                        <div class="rd-issue-sheet__subissues-head">
+                            <h3 id="rd-issue-sheet-subissues-heading" class="rd-issue-sheet__subissues-heading">Sub-issues</h3>
+                            {canAddAll && <button type="button" class="rd-btn rd-btn--sm" disabled={savingChildren} onClick={() => void addAll()}>Add all to {parentSprint!.name}</button>}
+                        </div>
+                        {moveError && <p role="alert">Some sub-issues could not be added. {moveError}</p>}
                         <ul class="rd-issue-sheet__children" aria-label="Child issues">
                             {kids.children.map((c: Child) => (
                                 <li key={`${c.repo}#${c.num}`}>
@@ -386,6 +497,7 @@ export function IssueSheetProvider({
 }): VNode {
     const gateway: GitHubGateway | undefined = useGateway();
     const [shown, setShown] = useState<Shown | null>(null);
+    const [sprintData, setSprintData] = useState<IssueSprintData | null>(null);
     const api = useMemo<IssueSheetApi | undefined>(
         () =>
             gateway
@@ -416,9 +528,9 @@ export function IssueSheetProvider({
     onWidthRef.current = onWidth;
     const sheet = (column: IssueColumn | null): VNode | null =>
         shown && gateway ? (
-            <IssueSheet shown={shown} gateway={gateway} onClose={close} column={column} width={width} onWidth={(v: number, final: boolean) => onWidthRef.current?.(v, final)} />
+            <IssueSheet shown={shown} gateway={gateway} onClose={close} column={column} width={width} sprintData={sprintData} onWidth={(v: number, final: boolean) => onWidthRef.current?.(v, final)} />
         ) : null;
-    const layout: IssueLayout = { open, width, sheet, host: setHosted };
+    const layout: IssueLayout = { open, width, sheet, host: setHosted, sprintData: setSprintData };
     // D3, D5: the Grooming page places the sheet in its own grid, in both layouts, at one stable
     // place, so a change of layout moves no node: the sheet keeps its issue, body and scroll.
     return (

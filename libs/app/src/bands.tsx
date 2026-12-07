@@ -11,7 +11,7 @@ import { LoadStatus, MESSAGES, useBacklogLoad, type BacklogSync, type LiveSource
 import { applyEdits, finishedFor, movedBands, recordEdit, storeFinished, writtenSprints, type Edit, type EditInput, type Finished } from "./groomingcache.ts";
 import { syncGrooming, type Milestone, type Sprint, type SyncLoad } from "./groomingsync.ts";
 import { DEFAULT_BACKLOG_WIDTH, Divider, fit, limits } from "./grooming.tsx";
-import { columnMax, fitIssueWidth, isColumn, useIssueLayout } from "./issuesheet.tsx";
+import { columnMax, fitIssueWidth, isColumn, useIssueLayout, type IssueSprintData } from "./issuesheet.tsx";
 import { assignBands, bandIds, bandItems, BandRows, shownBands } from "./bandrows.tsx";
 import { blockOf, dropOrder, gapAt, headerBlock } from "./backloglist.ts";
 import { MOVE_MARKER, onlyMarker, useMoves } from "./moves.ts";
@@ -815,6 +815,15 @@ export function BandPage({ live, backlogWidth, onBacklogWidth, sheetWidth, onShe
             }
         },
     });
+    const sheetEdit = useRef(edit);
+    sheetEdit.current = edit;
+    const sheetSprintData: IssueSprintData | null = useMemo(() => sync?.ok
+        ? { issues, assigned, sync, onMoved: (id: string, sprint: string, github?: string | null) => sheetEdit.current({ kind: "move", id, band: sprint, github }) }
+        : null, [issues, assigned, sync]);
+    useEffect(() => {
+        issue?.sprintData(sheetSprintData);
+        return () => issue?.sprintData(null);
+    }, [issue?.sprintData, sheetSprintData]);
     // After a move between bands, focus follows the row into its new band (G16, G17).
     useEffect(() => {
         if (refocus !== null) {

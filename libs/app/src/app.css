@@ -369,6 +369,7 @@
 .rd-issue-sheet__status { margin: 0 0 var(--rd-space-3); color: var(--rd-fg-muted); }
 .rd-issue-sheet__subissues { margin-block-start: var(--rd-space-4); padding: var(--rd-space-3); border: 1px solid var(--rd-border); border-radius: var(--rd-radius-md); background: var(--rd-canvas-subtle); }
 .rd-issue-sheet__subissues-heading { margin: 0; font-size: 0.875rem; font-weight: 600; }
+.rd-issue-sheet__subissues-head { display: flex; align-items: center; justify-content: space-between; gap: var(--rd-space-2); flex-wrap: wrap; }
 .rd-issue-sheet__children { list-style: none; margin: var(--rd-space-3) 0 0; padding: 0; display: grid; gap: var(--rd-space-2); }
 .rd-issue-sheet__children li { display: flex; gap: var(--rd-space-2); align-items: baseline; justify-content: space-between; }
 .rd-issue-sheet__github { margin: var(--rd-space-4) 0 0; }
