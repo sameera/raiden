@@ -265,9 +265,10 @@ version, even if their current versions differ. The version must be greater than
 pnpm release
 ```
 
-It runs typechecks, tests, and builds before deploying the backend and web view. It then rebuilds
-`dist/apps/extension/prod` with the extension key. Only
-after those steps succeed does it push the release commit, create an annotated tag, and push the tag.
+It runs typechecks and tests. It then builds the backend, the web view, and
+`dist/apps/extension/prod` with the extension key from `.env.extension.prod`. It does not build the
+local extension, so a release does not need `.env.extension.local`. It then deploys the backend and
+web view. Only after those steps succeed does it push the release commit, create an annotated tag, and push the tag.
 The extension folder is the release artifact; publishing it to a browser store is separate.
 If a build, deployment, or push fails, resolve the failure and rerun the command; it resumes the
 release commit on `main`, including when its tag exists locally. A failed deployment can leave the

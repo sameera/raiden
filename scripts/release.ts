@@ -99,18 +99,17 @@ export function runRelease(args: string[], io: ReleaseIO = {}) {
     log(`Checking ${tag}...`);
     run("pnpm", ["typecheck"]);
     run("pnpm", ["test"]);
-    run("pnpm", ["build"]);
-    if (JSON.parse(read("dist/apps/extension/local/manifest.json")).version !== version) {
+    // The release ships only the prod extension, so the local extension build is skipped. The prod
+    // build runs before deploying, so a failed extension build leaves nothing live.
+    run("pnpm", ["exec", "nx", "run-many", "-t", "build", "--exclude=extension"]);
+    run("node", ["infra/src/commands/build-extension.ts"]);
+    if (JSON.parse(read("dist/apps/extension/prod/manifest.json")).version !== version) {
         throw new Error("Built extension version differs from the release version.");
     }
 
     log(`Deploying ${tag}...`);
     run("pnpm", ["aws:update-backend"]);
     run("pnpm", ["aws:update-web"]);
-    run("node", ["infra/src/commands/build-extension.ts"]);
-    if (JSON.parse(read("dist/apps/extension/prod/manifest.json")).version !== version) {
-        throw new Error("Deployment extension version differs from the release version.");
-    }
     run("git", ["push", "origin", "main"]);
     if (!tagExists) run("git", ["tag", "-a", tag, "-m", `Release ${tag}`]);
     run("git", ["push", "origin", tag]);

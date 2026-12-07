@@ -31,9 +31,6 @@ function fakeRelease(failAt?: string, resume = false, tagged = false, tagTarget 
         if (call === "git tag --list v*") return tagged ? "v0.0.1" : "";
         if (call === "git ls-remote --tags origin refs/tags/v0.0.1") return published ? "tag-object\trefs/tags/v0.0.1" : "";
         if (call === "git rev-list -n 1 v0.0.1") return tagTarget;
-        if (call === "pnpm build") {
-            files.set("dist/apps/extension/local/manifest.json", JSON.stringify({ version: JSON.parse(files.get("package.json")!).version }));
-        }
         if (call === "node infra/src/commands/build-extension.ts") {
             files.set("dist/apps/extension/prod/manifest.json", JSON.stringify({ version: JSON.parse(files.get("package.json")!).version }));
         }
@@ -45,8 +42,8 @@ function fakeRelease(failAt?: string, resume = false, tagged = false, tagTarget 
 test("checks, deploys, pushes the commit, then tags", () => {
     const { calls, io } = fakeRelease();
     assert.equal(runRelease([], io), "v0.0.1");
-    const steps = ["pnpm typecheck", "pnpm test", "pnpm build", "pnpm aws:update-backend",
-        "pnpm aws:update-web", "node infra/src/commands/build-extension.ts", "git push origin main",
+    const steps = ["pnpm typecheck", "pnpm test", "pnpm exec nx run-many -t build --exclude=extension",
+        "node infra/src/commands/build-extension.ts", "pnpm aws:update-backend", "pnpm aws:update-web", "git push origin main",
         "git tag -a v0.0.1 -m Release v0.0.1", "git push origin v0.0.1"];
     assert.deepEqual(calls.filter((call) => steps.includes(call)), steps);
 });
@@ -62,7 +59,14 @@ test("an explicit version replaces mismatched package and extension versions", (
 });
 
 test("a failed build prevents deployment and tagging", () => {
-    const { calls, io } = fakeRelease("pnpm build");
+    const { calls, io } = fakeRelease("pnpm exec nx run-many -t build --exclude=extension");
+    assert.throws(() => runRelease([], io), /simulated failure/);
+    assert.equal(calls.some((call) => call.includes("aws:update")), false);
+    assert.equal(calls.some((call) => call.startsWith("git tag -a")), false);
+});
+
+test("a failed extension build prevents deployment and tagging", () => {
+    const { calls, io } = fakeRelease("node infra/src/commands/build-extension.ts");
     assert.throws(() => runRelease([], io), /simulated failure/);
     assert.equal(calls.some((call) => call.includes("aws:update")), false);
     assert.equal(calls.some((call) => call.startsWith("git tag -a")), false);
