@@ -166,7 +166,9 @@ describe("parents in another repository (D3)", () => {
     it("shows the parent with its repository and links to that repository's issue", async () => {
         await open(fakeGitHub({ issues: [{ n: 3, repo: "acme/planning", title: "Planning initiative" }, { n: 7, parent: "acme/planning#3" }] }));
         expect(shape()).toEqual(["3~: 7"]);
-        expect(row(3).textContent).toContain("acme/planning#3");
+        expect(row(3).querySelector(".rd-ref__num")!.textContent).toBe("↗3");
+        expect(row(3).querySelector(".rd-ref__repo")!.textContent).toBe("planning");
+        expect(row(3).querySelector(".rd-ref__repo")!.getAttribute("title")).toBe("acme/planning");
         expect(row(3).querySelector<HTMLAnchorElement>("a.rd-ref")!.href).toBe("https://github.com/acme/planning/issues/3");
         expect(row(3).querySelector(".rd-lb-outside")!.textContent).toMatch(/open/);
     });

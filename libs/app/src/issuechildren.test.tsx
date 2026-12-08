@@ -118,9 +118,11 @@ describe("child issues in the Issue View sheet (story #240)", () => {
         await openSheet();
         expect(rows().map((a: HTMLAnchorElement) => a.textContent)).toEqual([
             expect.stringContaining("#31"),
-            expect.stringContaining("acme/planning#7"),
+            expect.stringContaining("↗7"),
             expect.stringContaining("#12"),
         ]);
+        expect(rows()[1]!.querySelector(".rd-ref__repo")!.textContent).toBe("planning");
+        expect(rows()[1]!.getAttribute("aria-label")).toBe("acme/planning#7 Second listed");
         const list: HTMLElement = $<HTMLElement>(".rd-issue-sheet__children")!;
         expect(list.textContent).toContain("Third by number, first listed");
         expect(list.textContent).toMatch(/closed/i);

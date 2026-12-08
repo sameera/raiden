@@ -99,6 +99,7 @@
 .rd-lb-step { display: flex; flex: none; align-items: center; gap: var(--rd-space-1); }
 .rd-lb-trail:not(.is-measuring) .rd-lb-step:last-child { flex: 0 1 auto; min-width: 0; }
 .rd-lb-trail.is-compact .rd-lb-step:not(:last-child) .rd-ref__title,
+.rd-lb-trail.is-compact .rd-lb-step:not(:last-child) .rd-ref__repo,
 .rd-lb-trail.is-compact .rd-lb-sep { display: none; }
 .rd-lb-icon-link { display: inline-flex; flex: none; border-radius: var(--rd-radius-sm); }
 .rd-lb-icon-link:hover { background: var(--rd-canvas-inset); }

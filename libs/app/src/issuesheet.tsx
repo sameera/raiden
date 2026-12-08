@@ -6,7 +6,7 @@ import { cleanBody } from "./cleanbody.ts";
 import { useGateway, type GitHubGateway } from "./gateway.ts";
 import { useRepo } from "./repo.tsx";
 import { Divider } from "./grooming.tsx";
-import { IssueLink } from "./links.tsx";
+import { IssueLink, RefRepo, refParts, type RefParts } from "./links.tsx";
 import type { LiveIssue } from "./backlogload.ts";
 import type { Sprint, SyncLoad } from "./groomingsync.ts";
 import { loadSprintValues } from "./sprintvalues.ts";
@@ -404,8 +404,8 @@ function IssueSheet({ shown, gateway, onClose, column, width, onWidth, sprintDat
         document.addEventListener("keydown", onKey);
         return () => document.removeEventListener("keydown", onKey);
     }, [onClose]);
-    const sameRepo: boolean = current !== null && target.repo.toLowerCase() === `${current.owner}/${current.name}`.toLowerCase();
-    const ref: string = sameRepo ? `#${target.num}` : `${target.repo}#${target.num}`;
+    // The sheet shows one issue, so its header keeps the full reference.
+    const ref: string = refParts(target.repo, target.num, current).fullRef;
     const title: string = load.status === "done" ? load.read.title : target.title;
     return (
         <aside
@@ -461,15 +461,19 @@ function IssueSheet({ shown, gateway, onClose, column, width, onWidth, sprintDat
                         </div>
                         {moveError && <p role="alert">Some sub-issues could not be added. {moveError}</p>}
                         <ul class="rd-issue-sheet__children" aria-label="Child issues">
-                            {kids.children.map((c: Child) => (
+                            {kids.children.map((c: Child) => {
+                                const parts: RefParts = refParts(c.repo, c.num, current);
+                                return (
                                 <li key={`${c.repo}#${c.num}`}>
-                                    <IssueLink class="rd-ref" href={c.href} repo={c.repo} num={c.num} title={c.title}>
-                                        <span class="rd-ref__num">{current !== null && c.repo.toLowerCase() === `${current.owner}/${current.name}`.toLowerCase() ? `#${c.num}` : `${c.repo}#${c.num}`}</span>
+                                    <IssueLink class="rd-ref" href={c.href} repo={c.repo} num={c.num} title={c.title} label={parts.repoLabel === null ? undefined : `${parts.fullRef} ${c.title}`}>
+                                        <span class="rd-ref__num">{parts.num}</span>
                                         <span class="rd-ref__title">{c.title}</span>
+                                        <RefRepo parts={parts} repo={c.repo} />
                                     </IssueLink>
                                     <span class="rd-pill">{c.state === "closed" ? "Closed" : "Open"}</span>
                                 </li>
-                            ))}
+                                );
+                            })}
                         </ul>
                     </section>
                 )}
