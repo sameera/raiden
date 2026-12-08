@@ -6,7 +6,7 @@ import { cleanBody } from "./cleanbody.ts";
 import { useGateway, type GitHubGateway } from "./gateway.ts";
 import { useRepo } from "./repo.tsx";
 import { Divider } from "./grooming.tsx";
-import { IssueLink, RefRepo, refParts, type RefParts } from "./links.tsx";
+import { ExternalLink, IssueLink, RefRepo, refParts, type RefParts } from "./links.tsx";
 import type { LiveIssue } from "./backlogload.ts";
 import type { Sprint, SyncLoad } from "./groomingsync.ts";
 import { loadSprintValues } from "./sprintvalues.ts";
@@ -404,8 +404,9 @@ function IssueSheet({ shown, gateway, onClose, column, width, onWidth, sprintDat
         document.addEventListener("keydown", onKey);
         return () => document.removeEventListener("keydown", onKey);
     }, [onClose]);
-    // The sheet shows one issue, so its header keeps the full reference.
-    const ref: string = refParts(target.repo, target.num, current).fullRef;
+    // The header shows the reference the way every list does: the number, the title and, for another
+    // repository, its muted name. The link's name keeps the full reference. It opens the issue on GitHub.
+    const head: RefParts = refParts(target.repo, target.num, current);
     const title: string = load.status === "done" ? load.read.title : target.title;
     return (
         <aside
@@ -427,8 +428,13 @@ function IssueSheet({ shown, gateway, onClose, column, width, onWidth, sprintDat
                     />
             </div>
             <header class="rd-issue-sheet__head">
-                <span class="rd-issue-sheet__num rd-text-small">{ref}</span>
-                <h2 class="rd-issue-sheet__title">{title}</h2>
+                <h2 class="rd-issue-sheet__heading">
+                    <ExternalLink class="rd-ref rd-issue-sheet__link" href={target.href} label={`${head.fullRef} ${title}`}>
+                        <span class="rd-ref__num rd-issue-sheet__num">{head.num}</span>
+                        <span class="rd-ref__title rd-issue-sheet__title">{title}</span>
+                        <RefRepo parts={head} repo={target.repo} />
+                    </ExternalLink>
+                </h2>
                 {load.status === "done" && <span class="rd-pill rd-issue-sheet__state">{stateText(load.read)}</span>}
                 <button type="button" class="rd-btn rd-btn--sm rd-btn--ghost rd-issue-sheet__close" aria-label="Close issue" onClick={onClose}>
                     <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true">

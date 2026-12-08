@@ -93,6 +93,7 @@ async function open(o: { mayEdit?: boolean; issues?: FakeIssue[]; login?: string
 const $ = <T extends Element>(sel: string): T | null => root.querySelector<T>(sel);
 const $$ = <T extends Element>(sel: string): T[] => Array.from(root.querySelectorAll<T>(sel));
 const issueSheet = (): HTMLElement | null => $<HTMLElement>(".rd-issue-sheet");
+const headLink = (): HTMLAnchorElement => $<HTMLAnchorElement>(".rd-issue-sheet__link")!;
 const ref = (n: number): HTMLAnchorElement => $<HTMLAnchorElement>(`.rd-lb-row[data-num="${n}"] a.rd-ref`)!;
 const crumbRef = (n: number): HTMLAnchorElement => $<HTMLAnchorElement>(`.rd-lb-crumb[data-num="${n}"] a.rd-ref`)!;
 
@@ -146,8 +147,25 @@ describe("opening an issue in the side sheet (story #220)", () => {
         expect(crumb.getAttribute("href")).toBe("https://github.com/acme/planning/issues/2");
         const event: MouseEvent = await click(crumb);
         expect(event.defaultPrevented).toBe(true);
-        expect(issueSheet()!.textContent).toContain("acme/planning#2");
+        expect(headLink().getAttribute("aria-label")).toContain("acme/planning#2");
+        expect($(".rd-issue-sheet__num")!.textContent).toBe("↗2");
+        expect($(".rd-issue-sheet__head .rd-ref__repo")!.textContent).toBe("planning");
         expect(reads.paths).toEqual(["/repos/acme/planning/issues/2"]);
+    });
+
+    it("shows the number and title as a link that opens the issue on GitHub, and keeps the sheet open", async () => {
+        await open();
+        await click(ref(4));
+        const link: HTMLAnchorElement = headLink();
+        expect(link.closest("h2")).not.toBeNull();
+        expect($(".rd-issue-sheet__num")!.textContent).toBe("#4");
+        expect($(".rd-issue-sheet__head .rd-ref__repo")).toBeNull();
+        expect(link.getAttribute("href")).toBe("https://github.com/acme/widgets/issues/4");
+        expect(link.getAttribute("target")).toBe("_blank");
+        expect(link.getAttribute("rel")).toBe("noopener noreferrer");
+        const event: MouseEvent = await click(link);
+        expect(event.defaultPrevented).toBe(false);
+        expect(issueSheet()).not.toBeNull();
     });
 
     it("opens the issue from its own header icon link", async () => {
@@ -331,7 +349,7 @@ describe("opening an issue in the side sheet (story #220)", () => {
         await click(ref(4));
         await click(crumbRef(2));
         expect($$(".rd-issue-sheet")).toHaveLength(1);
-        expect(issueSheet()!.textContent).toContain("acme/planning#2");
+        expect(headLink().getAttribute("aria-label")).toContain("acme/planning#2");
         await key("Escape");
         expect(document.activeElement).toBe(crumbRef(2));
     });
