@@ -26,11 +26,11 @@ function fakeStore(initial: SavedAddresses = {}): AddressStore & { saved: SavedA
     return store;
 }
 
-async function open(store: AddressStore, owner?: string): Promise<void> {
+async function open(store: AddressStore, owner?: string, builtIn: SavedAddresses = {}): Promise<void> {
     root = document.createElement("div");
     document.body.append(root);
     await act(async () => {
-        render(<SettingsPage store={store} owner={owner} />, root);
+        render(<SettingsPage store={store} builtIn={builtIn} owner={owner} />, root);
     });
 }
 
@@ -130,6 +130,58 @@ describe("settings page", () => {
     it("names the current address for a hinted owner that already has one", async () => {
         await open(fakeStore(acme), "acme");
         expect(root.querySelector("[role=status]")?.textContent).toContain("https://a.example/");
+    });
+});
+
+describe("settings page with built-in addresses", () => {
+    const builtIn: SavedAddresses = {
+        acme: { owner: "acme", address: "https://built.example/" },
+        delta: { owner: "delta", address: "https://delta.example/" },
+    };
+    const removeButton = (owner: string): HTMLElement | null =>
+        root.querySelector<HTMLElement>(`button[aria-label='Remove the address for ${owner}']`);
+
+    it("lists a built-in entry with a Built in label and no Remove button", async () => {
+        await open(fakeStore(), undefined, builtIn);
+        expect(rows()).toEqual(["acmehttps://built.example/Built in", "deltahttps://delta.example/Built in"]);
+        expect(root.querySelector("button[aria-label^=Remove]")).toBeNull();
+    });
+    it("mentions built-in addresses in the intro only when there are any", async () => {
+        await open(fakeStore(), undefined, builtIn);
+        expect(root.querySelector("p")!.textContent).toMatch(/built-in/);
+        render(null, root);
+        root.remove();
+        await open(fakeStore());
+        expect(root.querySelector("p")!.textContent).not.toMatch(/built-in/);
+    });
+    it("shows a saved address in place of the built-in one, says so, and keeps Remove", async () => {
+        await open(fakeStore({ acme: { owner: "Acme", address: "https://mine.example/" } }), undefined, builtIn);
+        expect(rows()[0]).toContain("https://mine.example/");
+        expect(rows()[0]).toContain("Replaces the built-in address https://built.example/");
+        expect(rows()[0]).not.toContain("Built in");
+        expect(removeButton("Acme")).not.toBeNull();
+    });
+    it("returns to the built-in address when the override is removed, and says so", async () => {
+        const store = fakeStore({ acme: { owner: "acme", address: "https://mine.example/" } });
+        await open(store, undefined, builtIn);
+        await press(removeButton("acme"));
+        expect(store.saved).toEqual({});
+        expect(rows()[0]).toBe("acmehttps://built.example/Built in");
+        expect(root.textContent).toContain("uses the built-in address https://built.example/ again");
+    });
+    it("names the built-in address when the owner has one, and saving writes only the saved entry", async () => {
+        const store = fakeStore();
+        await open(store, undefined, builtIn);
+        await type("rd-settings-owner", "ACME");
+        expect(root.querySelector("[role=status]")?.textContent).toContain("https://built.example/");
+        await type("rd-settings-address", "https://b.example");
+        await press(save());
+        expect(store.saved).toEqual({ acme: { owner: "ACME", address: "https://b.example/" } });
+    });
+    it("never writes the built-in addresses to storage", async () => {
+        const store = fakeStore();
+        await open(store, undefined, builtIn);
+        expect(store.writes).toBe(0);
     });
 });
 

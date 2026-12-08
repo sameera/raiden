@@ -4,6 +4,8 @@ import {
     checkAddress,
     checkOwner,
     listAddresses,
+    mergeAddresses,
+    parseBuiltInAddresses,
     readSavedAddresses,
     withAddress,
     withoutAddress,
@@ -86,5 +88,56 @@ describe("saved addresses", () => {
         expect(readSavedAddresses(raw)).toEqual({ acme: raw.acme });
         expect(readSavedAddresses(undefined)).toEqual({});
         expect(readSavedAddresses("x")).toEqual({});
+    });
+});
+
+describe("parseBuiltInAddresses", () => {
+    it("reads owner=address pairs and allows whitespace", () => {
+        const result = parseBuiltInAddresses(" acme=https://a.example , Octo-Org = https://b.example/x#f ,");
+        expect(result).toEqual({
+            ok: true,
+            addresses: {
+                acme: { owner: "acme", address: "https://a.example/" },
+                "octo-org": { owner: "Octo-Org", address: "https://b.example/x" },
+            },
+        });
+    });
+    it("gives an empty map for empty text", () => {
+        expect(parseBuiltInAddresses("")).toEqual({ ok: true, addresses: {} });
+        expect(parseBuiltInAddresses("  ")).toEqual({ ok: true, addresses: {} });
+    });
+    it("rejects an item without =, naming it", () => {
+        expect(parseBuiltInAddresses("acme")).toMatchObject({ ok: false, reason: expect.stringContaining('"acme"') });
+    });
+    it("rejects a bad owner, naming it", () => {
+        expect(parseBuiltInAddresses("-x=https://a.example")).toMatchObject({
+            ok: false,
+            reason: expect.stringContaining('"-x"'),
+        });
+    });
+    it("rejects a bad address, naming the owner", () => {
+        expect(parseBuiltInAddresses("acme=http://a.example")).toMatchObject({
+            ok: false,
+            reason: expect.stringContaining('"acme"'),
+        });
+        expect(parseBuiltInAddresses("acme=")).toMatchObject({ ok: false });
+    });
+    it("rejects the same owner twice, whatever the letter case", () => {
+        expect(parseBuiltInAddresses("acme=https://a.example,ACME=https://b.example")).toMatchObject({
+            ok: false,
+            reason: expect.stringContaining("twice"),
+        });
+    });
+});
+
+describe("mergeAddresses", () => {
+    const builtIn = {
+        acme: { owner: "acme", address: "https://built.example/" },
+        beta: { owner: "beta", address: "https://beta.example/" },
+    };
+    it("lets a saved address replace the built-in one", () => {
+        const saved = { acme: { owner: "Acme", address: "https://mine.example/" } };
+        expect(mergeAddresses(builtIn, saved)).toEqual({ ...builtIn, ...saved });
+        expect(mergeAddresses(builtIn, {})).toEqual(builtIn);
     });
 });

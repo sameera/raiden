@@ -5,6 +5,7 @@ import {
     checkOwner,
     isOwnerName,
     listAddresses,
+    mergeAddresses,
     withAddress,
     withoutAddress,
     type SavedAddress,
@@ -21,10 +22,12 @@ export function ownerHint(search: string): string {
 
 interface Props {
     store: AddressStore;
+    // The addresses built into the extension. They are read-only; a saved address replaces one.
+    builtIn?: SavedAddresses;
     owner?: string;
 }
 
-export function SettingsPage({ store, owner: hint = "" }: Props) {
+export function SettingsPage({ store, builtIn = {}, owner: hint = "" }: Props) {
     const [saved, setSaved] = useState<SavedAddresses>({});
     const [loaded, setLoaded] = useState<boolean>(false);
     const [owner, setOwner] = useState<string>(hint);
@@ -40,7 +43,9 @@ export function SettingsPage({ store, owner: hint = "" }: Props) {
             .finally(() => setLoaded(true));
     }, [store]);
 
-    const current: SavedAddress | undefined = isOwnerName(owner) ? addressFor(saved, owner) : undefined;
+    // What is in effect: a saved address replaces the built-in one for the same owner.
+    const effective: SavedAddresses = mergeAddresses(builtIn, saved);
+    const current: SavedAddress | undefined = isOwnerName(owner) ? addressFor(effective, owner) : undefined;
 
     async function save(event: Event): Promise<void> {
         event.preventDefault();
@@ -76,39 +81,59 @@ export function SettingsPage({ store, owner: hint = "" }: Props) {
             await store.write(next);
             setSaved(next);
             setError("");
-            setNotice(`Removed the address for ${entry.owner}.`);
+            const original: SavedAddress | undefined = addressFor(builtIn, entry.owner);
+            setNotice(
+                original
+                    ? `Removed the saved address for ${entry.owner}. It uses the built-in address ${original.address} again.`
+                    : `Removed the address for ${entry.owner}.`,
+            );
         } catch {
             setError("The address could not be removed.");
         }
     }
 
-    const entries: SavedAddress[] = listAddresses(saved);
+    const entries: SavedAddress[] = listAddresses(effective);
     return (
         <main class="rd-settings">
             <h1 class="rd-text-view-title">Raiden settings</h1>
             <p class="rd-settings__muted">
                 Each GitHub owner has one web view address. The Raiden tab on that owner's repositories shows the web view.
-                The addresses stay on this browser only.
+                The addresses you save stay on this browser only.
+                {Object.keys(builtIn).length > 0 &&
+                    " This extension also has built-in addresses. You cannot remove them, but a saved address replaces one."}
             </p>
             <section aria-labelledby="rd-settings-list">
-                <h2 id="rd-settings-list" class="rd-text-title">Saved addresses</h2>
+                <h2 id="rd-settings-list" class="rd-text-title">Addresses</h2>
                 {loaded && entries.length === 0 && <p class="rd-settings__muted">No addresses saved yet.</p>}
                 {entries.length > 0 && (
                     <ul class="rd-settings__list">
-                        {entries.map((entry: SavedAddress) => (
-                            <li key={entry.owner.toLowerCase()} class="rd-settings__row">
-                                <span class="rd-text-body-strong">{entry.owner}</span>
-                                <span class="rd-text-ref rd-settings__address">{entry.address}</span>
-                                <button
-                                    type="button"
-                                    class="rd-btn rd-btn--danger rd-btn--sm"
-                                    aria-label={`Remove the address for ${entry.owner}`}
-                                    onClick={() => void remove(entry)}
-                                >
-                                    Remove
-                                </button>
-                            </li>
-                        ))}
+                        {entries.map((entry: SavedAddress) => {
+                            const isSaved: boolean = addressFor(saved, entry.owner) !== undefined;
+                            const original: SavedAddress | undefined = isSaved ? addressFor(builtIn, entry.owner) : undefined;
+                            return (
+                                <li key={entry.owner.toLowerCase()} class="rd-settings__row">
+                                    <span class="rd-text-body-strong">{entry.owner}</span>
+                                    <span class="rd-text-ref rd-settings__address">{entry.address}</span>
+                                    {isSaved ? (
+                                        <button
+                                            type="button"
+                                            class="rd-btn rd-btn--danger rd-btn--sm"
+                                            aria-label={`Remove the address for ${entry.owner}`}
+                                            onClick={() => void remove(entry)}
+                                        >
+                                            Remove
+                                        </button>
+                                    ) : (
+                                        <span class="rd-pill rd-pill--brand">Built in</span>
+                                    )}
+                                    {original && (
+                                        <span class="rd-text-small rd-settings__muted rd-settings__note">
+                                            Replaces the built-in address <span class="rd-text-ref">{original.address}</span>
+                                        </span>
+                                    )}
+                                </li>
+                            );
+                        })}
                     </ul>
                 )}
                 <p class="rd-text-small rd-settings__muted">

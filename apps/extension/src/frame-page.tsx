@@ -1,9 +1,11 @@
 import { useEffect, useState } from "preact/hooks";
-import { addressFor, fragmentRepo, type FragmentRepo, type SavedAddress, type SavedAddresses } from "@raiden/shared";
+import { addressFor, fragmentRepo, mergeAddresses, type FragmentRepo, type SavedAddress, type SavedAddresses } from "@raiden/shared";
 import type { AddressStore } from "./addresses.ts";
 
 interface Props {
     store: AddressStore;
+    // The addresses built into the extension. A saved address for the same owner replaces one.
+    builtIn?: SavedAddresses;
     // The address fragment of this page, as the content script wrote it.
     hash: string;
     // Opens the settings page in a new tab with the owner filled in (#169 D6).
@@ -11,11 +13,11 @@ interface Props {
 }
 
 // The extension page the Raiden tab frames (#169 D1). It takes the repository's owner from its own
-// fragment, looks the owner up in the saved addresses, and frames that web view with the fragment
+// fragment, looks the owner up in the built-in and saved addresses, and frames that web view with the fragment
 // copied on unchanged. With no address for the owner it shows a prompt with one Connect button.
 // It never takes a web view address from its own address (G12), and it only reads the saved
 // addresses (G15). A missing or malformed repository shows neither the web view nor the prompt (G8).
-export function FramePage({ store, hash, connect }: Props) {
+export function FramePage({ store, builtIn = {}, hash, connect }: Props) {
     const [saved, setSaved] = useState<SavedAddresses | null>(null);
     useEffect(() => {
         const load = (): void => {
@@ -33,7 +35,7 @@ export function FramePage({ store, hash, connect }: Props) {
     if (!saved || !repo) {
         return null;
     }
-    const entry: SavedAddress | undefined = addressFor(saved, repo.owner);
+    const entry: SavedAddress | undefined = addressFor(mergeAddresses(builtIn, saved), repo.owner);
     if (!entry) {
         return (
             <main class="rd-prompt">

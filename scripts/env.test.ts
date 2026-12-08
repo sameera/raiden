@@ -38,3 +38,20 @@ test("the file key is loaded, and an exported key wins over it", () => {
 test("an exported key does not replace the file requirement", () => {
     assert.throws(() => loadExtensionEnv(join(dir, "none"), { RAIDEN_EXTENSION_KEY: "EXPORTED" }), /is missing/);
 });
+
+test("RAIDEN_WEB_VIEWS is optional and gives no built-in addresses when absent or empty", () => {
+    assert.deepEqual(loadExtensionEnv(file("d", "RAIDEN_EXTENSION_KEY=K\n"), {}), {});
+    assert.deepEqual(loadExtensionEnv(file("e", "RAIDEN_EXTENSION_KEY=K\nRAIDEN_WEB_VIEWS=''\n"), {}), {});
+});
+
+test("RAIDEN_WEB_VIEWS is parsed, and an exported value wins over the file", () => {
+    const path = file("f", "RAIDEN_EXTENSION_KEY=K\nRAIDEN_WEB_VIEWS='acme=https://a.example'\n");
+    assert.deepEqual(loadExtensionEnv(path, {}), { acme: { owner: "acme", address: "https://a.example/" } });
+    const exported = loadExtensionEnv(path, { RAIDEN_WEB_VIEWS: "beta=https://b.example" });
+    assert.deepEqual(Object.keys(exported), ["beta"]);
+});
+
+test("a malformed RAIDEN_WEB_VIEWS fails and names the bad item", () => {
+    const path = file("g", "RAIDEN_EXTENSION_KEY=K\nRAIDEN_WEB_VIEWS='acme'\n");
+    assert.throws(() => loadExtensionEnv(path, {}), /RAIDEN_WEB_VIEWS is not valid.*"acme" must be owner=address/);
+});

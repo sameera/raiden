@@ -48,13 +48,13 @@ function fakeStore(initial: SavedAddresses = saved): AddressStore & {
 }
 
 const opened: string[] = [];
-async function show(hash: string, store: AddressStore = fakeStore()): Promise<void> {
+async function show(hash: string, store: AddressStore = fakeStore(), builtIn: SavedAddresses = {}): Promise<void> {
     if (!root) {
         root = document.createElement("div");
         document.body.append(root);
     }
     await act(async () => {
-        render(<FramePage store={store} hash={hash} connect={(owner) => void opened.push(owner)} />, root!);
+        render(<FramePage store={store} builtIn={builtIn} hash={hash} connect={(owner) => void opened.push(owner)} />, root!);
     });
 }
 const frame = (): HTMLIFrameElement | null => root!.querySelector("iframe");
@@ -102,6 +102,16 @@ describe("frame page", () => {
         await act(async () => store.change({}));
         expect(frame()).toBeNull();
         expect(root!.querySelector("button")).not.toBeNull();
+    });
+    it("frames a built-in address for an owner with no saved entry", async () => {
+        const builtIn = { delta: { owner: "delta", address: "https://built.example/" } };
+        await show("#repo=Delta/widgets&theme=light", fakeStore({}), builtIn);
+        expect(frame()!.getAttribute("src")).toBe("https://built.example/#repo=Delta/widgets&theme=light");
+    });
+    it("frames the saved address when it replaces a built-in one", async () => {
+        const builtIn = { acme: { owner: "acme", address: "https://built.example/" } };
+        await show("#repo=acme/widgets&theme=light", fakeStore(), builtIn);
+        expect(frame()!.getAttribute("src")!.startsWith("https://web.acme.example/app/#")).toBe(true);
     });
     it("stops following changes when it goes away", async () => {
         const store = fakeStore();

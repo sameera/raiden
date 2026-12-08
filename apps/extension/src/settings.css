@@ -17,6 +17,7 @@ html { background: var(--rd-canvas); }
     padding: var(--rd-space-2) var(--rd-space-3);
 }
 .rd-settings__row + .rd-settings__row { border-top: 1px solid var(--rd-border-muted); }
+.rd-settings__note { grid-column: 1 / -1; }
 .rd-settings__address { overflow-wrap: anywhere; }
 .rd-settings__form { display: grid; gap: var(--rd-space-2); max-width: 480px; }
 .rd-settings__form p { margin: 0; }

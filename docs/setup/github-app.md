@@ -52,8 +52,9 @@ extension with one ID, so that ID must not change from build to build (R1).
 3. Read the extension ID from `chrome://extensions`. It is now the same on every machine.
 4. Enter that ID in your team's settings command (`pnpm aws:settings`). The web view then lets that extension frame it.
 
-The extension build holds no team value, so one team can build the extension and share it. Every team whose people use
-that build enters that build's extension ID in its own settings. A person who uses two teams with one installed
+By default the extension build holds no team value, so one team can build the extension and share it. It may carry
+built-in web view addresses (`RAIDEN_WEB_VIEWS`, below). A build with them is specific to those teams. Every team whose
+people use that build enters that build's extension ID in its own settings. A person who uses two teams with one installed
 extension can open a team's web view only if that team entered the installed extension's ID.
 
 **Upgrading a deployment set up before the extension stopped signing in.** The extension's return address
@@ -166,7 +167,7 @@ the registration steps above.
 
 ## Build settings for each host
 
-The extension is one shared build. Each team builds its own web view. Set these before `pnpm build`. The web view reads
+By default the extension is one shared build. Each team builds its own web view. Set these before `pnpm build`. The web view reads
 `.env.frontend.local` or `.env.frontend.prod`; the extension reads `.env.extension.local` or `.env.extension.prod`:
 
 | Name | Used by | Value |
@@ -175,6 +176,7 @@ The extension is one shared build. Each team builds its own web view. Set these 
 | `RAIDEN_BACKEND_URL` | web view only | The backend's address |
 | `RAIDEN_WEB_RETURN_URL` | web view only | The web view's return address |
 | `RAIDEN_EXTENSION_KEY` | extension only | The public key from above. It fixes the extension ID. Your team's web view needs that ID to allow framing. |
+| `RAIDEN_WEB_VIEWS` | extension only | Optional. Built-in web view addresses as comma-separated `owner=address` pairs, such as `acme=https://raiden.acme.com, octo-org=https://raiden.octo.dev`. They work with no setup. A person can replace one in the extension settings. Each listed web view must still allow this build's extension ID. |
 
 The extension build needs no other value.
 
