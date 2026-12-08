@@ -15,6 +15,7 @@ import { useRepoList } from "./repolist.ts";
 import { pickRepository, REMEMBERED, useRemembered } from "./remember.ts";
 import type { PreferenceStore } from "./mount.tsx";
 import { dropPerson } from "./groomingcache.ts";
+import type { SavedCopyStore } from "./savedcopy.ts";
 import { Sidebar, type PageId } from "./sidebar.tsx";
 
 export interface AppProps {
@@ -36,6 +37,7 @@ export interface AppProps {
     signIn?: SignInController;
     gateway?: GitHubGateway;
     prefs?: PreferenceStore;
+    saved?: SavedCopyStore;
 }
 
 // The current page is in-memory state: switching never touches the address, and a reload
@@ -56,6 +58,7 @@ function Shell({
     signIn,
     gateway,
     prefs,
+    saved,
 }: Omit<AppProps, "repo">): VNode {
     const [backlogWidth, setBacklogWidth] = useState<number | undefined>(initialWidth);
     const [sheetWidth, setSheetWidth] = useState<number | undefined>(initialSheetWidth);
@@ -108,8 +111,8 @@ function Shell({
     }, prefs);
     // The live backlog reads GitHub as the signed-in person, through the shell's gateway (G1).
     const live = useMemo(
-        () => (protectedGateway && signIn && auth?.login ? { gateway: protectedGateway, login: auth.login, prefs } : undefined),
-        [protectedGateway, signIn, auth?.login, prefs],
+        () => (protectedGateway && signIn && auth?.login ? { gateway: protectedGateway, login: auth.login, prefs, saved } : undefined),
+        [protectedGateway, signIn, auth?.login, prefs, saved],
     );
     const account = signIn && auth ? <Account signIn={signIn} state={auth} showUser={!banner} /> : undefined;
     if (signIn && !auth?.login) {

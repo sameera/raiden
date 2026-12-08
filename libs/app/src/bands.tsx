@@ -8,7 +8,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "preact/ho
 import { ExternalLink, repoPage } from "./links.tsx";
 import { useRepo, type Repo } from "./repo.tsx";
 import { LoadStatus, MESSAGES, useBacklogLoad, type BacklogSync, type LiveSource, type LoadCause, type LoadState } from "./livebacklog.tsx";
-import { applyEdits, finishedFor, movedBands, recordEdit, storeFinished, writtenSprints, type Edit, type EditInput, type Finished } from "./groomingcache.ts";
+import { applyEdits, finishedFor, movedBands, recordEdit, seedFinished, storeFinished, writtenSprints, type Edit, type EditInput, type Finished } from "./groomingcache.ts";
 import { syncGrooming, type Milestone, type Sprint, type SyncLoad } from "./groomingsync.ts";
 import { DEFAULT_BACKLOG_WIDTH, Divider, fit, limits } from "./grooming.tsx";
 import { columnMax, fitIssueWidth, isColumn, useIssueLayout, type IssueSprintData } from "./issuesheet.tsx";
@@ -22,6 +22,7 @@ import { loadSprintValues } from "./sprintvalues.ts";
 import { anchorOf, parentMap, placeBlock, subtreeOf } from "./subtree.ts";
 import { loadShown, loadStarted, logTiming, now, span } from "./timing.ts";
 import { sameSource, useRememberedSync, writeRememberedSync, type BacklogHint } from "./syncmemory.ts";
+import { readSaved, removeSaved, writeSaved } from "./savedcopy.ts";
 import { SprintGoal } from "./goalcard.tsx";
 import { SprintForm } from "./sprintform.tsx";
 import { saveSprint, type SprintInput } from "./sprints.ts";
@@ -515,6 +516,28 @@ function useGroomingLoad(live: LiveSource, repo: Repo | null, attempt: number): 
     if (first.current.key !== viewKey) {
         first.current = { key: viewKey, entry: repo ? (finishedFor(live.login, repo) ?? null) : null };
     }
+    // A saved copy of an earlier visit is read once, while this visit's reads run. It is used only if
+    // no load of this visit has stored its own answer first (epic #253, D1, D4).
+    const saved = live.saved;
+    useEffect(() => {
+        if (!repo || !saved) {
+            return;
+        }
+        let active = true;
+        void readSaved(saved, live.login, repo, Date.now()).then((copy) => {
+            if (!active || copy === null || first.current.key !== viewKey || first.current.entry !== null) {
+                return;
+            }
+            const entry: Finished | undefined = seedFinished(live.login, repo, { sync: copy.sync, state: copy.state, progress: null });
+            if (entry !== undefined) {
+                first.current = { key: viewKey, entry };
+                setVersion((v: number) => v + 1);
+            }
+        });
+        return () => {
+            active = false;
+        };
+    }, [viewKey, saved]);
     const cached: Finished | null = first.current.entry;
     // When the load that is running began: a change saved before it is in its answer.
     const loadKey: string = JSON.stringify([viewKey, attempt]);
@@ -564,6 +587,14 @@ function useGroomingLoad(live: LiveSource, repo: Repo | null, attempt: number): 
             }
         }
     }, [valued, loaded, readyProgress?.sprint]);
+    // Save the complete fresh set once, never the page's own edits and never the progress value (D4, D10, G3, G6).
+    const savedSet = useRef<unknown>(null);
+    useEffect(() => {
+        if (repo && saved && loaded?.ok && valued?.ok && savedSet.current !== valued) {
+            savedSet.current = valued;
+            void writeSaved(saved, live.login, repo, { sync: loaded, state: valued }, Date.now());
+        }
+    }, [valued, loaded]);
     const shown = { moved, written, edit, addSprint, addMilestone };
     // The backlog waits for the sync (epic #206, D2), so a failed sync is shown as it is.
     let fresh: LoadState = null;
@@ -572,6 +603,13 @@ function useGroomingLoad(live: LiveSource, repo: Repo | null, attempt: number): 
     } else if (sync !== null && backlog !== null) {
         fresh = !backlog.ok ? backlog : valued;
     }
+    // GitHub refusing access, or a sign-out, removes this repository's saved copy (D6, G13).
+    const refused: boolean = fresh !== null && !fresh.ok && (fresh.cause === "cannot-read" || fresh.cause === "cannot-read-project" || fresh.cause === "signed-out");
+    useEffect(() => {
+        if (refused && repo && saved) {
+            void removeSaved(saved, live.login, repo);
+        }
+    }, [refused, viewKey]);
     if (fresh?.ok && sync?.ok) {
         return { state: fresh, sync, progress, refresh: null, cached: cached !== null, ...shown };
     }

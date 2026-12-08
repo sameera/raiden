@@ -3,6 +3,7 @@ import appCss from "@raiden/app/app.css";
 import componentsCss from "@raiden/design-system/components.css";
 import tokensCss from "@raiden/design-system/tokens.css";
 import { boot } from "./boot.ts";
+import { webSavedCopies } from "./savedcopy.ts";
 import { webPreferences } from "./prefs.ts";
 import { webGateway } from "./gateway.ts";
 import { isFramed } from "./frame.ts";
@@ -10,6 +11,9 @@ import { framedSignInPort, relayPopupReturn, type FramedSignInDeps } from "./pop
 import { finishReturn, wasSignedOut, webSignInPort, type WebSignInDeps } from "./signin.ts";
 import { registerWorker } from "./sw.ts";
 import { teamSettings } from "./team-settings.ts";
+
+// The identity of this build, set by the bundler. A saved Grooming copy is valid only for the build that wrote it.
+declare const __RAIDEN_BUILD__: string | undefined;
 
 const team = teamSettings();
 const framed: boolean = isFramed(window);
@@ -37,6 +41,7 @@ async function start(): Promise<void> {
     await boot(document, window, {
         css: `${tokensCss}\n${componentsCss}\n${appCss}`,
         prefs: webPreferences(),
+        saved: webSavedCopies(typeof __RAIDEN_BUILD__ === "undefined" ? "dev" : __RAIDEN_BUILD__),
         gateway,
         framed,
         signIn: createSignInController(port, { notice, signedOut: wasSignedOut(deps.session) }),

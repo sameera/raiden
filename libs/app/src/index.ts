@@ -1,3 +1,4 @@
+export type { SavedCopyStore } from "./savedcopy.ts";
 export { mountApp, type AppOptions, type PreferenceStore } from "./mount.tsx";
 export {
     createSignInController,

@@ -39,7 +39,7 @@ await build({
     alias: { react: "preact/compat", "react-dom": "preact/compat" },
     loader: { ".css": "text" },
     minify: true,
-    define: { __RAIDEN_TEAM__: JSON.stringify(team) },
+    define: { __RAIDEN_TEAM__: JSON.stringify(team), __RAIDEN_BUILD__: JSON.stringify(buildTimestamp) },
     banner: { js: `console.info("Raiden build ${buildTimestamp}");` },
     outfile: `${out}/main.js`,
 });

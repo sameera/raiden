@@ -1,6 +1,6 @@
 // The last finished Grooming load of each signed-in person and repository, kept in module memory.
-// It lives as long as the page and is lost on reload. It is never written to any storage: it holds
-// issue titles, and titles stay in page memory (live-backlog invariant 6).
+// It lives as long as the page and is lost on reload. A host may also keep the fresh answers in its
+// saved copy (savedcopy.ts), which seeds this memory on the next visit. Its edits are never saved.
 import type { Milestone, Sprint, SyncLoad } from "./groomingsync.ts";
 import type { LoadState } from "./livebacklog.tsx";
 import type { SprintProgress } from "./bands.tsx";
@@ -62,6 +62,16 @@ export function recordEdit(login: string, repo: Repo, edit: Edit): void {
     if (entry !== undefined) {
         put(login, repo, { ...entry, edits: [...entry.edits, edit] });
     }
+}
+
+// Puts an entry read from the saved copy in place, only when nothing of this load is there yet.
+// Returns the entry now held, or undefined when a load of this visit already stored its own.
+export function seedFinished(login: string, repo: Repo, load: Omit<Finished, "edits">): Finished | undefined {
+    if (finishedFor(login, repo) !== undefined) {
+        return undefined;
+    }
+    put(login, repo, { ...load, edits: NO_EDITS });
+    return finishedFor(login, repo);
 }
 
 // Sign-out: nothing of this person stays.

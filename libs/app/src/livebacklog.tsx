@@ -10,6 +10,7 @@ import { loadBacklog, type BacklogCause, type BacklogLoad, type LiveIssue } from
 import type { ListGroup } from "./backloglist.ts";
 import { MOVE_MARKER } from "./moves.ts";
 import type { PreferenceStore } from "./mount.tsx";
+import type { SavedCopyStore } from "./savedcopy.ts";
 import { sameHint, type BacklogHint } from "./syncmemory.ts";
 import { logTiming } from "./timing.ts";
 
@@ -20,6 +21,8 @@ export interface LiveSource {
     // The host's preference store. It holds the last sync's answer, so the backlog read can start
     // before the sync answers.
     prefs?: PreferenceStore;
+    // The host's saved Grooming copy. Without it the page keeps its last load in page memory only.
+    saved?: SavedCopyStore;
 }
 
 // null while the load runs. A failure may be the backlog's or the Grooming sync's (D5).

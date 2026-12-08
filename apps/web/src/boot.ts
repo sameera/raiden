@@ -1,10 +1,11 @@
-import { createRepoStore, mountApp, type PreferenceStore, type RepoStore, type SignInController, type GitHubGateway } from "@raiden/app";
+import { createRepoStore, mountApp, type PreferenceStore, type SavedCopyStore, type RepoStore, type SignInController, type GitHubGateway } from "@raiden/app";
 import { parseFragment } from "./fragment.ts";
 import { applyTheme } from "./theme.ts";
 
 export interface WebOptions {
     css: string;
     prefs: PreferenceStore;
+    saved?: SavedCopyStore;
     signIn?: SignInController;
     gateway?: GitHubGateway;
     // True when the web view runs inside a frame (D1). It then follows the repository and the theme
@@ -47,6 +48,7 @@ export async function boot(doc: Document, win: Window, options: WebOptions): Pro
     const unmount: () => void = await mountApp(host.attachShadow({ mode: "open" }), {
         css: options.css,
         prefs: options.prefs,
+        saved: options.saved,
         signIn: options.signIn,
         gateway: options.gateway,
         repo,
