@@ -2,7 +2,7 @@
 title: Grooming Sprint Bands
 aliases: [band view, sprint bands, sprint card, goal column, backlog column, hide empty iterations]
 touches: [live-backlog, grooming-backlog-view, grooming-sync, live-backlog-rows, sprint-goals, raiden-app-shell, grooming-sprint-assignments, raiden-sprints, grooming-side-sheet, grooming-milestone-headers, grooming-sprint-progress, grooming-parent-drops, grooming-band-order, grooming-issue-sheet]
-last_updated_by: "#236"
+last_updated_by: "#132"
 status: active
 verification: verified
 ---
@@ -79,3 +79,6 @@ The new grooming-issue-sheet page names this page as a neighbour, so this page n
 
 ### 2026-12-06 — #236 — The Issue View column leaves the bands 800 pixels
 The Issue View column now leaves the bands at least 800 pixels, not 1200, which grooming-issue-sheet records. 800 is above the 760 pixels below which the bands stack, so the column never stacks the bands.
+
+### 2026-12-07 — #132 — Completed and empty sprint bands hide by default
+Past sprints cluttered the planning page and were useful only for cross-referencing. Empty sprints, usually future ones, took space without helping the plan. So Grooming hides both by default, behind two toolbar switches: "Hide completed iterations" and "Hide empty iterations". A completed sprint is one that ended before today, and it hides even when it holds rows. An empty sprint holds no rows, whatever the text filter shows. The current sprint never counts as empty, so it stays a drop target. A milestone header hides when every sprint under it hides. Raiden remembers the lead's choice in the browser, and the same choice applies to every repository. The #136 entry above later narrowed the empty switch to sprints that have ended. Refuted alternative: none.

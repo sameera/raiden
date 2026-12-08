@@ -1,8 +1,8 @@
 ---
 title: Issue View Sheet Child Issues
 aliases: [child issues, sub-issues, child-issues list, open a child issue, first opener]
-touches: [grooming-issue-sheet]
-last_updated_by: "#239"
+touches: [grooming-issue-sheet, issue-reference-display]
+last_updated_by: "#248"
 status: active
 verification: verified
 ---
@@ -13,7 +13,7 @@ The Issue View sheet lists the shown issue's direct sub-issues below its body, i
 
 ## How It Works
 
-GitHub's answer for the shown issue says how many sub-issues it has. When that count is zero, the sheet makes no second read and shows no list. Otherwise the sheet makes a second, separate read of the direct sub-issues. Grandchildren are not listed. Each row shows the child's reference, title and open or closed state. A child in another repository shows its repository name in its reference.
+GitHub's answer for the shown issue says how many sub-issues it has. When that count is zero, the sheet makes no second read and shows no list. Otherwise the sheet makes a second, separate read of the direct sub-issues. Grandchildren are not listed. Each row shows the child's reference, title and open or closed state. A child in another repository shows a short marked number and its repository name after the title, as issue-reference-display describes.
 
 Each row is the same issue reference Raiden uses everywhere else, so modified clicks, middle click and the context menu behave as on any reference. A plain click replaces the shown issue at the same width and layout. There is no back control. To return to the parent, the lead opens the parent again.
 
@@ -32,8 +32,12 @@ The sheet remembers the page element that first opened it. Closing the sheet ret
 ## Integration Points
 
 - [grooming-issue-sheet](grooming-issue-sheet.md) — the child list sits below the body in this sheet, and a child click replaces the shown issue there.
+- [issue-reference-display](issue-reference-display.md) — each child row shows its child's reference by that rule.
 
 ## Decision Log
 
 ### 2026-12-06 — #239 — Split from grooming-issue-sheet: list and open child issues
 A lead who opened an epic in the sheet could not see its stories without leaving Raiden. The children come from a second read after the issue read, skipped when the count is zero, so an issue with no children costs no extra request and never shows a child-list error. The two reads fail on their own, so a failed child read never blanks the body. Rows reuse the shared issue reference, so clicks and the repository name match every other reference. A plain click replaces the shown issue, because a back stack adds state and keyboard design no story asked for. Clicks inside the sheet keep the first opener, because the clicked child link leaves the page when the issue swaps. Refuted alternative: one GraphQL query for the body and the children together. It saves a round trip, but one failure would blank both.
+
+### 2026-12-07 — #248 — A child in another repository shows a short reference
+A child in another repository now shows "↗" and its number, with its repository name after the title, by the rule on the new issue-reference-display page. Its link keeps the full reference and title as its screen-reader name. The How It Works sentence on repository names is rewritten for this, because the repository name no longer sits in the reference itself. The new page names this page as a neighbour, so this page names it back. Refuted alternative: none.
