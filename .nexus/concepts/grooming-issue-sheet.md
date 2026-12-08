@@ -1,8 +1,8 @@
 ---
 title: Grooming Issue View Sheet
 aliases: [issue view, issue sheet, issue view sheet, fourth column, issue width, read an issue]
-touches: [grooming-side-sheet, grooming-sprint-bands, raiden-app-shell, issue-sheet-child-issues]
-last_updated_by: "#239"
+touches: [grooming-side-sheet, grooming-sprint-bands, raiden-app-shell, issue-sheet-child-issues, issue-reference-display]
+last_updated_by: "#248"
 status: active
 verification: verified
 ---
@@ -33,6 +33,7 @@ The sheet's left edge is a handle. Dragging it sets the width, and the arrow key
 - [grooming-sprint-bands](grooming-sprint-bands.md) — as a column the sheet takes width from the bands, which always keep at least 800 pixels.
 - [raiden-app-shell](raiden-app-shell.md) — the shell holds the sheet's width and stores it with the other Grooming widths.
 - [issue-sheet-child-issues](issue-sheet-child-issues.md) — the sheet shows the child-issues list below the body, and a child click replaces the shown issue in this sheet.
+- [issue-reference-display](issue-reference-display.md) — the sheet header keeps the full reference of an issue in another repository.
 
 ## Decision Log
 
@@ -44,3 +45,6 @@ The lead lowered the room the bands keep beside the Issue View column from 1200 
 
 ### 2026-12-06 — #239 — Child issues split to their own page
 The sheet now lists an issue's child issues and opens a child in place. That behaviour lives on the issue-sheet-child-issues page, not here, because this page was at its word cap and the seam is clean. This page keeps the sheet's layout, width and handle. The new page holds the child read, the child list, opening a child and the first-opener focus rule. Tasks about layout load this page alone, and tasks about child issues load the new page. No statement on this page changed.
+
+### 2026-12-07 — #248 — Reciprocal link from issue-reference-display
+The new issue-reference-display page names this page as a neighbour, so this page names it back.

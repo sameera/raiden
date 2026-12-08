@@ -1,8 +1,8 @@
 ---
 title: Live Backlog Rows
 aliases: [live backlog rows, open issues hierarchy, backlog row order]
-touches: [live-backlog, grooming-sprint-bands, grooming-github-links, grooming-sprint-assignments, grooming-side-sheet, grooming-parent-drops, live-backlog-crumbs, grooming-band-order]
-last_updated_by: "#149"
+touches: [live-backlog, grooming-sprint-bands, grooming-github-links, grooming-sprint-assignments, grooming-side-sheet, grooming-parent-drops, live-backlog-crumbs, grooming-band-order, issue-reference-display]
+last_updated_by: "#248"
 status: active
 verification: verified
 ---
@@ -34,6 +34,7 @@ For an editor, Alt+Up and Alt+Down move a row one place inside its band or the s
 - [grooming-parent-drops](grooming-parent-drops.md) — a parent drop moves the subtree these rows draw, and resets the lead's order of the moved rows to hierarchy order.
 - [live-backlog-crumbs](live-backlog-crumbs.md) — each row shows under the crumb of its parents outside the band, and rows sharing a nearest such parent share one crumb.
 - [grooming-band-order](grooming-band-order.md) — an editor's Alt+Up and Alt+Down moves inside a Raiden sprint band or the side sheet save that place's order.
+- [issue-reference-display](issue-reference-display.md) — each row shows its issue's reference by that rule, with a short marked number for an issue in another repository.
 
 ## Decision Log
 
@@ -54,3 +55,6 @@ Epic #143 mutes a crumb entry for a parent in another band and names that band, 
 
 ### 2026-11-29 — #149 — Only editors reorder, and the order is saved outside project sprints
 Epic #149 saves the order of every place that is not a project sprint, so a reorder is now shared team data. The page offers Alt+Up and Alt+Down only to a lead with the maintain or admin role, so nobody else sees an order that vanishes on reload. Order inside a project-sprint band stays in page memory until its own epic ships. The new grooming-band-order page holds the saved order and is a neighbour. Refuted alternative: save the order once after a pause in editing. It makes fewer writes, but closing the page during the pause loses the order.
+
+### 2026-12-07 — #248 — Reciprocal link from issue-reference-display
+The new issue-reference-display page names this page as a neighbour, so this page names it back.

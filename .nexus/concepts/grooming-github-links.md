@@ -1,8 +1,8 @@
 ---
 title: Grooming GitHub Links
 aliases: [issue links, issue reference link, new initiative link, open issue on github]
-touches: [raiden-page-host, repository-context, live-backlog-rows, grooming-milestone-headers]
-last_updated_by: "#206"
+touches: [raiden-page-host, repository-context, live-backlog-rows, grooming-milestone-headers, issue-reference-display]
+last_updated_by: "#248"
 status: active
 verification: verified
 ---
@@ -33,6 +33,7 @@ Each link opens in a new tab and gives that tab no handle back to Raiden. A clic
 - [repository-context](repository-context.md) — each link reads the current repository from the shared context, and the page does not render while it is "none".
 - [live-backlog-rows](live-backlog-rows.md) — each live backlog row links to its issue, and a parent in another repository links to that repository's issue page.
 - [grooming-milestone-headers](grooming-milestone-headers.md) — each milestone header links to the milestone's edit page in GitHub, in a new tab under the same link rules.
+- [issue-reference-display](issue-reference-display.md) — the issue link wraps the reference and its repository name, and a link to another repository carries the full reference as its name.
 
 ## Decision Log
 
@@ -56,3 +57,6 @@ The milestone headers split out of grooming-sprint-bands into grooming-milestone
 
 ### 2026-12-05 — #206 — Backlog issues from other repositories link to their own repository
 A linked project can hold issues from several repositories, and each such backlog row shows its repository-qualified reference. Its link follows the rule parents in another repository already use: that repository's issue page, on the current repository's GitHub server. Invariant 7 is struck and rewritten in place as the record states. The New initiative link is unchanged. Refuted alternative: none.
+
+### 2026-12-07 — #248 — Reciprocal link from issue-reference-display
+The new issue-reference-display page names this page as a neighbour, so this page names it back.
