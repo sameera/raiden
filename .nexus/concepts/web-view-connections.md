@@ -1,15 +1,15 @@
 ---
 title: Web View Connections
 aliases: [saved addresses, settings page, connections, owner addresses, options page, toolbar icon]
-touches: [owner-web-view-frame, raiden-tab-storage, extension-build]
-last_updated_by: "#171"
+touches: [owner-web-view-frame, raiden-tab-storage, extension-build, built-in-web-view-addresses]
+last_updated_by: "#251"
 status: active
 verification: verified
 ---
 
 # Web View Connections
 
-The extension keeps a local map from each repository owner to the address of that owner's web view. A person lists, adds, replaces and removes these addresses on the extension's settings page. Content scripts on github.com cannot read or write the map.
+The extension keeps a local map from each repository owner to the address of that owner's web view. A person lists, adds, replaces and removes these addresses on the extension's settings page. Content scripts on github.com cannot read or write the map. A build may also carry built-in addresses, which the page lists but cannot remove.
 
 ## How It Works
 
@@ -23,6 +23,8 @@ The settings page opens from Connect, with the owner filled in, from the toolbar
 
 The worker closes extension storage to content scripts on install and on every start-up.
 
+The settings page also lists the built-in addresses the build carries.
+
 ## Key Invariants
 
 1. Owners that differ only in letter case share one entry, and each owner has at most one address.
@@ -35,7 +37,8 @@ The worker closes extension storage to content scripts on install and on every s
 
 - [owner-web-view-frame](owner-web-view-frame.md) — the frame page reads the saved addresses and opens the settings page from Connect.
 - [raiden-tab-storage](raiden-tab-storage.md) — the github.com content script has no access to the saved addresses.
-- [extension-build](extension-build.md) — the build holds no team address, so saved addresses tell the extension where each web view is.
+- [extension-build](extension-build.md) — the build may carry built-in addresses; saved addresses tell the extension where every other web view is.
+- [built-in-web-view-addresses](built-in-web-view-addresses.md) — the settings page lists built-in addresses beside the saved ones, and a saved address replaces a built-in one.
 
 ## Decision Log
 
@@ -44,3 +47,6 @@ A single record keyed by the lower-case owner gives case-insensitive matching an
 
 ### 2026-12-05 — #171 — Reciprocal link from extension-build
 The new extension-build page names this page as a neighbour, so this page names it back.
+
+### 2026-12-08 — #251 — The settings page lists built-in addresses
+A build may now carry built-in addresses, and the settings page lists them beside the saved ones so a person sees every address in effect. The rules for built-in addresses live on their own page, because they come from the build and are never saved. A saved address still replaces a built-in one for the same owner, so the saved-address rules here are unchanged.
