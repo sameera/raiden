@@ -56,5 +56,5 @@ Orientation map of the concept store — 48 active concepts. Each links to its f
 - [Grooming Sprint Form](../.nexus/concepts/grooming-sprint-form.md) — The sprint form in Grooming takes a sprint's name, start date and end date.
 - [Issue View Sheet Child Issues](../.nexus/concepts/issue-sheet-child-issues.md) — The Issue View sheet lists the shown issue's direct sub-issues below its body, in GitHub's order.
 - [Sign-In Code Exchange](../.nexus/concepts/sign-in-exchange.md) — The team backend turns a sign-in code into tokens and renews them.
-- [Grooming Sprint Progress](../.nexus/concepts/grooming-sprint-progress.md) — In the Grooming band view, the current sprint's card carries a glow and a progress bar.
+- [Grooming Sprint Progress](../.nexus/concepts/grooming-sprint-progress.md) — In the Grooming band view, the current sprint's band carries a glow around its card and issues; the card shows a progress bar.
 - [Raiden Sidebar](../.nexus/concepts/raiden-sidebar.md) — The sidebar lists the Raiden pages in groups: Sprint goal, Grooming, Timeline and Settings.

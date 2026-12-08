@@ -17,7 +17,7 @@ A Grooming load runs the Grooming sync and the backlog load together, and bands 
 
 Each issue goes in the band of its sprint, as grooming-sprint-assignments decides. An issue with no sprint goes in the side sheet, and no band holds issues with no sprint. Bands sort by date, under the milestone headers that grooming-milestone-headers places. With "Hide empty iterations" on, an empty sprint hides only once it has ended.
 
-A sprint card shows the sprint's name, dates and goal. Only the current sprint's card carries the glow and the progress bar that grooming-sprint-progress describes.
+A sprint card shows the sprint's name, dates and goal. Only the current sprint's band carries the glow around its card and issue rows; its card carries the progress bar that grooming-sprint-progress describes.
 
 From 760 pixels of window width up, each band stacks its card above its rows when the width beside the side sheet is under 760 pixels. Below 760 pixels, the bands stack at full width and the divider hides, and the side sheet becomes a drawer below them.
 
@@ -26,8 +26,8 @@ From 760 pixels of window width up, each band stacks its card above its rows whe
 1. ~~Every issue the backlog query returns appears as a row in exactly one band.~~ Every issue the backlog query returns appears as a row in exactly one place: the band of its sprint, or the side sheet when it has no sprint.
 2. ~~An issue whose iteration on the sync source is sprint S appears only in the band of S.~~ Moved to grooming-sprint-assignments.
 3. When GitHub reports that an issue's project values were not all returned, the load fails, so no issue lands in the wrong band.
-4. At most one element carries the glow: the current sprint's card.
-5. The backlog column holds no sprint name, dates, glow or progress bar.
+4. At most one band carries the glow: the current sprint's band.
+5. The backlog column holds no sprint name, dates or progress bar.
 6. At every width, each band's card comes before its rows in focus and reading order.
 7. ~~No card shows a goal field, a sample goal, a met or missed pill, or an invitation to drag.~~ Retired: cards carry the goal.
 
@@ -43,7 +43,7 @@ From 760 pixels of window width up, each band stacks its card above its rows whe
 - [raiden-sprints](raiden-sprints.md) — a sprint made in Raiden gets a band like any sprint, and its card holds an edit action for an editor.
 - [grooming-side-sheet](grooming-side-sheet.md) — the side sheet beside the band area holds the issues with no sprint, which no band shows.
 - [grooming-milestone-headers](grooming-milestone-headers.md) — the headers group the sprint bands by milestone in the goal column.
-- [grooming-sprint-progress](grooming-sprint-progress.md) — the current sprint's card shows the glow and the progress bar.
+- [grooming-sprint-progress](grooming-sprint-progress.md) — the current sprint's band shows the glow, and its card shows the progress bar.
 - [grooming-parent-drops](grooming-parent-drops.md) — every sprint band and the side sheet take a parent drop under the same rules.
 - [grooming-band-order](grooming-band-order.md) — each Raiden sprint band and the side sheet start from their saved row order.
 - [grooming-issue-sheet](grooming-issue-sheet.md) — as a column the Issue View sheet takes width from the bands, which always keep at least 800 pixels.

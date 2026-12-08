@@ -265,11 +265,11 @@ describe("new sprint (story #122)", () => {
     it("gives a created sprint that contains today the current-sprint glow (G24, D6)", async () => {
         const gateway = live({ sprints: [raiden("late", "Later start", "2026-09-28", "2026-10-10")] });
         await open(gateway);
-        expect($$(".rd-band__card.is-current").length).toBe(1);
+        expect($$(".rd-band.is-current").length).toBe(1);
         await startNew();
         await fill({ name: "Earlier start", start: "2026-09-21", end: "2026-10-04" });
         await save();
-        const current: HTMLElement[] = $$(".rd-band__card.is-current");
+        const current: HTMLElement[] = $$(".rd-band.is-current");
         expect(current.length).toBe(1);
         expect(current[0]!.querySelector(".rd-band__name")!.textContent).toBe("Earlier start");
     });

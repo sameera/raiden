@@ -64,17 +64,18 @@ function sprintB(): FakeIssue[] {
     return out;
 }
 
-// The sprint of each element that carries the glow. Only a sprint's card may (D10, D17).
+// The sprint of each element that carries the glow. Only a whole sprint band may (D10, D17).
 const glowing = (): (string | undefined)[] =>
     Array.from(root.querySelectorAll<HTMLElement>(".is-current, .rd-glow")).map((el) => {
-        expect(el.classList.contains("rd-band__card")).toBe(true);
-        return el.closest<HTMLElement>(".rd-band")!.dataset.sprint;
+        expect(el.classList.contains("rd-band")).toBe(true);
+        return el.dataset.sprint;
     });
 
 describe("the current sprint (story #91)", () => {
-    it("gives the card of the sprint containing today the only glow (AC1, G31)", async () => {
+    it("gives the whole band of the sprint containing today the only glow (AC1, G31)", async () => {
         await open(sprintB());
         expect(glowing()).toEqual(["F#b"]);
+        expect(root.querySelector('.rd-band.is-current .rd-band__rows .rd-lb-row')).not.toBeNull();
         expect(root.querySelectorAll(".rd-btn--primary")).toHaveLength(0);
     });
 
@@ -105,7 +106,7 @@ describe("the current sprint (story #91)", () => {
         expect(root.querySelector(".rd-band")).not.toBeNull();
         expect(root.querySelector(".rd-progress")).toBeNull();
         const card = root.querySelector<HTMLElement>('.rd-band[data-sprint="F#b"] .rd-band__card')!;
-        expect(card.classList.contains("is-current")).toBe(true);
+        expect(card.closest(".rd-band")!.classList.contains("is-current")).toBe(true);
         expect(card.querySelector('[role="alert"]')!.textContent).toContain("Progress could not load");
         expect(Array.from(root.querySelectorAll("button")).filter((b) => b.textContent === "Try again")).toHaveLength(1);
     });
@@ -140,7 +141,7 @@ describe("the progress read never holds back the bands", () => {
         expect(root.querySelectorAll(".rd-band").length).toBeGreaterThan(0);
         expect(root.querySelectorAll(".rd-lb-row").length).toBeGreaterThan(0);
         const card = root.querySelector<HTMLElement>('.rd-band[data-sprint="F#b"] .rd-band__card')!;
-        expect(card.classList.contains("is-current")).toBe(true);
+        expect(card.closest(".rd-band")!.classList.contains("is-current")).toBe(true);
         expect(card.querySelector('[role="status"]')!.textContent).toContain("Reading progress");
         expect(root.querySelector(".rd-progress")).toBeNull();
         release();

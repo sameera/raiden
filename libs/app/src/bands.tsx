@@ -176,7 +176,7 @@ export type SprintProgress =
 interface CardProps {
     name: string;
     detail: string;
-    // Set for the current sprint only: its card alone carries the glow and the bar (G31, G32).
+    // Set for the current sprint only: its band carries the glow and its card carries the bar (G31, G32).
     progress?: SprintProgress | null;
     // The sprint's goal; the side sheet has none (D8, G9).
     goal?: VNode | null;
@@ -239,7 +239,7 @@ function ProgressState({ progress }: { progress: SprintProgress }): VNode {
 
 function SprintCard({ name, detail, progress, goal, onEdit, form }: CardProps): VNode {
     return (
-        <div class={`rd-band__card${progress ? " is-current" : ""}`}>
+        <div class="rd-band__card">
             {form ?? (
                 <div class="rd-band__label">
                     <b class="rd-band__name">{name}</b>
@@ -327,7 +327,7 @@ function dropHandlers(drop: BandDrop | undefined): Record<string, ((e: DragEvent
 // rows take a dropped row; a milestone header and the "No milestone" break never do (G5).
 function Band({ band, label, children, drop, ...card }: BandProps): VNode {
     return (
-        <div class={`rd-band${drop?.over ? " is-over" : ""}`} data-sprint={band.sprint} role="group" aria-label={label} {...dropHandlers(drop)}>
+        <div class={`rd-band${card.progress ? " is-current" : ""}${drop?.over ? " is-over" : ""}`} data-sprint={band.sprint} role="group" aria-label={label} {...dropHandlers(drop)}>
             <SprintCard {...card} />
             <div class="rd-band__rows">{children}</div>
         </div>

@@ -9,22 +9,22 @@ verification: verified
 
 # Grooming Sprint Progress
 
-In the Grooming band view, the current sprint's card carries a glow and a progress bar. The bar shows the closed share of all the sprint's issues in GitHub. The bands never wait for it.
+In the Grooming band view, the current sprint's whole band, including its issue rows, carries a glow. Its card carries a progress bar showing the closed share of all the sprint's issues in GitHub. The bands never wait for it.
 
 ## How It Works
 
-The current sprint is the one whose dates contain today, the earliest start winning. Its card alone carries the glow and a progress bar: the closed share of all its issues in GitHub, open and closed.
+The current sprint is the one whose dates contain today, the earliest start winning. Its band carries the glow, and its card carries a progress bar: the closed share of all its issues in GitHub, open and closed.
 
 The bands show once the backlog and the sync answer. The current sprint's card shows that progress is loading, then the bar, or a failure with a Try again that reads only progress again. Progress asks GitHub for only this repository's items in the current sprint. It falls back to reading every item when the field or the sprint name cannot be used in GitHub's filter.
 
 ## Key Invariants
 
-1. At most one card carries the glow and the progress bar: the current sprint's card.
+1. At most one band carries the glow; only its card carries the progress bar.
 2. A progress failure never fails the band view.
 
 ## Integration Points
 
-- [grooming-sprint-bands](grooming-sprint-bands.md) — the current sprint's card shows the glow and the progress bar.
+- [grooming-sprint-bands](grooming-sprint-bands.md) — the current sprint's band shows the glow, and its card shows the progress bar.
 
 ## Decision Log
 
