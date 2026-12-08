@@ -27,3 +27,6 @@ declare const chrome: {
         };
     };
 };
+
+// The built-in web view addresses. The build sets it in the frame and settings bundles only.
+declare const __RAIDEN_BUILT_IN_ADDRESSES__: unknown;

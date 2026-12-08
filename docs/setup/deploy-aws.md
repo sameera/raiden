@@ -239,7 +239,8 @@ No command needs to read the client secret store. Only the backend function read
 
 ## Build the extension against the deployment
 
-The extension is not deployed to AWS, and it holds no backend address or client ID. One build works for every team.
+The extension is not deployed to AWS, and it holds no backend address or client ID. By default one build works for every team.
+You can build web view addresses into it with `RAIDEN_WEB_VIEWS`; a build with them is specific to those teams.
 Create `.env.extension.prod` in the repo root with the extension key (copy `.env.extension.example`), and build:
 
 ```sh
@@ -249,8 +250,9 @@ pnpm exec nx run extension:prod
 The key fixes the extension ID. Your web view allows framing only by that ID, so enter the ID in `pnpm aws:settings`
 (see [Change the settings](#change-the-settings)). One team builds the extension. Every team whose people use that build
 enters that build's ID in its own settings. The command that builds the extension for a release,
-`node infra/src/commands/build-extension.ts`, reads only the key. It needs no deployed backend and no sign-in settings,
-and it fails when `.env.extension.prod` is missing or `RAIDEN_EXTENSION_KEY` is empty.
+`node infra/src/commands/build-extension.ts`, reads only the key and the optional `RAIDEN_WEB_VIEWS`. It needs no deployed backend and no sign-in settings,
+and it fails when `.env.extension.prod` is missing, `RAIDEN_EXTENSION_KEY` is empty or `RAIDEN_WEB_VIEWS` is malformed.
+Each web view listed in `RAIDEN_WEB_VIEWS` must allow this build's extension ID in its own settings.
 
 ## Release
 

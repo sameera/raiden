@@ -94,3 +94,38 @@ export function withoutAddress(saved: SavedAddresses, owner: string): SavedAddre
 export function listAddresses(saved: SavedAddresses): SavedAddress[] {
     return Object.values(saved).sort((a, b) => ownerKey(a.owner).localeCompare(ownerKey(b.owner)));
 }
+
+// Reads the built-in addresses from the build setting: comma-separated `owner=address` pairs.
+// Blank items are skipped. Any bad item fails the whole value and the reason names that item.
+export function parseBuiltInAddresses(text: string): Check<{ addresses: SavedAddresses }> {
+    let addresses: SavedAddresses = {};
+    for (const item of text.split(",").map((part: string) => part.trim())) {
+        if (item === "") {
+            continue;
+        }
+        const split: number = item.indexOf("=");
+        if (split < 0) {
+            return { ok: false, reason: `"${item}" must be owner=address.` };
+        }
+        const owner: string = item.slice(0, split).trim();
+        const ownerCheck = checkOwner(owner);
+        if (!ownerCheck.ok) {
+            return { ok: false, reason: `Owner "${owner}" in "${item}": ${ownerCheck.reason}` };
+        }
+        const addressCheck = checkAddress(item.slice(split + 1));
+        if (!addressCheck.ok) {
+            return { ok: false, reason: `Address for "${owner}" in "${item}": ${addressCheck.reason}` };
+        }
+        if (addressFor(addresses, owner)) {
+            return { ok: false, reason: `Owner "${owner}" is listed twice.` };
+        }
+        addresses = withAddress(addresses, owner, addressCheck.address);
+    }
+    return { ok: true, addresses };
+}
+
+// The addresses in effect: the built-in ones, with a saved address replacing the built-in one for
+// the same owner.
+export function mergeAddresses(builtIn: SavedAddresses, saved: SavedAddresses): SavedAddresses {
+    return { ...builtIn, ...saved };
+}

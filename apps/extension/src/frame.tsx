@@ -3,6 +3,7 @@ import { render } from "preact";
 import componentsCss from "@raiden/design-system/components.css";
 import tokensCss from "@raiden/design-system/tokens.css";
 import { addressStore } from "./addresses.ts";
+import { builtInAddresses } from "./built-in.ts";
 import frameCss from "./frame.css";
 import { FramePage } from "./frame-page.tsx";
 import { settingsUrl } from "./toolbar.ts";
@@ -28,7 +29,7 @@ root.className = "rd-root";
 
 const draw = (): void => {
     theme();
-    render(<FramePage store={store} hash={location.hash} connect={connect} />, root);
+    render(<FramePage store={store} builtIn={builtInAddresses} hash={location.hash} connect={connect} />, root);
 };
 window.addEventListener("hashchange", draw);
 dark.addEventListener("change", draw);

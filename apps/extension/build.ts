@@ -10,13 +10,15 @@ if (process.argv.length > 3 || (process.argv[2] && process.argv[2] !== "--prod")
 }
 const prod: boolean = process.argv[2] === "--prod";
 // The env file is required (.env.extension.local, or .env.extension.prod with --prod) and must
-// give a key. An exported RAIDEN_EXTENSION_KEY takes precedence over the file value.
-loadExtensionEnv(prod ? EXTENSION_PROD_ENV_PATH : EXTENSION_ENV_PATH);
+// give a key. An exported RAIDEN_EXTENSION_KEY takes precedence over the file value. The optional
+// RAIDEN_WEB_VIEWS is checked there too, and its addresses are built into the frame and settings pages.
+const builtInAddresses = loadExtensionEnv(prod ? EXTENSION_PROD_ENV_PATH : EXTENSION_ENV_PATH);
 
 const out: string = `dist/apps/extension/${prod ? "prod" : "local"}`;
 
-// The one build input is the extension key, which fixes the extension ID. No team value is built
-// into any file (#171 D1).
+// The build inputs are the extension key, which fixes the extension ID, and the optional built-in
+// web view addresses. The addresses are the only team value built into any file, and only into the
+// frame and settings pages. A build that has them is specific to those teams (#171 D1 relaxed).
 const extensionKey: string = process.env.RAIDEN_EXTENSION_KEY as string;
 
 function git(args: string): string {
@@ -46,6 +48,10 @@ async function stampedManifest(): Promise<Record<string, unknown>> {
     const details = [`${sha}${dirty ? "-dirty" : ""}`, prNumber ? `PR #${prNumber}` : null].filter(Boolean);
     return { ...manifest, version: chromeVersion, version_name: `${chromeVersion} (${details.join(", ")})` };
 }
+
+const builtInDefine: Record<string, string> = {
+    __RAIDEN_BUILT_IN_ADDRESSES__: JSON.stringify(builtInAddresses),
+};
 
 await rm(out, { recursive: true, force: true });
 await mkdir(out, { recursive: true });
@@ -79,6 +85,7 @@ await build({
     jsxImportSource: "preact",
     alias: { react: "preact/compat", "react-dom": "preact/compat" },
     loader: { ".css": "text" },
+    define: builtInDefine,
     minify: true,
     outfile: `${out}/frame.js`,
 });
@@ -94,6 +101,7 @@ await build({
     jsxImportSource: "preact",
     alias: { react: "preact/compat", "react-dom": "preact/compat" },
     loader: { ".css": "text" },
+    define: builtInDefine,
     minify: true,
     outfile: `${out}/settings.js`,
 });
