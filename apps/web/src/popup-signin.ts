@@ -110,6 +110,7 @@ export function framedSignInPort(deps: FramedSignInDeps, client?: Pick<GitHubCli
                 finished = true;
                 deps.win.removeEventListener("message", onMessage);
                 clearInterval(timer);
+                safely(() => deps.session.removeItem(PENDING_KEY), undefined);
                 safely(() => popup.close(), undefined);
                 settle(value);
             };
@@ -154,12 +155,16 @@ export function framedSignInPort(deps: FramedSignInDeps, client?: Pick<GitHubCli
             deps.win.addEventListener("message", onMessage);
             // A popup closed before it reports leaves the person signed out and Sign in usable (D4).
             timer = setInterval(() => {
-                if (popup.closed && pending !== null) {
+                if (popup.closed) {
                     finish(null);
                 }
             }, CLOSED_POLL_MS);
             try {
                 const started = await startAttempt(deps.settings, deps.returnUrl, { chooser: wasSignedOut(deps.session) });
+                if (finished || popup.closed) {
+                    finish(null);
+                    return done;
+                }
                 pending = started.pending;
                 deps.session.setItem(PENDING_KEY, JSON.stringify(started.pending));
                 popup.location.href = started.url;
