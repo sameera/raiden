@@ -36,6 +36,7 @@ export function RefRepo({ parts, repo }: { parts: RefParts; repo: string }): VNo
 interface ExternalLinkProps {
     href: string;
     class?: string;
+    label?: string;
     children: ComponentChildren;
 }
 
@@ -43,7 +44,7 @@ interface ExternalLinkProps {
 // draggable, so a drag that starts on it drags the row it sits in. The click stays inside Raiden:
 // GitHub's own handlers listen on the page and must not take over the click. The browser still
 // opens the link.
-export function ExternalLink({ href, class: className, children }: ExternalLinkProps): VNode {
+export function ExternalLink({ href, class: className, label, children }: ExternalLinkProps): VNode {
     return (
         <a
             class={className}
@@ -51,6 +52,7 @@ export function ExternalLink({ href, class: className, children }: ExternalLinkP
             target="_blank"
             rel="noopener noreferrer"
             draggable={false}
+            aria-label={label}
             onClick={(e: MouseEvent) => e.stopPropagation()}
         >
             {children}
