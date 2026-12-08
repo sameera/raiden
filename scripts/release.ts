@@ -79,10 +79,16 @@ export function runRelease(args: string[], io: ReleaseIO = {}) {
         run("git", ["ls-remote", "--tags", "origin", `refs/tags/${releaseTag}`], true) !== "";
     const resume = !!releaseTag && !published && current.every((version) => version === releaseTag.slice(1)) &&
         (head === remoteHead || run("git", ["rev-parse", "HEAD^"], true) === remoteHead);
-    const tag = resume && releaseTag ? releaseTag : selectVersion(tags, explicit);
+    const currentTag = new Set(current).size === 1 ? `v${current[0]}` : undefined;
+    const pendingTag = currentTag && tags.includes(currentTag) &&
+        run("git", ["rev-list", "-n", "1", currentTag], true) === head &&
+        run("git", ["ls-remote", "--tags", "origin", `refs/tags/${currentTag}`], true) === ""
+        ? currentTag : undefined;
+    const tag = resume && releaseTag ? releaseTag : pendingTag ?? selectVersion(tags, explicit);
     if (explicit && resume && tag !== `v${explicit}`) throw new Error(`Release commit is ${tag}, not v${explicit}.`);
+    if (explicit && pendingTag && tag !== `v${explicit}`) throw new Error(`Pending release is ${tag}, not v${explicit}.`);
     const tagExists = tags.includes(tag);
-    if (tagExists && (!resume || run("git", ["rev-list", "-n", "1", tag], true) !== head)) {
+    if (tagExists && (!resume && !pendingTag || run("git", ["rev-list", "-n", "1", tag], true) !== head)) {
         throw new Error(`Tag ${tag} already exists on another commit.`);
     }
     const version = tag.slice(1);
@@ -91,9 +97,13 @@ export function runRelease(args: string[], io: ReleaseIO = {}) {
     }
     run("node", ["infra/src/commands/build-extension.ts", "--check"]);
     if (!resume) {
-        for (const { path, source } of sources) write(path, replaceVersion(source, version));
-        run("git", ["add", "--", ...VERSION_FILES]);
-        run("git", ["commit", "-m", `Release ${tag}`]);
+        const changed = sources.map(({ path, source }) => ({ path, source, updated: replaceVersion(source, version) }))
+            .filter(({ source, updated }) => source !== updated);
+        if (changed.length > 0) {
+            for (const { path, updated } of changed) write(path, updated);
+            run("git", ["add", "--", ...VERSION_FILES]);
+            run("git", ["commit", "-m", `Release ${tag}`]);
+        }
     }
 
     log(`Checking ${tag}...`);

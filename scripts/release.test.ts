@@ -58,6 +58,26 @@ test("an explicit version replaces mismatched package and extension versions", (
     assert.ok(calls.includes("git commit -m Release v1.0.0"));
 });
 
+test("releases the current commit when both version files already match the next tag", () => {
+    const { calls, io } = fakeRelease();
+    io.write("package.json", '{"version":"0.0.1"}\n');
+    io.write("apps/extension/manifest.json", '{"manifest_version":3,"version":"0.0.1"}\n');
+
+    assert.equal(runRelease([], io), "v0.0.1");
+    assert.equal(calls.some((call) => call.startsWith("git add ") || call.startsWith("git commit ")), false);
+    assert.ok(calls.includes("git tag -a v0.0.1 -m Release v0.0.1"));
+});
+
+test("retries an unpublished tag on a current commit without bumping the version", () => {
+    const { calls, io } = fakeRelease(undefined, false, true, "abc");
+    io.write("package.json", '{"version":"0.0.1"}\n');
+    io.write("apps/extension/manifest.json", '{"manifest_version":3,"version":"0.0.1"}\n');
+
+    assert.equal(runRelease([], io), "v0.0.1");
+    assert.equal(calls.some((call) => call.startsWith("git commit ") || call.startsWith("git tag -a ")), false);
+    assert.ok(calls.includes("git push origin v0.0.1"));
+});
+
 test("a failed build prevents deployment and tagging", () => {
     const { calls, io } = fakeRelease("pnpm exec nx run-many -t build --exclude=extension");
     assert.throws(() => runRelease([], io), /simulated failure/);
