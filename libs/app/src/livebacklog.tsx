@@ -1,7 +1,7 @@
 import { Fragment, type VNode } from "preact";
 import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import { WorkItemIcon, workItemKind } from "./workitemicon.tsx";
-import { IssueLink, repoPage } from "./links.tsx";
+import { IssueLink, RefRepo, refParts, repoPage, type RefParts } from "./links.tsx";
 import type { GitHubGateway } from "./gateway.ts";
 import type { Repo } from "./repo.tsx";
 import type { SyncSource } from "./groomingsync.ts";
@@ -119,14 +119,11 @@ function issueHref(repoUrl: string | undefined, issue: LiveIssue): string | null
     return repoPage(`${origin}/${issue.repo}`, `issues/${issue.number}`);
 }
 
-function sameRepoName(issue: LiveIssue, current: Repo | null): boolean {
-    return current !== null && issue.repo.toLowerCase() === `${current.owner}/${current.name}`.toLowerCase();
-}
-
-// An issue's number and title, linked to its page. An issue in another repository shows its
-// repository-qualified reference (D3).
+// An issue's number and title, linked to its page. An issue in another repository shows a short
+// marked number and names its repository after the title; its label keeps the full reference (D3).
 function LiveRef({ issue, current, separateIcon = false }: { issue: LiveIssue; current: Repo | null; separateIcon?: boolean }): VNode {
-    const ref: string = sameRepoName(issue, current) ? `#${issue.number}` : `${issue.repo}#${issue.number}`;
+    const parts: RefParts = refParts(issue.repo, issue.number, current);
+    const ref: string = parts.fullRef;
     const labels = issue.labels ?? [];
     const kind = workItemKind(issue.issueType ?? null, labels);
     const referenceClass = kind === "epic" && labels.some((label) => label.toLowerCase() === "needs-refinement")
@@ -136,15 +133,16 @@ function LiveRef({ issue, current, separateIcon = false }: { issue: LiveIssue; c
     const body: VNode = (
         <>
             {!separateIcon && icon}
-            <span class="rd-ref__num">{ref}</span>
+            <span class="rd-ref__num">{parts.num}</span>
             <span class="rd-ref__title">{issue.title}</span>
+            <RefRepo parts={parts} repo={issue.repo} />
         </>
     );
     const href: string | null = issueHref(current?.url, issue);
     const reference = href === null ? (
         <span class={referenceClass}>{body}</span>
     ) : (
-        <IssueLink class={referenceClass} href={href} repo={issue.repo} num={issue.number} title={issue.title} label={separateIcon ? `${ref} ${issue.title}` : undefined}>
+        <IssueLink class={referenceClass} href={href} repo={issue.repo} num={issue.number} title={issue.title} label={separateIcon || parts.repoLabel !== null ? `${ref} ${issue.title}` : undefined}>
             {body}
         </IssueLink>
     );
@@ -260,7 +258,7 @@ function headName(chain: LiveIssue[], current: Repo | null): string {
     if (parent.hidden) {
         return "Group under a parent that is not visible";
     }
-    const ref: string = sameRepoName(parent, current) ? `#${parent.number}` : `${parent.repo}#${parent.number}`;
+    const ref: string = refParts(parent.repo, parent.number, current).fullRef;
     return `Group under ${ref} ${parent.title}`;
 }
 

@@ -226,7 +226,7 @@ describe("starting the backlog read from the remembered sync", () => {
         expect(rows()).toHaveLength(0);
         expect(projectReads(gateway)).toHaveLength(1);
         await held.release(answer("P", null), 1);
-        expect(refs()).toEqual(["acme/widgets#1"]);
+        expect(refs()).toEqual(["↗1"]);
         expect(projectReads(gateway)).toHaveLength(2);
     });
 

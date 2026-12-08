@@ -60,15 +60,18 @@ describe("Project read: contents (epic #206, story #208)", () => {
         expect(refs()).toEqual(["#1", "#2"]);
     });
 
-    it("lists an issue of another repository with its repository-qualified reference and its own link (206:G10, 206:G17)", async () => {
+    it("lists an issue of another repository with a short marked number, its repository after the title and its own link (206:G10, 206:G17)", async () => {
         const gateway = fakeGitHub({
             issues: [{ n: 1 }, { n: 7, repo: "acme/gadgets", title: "Gadget work" }],
             projectItems: { P: [1, "acme/gadgets#7"] },
             sync: SYNC,
         });
         await open(gateway);
-        expect(refs()).toEqual(["#1", "acme/gadgets#7"]);
+        expect(refs()).toEqual(["#1", "↗7"]);
+        expect(rows()[1]!.querySelector(".rd-ref__repo")!.textContent).toBe("gadgets");
+        expect(rows()[0]!.querySelector(".rd-ref__repo")).toBeNull();
         const link = rows()[1]!.querySelector("a")!;
+        expect(link.getAttribute("aria-label")).toBe("acme/gadgets#7 Gadget work");
         expect(link.getAttribute("href")).toBe("https://github.com/acme/gadgets/issues/7");
         expect(rows()[0]!.querySelector("a")!.getAttribute("href")).toBe("https://github.com/acme/widgets/issues/1");
     });

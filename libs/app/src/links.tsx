@@ -8,6 +8,31 @@ export function repoPage(repoUrl: string | undefined, path: string): string | nu
     return repoUrl ? `${repoUrl.replace(/\/+$/, "")}/${path}` : null;
 }
 
+// How one issue reference is shown. An issue in the current repository is "#12". An issue in
+// another repository shows a short number, "↗12", and names its repository after the title; the
+// owner is left out when it is the current repository's owner. fullRef ("owner/name#12") is what
+// screen readers, tooltips and labels use.
+export interface RefParts {
+    num: string;
+    repoLabel: string | null;
+    fullRef: string;
+}
+
+export function refParts(repo: string, num: number, current: { owner: string; name: string } | null): RefParts {
+    const same: boolean = current !== null && repo.toLowerCase() === `${current.owner}/${current.name}`.toLowerCase();
+    if (same) {
+        return { num: `#${num}`, repoLabel: null, fullRef: `#${num}` };
+    }
+    const [owner, name] = repo.split("/");
+    const sameOwner: boolean = current !== null && name !== undefined && owner!.toLowerCase() === current.owner.toLowerCase();
+    return { num: `↗${num}`, repoLabel: sameOwner ? name! : repo, fullRef: `${repo}#${num}` };
+}
+
+// The muted repository name after the title of a reference to another repository.
+export function RefRepo({ parts, repo }: { parts: RefParts; repo: string }): VNode | null {
+    return parts.repoLabel === null ? null : <span class="rd-ref__repo" title={repo}>{parts.repoLabel}</span>;
+}
+
 interface ExternalLinkProps {
     href: string;
     class?: string;
