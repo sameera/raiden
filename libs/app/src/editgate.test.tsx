@@ -7,7 +7,7 @@ import { mountApp, type PreferenceStore } from "./mount.tsx";
 import { showAllBands } from "./testing/prefs.ts";
 import { createRepoStore, type Repo } from "./repo.tsx";
 import { createSignInController } from "./signin.ts";
-import { fakeGitHub, type FakeGitHub, type FakeIssue } from "./testing/fakegraph.ts";
+import { fakeGitHub, idOf, type FakeGitHub, type FakeIssue } from "./testing/fakegraph.ts";
 import type { GitHubGateway } from "./gateway.ts";
 import { SYNC_PATH } from "./groomingsync.ts";
 import { MOVE_PATH } from "./moves.ts";
@@ -22,9 +22,9 @@ const ISSUES: FakeIssue[] = [
     { n: 1, title: "In a", sprints: [["P", "F", "a"]] },
     { n: 3, title: "Loose" },
 ];
-const backend = (mayEdit: boolean = true): FakeGitHub =>
+const backend = (mayEdit: boolean = true, issues: FakeIssue[] = ISSUES): FakeGitHub =>
     fakeGitHub({
-        issues: ISSUES,
+        issues,
         sync: { source: { project: "P", field: "F" }, sprints: [sprint("a", "2026-10-05", "2026-10-18"), sprint("b", "2026-10-19", "2026-11-01")], milestones: [], goals: { a: "Goal" }, mayEdit },
     });
 
@@ -46,6 +46,17 @@ function remote(backing: FakeGitHub) {
     const flags = { hold: null as Promise<void> | null, release: (): void => undefined, failSync: false, writes: [] as GitHubRequest[] };
     const gateway: GitHubGateway = {
         async request(request: GitHubRequest): Promise<GitHubResult> {
+            // The issue sheet's own reads: the issue and its one child, #31.
+            if (request.to !== "backend" && /^\/repos\/[^/]+\/[^/]+\/issues\/\d+$/.test(request.path)) {
+                return { ok: true, status: 200, body: { number: 4, title: "Parent", state: "open", state_reason: null, body_html: "<p>Body</p>", html_url: "x", sub_issues_summary: { total: 1, completed: 0, percent_completed: 0 } } };
+            }
+            if (request.to !== "backend" && /\/sub_issues$/.test(request.path)) {
+                return {
+                    ok: true,
+                    status: 200,
+                    body: [{ node_id: idOf("acme/widgets", 31), number: 31, title: "Child 31", state: "open", html_url: "https://github.com/acme/widgets/issues/31", repository_url: "https://api.github.com/repos/acme/widgets" }],
+                };
+            }
             if (request.to === "backend" && request.path !== SYNC_PATH) {
                 flags.writes.push(request);
                 return backing.request(request);
@@ -109,8 +120,8 @@ async function visit(gateway: GitHubGateway, saved: SavedCopyStore): Promise<voi
     await settle();
 }
 // Saves a copy of a fresh visit, then returns to a visit whose reads are held.
-async function lastSeen(opts: { mayEdit?: boolean; fail?: boolean } = {}) {
-    const server = remote(backend(opts.mayEdit ?? true));
+async function lastSeen(opts: { mayEdit?: boolean; fail?: boolean; issues?: FakeIssue[] } = {}) {
+    const server = remote(backend(opts.mayEdit ?? true, opts.issues));
     const saved = memory();
     await visit(server.gateway, saved);
     expect(saved.data.size).toBe(1);
@@ -180,6 +191,28 @@ describe("the page with the edit gate shut", () => {
         expect(server.flags.writes).toEqual([]);
     });
 
+    it("offers no Add all in the issue sheet while last-seen data shows, also after a failed refresh, and sends no move (253:G9)", async () => {
+        const parent: FakeIssue[] = [{ n: 4, title: "Parent", sprints: [["P", "F", "a"]] }, { n: 31, title: "Child 31" }];
+        const addAll = (): HTMLButtonElement | null => root.querySelector<HTMLButtonElement>(".rd-issue-sheet__subissues button");
+        const openSheet = async (): Promise<void> => {
+            const link: HTMLAnchorElement = root.querySelector<HTMLAnchorElement>('.rd-lb-row[data-num="4"] a.rd-ref')!;
+            await act(async () => void link.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true, button: 0 })));
+            await settle();
+        };
+        for (const fail of [false, true]) {
+            const { server } = await lastSeen({ issues: parent, fail });
+            await openSheet();
+            expect(root.querySelector(".rd-issue-sheet")?.textContent).toContain("Child 31");
+            expect(addAll()).toBeNull();
+            expect(server.flags.writes.filter((r: GitHubRequest) => r.path === MOVE_PATH)).toEqual([]);
+            if (!fail) {
+                server.release();
+                await settle();
+                expect(addAll()?.textContent).toBe("Add all to Sprint a");
+            }
+        }
+    });
+
     it("turns moves on by itself when the fresh answers arrive, and a move then saves (253:G10)", async () => {
         const { server } = await lastSeen();
         expect(row(3).getAttribute("draggable")).toBeNull();
@@ -228,6 +261,28 @@ describe("the page with the edit gate shut", () => {
         expect(wrap.querySelector(".rd-tooltip")).toBeNull();
         await act(async () => {
             wrap.dispatchEvent(new FocusEvent("focusin", { bubbles: true }));
+        });
+        expect(wrap.querySelector(".rd-tooltip")?.textContent).toBe(WAITING_NOTE);
+    });
+
+    it("shows a group header's waiting note on hover and on keyboard focus of the header, and screen readers get the text (253:G11)", async () => {
+        await lastSeen({ issues: [{ n: 10, title: "Epic", sprints: [["P", "F", "a"]] }, { n: 11, parent: 10, sprints: [["P", "F", "b"]] }] });
+        const head: HTMLElement = root.querySelector<HTMLElement>('.rd-band[data-sprint="b"] .rd-lb-head')!;
+        expect(head).toBeTruthy();
+        expect(head.getAttribute("aria-description")).toBe(WAITING_NOTE);
+        const wrap: HTMLElement = head.closest<HTMLElement>(".rd-tooltip-wrap")!;
+        expect(wrap).toBeTruthy();
+        await act(async () => {
+            head.focus();
+            head.dispatchEvent(new FocusEvent("focusin", { bubbles: true }));
+        });
+        expect(wrap.querySelector(".rd-tooltip")?.textContent).toBe(WAITING_NOTE);
+        await act(async () => {
+            head.dispatchEvent(new FocusEvent("focusout", { bubbles: true }));
+        });
+        expect(wrap.querySelector(".rd-tooltip")).toBeNull();
+        await act(async () => {
+            wrap.dispatchEvent(new Event("mouseenter"));
         });
         expect(wrap.querySelector(".rd-tooltip")?.textContent).toBe(WAITING_NOTE);
     });

@@ -18,6 +18,8 @@ export interface IssueSprintData {
     issues: LiveIssue[];
     assigned: Map<string, string | null>;
     sync: Extract<SyncLoad, { ok: true }>;
+    // The page's edit gate: false for a non-editor and while last-seen data shows (epic #253, D5, G9).
+    mayEdit: boolean;
     onMoved: (id: string, sprint: string, github?: string | null) => void;
 }
 
@@ -362,7 +364,7 @@ function IssueSheet({ shown, gateway, onClose, column, width, onWidth, sprintDat
     };
     const mismatched: Child[] = kids.status === "done" && parentSprint && extraBands !== null
         ? kids.children.filter((c) => childBand(c) !== undefined && childBand(c) !== parentSprint.id) : [];
-    const canAddAll = sprintData?.sync.mayEdit === true && parentSprint !== undefined && kids.status === "done"
+    const canAddAll = sprintData?.mayEdit === true && parentSprint !== undefined && kids.status === "done"
         && kids.children.every((c) => childBand(c) !== undefined) && mismatched.length > 0;
     const addAll = async (): Promise<void> => {
         if (!canAddAll || !parentSprint || !sprintData || savingChildren) return;

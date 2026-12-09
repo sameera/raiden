@@ -866,8 +866,8 @@ export function BandPage({ live, backlogWidth, onBacklogWidth, sheetWidth, onShe
     const sheetEdit = useRef(edit);
     sheetEdit.current = edit;
     const sheetSprintData: IssueSprintData | null = useMemo(() => sync?.ok
-        ? { issues, assigned, sync, onMoved: (id: string, sprint: string, github?: string | null) => sheetEdit.current({ kind: "move", id, band: sprint, github }) }
-        : null, [issues, assigned, sync]);
+        ? { issues, assigned, sync, mayEdit, onMoved: (id: string, sprint: string, github?: string | null) => sheetEdit.current({ kind: "move", id, band: sprint, github }) }
+        : null, [issues, assigned, sync, mayEdit]);
     useEffect(() => {
         issue?.sprintData(sheetSprintData);
         return () => issue?.sprintData(null);

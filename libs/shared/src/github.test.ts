@@ -162,6 +162,32 @@ describe("GitHub client: renewal (D7, G20)", () => {
         expect(store.current).toBeNull();
     });
 
+    it("removes the sign-in after a second rejection only under the sign-in lock (253:G16, 253:G18)", async () => {
+        const store = memoryStore(signed);
+        let held: boolean = false;
+        const removedWhile: boolean[] = [];
+        const locked = {
+            ...store,
+            async set(r: SignInRecord | null) {
+                if (r === null) removedWhile.push(held);
+                await store.set(r);
+            },
+        };
+        const withRefreshLock = async (run: () => Promise<SignInRecord | null>): Promise<SignInRecord | null> => {
+            held = true;
+            try {
+                return await run();
+            } finally {
+                held = false;
+            }
+        };
+        const { fetchFn } = fakeFetch((c) => (isBackend(c) ? refreshed() : new Response("{}", { status: 401 })));
+        const out = await createGitHubClient({ settings, records: locked, fetch: fetchFn, now: () => 0, withRefreshLock }).request({ path: "/user" });
+        expect(out).toEqual({ ok: false, kind: "sign-in-needed" });
+        expect(store.current).toBeNull();
+        expect(removedWhile).toEqual([true]);
+    });
+
     it("shares one renewal between requests that fail at the same time (G20)", async () => {
         const store = memoryStore(signed);
         const { fetchFn, calls } = fakeFetch(async (c) => {

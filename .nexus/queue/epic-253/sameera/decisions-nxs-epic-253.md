@@ -13,3 +13,8 @@
 - **Choice:** On cannot-read, cannot-read-project or signed-out, the page skips the remembered-bands branch, drops the in-memory entry and shows today's failure; the failure notice for a passing cause also prints the cause message.
 - **Why:** D6 says refused access must not keep private issue data on screen, and the in-page memory entry would otherwise keep re-seeding the view on Try again.
 - **Refuted alternative:** Remove only the saved copy and leave the shown lists until reload.
+
+## 2026-12-09 — Group header waiting note: tooltip around the whole header
+- **Choice:** Wrap the whole group header in the shared Tooltip while moves wait, and drop its native title.
+- **Why:** The header itself takes keyboard focus, so only a wrapper around it receives the focus event; wrapping just the label would never show on header focus.
+- **Refuted alternative:** Wrap only the header's label, as rows do with their link; it shows on hover but not when the header is focused.

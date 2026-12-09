@@ -287,12 +287,15 @@ export function List({ groups, current, collapsed, onToggle, onStep, onDragRow, 
             onDragStart={(event: DragEvent) => event.stopPropagation()}
         >{collapsed.has(issue.id) ? "+" : "−"}</button>
     ) : null;
+    // A group header takes focus itself, so its waiting note shows on hover and on focus, as a row's
+    // does (epic #253, G11).
+    const withWaiting = (head: VNode): VNode => (waiting === undefined ? head : <Tooltip text={waiting}>{head}</Tooltip>);
     return (
         <ul class="rd-lb-list">
             {groups.filter((group) => group.items.some((item) => !item.parents.some((id) => collapsed.has(id)))).map((group: ListGroup) => (
                 <li class="rd-lb-group" key={group.items[0]!.issue.id}>
                     {group.chain.length > 0 && markBefore === group.items.find((item) => !item.parents.some((id) => collapsed.has(id)))?.issue.id && <DropMarker />}
-                    {group.chain.length > 0 && (
+                    {group.chain.length > 0 && withWaiting(
                         <div
                             class="rd-lb-head rd-text-small"
                             role="group"
@@ -300,7 +303,6 @@ export function List({ groups, current, collapsed, onToggle, onStep, onDragRow, 
                             data-first={group.items[0]!.issue.id}
                             aria-label={headName(group.chain, current)}
                             aria-description={waiting}
-                            title={waiting}
                             aria-keyshortcuts={onStepGroup ? "Alt+ArrowUp Alt+ArrowDown" : undefined}
                             draggable={onDragRow ? true : undefined}
                             onDragStart={
@@ -332,7 +334,7 @@ export function List({ groups, current, collapsed, onToggle, onStep, onDragRow, 
                             style={{ paddingLeft: `calc(2px + 16px + var(--rd-space-2) + ${(group.items[0]!.depth ?? 0)} * var(--rd-space-8))` }}
                         >
                             <HeaderTrail chain={group.chain} current={current} />
-                        </div>
+                        </div>,
                     )}
                     {group.items.filter((item) => !item.parents.some((id) => collapsed.has(id))).map(({ issue, depth }) => (
                         <Fragment key={issue.id}>
