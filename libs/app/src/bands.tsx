@@ -23,6 +23,7 @@ import { anchorOf, parentMap, placeBlock, subtreeOf } from "./subtree.ts";
 import { loadShown, loadStarted, logTiming, now, span } from "./timing.ts";
 import { sameSource, useRememberedSync, writeRememberedSync, type BacklogHint } from "./syncmemory.ts";
 import { readSaved, removeSaved, writeSaved } from "./savedcopy.ts";
+import { editsOpen, WAITING_NOTE } from "./editgate.ts";
 import { SprintGoal } from "./goalcard.tsx";
 import { SprintForm } from "./sprintform.tsx";
 import { saveSprint, type SprintInput } from "./sprints.ts";
@@ -820,7 +821,7 @@ export function BandPage({ live, backlogWidth, onBacklogWidth, sheetWidth, onShe
         (orders.key === orderKey ? orders.bands[band] : undefined) ?? (sync?.ok ? (sync.orders.get(band) ?? null) : null);
     const setBandOrder = (band: string, ids: string[]): void => {
         setOrders((o) => ({ key: orderKey, bands: { ...(o.key === orderKey ? o.bands : {}), [band]: ids } }));
-        if (sync?.ok && sync.mayEdit) {
+        if (mayEdit) {
             orderSaves.save(band, ids);
             edit({ kind: "order", band, ids });
         }
@@ -828,7 +829,11 @@ export function BandPage({ live, backlogWidth, onBacklogWidth, sheetWidth, onShe
     // The row that takes focus once the next render shows it in its new band.
     const [refocus, setRefocus] = useState<string | null>(null);
     // Sprint moves, saved one at a time per row in Raiden's records (story #114, D6).
-    const mayEdit: boolean = sync?.ok === true && sync.mayEdit;
+    // The edit gate (epic #253, D5): every write waits for the fresh set, so no change is made against
+    // last-seen data. Moves turn on at the swap with no action from the lead.
+    const isEditor: boolean = sync?.ok === true && sync.mayEdit;
+    const mayEdit: boolean = editsOpen(isEditor, refresh);
+    const waiting: string | undefined = isEditor && !mayEdit ? WAITING_NOTE : undefined;
     // Each row's GitHub sprint after a confirmed GitHub write, kept with the repository and person,
     // so the out-of-sync flag compares against it (epic #149, D6, G15).
     const [written, setWritten] = useState<{ key: string; github: Map<string, string | null> }>({ key: orderKey, github: new Map() });
@@ -1292,7 +1297,7 @@ export function BandPage({ live, backlogWidth, onBacklogWidth, sheetWidth, onShe
                                                     sprint={entry.sprint.id}
                                                     sprintName={entry.sprint.name}
                                                     saved={sync.goals[entry.sprint.id] ?? ""}
-                                                    mayEdit={sync.mayEdit}
+                                                    mayEdit={mayEdit}
                                                     onSaved={(text: string) => edit({ kind: "goal", sprint: entry.sprint.id, text })}
                                                 />
                                             ) : null
@@ -1309,6 +1314,7 @@ export function BandPage({ live, backlogWidth, onBacklogWidth, sheetWidth, onShe
                                             onDragRow={onDragRow(entry.sprint.id)}
                                             flags={flags}
                                             onShift={mayEdit ? shiftBand : undefined}
+                                            waiting={waiting}
                                             mark={mark !== null && mark.band === entry.sprint.id ? mark.before : undefined}
                                             bandName={bandName}
                                         />
@@ -1380,6 +1386,7 @@ export function BandPage({ live, backlogWidth, onBacklogWidth, sheetWidth, onShe
                         onDragRow={onDragSheetRow}
                         flags={flags}
                         onShift={mayEdit ? shiftBand : undefined}
+                        waiting={waiting}
                         mark={mark !== null && mark.band === "" ? mark.before : undefined}
                         empty={<SheetEmpty total={unplanned} />}
                         bandName={bandName}

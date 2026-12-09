@@ -253,7 +253,8 @@ const $$ = <T extends Element>(sel: string): T[] => Array.from(root.querySelecto
 const titles = (): string => $$(".rd-lb-row .rd-ref__title").map((e) => e.textContent).join("|");
 const notes = (): string => $$(".rd-bands__tools [role=status]").map((e) => e.textContent).join(" ");
 const loadingText = (): string => root.querySelector(".rd-lb-status")?.textContent ?? "";
-const goalOfA = (): string => root.querySelector<HTMLTextAreaElement>('textarea[aria-label="Sprint goal for Sprint a"]')!.value;
+const goalOfA = (): string =>
+    root.querySelector<HTMLTextAreaElement>('textarea[aria-label="Sprint goal for Sprint a"]')?.value ?? root.querySelector(".rd-band[data-sprint=\"a\"] .rd-band__goal")?.textContent ?? "";
 
 describe("the page with a saved copy", () => {
     it("shows the saved lists before any read of this visit finishes and marks them as refreshing (253:G1, 253:G8)", async () => {

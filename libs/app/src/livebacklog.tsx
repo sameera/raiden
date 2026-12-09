@@ -12,6 +12,7 @@ import { MOVE_MARKER } from "./moves.ts";
 import type { PreferenceStore } from "./mount.tsx";
 import type { SavedCopyStore } from "./savedcopy.ts";
 import { sameHint, type BacklogHint } from "./syncmemory.ts";
+import { Tooltip } from "./tooltip.tsx";
 import { logTiming } from "./timing.ts";
 
 // What a page needs to read the live backlog: the gateway and the signed-in person (D1, G12).
@@ -253,6 +254,8 @@ interface ListProps {
     onStepGroup?: (first: string, by: -1 | 1) => void;
     // The row the insertion marker of a sheet drag sits before (story #138, D6).
     markBefore?: string;
+    // Set for an editor while the edit gate is shut: rows and headers say moves wait for the refresh (epic #253, D5, G11).
+    waiting?: string;
 }
 
 // What a screen reader hears at a header: the nearest parent it names (epic #159, D4, G9).
@@ -272,7 +275,7 @@ export function DropMarker(): VNode {
 
 // The backlog list. Only an editor's rows can be dragged, to move the issue to another sprint's
 // band; Alt+Up and Alt+Down move an item one place inside its band.
-export function List({ groups, current, collapsed, onToggle, onStep, onDragRow, flags, onShift, onStepGroup, markBefore }: ListProps): VNode {
+export function List({ groups, current, collapsed, onToggle, onStep, onDragRow, flags, onShift, onStepGroup, markBefore, waiting }: ListProps): VNode {
     const parents = new Set(groups.flatMap((group) => group.items.flatMap((item) => item.parents)));
     const control = (issue: LiveIssue): VNode | null => parents.has(issue.id) ? (
         <button
@@ -296,6 +299,8 @@ export function List({ groups, current, collapsed, onToggle, onStep, onDragRow, 
                             tabIndex={0}
                             data-first={group.items[0]!.issue.id}
                             aria-label={headName(group.chain, current)}
+                            aria-description={waiting}
+                            title={waiting}
                             aria-keyshortcuts={onStepGroup ? "Alt+ArrowUp Alt+ArrowDown" : undefined}
                             draggable={onDragRow ? true : undefined}
                             onDragStart={
@@ -339,6 +344,7 @@ export function List({ groups, current, collapsed, onToggle, onStep, onDragRow, 
                             data-depth={depth ?? 0}
                             style={{ paddingLeft: `calc(2px + ${(group.chain.length > 0 ? 1 : 0) + (depth ?? 0)} * var(--rd-space-8))` }}
                             key={issue.id}
+                            aria-description={waiting}
                             aria-keyshortcuts={onShift ? "Alt+ArrowUp Alt+ArrowDown Alt+Shift+ArrowUp Alt+Shift+ArrowDown" : "Alt+ArrowUp Alt+ArrowDown"}
                             draggable={onDragRow ? true : undefined}
                             onDragStart={
@@ -369,7 +375,13 @@ export function List({ groups, current, collapsed, onToggle, onStep, onDragRow, 
                             }}
                         >
                             {control(issue) ?? <span class="rd-lb-toggle-space" aria-hidden="true" />}
-                            <LiveRef issue={issue} current={current} />
+                            {waiting === undefined ? (
+                                <LiveRef issue={issue} current={current} />
+                            ) : (
+                                <Tooltip text={waiting} class="rd-lb-waiting">
+                                    <LiveRef issue={issue} current={current} />
+                                </Tooltip>
+                            )}
                             {flags?.has(issue.id) && <span class="rd-pill rd-pill--attention rd-lb-flag">{flags.get(issue.id)}</span>}
                         </div>
                         </Fragment>

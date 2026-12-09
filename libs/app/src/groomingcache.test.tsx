@@ -117,7 +117,9 @@ const rowsIn = (key: string): string[] => Array.from(band(key).querySelectorAll<
 const row = (n: number): HTMLElement => $<HTMLElement>(`.rd-lb-row[data-num="${n}"]`)!;
 const titles = (): string => $$(".rd-lb-row .rd-ref__title").map((e) => e.textContent).join("|");
 const notes = (): string => $$(".rd-bands__tools [role=status]").map((e) => e.textContent).join(" ");
-const goalOfA = (): string => $<HTMLTextAreaElement>('textarea[aria-label="Sprint goal for Sprint a"]')!.value;
+// The goal is a field for an editor with fresh data, and plain text while last-seen data shows (epic #253, D5).
+const goalOfA = (): string =>
+    $<HTMLTextAreaElement>('textarea[aria-label="Sprint goal for Sprint a"]')?.value ?? $('.rd-band[data-sprint="a"] .rd-band__goal')?.textContent ?? "";
 const loadingText = (): string => $(".rd-lb-status")?.textContent ?? "";
 
 describe("a second visit", () => {
@@ -250,19 +252,22 @@ describe("a failed refresh", () => {
 });
 
 describe("edits", () => {
-    it("are not undone by a fresh answer that was read before them", async () => {
+    it("are not made against a picture that a fresh answer is about to replace (253:G9, 253:G10)", async () => {
         const server = remote(backend("T"));
         await visit(server.gateway);
-        // The next read is computed now and answered later, so it cannot contain the move below.
+        // The next read is computed now and answered later, so it cannot contain a move made meanwhile.
         server.use(backend("T"));
         server.hold();
         await visit(server.gateway);
         expect(rowsIn("none")).toEqual(["3"]);
+        // The remembered bands are last-seen data: the drag is off, so no move can meet the fresh answer.
         await dragOnto(row(3), band("raiden:1"), settle);
-        expect(rowsIn("raiden:1")).toEqual(["3"]);
+        expect(rowsIn("raiden:1")).toEqual([]);
         server.release();
         await settle();
         expect(notes()).not.toContain("Refreshing");
+        expect(rowsIn("none")).toEqual(["3"]);
+        await dragOnto(row(3), band("raiden:1"), settle);
         expect(rowsIn("raiden:1")).toEqual(["3"]);
         expect(rowsIn("none")).toEqual([]);
     });
