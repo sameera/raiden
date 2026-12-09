@@ -83,6 +83,8 @@ interface BandRowsProps {
     // The insertion marker of a sheet drag: before this shown row, or after the last one when null.
     // Unset, no marker shows (story #138, D6).
     mark?: string | null;
+    // Set for an editor while the edit gate is shut: the rows say moves wait for the refresh (epic #253, D5).
+    waiting?: string;
     // The shown name of a band, for the crumb of an ancestor that sits there (epic #143, D11).
     bandName?: (band: string | null) => string;
 }
@@ -100,7 +102,7 @@ export function bandItems(issues: LiveIssue[], assigned: Map<string, string | nu
 }
 
 // One band's rows in today's list form, limited to the band's issues (D7, G21, G25).
-export function BandRows({ issues, band, assigned, filter, order, onOrder, current, onDragRow, flags, onShift, empty, mark, bandName }: BandRowsProps): VNode | null {
+export function BandRows({ issues, band, assigned, filter, order, onOrder, current, onDragRow, flags, onShift, empty, mark, bandName, waiting }: BandRowsProps): VNode | null {
     const inBand = (issue: LiveIssue): boolean => issue.inQuery && assigned.get(issue.id) === band;
     const tree: TreeNode[] = useMemo(
         () =>
@@ -172,7 +174,7 @@ export function BandRows({ issues, band, assigned, filter, order, onOrder, curre
     };
     return (
         <div class="rd-band__list" ref={ref}>
-            <List groups={groupItems(shown)} current={current} collapsed={collapsed} onToggle={toggle} onStep={step} onStepGroup={onOrder ? stepGroup : undefined} onDragRow={onDragRow} flags={flags} onShift={onShift} markBefore={mark ?? undefined} />
+            <List groups={groupItems(shown)} current={current} collapsed={collapsed} onToggle={toggle} onStep={step} onStepGroup={onOrder ? stepGroup : undefined} onDragRow={onDragRow} flags={flags} onShift={onShift} waiting={waiting} markBefore={mark ?? undefined} />
             {mark === null && <DropMarker />}
         </div>
     );

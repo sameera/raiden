@@ -10,7 +10,9 @@ import { loadBacklog, type BacklogCause, type BacklogLoad, type LiveIssue } from
 import type { ListGroup } from "./backloglist.ts";
 import { MOVE_MARKER } from "./moves.ts";
 import type { PreferenceStore } from "./mount.tsx";
+import type { SavedCopyStore } from "./savedcopy.ts";
 import { sameHint, type BacklogHint } from "./syncmemory.ts";
+import { Tooltip } from "./tooltip.tsx";
 import { logTiming } from "./timing.ts";
 
 // What a page needs to read the live backlog: the gateway and the signed-in person (D1, G12).
@@ -20,6 +22,8 @@ export interface LiveSource {
     // The host's preference store. It holds the last sync's answer, so the backlog read can start
     // before the sync answers.
     prefs?: PreferenceStore;
+    // The host's saved Grooming copy. Without it the page keeps its last load in page memory only.
+    saved?: SavedCopyStore;
 }
 
 // null while the load runs. A failure may be the backlog's or the Grooming sync's (D5).
@@ -121,7 +125,7 @@ function issueHref(repoUrl: string | undefined, issue: LiveIssue): string | null
 
 // An issue's number and title, linked to its page. An issue in another repository shows a short
 // marked number and names its repository after the title; its label keeps the full reference (D3).
-function LiveRef({ issue, current, separateIcon = false }: { issue: LiveIssue; current: Repo | null; separateIcon?: boolean }): VNode {
+function LiveRef({ issue, current, separateIcon = false, note }: { issue: LiveIssue; current: Repo | null; separateIcon?: boolean; note?: string }): VNode {
     const parts: RefParts = refParts(issue.repo, issue.number, current);
     const ref: string = parts.fullRef;
     const labels = issue.labels ?? [];
@@ -142,7 +146,7 @@ function LiveRef({ issue, current, separateIcon = false }: { issue: LiveIssue; c
     const reference = href === null ? (
         <span class={referenceClass}>{body}</span>
     ) : (
-        <IssueLink class={referenceClass} href={href} repo={issue.repo} num={issue.number} title={issue.title} label={separateIcon || parts.repoLabel !== null ? `${ref} ${issue.title}` : undefined}>
+        <IssueLink class={referenceClass} href={href} repo={issue.repo} num={issue.number} title={issue.title} label={separateIcon || parts.repoLabel !== null ? `${ref} ${issue.title}` : undefined} note={note}>
             {body}
         </IssueLink>
     );
@@ -250,6 +254,8 @@ interface ListProps {
     onStepGroup?: (first: string, by: -1 | 1) => void;
     // The row the insertion marker of a sheet drag sits before (story #138, D6).
     markBefore?: string;
+    // Set for an editor while the edit gate is shut: rows and headers say moves wait for the refresh (epic #253, D5, G11).
+    waiting?: string;
 }
 
 // What a screen reader hears at a header: the nearest parent it names (epic #159, D4, G9).
@@ -269,7 +275,7 @@ export function DropMarker(): VNode {
 
 // The backlog list. Only an editor's rows can be dragged, to move the issue to another sprint's
 // band; Alt+Up and Alt+Down move an item one place inside its band.
-export function List({ groups, current, collapsed, onToggle, onStep, onDragRow, flags, onShift, onStepGroup, markBefore }: ListProps): VNode {
+export function List({ groups, current, collapsed, onToggle, onStep, onDragRow, flags, onShift, onStepGroup, markBefore, waiting }: ListProps): VNode {
     const parents = new Set(groups.flatMap((group) => group.items.flatMap((item) => item.parents)));
     const control = (issue: LiveIssue): VNode | null => parents.has(issue.id) ? (
         <button
@@ -281,18 +287,22 @@ export function List({ groups, current, collapsed, onToggle, onStep, onDragRow, 
             onDragStart={(event: DragEvent) => event.stopPropagation()}
         >{collapsed.has(issue.id) ? "+" : "−"}</button>
     ) : null;
+    // A group header takes focus itself, so its waiting note shows on hover and on focus, as a row's
+    // does (epic #253, G11).
+    const withWaiting = (head: VNode): VNode => (waiting === undefined ? head : <Tooltip text={waiting}>{head}</Tooltip>);
     return (
         <ul class="rd-lb-list">
             {groups.filter((group) => group.items.some((item) => !item.parents.some((id) => collapsed.has(id)))).map((group: ListGroup) => (
                 <li class="rd-lb-group" key={group.items[0]!.issue.id}>
                     {group.chain.length > 0 && markBefore === group.items.find((item) => !item.parents.some((id) => collapsed.has(id)))?.issue.id && <DropMarker />}
-                    {group.chain.length > 0 && (
+                    {group.chain.length > 0 && withWaiting(
                         <div
                             class="rd-lb-head rd-text-small"
                             role="group"
                             tabIndex={0}
                             data-first={group.items[0]!.issue.id}
                             aria-label={headName(group.chain, current)}
+                            aria-description={waiting}
                             aria-keyshortcuts={onStepGroup ? "Alt+ArrowUp Alt+ArrowDown" : undefined}
                             draggable={onDragRow ? true : undefined}
                             onDragStart={
@@ -324,7 +334,7 @@ export function List({ groups, current, collapsed, onToggle, onStep, onDragRow, 
                             style={{ paddingLeft: `calc(2px + 16px + var(--rd-space-2) + ${(group.items[0]!.depth ?? 0)} * var(--rd-space-8))` }}
                         >
                             <HeaderTrail chain={group.chain} current={current} />
-                        </div>
+                        </div>,
                     )}
                     {group.items.filter((item) => !item.parents.some((id) => collapsed.has(id))).map(({ issue, depth }) => (
                         <Fragment key={issue.id}>
@@ -336,6 +346,7 @@ export function List({ groups, current, collapsed, onToggle, onStep, onDragRow, 
                             data-depth={depth ?? 0}
                             style={{ paddingLeft: `calc(2px + ${(group.chain.length > 0 ? 1 : 0) + (depth ?? 0)} * var(--rd-space-8))` }}
                             key={issue.id}
+                            aria-description={waiting}
                             aria-keyshortcuts={onShift ? "Alt+ArrowUp Alt+ArrowDown Alt+Shift+ArrowUp Alt+Shift+ArrowDown" : "Alt+ArrowUp Alt+ArrowDown"}
                             draggable={onDragRow ? true : undefined}
                             onDragStart={
@@ -366,7 +377,14 @@ export function List({ groups, current, collapsed, onToggle, onStep, onDragRow, 
                             }}
                         >
                             {control(issue) ?? <span class="rd-lb-toggle-space" aria-hidden="true" />}
-                            <LiveRef issue={issue} current={current} />
+                            {waiting === undefined ? (
+                                <LiveRef issue={issue} current={current} />
+                            ) : (
+                                <Tooltip text={waiting} class="rd-lb-waiting">
+                                    {/* The link takes focus, so it carries the note too (G11). */}
+                                    <LiveRef issue={issue} current={current} note={waiting} />
+                                </Tooltip>
+                            )}
                             {flags?.has(issue.id) && <span class="rd-pill rd-pill--attention rd-lb-flag">{flags.get(issue.id)}</span>}
                         </div>
                         </Fragment>

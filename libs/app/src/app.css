@@ -386,3 +386,4 @@
 .rd-issue-sheet__body th, .rd-issue-sheet__body td { padding: var(--rd-space-1) var(--rd-space-2); border: 1px solid var(--rd-border); }
 .rd-issue-sheet__body blockquote { margin-inline: 0; padding-inline: var(--rd-space-3); border-left: 3px solid var(--rd-border); color: var(--rd-fg-muted); }
 .rd-issue-sheet__body li:has(> input[type="checkbox"]) { list-style: none; margin-inline-start: calc(-1 * var(--rd-space-4)); }
+.rd-tooltip-wrap.rd-lb-waiting { display: block; flex: 1 1 auto; min-width: 0; width: auto; }

@@ -231,9 +231,15 @@ export function createGitHubClient(deps: GitHubClientDeps): GitHubClient {
                     }
                     res = await send(url, request, next);
                     if (res.status === 401) {
-                        if ((await deps.records.get())?.accessToken === next.accessToken) {
-                            await deps.records.set(null);
-                        }
+                        // Under the sign-in lock, so the removal and its saved-copy clearing cannot
+                        // race a locked write (epic #253, D8).
+                        const drop = async (): Promise<null> => {
+                            if ((await deps.records.get())?.accessToken === next.accessToken) {
+                                await deps.records.set(null);
+                            }
+                            return null;
+                        };
+                        await (deps.withRefreshLock ? deps.withRefreshLock(drop) : drop());
                         return SIGN_IN_NEEDED;
                     }
                 }

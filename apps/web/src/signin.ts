@@ -1,7 +1,7 @@
 // The web view's own sign-in. It keeps the pending attempt in this tab's session storage and the
 // sign-in record in the web view's local storage. Tokens never enter the DOM, the address or
 // history (G4).
-import type { SignInPort } from "@raiden/app";
+import type { SavedCopyStore, SignInPort } from "@raiden/app";
 import {
     checkReturn,
     createGitHubClient,
@@ -39,6 +39,8 @@ export interface WebSignInDeps {
     locks?: LockManagerLike | null;
     // True in framed mode (D6): Sign out reloads the frame with its address fragment kept.
     keepFragment?: boolean;
+    // The saved Grooming copies, emptied with the sign-in (epic #253, D8).
+    saved?: SavedCopyStore;
 }
 
 function safely<T>(run: () => T, fallback: T): T {
@@ -49,7 +51,9 @@ function safely<T>(run: () => T, fallback: T): T {
     }
 }
 
-export function webRecordStore(local: Storage): RecordStore {
+// Whenever the stored sign-in is removed, every saved Grooming copy goes with it, before the call
+// returns (epic #253, D8, G15, G16). A failed clearing is left to the sweep at the next start.
+export function webRecordStore(local: Storage, saved?: SavedCopyStore): RecordStore {
     return {
         async get(): Promise<SignInRecord | null> {
             return safely(() => {
@@ -60,6 +64,9 @@ export function webRecordStore(local: Storage): RecordStore {
         },
         async set(record: SignInRecord | null): Promise<void> {
             safely(() => (record ? local.setItem(RECORD_KEY, JSON.stringify(record)) : local.removeItem(RECORD_KEY)), undefined);
+            if (record === null) {
+                await saved?.clear().catch(() => undefined);
+            }
         },
     };
 }
@@ -132,7 +139,7 @@ async function signOut(deps: WebSignInDeps): Promise<void> {
     const locks: LockManagerLike | null | undefined =
         deps.locks === undefined ? (globalThis.navigator?.locks as LockManagerLike | undefined) : deps.locks;
     const clear = async (): Promise<void> => {
-        await webRecordStore(deps.local).set(null);
+        await webRecordStore(deps.local, deps.saved).set(null);
         safely(() => deps.session.removeItem(PENDING_KEY), undefined);
         for (const key of PERSONAL_KEYS) {
             safely(() => deps.local.removeItem(key), undefined);
@@ -146,10 +153,31 @@ async function signOut(deps: WebSignInDeps): Promise<void> {
     }
 }
 
+// A start with no stored sign-in empties any saved copy left behind, for example by a Sign out
+// whose clearing failed (epic #253, D8, G17). It runs under the sign-in lock.
+export async function sweepSavedCopies(deps: WebSignInDeps): Promise<void> {
+    const saved: SavedCopyStore | undefined = deps.saved;
+    if (saved === undefined) {
+        return;
+    }
+    const locks: LockManagerLike | null | undefined =
+        deps.locks === undefined ? (globalThis.navigator?.locks as LockManagerLike | undefined) : deps.locks;
+    const sweep = async (): Promise<void> => {
+        if ((await webRecordStore(deps.local).get()) === null) {
+            await saved.clear();
+        }
+    };
+    try {
+        await (locks ? locks.request(REFRESH_LOCK, sweep) : sweep());
+    } catch {
+        // Storage is missing or blocked: Grooming works as today.
+    }
+}
+
 export function webSignInPort(
     deps: WebSignInDeps,
     client: Pick<GitHubClient, "status"> = createGitHubClient({
-        settings: deps.settings, records: webRecordStore(deps.local), fetch: deps.fetch,
+        settings: deps.settings, records: webRecordStore(deps.local, deps.saved), fetch: deps.fetch,
     }),
 ): SignInPort {
     return {

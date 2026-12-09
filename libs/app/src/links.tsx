@@ -68,6 +68,9 @@ interface IssueLinkProps {
     repo: string;
     num: number;
     title: string;
+    // Extra text screen readers hear after the link's own description, such as the waiting note
+    // while moves are shut (epic #253, G11).
+    note?: string;
     children: ComponentChildren;
 }
 
@@ -79,8 +82,9 @@ function plainClick(e: MouseEvent): boolean {
 // The one link every issue reference is built from (story #220, D2). It is a native link to the
 // issue's GitHub page. A plain click opens the issue in the issue sheet instead. Every other way of
 // following it, a modified click, a middle click or the context menu, is left to the browser (D1).
-export function IssueLink({ href, class: className, repo, num, title, label, children }: IssueLinkProps): VNode {
+export function IssueLink({ href, class: className, repo, num, title, label, note, children }: IssueLinkProps): VNode {
     const sheet = useIssueSheet();
+    const description: string = [sheet ? "Opens a preview of the issue. Ctrl+Click opens it on GitHub." : undefined, note].filter((part) => part !== undefined).join(" ");
     return (
         <a
             class={className}
@@ -89,7 +93,7 @@ export function IssueLink({ href, class: className, repo, num, title, label, chi
             rel="noopener noreferrer"
             draggable={false}
             aria-label={label}
-            aria-description={sheet ? "Opens a preview of the issue. Ctrl+Click opens it on GitHub." : undefined}
+            aria-description={description === "" ? undefined : description}
             onClick={(e: MouseEvent) => {
                 e.stopPropagation();
                 if (sheet && plainClick(e)) {

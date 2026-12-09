@@ -8,7 +8,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "preact/ho
 import { ExternalLink, repoPage } from "./links.tsx";
 import { useRepo, type Repo } from "./repo.tsx";
 import { LoadStatus, MESSAGES, useBacklogLoad, type BacklogSync, type LiveSource, type LoadCause, type LoadState } from "./livebacklog.tsx";
-import { applyEdits, finishedFor, movedBands, recordEdit, storeFinished, writtenSprints, type Edit, type EditInput, type Finished } from "./groomingcache.ts";
+import { applyEdits, dropFinished, finishedFor, movedBands, recordEdit, seedFinished, storeFinished, writtenSprints, type Edit, type EditInput, type Finished } from "./groomingcache.ts";
 import { syncGrooming, type Milestone, type Sprint, type SyncLoad } from "./groomingsync.ts";
 import { DEFAULT_BACKLOG_WIDTH, Divider, fit, limits } from "./grooming.tsx";
 import { columnMax, fitIssueWidth, isColumn, useIssueLayout, type IssueSprintData } from "./issuesheet.tsx";
@@ -22,6 +22,8 @@ import { loadSprintValues } from "./sprintvalues.ts";
 import { anchorOf, parentMap, placeBlock, subtreeOf } from "./subtree.ts";
 import { loadShown, loadStarted, logTiming, now, span } from "./timing.ts";
 import { sameSource, useRememberedSync, writeRememberedSync, type BacklogHint } from "./syncmemory.ts";
+import { readSaved, removeSaved, writeSaved } from "./savedcopy.ts";
+import { editsOpen, WAITING_NOTE } from "./editgate.ts";
 import { SprintGoal } from "./goalcard.tsx";
 import { SprintForm } from "./sprintform.tsx";
 import { saveSprint, type SprintInput } from "./sprints.ts";
@@ -515,6 +517,28 @@ function useGroomingLoad(live: LiveSource, repo: Repo | null, attempt: number): 
     if (first.current.key !== viewKey) {
         first.current = { key: viewKey, entry: repo ? (finishedFor(live.login, repo) ?? null) : null };
     }
+    // A saved copy of an earlier visit is read once, while this visit's reads run. It is used only if
+    // no load of this visit has stored its own answer first (epic #253, D1, D4).
+    const saved = live.saved;
+    useEffect(() => {
+        if (!repo || !saved) {
+            return;
+        }
+        let active = true;
+        void readSaved(saved, live.login, repo, Date.now()).then((copy) => {
+            if (!active || copy === null || first.current.key !== viewKey || first.current.entry !== null) {
+                return;
+            }
+            const entry: Finished | undefined = seedFinished(live.login, repo, { sync: copy.sync, state: copy.state, progress: null });
+            if (entry !== undefined) {
+                first.current = { key: viewKey, entry };
+                setVersion((v: number) => v + 1);
+            }
+        });
+        return () => {
+            active = false;
+        };
+    }, [viewKey, saved]);
     const cached: Finished | null = first.current.entry;
     // When the load that is running began: a change saved before it is in its answer.
     const loadKey: string = JSON.stringify([viewKey, attempt]);
@@ -564,6 +588,14 @@ function useGroomingLoad(live: LiveSource, repo: Repo | null, attempt: number): 
             }
         }
     }, [valued, loaded, readyProgress?.sprint]);
+    // Save the complete fresh set once, never the page's own edits and never the progress value (D4, D10, G3, G6).
+    const savedSet = useRef<unknown>(null);
+    useEffect(() => {
+        if (repo && saved && loaded?.ok && valued?.ok && savedSet.current !== valued) {
+            savedSet.current = valued;
+            void writeSaved(saved, live.login, repo, { sync: loaded, state: valued }, Date.now());
+        }
+    }, [valued, loaded]);
     const shown = { moved, written, edit, addSprint, addMilestone };
     // The backlog waits for the sync (epic #206, D2), so a failed sync is shown as it is.
     let fresh: LoadState = null;
@@ -572,10 +604,22 @@ function useGroomingLoad(live: LiveSource, repo: Repo | null, attempt: number): 
     } else if (sync !== null && backlog !== null) {
         fresh = !backlog.ok ? backlog : valued;
     }
+    // GitHub refusing access, or a sign-out, removes this repository's saved copy (D6, G13).
+    const refused: boolean = fresh !== null && !fresh.ok && (fresh.cause === "cannot-read" || fresh.cause === "cannot-read-project" || fresh.cause === "signed-out");
+    useEffect(() => {
+        if (refused && repo) {
+            dropFinished(live.login, repo);
+            first.current = { key: viewKey, entry: null };
+            if (saved) {
+                void removeSaved(saved, live.login, repo);
+            }
+        }
+    }, [refused, viewKey]);
     if (fresh?.ok && sync?.ok) {
         return { state: fresh, sync, progress, refresh: null, cached: cached !== null, ...shown };
     }
-    if (cached !== null && shownCache !== null) {
+    // A refused access or a sign-out drops the last-seen lists; only a passing cause keeps them (D6, G13).
+    if (cached !== null && shownCache !== null && !refused) {
         const refresh: GroomingLoad["refresh"] = fresh === null ? { status: "running" } : { status: "failed", cause: (fresh as { ok: false; cause: LoadCause }).cause };
         return { state: cached.state, sync: shownCache, progress: cached.progress, refresh, cached: true, ...shown };
     }
@@ -782,7 +826,7 @@ export function BandPage({ live, backlogWidth, onBacklogWidth, sheetWidth, onShe
         (orders.key === orderKey ? orders.bands[band] : undefined) ?? (sync?.ok ? (sync.orders.get(band) ?? null) : null);
     const setBandOrder = (band: string, ids: string[]): void => {
         setOrders((o) => ({ key: orderKey, bands: { ...(o.key === orderKey ? o.bands : {}), [band]: ids } }));
-        if (sync?.ok && sync.mayEdit) {
+        if (mayEdit) {
             orderSaves.save(band, ids);
             edit({ kind: "order", band, ids });
         }
@@ -790,7 +834,11 @@ export function BandPage({ live, backlogWidth, onBacklogWidth, sheetWidth, onShe
     // The row that takes focus once the next render shows it in its new band.
     const [refocus, setRefocus] = useState<string | null>(null);
     // Sprint moves, saved one at a time per row in Raiden's records (story #114, D6).
-    const mayEdit: boolean = sync?.ok === true && sync.mayEdit;
+    // The edit gate (epic #253, D5): every write waits for the fresh set, so no change is made against
+    // last-seen data. Moves turn on at the swap with no action from the lead.
+    const isEditor: boolean = sync?.ok === true && sync.mayEdit;
+    const mayEdit: boolean = editsOpen(isEditor, refresh);
+    const waiting: string | undefined = isEditor && !mayEdit ? WAITING_NOTE : undefined;
     // Each row's GitHub sprint after a confirmed GitHub write, kept with the repository and person,
     // so the out-of-sync flag compares against it (epic #149, D6, G15).
     const [written, setWritten] = useState<{ key: string; github: Map<string, string | null> }>({ key: orderKey, github: new Map() });
@@ -818,8 +866,8 @@ export function BandPage({ live, backlogWidth, onBacklogWidth, sheetWidth, onShe
     const sheetEdit = useRef(edit);
     sheetEdit.current = edit;
     const sheetSprintData: IssueSprintData | null = useMemo(() => sync?.ok
-        ? { issues, assigned, sync, onMoved: (id: string, sprint: string, github?: string | null) => sheetEdit.current({ kind: "move", id, band: sprint, github }) }
-        : null, [issues, assigned, sync]);
+        ? { issues, assigned, sync, mayEdit, onMoved: (id: string, sprint: string, github?: string | null) => sheetEdit.current({ kind: "move", id, band: sprint, github }) }
+        : null, [issues, assigned, sync, mayEdit]);
     useEffect(() => {
         issue?.sprintData(sheetSprintData);
         return () => issue?.sprintData(null);
@@ -1142,7 +1190,7 @@ export function BandPage({ live, backlogWidth, onBacklogWidth, sheetWidth, onShe
                 )}
                 {state?.ok && refresh?.status === "failed" && (
                     <p class="rd-bands__notice rd-text-small" role="status" title={MESSAGES[refresh.cause]}>
-                        The refresh failed. These bands may be out of date.{" "}
+                        The refresh failed. {MESSAGES[refresh.cause]} These bands may be out of date.{" "}
                         <button type="button" class="rd-btn rd-btn--ghost rd-btn--sm" onClick={() => setAttempt(attempt + 1)}>
                             Try again
                         </button>
@@ -1254,7 +1302,7 @@ export function BandPage({ live, backlogWidth, onBacklogWidth, sheetWidth, onShe
                                                     sprint={entry.sprint.id}
                                                     sprintName={entry.sprint.name}
                                                     saved={sync.goals[entry.sprint.id] ?? ""}
-                                                    mayEdit={sync.mayEdit}
+                                                    mayEdit={mayEdit}
                                                     onSaved={(text: string) => edit({ kind: "goal", sprint: entry.sprint.id, text })}
                                                 />
                                             ) : null
@@ -1271,6 +1319,7 @@ export function BandPage({ live, backlogWidth, onBacklogWidth, sheetWidth, onShe
                                             onDragRow={onDragRow(entry.sprint.id)}
                                             flags={flags}
                                             onShift={mayEdit ? shiftBand : undefined}
+                                            waiting={waiting}
                                             mark={mark !== null && mark.band === entry.sprint.id ? mark.before : undefined}
                                             bandName={bandName}
                                         />
@@ -1342,6 +1391,7 @@ export function BandPage({ live, backlogWidth, onBacklogWidth, sheetWidth, onShe
                         onDragRow={onDragSheetRow}
                         flags={flags}
                         onShift={mayEdit ? shiftBand : undefined}
+                        waiting={waiting}
                         mark={mark !== null && mark.band === "" ? mark.before : undefined}
                         empty={<SheetEmpty total={unplanned} />}
                         bandName={bandName}
