@@ -33,6 +33,11 @@ export const MAX_COPIES: number = 5;
 
 export const savedKey = (login: string, repo: Repo): string => JSON.stringify([login, repo.owner, repo.name, repo.url]);
 
+// How many times each copy of each store was removed. A read that saw a removal since it began
+// neither writes the copy back nor returns it, so a refusal is never undone by a read in flight.
+const removals: WeakMap<SavedCopyStore, Map<string, number>> = new WeakMap();
+const removedCount = (store: SavedCopyStore, key: string): number => removals.get(store)?.get(key) ?? 0;
+
 const isObject = (value: unknown): value is Record<string, unknown> => typeof value === "object" && value !== null;
 
 function valid(value: unknown, key: string, build: string): value is SavedEntry {
@@ -61,6 +66,7 @@ export async function readSaved(
     now: number,
 ): Promise<{ sync: SyncOk; state: StateOk; mayEdit: boolean } | null> {
     const key: string = savedKey(login, repo);
+    const removed: number = removedCount(store, key);
     try {
         const raw: unknown = await store.get(key);
         if (raw === undefined) {
@@ -70,7 +76,14 @@ export async function readSaved(
             await store.delete(key);
             return null;
         }
+        if (removedCount(store, key) !== removed) {
+            return null;
+        }
         await store.put(key, { ...raw, openedAt: now }).catch(() => undefined);
+        if (removedCount(store, key) !== removed) {
+            await store.delete(key).catch(() => undefined);
+            return null;
+        }
         return { sync: { ...raw.sync, current: currentSprint(raw.sync.sprints, localToday()) }, state: raw.state, mayEdit: raw.mayEdit };
     } catch {
         await store.delete(key).catch(() => undefined);
@@ -115,5 +128,9 @@ export async function writeSaved(
 
 // Removes the copy of one repository, for example after GitHub refused access to it.
 export async function removeSaved(store: SavedCopyStore, login: string, repo: Repo): Promise<void> {
-    await store.delete(savedKey(login, repo)).catch(() => undefined);
+    const key: string = savedKey(login, repo);
+    const counts: Map<string, number> = removals.get(store) ?? new Map();
+    counts.set(key, (counts.get(key) ?? 0) + 1);
+    removals.set(store, counts);
+    await store.delete(key).catch(() => undefined);
 }

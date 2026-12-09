@@ -201,6 +201,24 @@ describe("the saved copy store policy", () => {
         await removeSaved(store, "ada", WIDGETS);
         expect([...store.data.keys()]).toEqual([savedKey("ada", GADGETS)]);
     });
+
+    it("never writes back or returns a copy GitHub refused while it was being read (253:G13)", async () => {
+        for (const during of ["get", "put"] as const) {
+            const store = memory();
+            await writeSaved(store, "ada", WIDGETS, { sync: sync(), state: state() }, 1);
+            const step = store[during].bind(store) as (key: string, value?: unknown) => Promise<unknown>;
+            let refused: boolean = false;
+            store[during] = (async (key: string, value?: unknown): Promise<unknown> => {
+                if (!refused) {
+                    refused = true;
+                    await removeSaved(store, "ada", WIDGETS);
+                }
+                return step(key, value);
+            }) as never;
+            expect(await readSaved(store, "ada", WIDGETS, 9)).toBeNull();
+            expect(store.data.has(savedKey("ada", WIDGETS))).toBe(false);
+        }
+    });
 });
 
 // A gateway in front of a fake. While held, each read is answered only on release.

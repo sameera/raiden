@@ -18,3 +18,8 @@
 - **Choice:** Wrap the whole group header in the shared Tooltip while moves wait, and drop its native title.
 - **Why:** The header itself takes keyboard focus, so only a wrapper around it receives the focus event; wrapping just the label would never show on header focus.
 - **Refuted alternative:** Wrap only the header's label, as rows do with their link; it shows on hover but not when the header is focused.
+
+## 2026-12-09 — Refusal during a saved-copy read tracked by a per-store removal count
+- **Choice:** `removeSaved` bumps a per-store, per-key removal count; `readSaved` skips its write-back and returns null when the count changed since it began (re-checked before and after the `openedAt` write).
+- **Why:** Keeps the guard inside `savedcopy.ts`, so every caller gets it and `readSaved`'s signature stays unchanged.
+- **Refuted alternative:** A removed flag in `bands.tsx` checked before seeding, which cannot stop the `openedAt` write inside `readSaved`.
