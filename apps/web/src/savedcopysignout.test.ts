@@ -210,3 +210,22 @@ describe("a copy is written only while the stored sign-in names its person, unde
         expect(await store.keys()).toEqual([]);
     });
 });
+
+describe("Sign out stays as it was (253:G22)", () => {
+    it("sends no request, and a renewal queued behind it never writes a sign-in back", async () => {
+        const saved = full();
+        const r = rig(saved, false);
+        await webSignInPort(r.deps).signOut!();
+        expect(r.deps.fetch).not.toHaveBeenCalled();
+        expect(localStorage.getItem(RECORD_KEY)).toBeNull();
+        const client = createGitHubClient({
+            settings,
+            records: webRecordStore(localStorage, saved),
+            now: () => 10,
+            fetch: vi.fn(async () => Response.json({ access_token: "new", expires_in: 28_800, refresh_token: "rt2", login: "ada" })) as unknown as typeof fetch,
+        });
+        expect(await client.status()).toBeNull();
+        expect(localStorage.getItem(RECORD_KEY)).toBeNull();
+        expect(saved.data.size).toBe(0);
+    });
+});

@@ -8,7 +8,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "preact/ho
 import { ExternalLink, repoPage } from "./links.tsx";
 import { useRepo, type Repo } from "./repo.tsx";
 import { LoadStatus, MESSAGES, useBacklogLoad, type BacklogSync, type LiveSource, type LoadCause, type LoadState } from "./livebacklog.tsx";
-import { applyEdits, finishedFor, movedBands, recordEdit, seedFinished, storeFinished, writtenSprints, type Edit, type EditInput, type Finished } from "./groomingcache.ts";
+import { applyEdits, dropFinished, finishedFor, movedBands, recordEdit, seedFinished, storeFinished, writtenSprints, type Edit, type EditInput, type Finished } from "./groomingcache.ts";
 import { syncGrooming, type Milestone, type Sprint, type SyncLoad } from "./groomingsync.ts";
 import { DEFAULT_BACKLOG_WIDTH, Divider, fit, limits } from "./grooming.tsx";
 import { columnMax, fitIssueWidth, isColumn, useIssueLayout, type IssueSprintData } from "./issuesheet.tsx";
@@ -607,14 +607,19 @@ function useGroomingLoad(live: LiveSource, repo: Repo | null, attempt: number): 
     // GitHub refusing access, or a sign-out, removes this repository's saved copy (D6, G13).
     const refused: boolean = fresh !== null && !fresh.ok && (fresh.cause === "cannot-read" || fresh.cause === "cannot-read-project" || fresh.cause === "signed-out");
     useEffect(() => {
-        if (refused && repo && saved) {
-            void removeSaved(saved, live.login, repo);
+        if (refused && repo) {
+            dropFinished(live.login, repo);
+            first.current = { key: viewKey, entry: null };
+            if (saved) {
+                void removeSaved(saved, live.login, repo);
+            }
         }
     }, [refused, viewKey]);
     if (fresh?.ok && sync?.ok) {
         return { state: fresh, sync, progress, refresh: null, cached: cached !== null, ...shown };
     }
-    if (cached !== null && shownCache !== null) {
+    // A refused access or a sign-out drops the last-seen lists; only a passing cause keeps them (D6, G13).
+    if (cached !== null && shownCache !== null && !refused) {
         const refresh: GroomingLoad["refresh"] = fresh === null ? { status: "running" } : { status: "failed", cause: (fresh as { ok: false; cause: LoadCause }).cause };
         return { state: cached.state, sync: shownCache, progress: cached.progress, refresh, cached: true, ...shown };
     }
@@ -1185,7 +1190,7 @@ export function BandPage({ live, backlogWidth, onBacklogWidth, sheetWidth, onShe
                 )}
                 {state?.ok && refresh?.status === "failed" && (
                     <p class="rd-bands__notice rd-text-small" role="status" title={MESSAGES[refresh.cause]}>
-                        The refresh failed. These bands may be out of date.{" "}
+                        The refresh failed. {MESSAGES[refresh.cause]} These bands may be out of date.{" "}
                         <button type="button" class="rd-btn rd-btn--ghost rd-btn--sm" onClick={() => setAttempt(attempt + 1)}>
                             Try again
                         </button>

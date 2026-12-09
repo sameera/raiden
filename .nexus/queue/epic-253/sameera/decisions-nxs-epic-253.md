@@ -8,3 +8,8 @@
 - **Choice:** `webRecordStore(local, saved)` clears every saved copy whenever its `set(null)` runs; Sign out, a refused renewal and the 401 path all pass through it. `clear` takes no lock because those callers already hold it; `put` takes the lock and checks the stored login.
 - **Why:** One place covers every path that removes the sign-in, and the lock is not reentrant.
 - **Refuted alternative:** Clearing only inside the Sign out step, which misses a refused renewal.
+
+## 2026-12-09 — Refused access drops the last-seen lists in the page, not only the saved copy
+- **Choice:** On cannot-read, cannot-read-project or signed-out, the page skips the remembered-bands branch, drops the in-memory entry and shows today's failure; the failure notice for a passing cause also prints the cause message.
+- **Why:** D6 says refused access must not keep private issue data on screen, and the in-page memory entry would otherwise keep re-seeding the view on Try again.
+- **Refuted alternative:** Remove only the saved copy and leave the shown lists until reload.

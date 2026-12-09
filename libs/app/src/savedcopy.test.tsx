@@ -364,19 +364,52 @@ describe("the page with a saved copy", () => {
         expect(JSON.stringify([...saved.data.entries()])).toBe(before);
     });
 
-    it("keeps the saved lists when a refresh fails and removes the copy when GitHub refuses access (253:G13)", async () => {
+    it("keeps the lists, names the cause, keeps edits off and offers Try again when a refresh fails for a passing cause (253:G12)", async () => {
         const server = remote(backend("Old title"));
         const saved = memory();
         await visit(server.gateway, saved);
+        const writes: string[] = [];
+        const spy: GitHubGateway = {
+            async request(request: GitHubRequest): Promise<GitHubResult> {
+                if (request.to === "backend" && request.path === MOVE_PATH) {
+                    writes.push(request.path);
+                }
+                return server.gateway.request(request);
+            },
+        };
+        server.use(backend("New title"));
         server.flags.failSync = true;
-        await visit(server.gateway, saved);
+        await visit(spy, saved);
         expect(titles()).toContain("Old title");
-        expect(saved.data.size).toBe(1);
+        expect(notes()).toContain("The refresh failed");
+        expect(notes()).toContain("backend is not available");
+        const loose = root.querySelector<HTMLElement>('.rd-lb-row[data-num="3"]')!;
+        const bandA = root.querySelector<HTMLElement>('.rd-band[data-sprint="a"]')!;
+        await dragOnto(loose, bandA, settle);
+        expect(writes).toEqual([]);
+        const retry: HTMLButtonElement = $$<HTMLButtonElement>(".rd-bands__tools button").find((b) => b.textContent === "Try again")!;
 
         server.flags.failSync = false;
+        await act(async () => retry.click());
+        await settle();
+        expect(titles()).toContain("New title");
+        expect(notes()).not.toContain("The refresh failed");
+        expect(saved.data.size).toBe(1);
+    });
+
+    it("removes the lists and the saved copy when GitHub refuses access (253:G13)", async () => {
+        const server = remote(backend("Old title"));
+        const saved = memory();
+        await visit(server.gateway, saved);
+        expect(saved.data.size).toBe(1);
+
         server.flags.refuse = true;
         await visit(server.gateway, saved);
         expect(saved.data.size).toBe(0);
+        expect($$(".rd-lb-row")).toHaveLength(0);
+        expect(titles()).not.toContain("Old title");
+        expect(root.querySelector(".rd-lb-failed")).not.toBeNull();
+        expect(notes()).not.toContain("The refresh failed");
     });
 
     it("sends no issue title to the backend (253:G21)", async () => {

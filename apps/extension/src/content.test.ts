@@ -14,6 +14,10 @@ describe("content script", () => {
         expect(content).not.toMatch(/storage/i);
         expect(content).not.toMatch(/SAVED_ADDRESSES|webViewAddresses|addresses\.ts/);
     });
+    it("writes nothing to github.com's storage and never touches the extension's storage (253:G20)", () => {
+        const content: string = source("./content.ts") + source("./frame-runtime.ts");
+        expect(content).not.toMatch(/indexedDB|localStorage|sessionStorage|chrome\.storage|browser\.storage|document\.cookie/);
+    });
     it("no longer loads the app on demand (G19, D7)", () => {
         const content: string = source("./content.ts");
         expect(content).not.toMatch(/app\.js|mountRaiden|import\(/);

@@ -113,4 +113,13 @@ describe("sign-out in the shell (#60)", () => {
         expect(avatar()).toBeNull();
         expect(root.querySelector("[role=menu]")).toBeNull();
     });
+
+    it("shows no page content after Sign out until the person signs in again (253:G23)", async () => {
+        await open({ status: async () => "octo", signIn: async () => null, signOut: () => new Promise<void>(() => undefined) });
+        await choose();
+        expect(root.querySelector(".rd-sign-in")).not.toBeNull();
+        expect(root.querySelector(".rd-main")).toBeNull();
+        expect(root.querySelector(".rd-lb-row")).toBeNull();
+        expect(root.querySelector(".rd-groom")).toBeNull();
+    });
 });

@@ -74,6 +74,11 @@ export function seedFinished(login: string, repo: Repo, load: Omit<Finished, "ed
     return finishedFor(login, repo);
 }
 
+// One repository's entry of one person is removed, when GitHub refused access to it.
+export function dropFinished(login: string, repo: Repo): void {
+    finished.get(login)?.delete(repoKey(repo));
+}
+
 // Sign-out: nothing of this person stays.
 export function dropPerson(login: string): void {
     finished.delete(login);
