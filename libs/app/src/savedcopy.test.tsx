@@ -15,6 +15,7 @@ import { MOVE_PATH } from "./moves.ts";
 import { clearGroomingCache, type StateOk, type SyncOk } from "./groomingcache.ts";
 import { MAX_COPIES, readSaved, removeSaved, savedKey, writeSaved, type SavedCopyStore } from "./savedcopy.ts";
 import { dragOnto } from "./testing/drag.ts";
+import { currentSprint, localToday } from "./progress.ts";
 
 const WIDGETS: Repo = { owner: "acme", name: "widgets", url: "https://github.com/acme/widgets" };
 const GADGETS: Repo = { owner: "acme", name: "gadgets", url: "https://github.com/acme/gadgets" };
@@ -117,6 +118,27 @@ describe("the saved copy store policy", () => {
         expect(((entry.sync as SyncOk).current)).toBeNull();
         const read = await readSaved(store, "ada", WIDGETS, 2);
         expect(read!.sync.orders.get("a")).toEqual(["x"]);
+    });
+
+    it("never draws a current sprint or progress value from a copy, whatever the saved sprints (253:G3)", async () => {
+        const rand = random(19);
+        const day = (offset: number): string => new Date(Date.now() + offset * 86_400_000).toISOString().slice(0, 10);
+        for (let round = 0; round < 30; round++) {
+            const store = memory();
+            const sprints = Array.from({ length: 1 + Math.floor(rand() * 4) }, (_: unknown, i: number) => {
+                const from: number = Math.floor(rand() * 40) - 20;
+                return { ...sprint(`s${round}-${i}`), start: day(from), end: day(from + 13) };
+            });
+            const stale = { ...sprint("gone"), start: "2020-01-01", end: "2020-01-14" };
+            const fresh: SyncOk = { ...sync(), sprints, current: stale } as unknown as SyncOk;
+            await writeSaved(store, "ada", WIDGETS, { sync: fresh, state: state() }, round + 1);
+            const entry = store.data.get(savedKey("ada", WIDGETS)) as Record<string, unknown> & { sync: SyncOk };
+            expect(entry.sync.current).toBeNull();
+            expect(JSON.stringify([...store.data.values()])).not.toMatch(/progress/i);
+            const read = await readSaved(store, "ada", WIDGETS, round + 2);
+            expect(read!.sync.current).toEqual(currentSprint(read!.sync.sprints, localToday()));
+            expect(read!.sync.current?.id).not.toBe("gone");
+        }
     });
 
     it("deletes a copy of another build or one that cannot be read, and loads as on a first visit (253:G4)", async () => {

@@ -180,6 +180,25 @@ describe("a copy is written only while the stored sign-in names its person, unde
         expect(await store.keys()).toEqual([key("ada", "widgets")]);
     });
 
+    it("lands a write exactly when the stored sign-in names the entry's person, for any mix of people (253:G18)", async () => {
+        let x: number = 29;
+        const rand = (): number => (x = (x * 1664525 + 1013904223) % 4294967296) / 4294967296;
+        const people: string[] = ["ada", "bob", "carol"];
+        for (let round = 0; round < 40; round++) {
+            const signedIn: string | null = rand() < 0.25 ? null : people[Math.floor(rand() * 2)]!;
+            if (signedIn === null) {
+                localStorage.removeItem(RECORD_KEY);
+            } else {
+                localStorage.setItem(RECORD_KEY, JSON.stringify({ accessToken: "at", login: signedIn }));
+            }
+            const store = guarded(null);
+            const writer: string = people[Math.floor(rand() * people.length)]!;
+            const name: string = `r${round}`;
+            await store.put(key(writer, name), { n: round });
+            expect((await store.keys()).includes(key(writer, name))).toBe(signedIn === writer);
+        }
+    });
+
     it("drops every write once the sign-in is gone", async () => {
         const store = guarded(null);
         localStorage.removeItem(RECORD_KEY);
