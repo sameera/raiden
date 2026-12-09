@@ -125,7 +125,7 @@ function issueHref(repoUrl: string | undefined, issue: LiveIssue): string | null
 
 // An issue's number and title, linked to its page. An issue in another repository shows a short
 // marked number and names its repository after the title; its label keeps the full reference (D3).
-function LiveRef({ issue, current, separateIcon = false }: { issue: LiveIssue; current: Repo | null; separateIcon?: boolean }): VNode {
+function LiveRef({ issue, current, separateIcon = false, note }: { issue: LiveIssue; current: Repo | null; separateIcon?: boolean; note?: string }): VNode {
     const parts: RefParts = refParts(issue.repo, issue.number, current);
     const ref: string = parts.fullRef;
     const labels = issue.labels ?? [];
@@ -146,7 +146,7 @@ function LiveRef({ issue, current, separateIcon = false }: { issue: LiveIssue; c
     const reference = href === null ? (
         <span class={referenceClass}>{body}</span>
     ) : (
-        <IssueLink class={referenceClass} href={href} repo={issue.repo} num={issue.number} title={issue.title} label={separateIcon || parts.repoLabel !== null ? `${ref} ${issue.title}` : undefined}>
+        <IssueLink class={referenceClass} href={href} repo={issue.repo} num={issue.number} title={issue.title} label={separateIcon || parts.repoLabel !== null ? `${ref} ${issue.title}` : undefined} note={note}>
             {body}
         </IssueLink>
     );
@@ -381,7 +381,8 @@ export function List({ groups, current, collapsed, onToggle, onStep, onDragRow, 
                                 <LiveRef issue={issue} current={current} />
                             ) : (
                                 <Tooltip text={waiting} class="rd-lb-waiting">
-                                    <LiveRef issue={issue} current={current} />
+                                    {/* The link takes focus, so it carries the note too (G11). */}
+                                    <LiveRef issue={issue} current={current} note={waiting} />
                                 </Tooltip>
                             )}
                             {flags?.has(issue.id) && <span class="rd-pill rd-pill--attention rd-lb-flag">{flags.get(issue.id)}</span>}

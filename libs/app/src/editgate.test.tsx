@@ -265,6 +265,16 @@ describe("the page with the edit gate shut", () => {
         expect(wrap.querySelector(".rd-tooltip")?.textContent).toBe(WAITING_NOTE);
     });
 
+    it("gives the waiting note to a row's focused issue link, so a screen reader user who tabs to it hears it, and drops it once fresh (253:G11)", async () => {
+        const { server } = await lastSeen();
+        const link: HTMLElement | null = row(3).querySelector<HTMLElement>("a.rd-ref");
+        expect(link).toBeTruthy();
+        expect(link!.getAttribute("aria-description")).toContain(WAITING_NOTE);
+        server.release();
+        await settle();
+        expect(row(3).querySelector<HTMLElement>("a.rd-ref")!.getAttribute("aria-description") ?? "").not.toContain(WAITING_NOTE);
+    });
+
     it("shows a group header's waiting note on hover and on keyboard focus of the header, and screen readers get the text (253:G11)", async () => {
         await lastSeen({ issues: [{ n: 10, title: "Epic", sprints: [["P", "F", "a"]] }, { n: 11, parent: 10, sprints: [["P", "F", "b"]] }] });
         const head: HTMLElement = root.querySelector<HTMLElement>('.rd-band[data-sprint="b"] .rd-lb-head')!;

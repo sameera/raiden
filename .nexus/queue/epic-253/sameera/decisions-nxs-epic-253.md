@@ -23,3 +23,8 @@
 - **Choice:** `removeSaved` bumps a per-store, per-key removal count; `readSaved` skips its write-back and returns null when the count changed since it began (re-checked before and after the `openedAt` write).
 - **Why:** Keeps the guard inside `savedcopy.ts`, so every caller gets it and `readSaved`'s signature stays unchanged.
 - **Refuted alternative:** A removed flag in `bands.tsx` checked before seeding, which cannot stop the `openedAt` write inside `readSaved`.
+
+## 2026-12-09 — Waiting note on a row's focused link
+- **Choice:** Append the waiting note to the issue link's own aria-description through an optional `note` prop on IssueLink.
+- **Why:** The link is the row's focus target and already carries an aria-description, so one string keeps both texts without adding ids to the tooltip.
+- **Refuted alternative:** aria-describedby pointing at a hidden note element with a per-row id.
