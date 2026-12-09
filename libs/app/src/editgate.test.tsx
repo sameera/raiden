@@ -37,6 +37,7 @@ function memory(): SavedCopyStore & { data: Map<string, unknown> } {
         put: async (k: string, v: unknown) => void data.set(k, structuredClone(v)),
         delete: async (k: string) => void data.delete(k),
         keys: async () => [...data.keys()],
+        clear: async () => data.clear(),
     };
 }
 

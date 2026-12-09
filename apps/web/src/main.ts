@@ -1,4 +1,4 @@
-import { createSignInController } from "@raiden/app";
+import { createSignInController, type SavedCopyStore } from "@raiden/app";
 import appCss from "@raiden/app/app.css";
 import componentsCss from "@raiden/design-system/components.css";
 import tokensCss from "@raiden/design-system/tokens.css";
@@ -8,7 +8,7 @@ import { webPreferences } from "./prefs.ts";
 import { webGateway } from "./gateway.ts";
 import { isFramed } from "./frame.ts";
 import { framedSignInPort, relayPopupReturn, type FramedSignInDeps } from "./popup-signin.ts";
-import { finishReturn, wasSignedOut, webSignInPort, type WebSignInDeps } from "./signin.ts";
+import { finishReturn, sweepSavedCopies, wasSignedOut, webRecordStore, webSignInPort, type WebSignInDeps } from "./signin.ts";
 import { registerWorker } from "./sw.ts";
 import { teamSettings } from "./team-settings.ts";
 
@@ -17,6 +17,11 @@ declare const __RAIDEN_BUILD__: string | undefined;
 
 const team = teamSettings();
 const framed: boolean = isFramed(window);
+const saved: SavedCopyStore = webSavedCopies(
+    typeof __RAIDEN_BUILD__ === "undefined" ? "dev" : __RAIDEN_BUILD__,
+    undefined,
+    { records: webRecordStore(window.localStorage) },
+);
 const deps: WebSignInDeps = {
     settings: team,
     returnUrl: team.returnUrl || new URL("./", window.location.href).toString(),
@@ -25,6 +30,7 @@ const deps: WebSignInDeps = {
     session: window.sessionStorage,
     fetch: (input, init) => fetch(input, init),
     keepFragment: framed,
+    saved,
 };
 
 // A return from GitHub is finished before the shell mounts, so the pages open already signed in
@@ -35,13 +41,14 @@ async function start(): Promise<void> {
         return;
     }
     const { notice } = await finishReturn(deps);
+    await sweepSavedCopies(deps);
     const gateway = webGateway(deps);
     // Framed, sign-in goes through a popup. Otherwise the whole page goes to GitHub and back.
     const port = framed ? framedSignInPort(deps as unknown as FramedSignInDeps, gateway) : webSignInPort(deps, gateway);
     await boot(document, window, {
         css: `${tokensCss}\n${componentsCss}\n${appCss}`,
         prefs: webPreferences(),
-        saved: webSavedCopies(typeof __RAIDEN_BUILD__ === "undefined" ? "dev" : __RAIDEN_BUILD__),
+        saved,
         gateway,
         framed,
         signIn: createSignInController(port, { notice, signedOut: wasSignedOut(deps.session) }),

@@ -13,6 +13,8 @@ export interface SavedCopyStore {
     put(key: string, value: unknown): Promise<void>;
     delete(key: string): Promise<void>;
     keys(): Promise<string[]>;
+    // Removes every entry, in place, for every person (epic #253, D8).
+    clear(): Promise<void>;
 }
 
 // One saved entry: the three answers together, the may-edit flag, the build stamp and the time the

@@ -1,4 +1,5 @@
 import type { SavedCopyStore } from "@raiden/app";
+import type { RecordStore } from "@raiden/shared";
 
 const DATABASE: string = "raiden-grooming";
 const TABLE: string = "copies";
@@ -7,7 +8,21 @@ const TABLE: string = "copies";
 // sign-in, so a sign-out reaches them (epic #253, D1). Entries are cleared in place: deleting the
 // database would wait on every other open tab. A missing or blocked database reads as empty and a
 // failed write is dropped, so Grooming works as it does without a saved copy (G5).
-export function webSavedCopies(build: string, factory?: IDBFactory): SavedCopyStore {
+export const SIGN_IN_LOCK: string = "raiden:signin-refresh";
+
+interface LockManagerLike {
+    request<T>(name: string, run: () => Promise<T>): Promise<T>;
+}
+
+// Where the stored sign-in lives, so a write can check it. A write runs under the sign-in lock and
+// only while the stored sign-in names the entry's person (epic #253, D8, G18).
+export interface SignInGuard {
+    records: RecordStore;
+    // The browser's lock manager. Null or absent means none.
+    locks?: LockManagerLike | null;
+}
+
+export function webSavedCopies(build: string, factory?: IDBFactory, guard?: SignInGuard): SavedCopyStore {
     let opened: Promise<IDBDatabase> | undefined;
     const open = (): Promise<IDBDatabase> => {
         opened ??= new Promise<IDBDatabase>((resolve, reject) => {
@@ -39,11 +54,31 @@ export function webSavedCopies(build: string, factory?: IDBFactory): SavedCopySt
             tx.onabort = (): void => reject(tx.error);
         });
     };
+    const write = async (key: string, value: unknown): Promise<void> => {
+        if (guard !== undefined) {
+            const record = await guard.records.get();
+            let login: unknown;
+            try {
+                login = (JSON.parse(key) as unknown[])[0];
+            } catch {
+                login = undefined;
+            }
+            if (record === null || record.login !== login) {
+                return;
+            }
+        }
+        await run("readwrite", (table: IDBObjectStore) => table.put(value, key));
+    };
     return {
         build,
         get: (key: string): Promise<unknown> => run("readonly", (table: IDBObjectStore) => table.get(key)),
-        put: async (key: string, value: unknown): Promise<void> => {
-            await run("readwrite", (table: IDBObjectStore) => table.put(value, key));
+        put: (key: string, value: unknown): Promise<void> => {
+            const locks: LockManagerLike | null | undefined = guard === undefined ? null : guard.locks === undefined ? (globalThis.navigator?.locks as LockManagerLike | undefined) : guard.locks;
+            return locks ? locks.request(SIGN_IN_LOCK, () => write(key, value)) : write(key, value);
+        },
+        // Clears the entries in place. It takes no lock: it runs inside Sign out and a refused renewal, which hold it.
+        clear: async (): Promise<void> => {
+            await run("readwrite", (table: IDBObjectStore) => table.clear());
         },
         delete: async (key: string): Promise<void> => {
             await run("readwrite", (table: IDBObjectStore) => table.delete(key));

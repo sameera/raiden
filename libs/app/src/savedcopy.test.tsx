@@ -60,6 +60,10 @@ function memory(build: string = "build-1", data: Map<string, unknown> = new Map(
             gate();
             return [...data.keys()];
         },
+        async clear(): Promise<void> {
+            gate();
+            data.clear();
+        },
     };
     return store;
 }
