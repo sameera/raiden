@@ -606,3 +606,26 @@ func TestOldGoalShowsUnchanged_263G29_263G30(t *testing.T) {
 		t.Fatalf("answer %+v", a)
 	}
 }
+
+// (263:G6) Saving or clearing the sprint goal leaves the sprint's objectives and their order
+// unchanged, whatever the goal text is.
+func TestGoalSaveLeavesObjectives_263G6(t *testing.T) {
+	s := seeded()
+	h := syncHandler(t, editor(), s)
+	add(t, h, "F#a1", "o1", "First")
+	add(t, h, "F#a1", "o2", "Second")
+	add(t, h, "F#a1", "o3", "Third")
+	before := saved(s, "F#a1")
+	rev := s.parts["repo#7"][objectivesPrefix+sprintPrefix+"F#a1"].Attrs["rev"]
+	for _, text := range []string{"Ship it", "Ship it again", strings.Repeat("g", 200), "", "After clear", ""} {
+		if res, _ := runSync(t, h, goalReq(webOrigin, secretToken, goalBody("F#a1", text))); res.StatusCode != 200 {
+			t.Fatalf("goal %q: %d", text, res.StatusCode)
+		}
+		if got := saved(s, "F#a1"); !reflect.DeepEqual(got, before) {
+			t.Fatalf("objectives changed after goal %q: %v", text, got)
+		}
+		if got := s.parts["repo#7"][objectivesPrefix+sprintPrefix+"F#a1"].Attrs["rev"]; got != rev {
+			t.Fatalf("objective revision moved to %s after goal %q", got, text)
+		}
+	}
+}

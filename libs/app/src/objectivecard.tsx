@@ -4,6 +4,7 @@
 // in the order the editor made them (D6).
 import type { VNode } from "preact";
 import { useEffect, useRef, useState } from "preact/hooks";
+import { CardQueue } from "./cardqueue.ts";
 import type { GitHubGateway } from "./gateway.ts";
 import type { Repo } from "./repo.tsx";
 import {
@@ -36,6 +37,8 @@ interface SprintObjectivesProps {
     mayEdit: boolean;
     // Hears each list the store confirmed, also after the card went away.
     onSaved?: (items: Objective[]) => void;
+    // The card's write queue, shared with the sprint goal (D6). A card without one keeps its own.
+    queue?: CardQueue;
 }
 
 export function SprintObjectives(props: SprintObjectivesProps): VNode | null {
@@ -70,14 +73,15 @@ const foldMoves = (rows: ObjectiveRow[], queue: ObjectiveChange[]): ObjectiveRow
 
 type SaveState = { kind: "idle" } | { kind: "saving" } | { kind: "failed"; cause: ObjectiveCause };
 
-function ObjectiveEditor({ gateway, repo, sprint, sprintName, saved, limit, onSaved }: SprintObjectivesProps): VNode {
+function ObjectiveEditor({ gateway, repo, sprint, sprintName, saved, limit, onSaved, queue: shared }: SprintObjectivesProps): VNode {
     const [rows, setRows] = useState<ObjectiveRow[]>(() => rowsOf(saved));
     const [addText, setAddText] = useState<string>("");
     const [state, setState] = useState<SaveState>({ kind: "idle" });
     // The card write queue: changes in the order made, one in flight, none after a failure until
     // Try again (D6). `intended` is the text each objective will hold once the queue is done.
     const queue = useRef<ObjectiveChange[]>([]);
-    const inFlight = useRef<boolean>(false);
+    const own = useRef<CardQueue>(shared ?? new CardQueue());
+    const cardQueue: CardQueue = shared ?? own.current;
     const failed = useRef<boolean>(false);
     const mounted = useRef<boolean>(true);
     const intended = useRef<Map<string, string>>(new Map(saved.map((o: Objective) => [o.id, o.text])));
@@ -120,30 +124,20 @@ function ObjectiveEditor({ gateway, repo, sprint, sprintName, saved, limit, onSa
 
     // A fresh sync answer while the card is idle shows the list as saved, keeping typed text (G25).
     useEffect(() => {
-        if (!inFlight.current && !failed.current && queue.current.length === 0) {
+        if (!failed.current && queue.current.length === 0) {
             adopt(saved);
         }
     }, [saved]);
 
     // A write keeps going after the card goes away, so it lands on its own repository and sprint,
     // but its result is never shown on another page.
-    const pump = (): void => {
-        if (inFlight.current || failed.current) {
-            return;
-        }
-        const change: ObjectiveChange | undefined = queue.current[0];
-        if (change === undefined) {
+    const enqueue = (change: ObjectiveChange): void => {
+        queue.current.push(change);
+        cardQueue.push(async (): Promise<boolean> => {
             if (mounted.current) {
-                setState({ kind: "idle" });
+                setState({ kind: "saving" });
             }
-            return;
-        }
-        inFlight.current = true;
-        if (mounted.current) {
-            setState({ kind: "saving" });
-        }
-        void saveObjective(gateway, repo, sprint, change).then((result) => {
-            inFlight.current = false;
+            const result = await saveObjective(gateway, repo, sprint, change);
             if (!result.ok) {
                 failed.current = true;
                 if (mounted.current) {
@@ -151,19 +145,18 @@ function ObjectiveEditor({ gateway, repo, sprint, sprintName, saved, limit, onSa
                     setRows((rows: ObjectiveRow[]) => inSavedOrder(rows, savedIds.current));
                     setState({ kind: "failed", cause: result.cause });
                 }
-                return;
+                return false;
             }
             queue.current.shift();
             onSaved?.(result.objectives);
             if (mounted.current) {
                 adopt(result.objectives);
+                if (queue.current.length === 0) {
+                    setState({ kind: "idle" });
+                }
             }
-            pump();
+            return true;
         });
-    };
-    const enqueue = (change: ObjectiveChange): void => {
-        queue.current.push(change);
-        pump();
     };
 
     const commitAdd = (raw: string): void => {
@@ -197,7 +190,8 @@ function ObjectiveEditor({ gateway, repo, sprint, sprintName, saved, limit, onSa
         failed.current = false;
         const waiting: ObjectiveChange[] = [...queue.current];
         setRows((rows: ObjectiveRow[]) => foldMoves(rows, waiting));
-        pump();
+        setState({ kind: "saving" });
+        cardQueue.retry();
     };
 
     // One move, whether a drag or a key made it: draw the new order, send the place it names, and say

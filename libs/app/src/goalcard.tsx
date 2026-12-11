@@ -2,6 +2,7 @@
 // that saves when the lead leaves it. Everyone else sees the goal as plain text (G14).
 import type { VNode } from "preact";
 import { useEffect, useRef, useState } from "preact/hooks";
+import { CardQueue } from "./cardqueue.ts";
 import type { GitHubGateway } from "./gateway.ts";
 import type { Repo } from "./repo.tsx";
 import { CAUSE_TEXT, GOAL_CAP, normalizeGoal, saveGoal, type GoalCause } from "./goals.ts";
@@ -16,6 +17,8 @@ interface SprintGoalProps {
     mayEdit: boolean;
     // Hears each goal the store confirmed, also after the card went away.
     onSaved?: (text: string) => void;
+    // The card's write queue, shared with the objectives (D6). A card without one keeps its own.
+    queue?: CardQueue;
 }
 
 type SaveState = { kind: "idle" } | { kind: "saving" } | { kind: "failed"; cause: GoalCause };
@@ -28,14 +31,19 @@ export function SprintGoal(props: SprintGoalProps): VNode | null {
     return <GoalField {...props} />;
 }
 
-function GoalField({ gateway, repo, sprint, sprintName, saved, onSaved }: SprintGoalProps): VNode {
+function GoalField({ gateway, repo, sprint, sprintName, saved, onSaved, queue: shared }: SprintGoalProps): VNode {
     const [text, setText] = useState<string>(saved);
     const [state, setState] = useState<SaveState>({ kind: "idle" });
-    // The last goal the store holds, the text waiting for the write in flight, and whether a
-    // write is in flight: at most one per card (D5).
+    // The last goal the store holds, the last value the editor queued, and how many goal writes wait
+    // in the card's queue, which holds one write at a time for the goal and the objectives (D6).
     const stored = useRef<string>(saved);
-    const queued = useRef<string | null>(null);
-    const inFlight = useRef<boolean>(false);
+    const intended = useRef<string>(saved);
+    const pending = useRef<number>(0);
+    // The write that has not started yet. A newer text replaces its value, so the last text left in
+    // the field is the one stored (G28).
+    const waiting = useRef<{ value: string } | null>(null);
+    const own = useRef<CardQueue>(shared ?? new CardQueue());
+    const cardQueue: CardQueue = shared ?? own.current;
     const mounted = useRef<boolean>(true);
     useEffect(
         () => () => {
@@ -46,8 +54,9 @@ function GoalField({ gateway, repo, sprint, sprintName, saved, onSaved }: Sprint
 
     // A fresh answer replaces the goal shown, unless the lead has typed or saved something newer.
     useEffect(() => {
-        if (saved !== stored.current && text === stored.current && !inFlight.current && queued.current === null) {
+        if (saved !== stored.current && text === stored.current && pending.current === 0) {
             stored.current = saved;
+            intended.current = saved;
             setText(saved);
         }
     }, [saved]);
@@ -55,49 +64,52 @@ function GoalField({ gateway, repo, sprint, sprintName, saved, onSaved }: Sprint
     // A write keeps going after the card goes away, so it lands on its own repository and sprint,
     // but its result is never shown on another page (G12).
     const send = (value: string): void => {
-        inFlight.current = true;
+        intended.current = value;
         setState({ kind: "saving" });
-        void saveGoal(gateway, repo, sprint, value).then((result) => {
-            inFlight.current = false;
+        if (waiting.current !== null) {
+            waiting.current.value = value;
+            return;
+        }
+        pending.current += 1;
+        const entry: { value: string } = { value };
+        waiting.current = entry;
+        cardQueue.push(async (): Promise<boolean> => {
+            if (waiting.current === entry) {
+                waiting.current = null;
+            }
+            const value: string = entry.value;
+            const result = await saveGoal(gateway, repo, sprint, value);
             if (result.ok) {
+                pending.current -= 1;
                 stored.current = value;
                 onSaved?.(value);
+                if (mounted.current && pending.current === 0) {
+                    setState({ kind: "idle" });
+                }
+                return true;
             }
-            if (!mounted.current) {
-                return;
-            }
-            const next: string | null = queued.current;
-            queued.current = null;
-            if (next !== null && (next !== stored.current || !result.ok)) {
-                send(next);
-            } else if (result.ok || next !== null) {
-                setState({ kind: "idle" });
-            } else {
+            if (mounted.current) {
                 setState({ kind: "failed", cause: result.cause });
             }
+            return false;
         });
     };
 
     const commit = (raw: string): void => {
         const value: string = normalizeGoal(raw);
         setText(value);
-        if (inFlight.current) {
-            queued.current = value;
-            return;
-        }
-        if (value === stored.current) {
-            setState({ kind: "idle" });
+        if (value === intended.current) {
+            if (pending.current === 0) {
+                setState({ kind: "idle" });
+            }
             return;
         }
         send(value);
     };
 
     const retry = (): void => {
-        if (inFlight.current) {
-            queued.current = text;
-            return;
-        }
-        send(text);
+        setState({ kind: "saving" });
+        cardQueue.retry();
     };
 
     return (

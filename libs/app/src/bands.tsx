@@ -24,6 +24,7 @@ import { loadShown, loadStarted, logTiming, now, span } from "./timing.ts";
 import { sameSource, useRememberedSync, writeRememberedSync, type BacklogHint } from "./syncmemory.ts";
 import { readSaved, removeSaved, writeSaved } from "./savedcopy.ts";
 import { editsOpen, WAITING_NOTE } from "./editgate.ts";
+import { CardQueue } from "./cardqueue.ts";
 import { SprintGoal } from "./goalcard.tsx";
 import { SprintObjectives } from "./objectivecard.tsx";
 import { DEFAULT_OBJECTIVE_LIMIT, type Objective } from "./objectives.ts";
@@ -206,6 +207,12 @@ function ProgressBar({ progress }: { progress: Progress }): VNode {
             </div>
         </div>
     );
+}
+
+// The goal and the objectives of one sprint card share one write queue (D6).
+function SprintPlan({ children }: { children: (queue: CardQueue) => VNode }): VNode {
+    const queue = useRef<CardQueue>(new CardQueue());
+    return children(queue.current);
 }
 
 // A sprint card in the goal column: the sprint's name and dates, its goal, and the progress bar of
@@ -1298,9 +1305,11 @@ export function BandPage({ live, backlogWidth, onBacklogWidth, sheetWidth, onShe
                                         }
                                         goal={
                                             sync?.ok && repo ? (
-                                                <>
+                                                <SprintPlan key={`${repo.owner}/${repo.name}#${entry.sprint.id}`}>
+                                                    {(queue: CardQueue) => (
+                                                        <>
                                                     <SprintGoal
-                                                        key={`${repo.owner}/${repo.name}#${entry.sprint.id}`}
+                                                        queue={queue}
                                                         gateway={live.gateway}
                                                         repo={repo}
                                                         sprint={entry.sprint.id}
@@ -1310,7 +1319,7 @@ export function BandPage({ live, backlogWidth, onBacklogWidth, sheetWidth, onShe
                                                         onSaved={(text: string) => edit({ kind: "goal", sprint: entry.sprint.id, text })}
                                                     />
                                                     <SprintObjectives
-                                                        key={`${repo.owner}/${repo.name}#${entry.sprint.id}#objectives`}
+                                                        queue={queue}
                                                         gateway={live.gateway}
                                                         repo={repo}
                                                         sprint={entry.sprint.id}
@@ -1320,7 +1329,9 @@ export function BandPage({ live, backlogWidth, onBacklogWidth, sheetWidth, onShe
                                                         mayEdit={mayEdit}
                                                         onSaved={(items: Objective[]) => edit({ kind: "objectives", sprint: entry.sprint.id, items })}
                                                     />
-                                                </>
+                                                        </>
+                                                    )}
+                                                </SprintPlan>
                                             ) : null
                                         }
                                     >

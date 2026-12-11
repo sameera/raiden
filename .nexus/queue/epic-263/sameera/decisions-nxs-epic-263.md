@@ -22,3 +22,8 @@
 - **Choice:** After a failure the card shows the saved order; a later move is drawn over the rows shown and queued behind the failure, and Try again sends the failed change, then the rest in order.
 - **Why:** The record says later changes wait and Try again sends the rest in order (D6).
 - **Refuted alternative:** Ignore moves while a failure is open; it would break "later changes wait".
+
+## 2026-12-10 — One shared CardQueue object per card, tasks coalesce only for the goal
+- **Choice:** `CardQueue` (cardqueue.ts) runs generic write tasks one at a time and stops on a failure until `retry`. A `SprintPlan` wrapper in bands.tsx gives the goal field and the objectives the same instance. A goal write not yet started takes the newest text instead of queueing another.
+- **Why:** D6 asks for one queue per card shared by both, and the goal's existing "last text left in the field wins" rule must hold.
+- **Refuted alternative:** A lock each editor takes around its writes; it cannot keep the order between a goal save and later objective changes.
