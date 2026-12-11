@@ -154,7 +154,7 @@ describe("the sprint goal above the objectives", () => {
         const gateway = live({ objective: d.hold });
         await open(gateway);
         await type(addRow("a"), "First");
-        await act(async () => addRow("a").dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true })));
+        await act(async () => void addRow("a").dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true })));
         await settle();
         await writeGoal("a", "Goal");
         // The goal waits behind the objective change still in flight.
@@ -168,10 +168,10 @@ describe("the sprint goal above the objectives", () => {
 
     it("holds the goal save back after a failed objective save until Try again (263:G24, 263:G23)", async () => {
         let fail = true;
-        const gateway = live({ objective: () => (fail ? { ok: false, kind: "network", reason: "down" } : undefined) });
+        const gateway = live({ objective: () => (fail ? { ok: false, kind: "network" } : undefined) });
         await open(gateway);
         await type(addRow("a"), "First");
-        await act(async () => addRow("a").dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true })));
+        await act(async () => void addRow("a").dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true })));
         await settle();
         await writeGoal("a", "Goal");
         expect(card("a").textContent).toContain("Not saved");
@@ -184,9 +184,26 @@ describe("the sprint goal above the objectives", () => {
         expect(rowField("a", 1).value).toBe("First");
     });
 
+    it("sends the goal after an add refused at the limit, keeping the refused text in its row (263:G24, 263:G23, 263:G8)", async () => {
+        const gateway = live({ objectives: { a: [obj("o1", "First"), obj("o2", "Second")] } });
+        await open(gateway);
+        // A teammate fills the sprint to the limit of 3 while this page shows room for one more.
+        gateway.objectives.a = [obj("o1", "First"), obj("o2", "Second"), obj("mate", "Teammate's")];
+        await type(addRow("a"), "Mine");
+        await act(async () => void addRow("a").dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true })));
+        await settle();
+        expect(card("a").querySelector('[role="alert"]')!.textContent).toMatch(/Not saved.*most objectives/);
+        expect(order("a")).toContain("Mine");
+        await writeGoal("a", "Goal");
+        expect(gateway.goals.a).toBe("Goal");
+        expect(writes(gateway, OBJECTIVE_PATH)).toHaveLength(1);
+        expect(gateway.objectives.a!.map((o) => o.text)).toEqual(["First", "Second", "Teammate's"]);
+        expect(order("a")).toContain("Mine");
+    });
+
     it("keeps the goal text with Not saved and Try again when the goal save fails (263:G28, 263:G6)", async () => {
         let fail = true;
-        const gateway = live({ goal: () => (fail ? { ok: false, kind: "network", reason: "down" } : undefined), objectives: { a: [obj("o1", "First")] } });
+        const gateway = live({ goal: () => (fail ? { ok: false, kind: "network" } : undefined), objectives: { a: [obj("o1", "First")] } });
         await open(gateway);
         await writeGoal("a", "Goal");
         expect(goalField("a")!.value).toBe("Goal");

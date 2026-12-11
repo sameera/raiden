@@ -27,3 +27,8 @@
 - **Choice:** `CardQueue` (cardqueue.ts) runs generic write tasks one at a time and stops on a failure until `retry`. A `SprintPlan` wrapper in bands.tsx gives the goal field and the objectives the same instance. A goal write not yet started takes the newest text instead of queueing another.
 - **Why:** D6 asks for one queue per card shared by both, and the goal's existing "last text left in the field wins" rule must hold.
 - **Refuted alternative:** A lock each editor takes around its writes; it cannot keep the order between a goal save and later objective changes.
+
+## 2026-12-10 — A change refused for good leaves the card queue; Try again re-adds its kept text
+- **Choice:** A change the server refuses as gone or past the limit leaves the card queue at once; its row keeps the text as an unsaved row, and Try again (or leaving the edited row) sends it as an add.
+- **Why:** Resending the same change is refused again, so holding it blocked every later change, the sprint goal included (analyze F1).
+- **Refuted alternative:** Move the refused text into the add row, which loses the text when the sprint is at its limit and the add row is hidden.

@@ -73,10 +73,18 @@ const foldMoves = (rows: ObjectiveRow[], queue: ObjectiveChange[]): ObjectiveRow
 
 type SaveState = { kind: "idle" } | { kind: "saving" } | { kind: "failed"; cause: ObjectiveCause };
 
+// A refusal that sending the same change again cannot change: the objective is gone, or the sprint is
+// full. Such a change leaves the queue at once, so the later changes go on (D3, D6).
+const isFinal = (cause: ObjectiveCause): boolean => cause === "gone" || cause === "limit";
+
 function ObjectiveEditor({ gateway, repo, sprint, sprintName, saved, limit, onSaved, queue: shared }: SprintObjectivesProps): VNode {
     const [rows, setRows] = useState<ObjectiveRow[]>(() => rowsOf(saved));
     const [addText, setAddText] = useState<string>("");
     const [state, setState] = useState<SaveState>({ kind: "idle" });
+    // The cause of the last change refused for good, shown until its kept text is sent again or
+    // emptied. `dropped` holds the rows whose text such a refusal left unsaved.
+    const [refused, setRefused] = useState<ObjectiveCause | null>(null);
+    const dropped = useRef<Set<string>>(new Set());
     // The card write queue: changes in the order made, one in flight, none after a failure until
     // Try again (D6). `intended` is the text each objective will hold once the queue is done.
     const queue = useRef<ObjectiveChange[]>([]);
@@ -138,6 +146,27 @@ function ObjectiveEditor({ gateway, repo, sprint, sprintName, saved, limit, onSa
                 setState({ kind: "saving" });
             }
             const result = await saveObjective(gateway, repo, sprint, change);
+            if (!result.ok && isFinal(result.cause)) {
+                // The row keeps its text as an unsaved row, for Try again to enter as a new one (G23).
+                queue.current.shift();
+                if (change.kind === "add" || change.kind === "text") {
+                    intended.current.delete(change.id);
+                    dropped.current.add(change.id);
+                }
+                if (mounted.current) {
+                    setRows((rows: ObjectiveRow[]) =>
+                        inSavedOrder(
+                            rows.map((r: ObjectiveRow) => (dropped.current.has(r.id) ? { ...r, saved: null } : r)),
+                            savedIds.current,
+                        ),
+                    );
+                    setRefused(dropped.current.size > 0 ? result.cause : null);
+                    if (queue.current.length === 0) {
+                        setState({ kind: "idle" });
+                    }
+                }
+                return true;
+            }
             if (!result.ok) {
                 failed.current = true;
                 if (mounted.current) {
@@ -172,8 +201,31 @@ function ObjectiveEditor({ gateway, repo, sprint, sprintName, saved, limit, onSa
         enqueue({ kind: "add", id, text });
     };
 
+    // A row left by a refusal for good is sent again as a new objective, or dropped when emptied.
+    const resend = (id: string, text: string): void => {
+        dropped.current.delete(id);
+        if (dropped.current.size === 0) {
+            setRefused(null);
+        }
+        if (text === "") {
+            setRows((rows: ObjectiveRow[]) => rows.filter((r: ObjectiveRow) => r.id !== id));
+            return;
+        }
+        intended.current.set(id, text);
+        enqueue({ kind: "add", id, text });
+    };
+
     const commitRow = (id: string, raw: string): void => {
         const text: string = normalizeObjective(raw);
+        if (dropped.current.has(id)) {
+            const was: string = rows.find((r: ObjectiveRow) => r.id === id)?.draft ?? "";
+            setRows((rows: ObjectiveRow[]) => rows.map((r: ObjectiveRow) => (r.id === id ? { ...r, draft: text } : r)));
+            // Leaving the row unchanged sends nothing; Try again does.
+            if (text !== normalizeObjective(was) || text === "") {
+                resend(id, text);
+            }
+            return;
+        }
         setRows((rows: ObjectiveRow[]) => rows.map((r: ObjectiveRow) => (r.id === id ? { ...r, draft: text } : r)));
         if (text === "") {
             if (intended.current.has(id)) {
@@ -187,6 +239,12 @@ function ObjectiveEditor({ gateway, repo, sprint, sprintName, saved, limit, onSa
     };
 
     const retry = (): void => {
+        if (!failed.current) {
+            for (const row of rows.filter((r: ObjectiveRow) => dropped.current.has(r.id))) {
+                resend(row.id, normalizeObjective(row.draft));
+            }
+            return;
+        }
         failed.current = false;
         const waiting: ObjectiveChange[] = [...queue.current];
         setRows((rows: ObjectiveRow[]) => foldMoves(rows, waiting));
@@ -339,10 +397,10 @@ function ObjectiveEditor({ gateway, repo, sprint, sprintName, saved, limit, onSa
                     Saving
                 </span>
             )}
-            {state.kind === "failed" && (
+            {(state.kind === "failed" || refused !== null) && (
                 <div class="rd-band__goal-failed">
                     <p class="rd-band__goal-state rd-text-small" role="alert">
-                        {`Not saved. ${OBJECTIVE_CAUSE_TEXT[state.cause]}`}
+                        {`Not saved. ${OBJECTIVE_CAUSE_TEXT[state.kind === "failed" ? state.cause : refused!]}`}
                     </p>
                     <button type="button" class="rd-btn rd-btn--sm" onClick={retry}>
                         Try again

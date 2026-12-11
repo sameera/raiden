@@ -262,6 +262,31 @@ describe("objectives on the sprint card", () => {
         expect(gateway.objectives.a!.map((o) => o.text)).toEqual(["One, edited", "Two", "Three"]);
     });
 
+    it("takes a change refused as gone off the queue, keeps its text, and sends later changes and a fresh add (263:G24, 263:G23, 263:G9)", async () => {
+        const gateway = live({ objectives: { a: [obj("o1", "One"), obj("o2", "Two")] } });
+        await open(gateway);
+        // A teammate removes the first objective while this page still shows it.
+        gateway.objectives.a = [obj("o2", "Two")];
+        await edit("a", 1, "One, edited");
+        const alert = card("a").querySelector('[role="alert"]')!;
+        expect(alert.textContent).toContain("Not saved");
+        expect(alert.textContent).toMatch(/removed this objective/);
+        expect(shown("a")).toContain("One, edited");
+        expect(gateway.objectives.a!.map((o) => o.text)).toEqual(["Two"]);
+        // The queue goes on: a new add is sent without Try again, and the refused change is not resent.
+        await addObjective("a", "Three");
+        expect(bodies(gateway).map((b) => b.change)).toEqual(["text", "add"]);
+        expect(gateway.objectives.a!.map((o) => o.text)).toEqual(["Two", "Three"]);
+        expect(shown("a")).toContain("One, edited");
+        // Try again enters the kept text as a new objective.
+        await act(async () => tryAgain("a")!.click());
+        await settle();
+        expect(bodies(gateway).map((b) => b.change)).toEqual(["text", "add", "add"]);
+        expect(gateway.objectives.a!.map((o) => o.text)).toEqual(["Two", "Three", "One, edited"]);
+        expect(card("a").textContent).not.toContain("Not saved");
+        expect(shown("a")).toEqual(["Two", "Three", "One, edited"]);
+    });
+
     it("never discards typed, unsaved text when the saved list is shown after a save (263:G25)", async () => {
         const d = deferred();
         const gateway = live({ objectives: { a: [obj("o1", "One"), obj("o2", "Two")] }, objective: d.objective });
