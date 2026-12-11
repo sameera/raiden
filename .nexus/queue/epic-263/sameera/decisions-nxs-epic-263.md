@@ -12,3 +12,13 @@
 - **Choice:** The objective editor owns its queue; the sprint goal field keeps its own write path until #268 moves it onto the same queue.
 - **Why:** The record assigns the goal field's move onto the shared queue to #268.
 - **Refuted alternative:** Rework the goal field's saving here; it would build #268's work in #266's commit.
+
+## 2026-12-10 — A drag starts from a handle span and carries its own marker type
+- **Choice:** Each row has a draggable handle that sets only `application/x-raiden-objective`; the row and its field are not draggable. A drop is taken only while the same card's drag is running.
+- **Why:** Issue drop targets accept only the issue-row marker, so an objective drag cannot move an issue, and a text field inside a draggable row would lose text selection.
+- **Refuted alternative:** Make the whole row draggable with the issue marker's type; it would let band drop targets take an objective.
+
+## 2026-12-10 — A move while a failed change waits is drawn at once and queued
+- **Choice:** After a failure the card shows the saved order; a later move is drawn over the rows shown and queued behind the failure, and Try again sends the failed change, then the rest in order.
+- **Why:** The record says later changes wait and Try again sends the rest in order (D6).
+- **Refuted alternative:** Ignore moves while a failure is open; it would break "later changes wait".

@@ -16,8 +16,8 @@ import (
 )
 
 // Ranked sprint objectives (epic #263, story #266, D1, D3, D4, D5, D11). Each sprint's objectives
-// are one ordered list record, apart from the sprint goal. A change is one add, text change or
-// remove, applied to the list as it is saved at that moment and saved with a guarded save. The
+// are one ordered list record, apart from the sprint goal. A change is one add, text change, remove
+// or (story #267, D3) move, applied to the list as it is saved at that moment and saved with a guarded save. The
 // repository's objective limit is its own record. Neither write touches GitHub except to read the
 // caller's role with the caller's token.
 
@@ -48,6 +48,8 @@ type objectiveChange struct {
 	Kind string
 	ID   string
 	Text string
+	// After is where a move puts the objective: "top", or the objective it sits directly below.
+	After string
 }
 
 func objectivesKey(sprintID string) string { return objectivesPrefix + sprintPrefix + sprintID }
@@ -81,6 +83,30 @@ func applyObjective(list []objective, c objectiveChange, limit int) ([]objective
 			return list, nil
 		}
 		return append(append([]objective{}, list[:at]...), list[at+1:]...), nil
+	case "move":
+		if at < 0 {
+			return list, errUnknownObjective
+		}
+		rest := make([]objective, 0, len(list))
+		for _, o := range list {
+			if o.ID != c.ID {
+				rest = append(rest, o)
+			}
+		}
+		pos := 0
+		if c.After != "top" {
+			pos = -1
+			for i, o := range rest {
+				if o.ID == c.After {
+					pos = i + 1
+				}
+			}
+			if pos < 0 {
+				return list, errUnknownObjective
+			}
+		}
+		out := append(append(append([]objective{}, rest[:pos]...), list[at]), rest[pos:]...)
+		return out, nil
 	}
 	return list, errBadRequest
 }
@@ -124,6 +150,7 @@ func (h *Handler) groomingObjective(ctx context.Context, req events.APIGatewayV2
 		Change string `json:"change"`
 		ID     string `json:"id"`
 		Text   string `json:"text"`
+		After  string `json:"after"`
 	}
 	if err := json.Unmarshal([]byte(req.Body), &in); err != nil || !validRepo(in.Owner, in.Name) || in.Sprint == "" || !objectiveID.MatchString(in.ID) {
 		return failWith(errBadRequest, cors)
@@ -136,11 +163,16 @@ func (h *Handler) groomingObjective(ctx context.Context, req events.APIGatewayV2
 		}
 	case "remove":
 		text = ""
+	case "move":
+		text = ""
+		if in.After == in.ID || (in.After != "top" && !objectiveID.MatchString(in.After)) {
+			return failWith(errBadRequest, cors)
+		}
 	default:
 		return failWith(errBadRequest, cors)
 	}
 	gh := &graphClient{api: h.Auth.apiURL(), http: h.Auth.client(), token: token}
-	list, limit, err := saveObjective(ctx, gh, h.Store, in.Owner, in.Name, in.Sprint, objectiveChange{Kind: in.Change, ID: in.ID, Text: text})
+	list, limit, err := saveObjective(ctx, gh, h.Store, in.Owner, in.Name, in.Sprint, objectiveChange{Kind: in.Change, ID: in.ID, Text: text, After: in.After})
 	if err != nil {
 		slog.InfoContext(ctx, "objective write failed", "request_id", req.RequestContext.RequestID, "cause", err.cause)
 		return failWith(err, cors)

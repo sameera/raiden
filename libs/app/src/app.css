@@ -231,6 +231,9 @@
 .rd-objective__rank { min-width: 1.5em; color: var(--rd-fg-muted); text-align: right; }
 .rd-objective__text { color: var(--rd-fg); white-space: pre-wrap; overflow-wrap: anywhere; }
 .rd-objective__field, .rd-objective__add { flex: 1; min-width: 0; font: inherit; }
+.rd-objective__handle { cursor: grab; color: var(--rd-fg-muted); user-select: none; }
+.rd-objectives__hint { margin: 0; color: var(--rd-fg-muted); }
+.rd-objectives__announce { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 .rd-objectives__note { margin: 0; color: var(--rd-fg-muted); }
 
 /* Below 760px the columns stack (story #92, D11): each band shows its card above its rows, the

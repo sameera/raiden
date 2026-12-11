@@ -213,7 +213,7 @@ export function fakeGitHub(o: FakeOptions): FakeGitHub {
                     if (forced) {
                         return forced;
                     }
-                    const b = request.body as { sprint: string; change: string; id: string; text?: string };
+                    const b = request.body as { sprint: string; change: string; id: string; text?: string; after?: string };
                     const list = [...(gateway.objectives[b.sprint] ?? [])];
                     const at = list.findIndex((x) => x.id === b.id);
                     if (b.change === "add" && at < 0) {
@@ -228,6 +228,14 @@ export function fakeGitHub(o: FakeOptions): FakeGitHub {
                         list[at] = { id: b.id, text: b.text ?? "" };
                     } else if (b.change === "remove" && at >= 0) {
                         list.splice(at, 1);
+                    } else if (b.change === "move") {
+                        const rest = list.filter((x) => x.id !== b.id);
+                        const place = b.after === "top" ? 0 : rest.findIndex((x) => x.id === b.after) + 1;
+                        if (at < 0 || place === 0 && b.after !== "top") {
+                            return { ok: false, kind: "other", reason: "unknown-objective" };
+                        }
+                        rest.splice(place, 0, list[at]!);
+                        list.splice(0, list.length, ...rest);
                     }
                     gateway.objectives[b.sprint] = list;
                     return { ok: true, status: 200, body: { sprint: b.sprint, objectives: list, limit: gateway.objectiveLimit } };

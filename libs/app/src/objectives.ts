@@ -1,6 +1,6 @@
-// The objective writes (epic #263, story #266, D1, D3, D4, D5, D11). Raiden's backend keeps each
-// sprint's objectives as one ordered list and applies one change at a time: add, change text or
-// remove. It keeps the repository's objective limit too. Nothing is written to GitHub.
+// The objective writes (epic #263, stories #266 and #267, D1, D3, D4, D5, D9, D11). Raiden's backend
+// keeps each sprint's objectives as one ordered list and applies one change at a time: add, change
+// text, remove or move. It keeps the repository's objective limit too. Nothing is written to GitHub.
 import type { GitHubResult } from "@raiden/shared";
 import type { GitHubGateway } from "./gateway.ts";
 import type { Repo } from "./repo.tsx";
@@ -22,7 +22,9 @@ export interface Objective {
 }
 
 // One change the page sends. An add carries the identity the page chose (D4).
-export type ObjectiveChange = { kind: "add"; id: string; text: string } | { kind: "text"; id: string; text: string } | { kind: "remove"; id: string };
+export type ObjectiveChange = { kind: "add"; id: string; text: string } | { kind: "text"; id: string; text: string } | { kind: "remove"; id: string }
+    // A move names the place the objective now sits: "top", or the objective it sits directly below (D3).
+    | { kind: "move"; id: string; after: string };
 
 export type ObjectiveCause = "not-allowed" | "backend-unavailable" | "limit" | "gone" | "busy" | "other";
 export type ObjectiveSave = { ok: true; objectives: Objective[] } | { ok: false; cause: ObjectiveCause };
@@ -90,7 +92,7 @@ export function newObjectiveId(): string {
 // Sends one change. The repository and sprint are fixed when the write starts, so it lands where it
 // was typed.
 export async function saveObjective(gateway: GitHubGateway, repo: Repo, sprint: string, change: ObjectiveChange): Promise<ObjectiveSave> {
-    const body = { owner: repo.owner, name: repo.name, sprint, change: change.kind, id: change.id, ...(change.kind === "remove" ? {} : { text: change.text }) };
+    const body = { owner: repo.owner, name: repo.name, sprint, change: change.kind, id: change.id, ...(change.kind === "add" || change.kind === "text" ? { text: change.text } : {}), ...(change.kind === "move" ? { after: change.after } : {}) };
     let result: GitHubResult;
     try {
         result = await gateway.request({ to: "backend", path: OBJECTIVE_PATH, method: "POST", body });
@@ -138,4 +140,42 @@ export function adoptSaved(rows: ObjectiveRow[], list: Objective[]): ObjectiveRo
     });
     const kept: Set<string> = new Set(list.map((o) => o.id));
     return [...out, ...rows.filter((r) => r.saved === null && !kept.has(r.id))];
+}
+
+// Rank changes (D9). A drag and a key both end in one move: the new order, and the place it names.
+
+// The place an objective holds in an order: "top", or the objective directly above it.
+export function placeAfter(ids: string[], id: string): string {
+    const at: number = ids.indexOf(id);
+    return at <= 0 ? "top" : ids[at - 1]!;
+}
+
+// The order after `id` is dropped before or after `target`.
+export function slotOf(ids: string[], id: string, target: string, side: "before" | "after"): string[] {
+    const rest: string[] = ids.filter((x: string) => x !== id);
+    const at: number = rest.indexOf(target);
+    if (at < 0 || id === target) {
+        return ids;
+    }
+    rest.splice(side === "before" ? at : at + 1, 0, id);
+    return rest;
+}
+
+// The rows after a move to `after`, as the server applies it. A neighbour that is not there leaves
+// the rows as they are.
+export function moveBelow<T extends { id: string }>(rows: T[], id: string, after: string): T[] {
+    const row: T | undefined = rows.find((r: T) => r.id === id);
+    const rest: T[] = rows.filter((r: T) => r.id !== id);
+    const at: number = after === "top" ? 0 : rest.findIndex((r: T) => r.id === after) + 1;
+    if (row === undefined || (at === 0 && after !== "top")) {
+        return rows;
+    }
+    rest.splice(at, 0, row);
+    return rest;
+}
+
+// The rows in the order of a saved list, with rows whose add is not saved yet after them.
+export function inSavedOrder(rows: ObjectiveRow[], savedIds: string[]): ObjectiveRow[] {
+    const rank = (r: ObjectiveRow): number => (savedIds.includes(r.id) ? savedIds.indexOf(r.id) : savedIds.length);
+    return [...rows].sort((a: ObjectiveRow, b: ObjectiveRow) => rank(a) - rank(b));
 }
