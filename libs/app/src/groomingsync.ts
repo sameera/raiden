@@ -23,6 +23,15 @@ export interface Sprint {
     synced: boolean;
 }
 
+// One objective of a sprint: its identity, chosen by the page, and its text (epic #263, D4).
+export interface Objective {
+    id: string;
+    text: string;
+}
+
+// What a repository allows when it has saved no objective limit (epic #263, D5).
+export const DEFAULT_OBJECTIVE_LIMIT: number = 3;
+
 export interface Milestone {
     id: string;
     number: number;
@@ -55,6 +64,10 @@ export type SyncLoad =
           // Saved sprint goals by sprint id, and whether the caller may edit them (story #103, D2, D3).
           goals: Record<string, string>;
           mayEdit: boolean;
+          // Every sprint's saved objectives in rank order, by sprint id, and the repository's
+          // objective limit (epic #263, D10).
+          objectives: Record<string, Objective[]>;
+          objectiveLimit: number;
           // Saved sprint assignments by issue identity; null is the no-sprint mark (story #114, D3).
           assignments: Map<string, string | null>;
           // Saved band orders by band key: a Raiden sprint's id, or "" for no sprint (epic #149, D8).
@@ -164,6 +177,25 @@ export async function syncGrooming(gateway: GitHubGateway, repo: Repo): Promise<
             goals[g.sprint] = g.text;
         }
     }
+    const objectives: Record<string, Objective[]> = {};
+    if (body.objectives !== undefined) {
+        if (!Array.isArray(body.objectives)) {
+            return { ok: false, cause: "other" };
+        }
+        for (const o of body.objectives) {
+            if (!isRecord(o) || !str(o.sprint) || !Array.isArray(o.items) || !o.items.every((i) => isRecord(i) && str(i.id) && str(i.text))) {
+                return { ok: false, cause: "other" };
+            }
+            objectives[o.sprint] = (o.items as Objective[]).map((i: Objective) => ({ id: i.id, text: i.text }));
+        }
+    }
+    let objectiveLimit: number = DEFAULT_OBJECTIVE_LIMIT;
+    if (body.objectiveLimit !== undefined) {
+        if (typeof body.objectiveLimit !== "number" || !Number.isInteger(body.objectiveLimit) || body.objectiveLimit < 1 || body.objectiveLimit > 50) {
+            return { ok: false, cause: "other" };
+        }
+        objectiveLimit = body.objectiveLimit;
+    }
     const assignments: Map<string, string | null> = new Map();
     if (body.assignments !== undefined) {
         if (!Array.isArray(body.assignments)) {
@@ -197,6 +229,8 @@ export async function syncGrooming(gateway: GitHubGateway, repo: Repo): Promise<
         sprints: sprints as Sprint[],
         milestones: milestones as Milestone[],
         goals,
+        objectives,
+        objectiveLimit,
         mayEdit: body.mayEdit === true,
     };
 }

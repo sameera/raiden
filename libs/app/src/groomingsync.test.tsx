@@ -64,6 +64,8 @@ describe("Grooming sync (story #85)", () => {
         expect(out).toEqual({
             ok: true,
             goals: {},
+            objectives: {},
+            objectiveLimit: 3,
             assignments: new Map(),
             orders: new Map(),
             mayEdit: false,
@@ -111,6 +113,8 @@ describe("Grooming sync: milestones (story #86)", () => {
         expect(await syncGrooming(gateway, WIDGETS)).toEqual({
             ok: true,
             goals: {},
+            objectives: {},
+            objectiveLimit: 3,
             assignments: new Map(),
             orders: new Map(),
             mayEdit: false,

@@ -10,6 +10,7 @@ import { AccountMenu } from "./accountmenu.tsx";
 import { GroomingPage } from "./grooming.tsx";
 import type { BandFilters } from "./bands.tsx";
 import { PlaceholderPage } from "./pages.tsx";
+import { RepoSettings } from "./reposettings.tsx";
 import { RepoContext, useRepo, useRepoStore, type RepoStore } from "./repo.tsx";
 import { useRepoList } from "./repolist.ts";
 import { pickRepository, REMEMBERED, useRemembered } from "./remember.ts";
@@ -141,6 +142,7 @@ function Shell({
                 {page === "settings" && !banner && signIn?.signOut && auth?.login ? (
                     <section class="rd-page" aria-labelledby="rd-page-settings">
                         <h1 class="rd-text-view-title" id="rd-page-settings">Settings</h1>
+                        {current && protectedGateway && <RepoSettings gateway={protectedGateway} login={auth.login} repo={current} />}
                         <p id="rd-settings-sign-out">You’ll stay signed in to GitHub.</p>
                         <button
                             type="button"
@@ -154,6 +156,11 @@ function Shell({
                     </section>
                 ) : !current ? (
                     <PickPrompt />
+                ) : page === "settings" && live ? (
+                    <section class="rd-page" aria-labelledby="rd-page-settings">
+                        <h1 class="rd-text-view-title" id="rd-page-settings">Settings</h1>
+                        <RepoSettings gateway={live.gateway} login={live.login} repo={current} />
+                    </section>
                 ) : page === "grooming" ? (
                     <GroomingPage
                         live={live}

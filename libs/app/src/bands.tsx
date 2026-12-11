@@ -9,7 +9,7 @@ import { ExternalLink, repoPage } from "./links.tsx";
 import { useRepo, type Repo } from "./repo.tsx";
 import { LoadStatus, MESSAGES, useBacklogLoad, type BacklogSync, type LiveSource, type LoadCause, type LoadState } from "./livebacklog.tsx";
 import { applyEdits, dropFinished, finishedFor, movedBands, recordEdit, seedFinished, storeFinished, writtenSprints, type Edit, type EditInput, type Finished } from "./groomingcache.ts";
-import { syncGrooming, type Milestone, type Sprint, type SyncLoad } from "./groomingsync.ts";
+import { syncGrooming, type Milestone, type Objective, type Sprint, type SyncLoad } from "./groomingsync.ts";
 import { DEFAULT_BACKLOG_WIDTH, Divider, fit, limits } from "./grooming.tsx";
 import { columnMax, fitIssueWidth, isColumn, useIssueLayout, type IssueSprintData } from "./issuesheet.tsx";
 import { assignBands, bandIds, bandItems, BandRows, shownBands } from "./bandrows.tsx";
@@ -25,6 +25,9 @@ import { sameSource, useRememberedSync, writeRememberedSync, type BacklogHint } 
 import { readSaved, removeSaved, writeSaved } from "./savedcopy.ts";
 import { editsOpen, WAITING_NOTE } from "./editgate.ts";
 import { SprintGoal } from "./goalcard.tsx";
+import { SprintObjectives } from "./objectivecard.tsx";
+
+const NO_OBJECTIVES: Objective[] = [];
 import { SprintForm } from "./sprintform.tsx";
 import { saveSprint, type SprintInput } from "./sprints.ts";
 import { MilestoneForm } from "./milestoneform.tsx";
@@ -1295,6 +1298,7 @@ export function BandPage({ live, backlogWidth, onBacklogWidth, sheetWidth, onShe
                                         }
                                         goal={
                                             sync?.ok && repo ? (
+                                                <>
                                                 <SprintGoal
                                                     key={`${repo.owner}/${repo.name}#${entry.sprint.id}`}
                                                     gateway={live.gateway}
@@ -1305,6 +1309,18 @@ export function BandPage({ live, backlogWidth, onBacklogWidth, sheetWidth, onShe
                                                     mayEdit={mayEdit}
                                                     onSaved={(text: string) => edit({ kind: "goal", sprint: entry.sprint.id, text })}
                                                 />
+                                                <SprintObjectives
+                                                    key={`${repo.owner}/${repo.name}#${entry.sprint.id}#objectives`}
+                                                    gateway={live.gateway}
+                                                    repo={repo}
+                                                    sprint={entry.sprint.id}
+                                                    sprintName={entry.sprint.name}
+                                                    saved={sync.objectives[entry.sprint.id] ?? NO_OBJECTIVES}
+                                                    limit={sync.objectiveLimit}
+                                                    mayEdit={mayEdit}
+                                                    onSaved={(items) => edit({ kind: "objectives", sprint: entry.sprint.id, items })}
+                                                />
+                                                </>
                                             ) : null
                                         }
                                     >

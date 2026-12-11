@@ -76,6 +76,8 @@ const sync = (goal: string = "g"): SyncOk => ({
     sprints: [sprint("a")],
     milestones: [],
     goals: { a: goal },
+    objectives: {},
+    objectiveLimit: 3,
     orders: new Map([["a", ["x"]]]),
     mayEdit: true,
     current: sprint("a"),

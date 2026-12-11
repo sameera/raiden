@@ -28,6 +28,9 @@ type memStore struct {
 	fail  bool
 	// Every write fails, while reads still succeed (epic #149).
 	failPut bool
+	// Epic #263: runs just before each guarded save, so a test can land another write between the
+	// read and the save it guards.
+	beforeGuarded func()
 }
 
 func newMemStore() *memStore { return &memStore{parts: map[string]map[string]store.Item{}} }
@@ -49,6 +52,28 @@ func (m *memStore) Put(_ context.Context, pk string, it store.Item) error {
 	m.calls++
 	if m.failPut {
 		return context.DeadlineExceeded
+	}
+	if m.parts[pk] == nil {
+		m.parts[pk] = map[string]store.Item{}
+	}
+	m.parts[pk][it.SK] = it
+	return nil
+}
+
+// PutGuarded enforces the same condition as the real store: the saved revision must still be `was`.
+func (m *memStore) PutGuarded(_ context.Context, pk string, it store.Item, was string) error {
+	m.calls++
+	if m.beforeGuarded != nil {
+		hook := m.beforeGuarded
+		m.beforeGuarded = nil
+		hook()
+	}
+	if m.failPut {
+		return context.DeadlineExceeded
+	}
+	cur, ok := m.parts[pk][it.SK]
+	if (was == "" && ok) || (was != "" && cur.Attrs[store.RevAttr] != was) {
+		return store.ErrConflict
 	}
 	if m.parts[pk] == nil {
 		m.parts[pk] = map[string]store.Item{}
