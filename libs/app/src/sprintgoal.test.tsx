@@ -246,6 +246,25 @@ describe("the sprint goal above the objectives", () => {
         expect(gateway.goals.a).toBe("Third");
     });
 
+    it("saves the goal left in the field when it returns to the saved goal while a goal save is in flight (263:G28, 263:G24)", async () => {
+        const goalAnswers = deferred();
+        const gateway = live({ goal: goalAnswers.hold, goals: { a: "Old" } });
+        await open(gateway);
+        await type(goalField("a"), "New");
+        await leave(goalField("a"));
+        expect(goalWrites(gateway)).toHaveLength(1);
+        // The lead types the saved goal back while "New" is still in flight.
+        await type(goalField("a"), "Old");
+        await leave(goalField("a"));
+        expect(goalWrites(gateway)).toHaveLength(1);
+        await goalAnswers.answer(undefined);
+        expect(goalAnswers.pending()).toBe(1);
+        await goalAnswers.answer(undefined);
+        expect(goalWrites(gateway).map((r) => (r.body as { text: string }).text)).toEqual(["New", "Old"]);
+        expect(gateway.goals.a).toBe("Old");
+        expect(goalField("a").value).toBe("Old");
+    });
+
     it("shows a card with no goal editor controls to a reader, whatever the objectives hold (263:G2)", async () => {
         await open(live({ mayEdit: false, goals: { a: "Goal" }, objectives: { a: [obj("1", "One")] } }));
         expect($$("textarea, input[type=text], [draggable=true]")).toHaveLength(0);

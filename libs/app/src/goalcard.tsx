@@ -86,8 +86,9 @@ function GoalField({ gateway, repo, sprint, sprintName, saved, queue, onSaved }:
     const commit = (raw: string): void => {
         const value: string = normalizeGoal(raw);
         setText(value);
-        // After a failed save the queue still holds the old text, so the new text replaces it.
-        if (value === stored.current && queued.current === null && state.kind !== "failed") {
+        // After a failed save the queue still holds the old text, so the new text replaces it. While a
+        // goal save is in flight the store may soon hold other text, so the text left here goes after it.
+        if (value === stored.current && queued.current === null && !inFlight.current && state.kind !== "failed") {
             setState({ kind: "idle" });
             return;
         }
