@@ -397,3 +397,5 @@ ol.rd-band__objectives:not(.rd-band__objectives-edit *) { list-style: decimal in
 .rd-band__objective-field { flex: 1; min-width: 0; font: inherit; }
 .rd-settings-repo { margin: var(--rd-space-4) 0; }
 .rd-settings-repo__row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--rd-space-2); }
+.rd-band__handle { cursor: grab; color: var(--rd-fg-muted); user-select: none; }
+.rd-band__objectives-edit .rd-sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }

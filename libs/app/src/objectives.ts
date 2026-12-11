@@ -15,8 +15,13 @@ export const MAX_LIMIT: number = 50;
 
 export const normalizeObjective: (text: string) => string = normalizeGoal;
 
-// One change to a sprint's list. Move belongs to story #267.
-export type ObjectiveChange = { change: "add"; id: string; text: string } | { change: "text"; id: string; text: string } | { change: "remove"; id: string };
+// One change to a sprint's list. A move names the objective it now sits directly below, or "top" (D3, D9).
+export const MOVE_TOP: string = "top";
+export type ObjectiveChange =
+    | { change: "add"; id: string; text: string }
+    | { change: "text"; id: string; text: string }
+    | { change: "remove"; id: string }
+    | { change: "move"; id: string; after: string };
 
 export type ObjectiveCause = GoalCause | "limit" | "gone" | "busy";
 export type ObjectiveSave = { ok: true; items: Objective[] } | { ok: false; cause: ObjectiveCause };
@@ -109,4 +114,22 @@ export function shownRows(saved: Objective[], drafts: Record<string, string>, ad
 // Whether the card still offers an empty row: only below the repository's limit (G36).
 export function offersAddRow(rowCount: number, limit: number): boolean {
     return rowCount < limit;
+}
+
+// What a move to place `to` (0 is the top) sends: "top", or the objective that ends up directly
+// above. A drag and a key step both go through here, so they save the same order (G15).
+export function moveTarget(list: Objective[], id: string, to: number): string {
+    const rest: Objective[] = list.filter((o: Objective) => o.id !== id);
+    return to <= 0 ? MOVE_TOP : (rest[Math.min(to, rest.length) - 1]?.id ?? MOVE_TOP);
+}
+
+// The list after a move, as the server makes it (D3). A move of or after a missing objective changes nothing.
+export function applyMove(list: Objective[], id: string, after: string): Objective[] {
+    const moved: Objective | undefined = list.find((o: Objective) => o.id === id);
+    if (moved === undefined || (after !== MOVE_TOP && !list.some((o: Objective) => o.id === after))) {
+        return list;
+    }
+    const rest: Objective[] = list.filter((o: Objective) => o.id !== id);
+    const place: number = after === MOVE_TOP ? 0 : rest.findIndex((o: Objective) => o.id === after) + 1;
+    return [...rest.slice(0, place), moved, ...rest.slice(place)];
 }

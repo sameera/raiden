@@ -9,6 +9,8 @@ import type { Objective } from "./groomingsync.ts";
 import {
     OBJECTIVE_CAP,
     OBJECTIVE_CAUSE_TEXT,
+    applyMove,
+    moveTarget,
     newObjectiveId,
     normalizeObjective,
     offersAddRow,
@@ -30,6 +32,10 @@ interface SprintObjectivesProps {
     // Hears each list the store confirmed, also after the card went away.
     onSaved?: (items: Objective[]) => void;
 }
+
+// The private data an objective drag carries. A drop accepts only this, and only from its own card (D9, G16).
+export const OBJECTIVE_MARKER: string = "application/x-raiden-objective";
+export const RANK_HINT: string = "Alt+Up and Alt+Down move the focused objective.";
 
 export const LIMIT_NOTE: string = "This sprint holds the most objectives the repository allows. Settings changes the limit.";
 
@@ -58,6 +64,12 @@ function ObjectiveEditor({ gateway, repo, sprint, sprintName, saved, limit, onSa
     const [fresh, setFresh] = useState<string>("");
     const [saving, setSaving] = useState<boolean>(false);
     const [failed, setFailed] = useState<ObjectiveCause | null>(null);
+    // Moves not yet confirmed. The card shows them applied, and returns to the saved order when one fails (D9, G17).
+    const [moves, setMoves] = useState<{ id: string; after: string }[]>([]);
+    const [announce, setAnnounce] = useState<string>("");
+    const dragging = useRef<string | null>(null);
+    const refocus = useRef<string | null>(null);
+    const listEl = useRef<HTMLOListElement>(null);
     // One ordered queue per card, one write at a time; a failure holds the rest back (D6, G24).
     const queue = useRef<ObjectiveChange[]>([]);
     const inFlight = useRef<boolean>(false);
@@ -103,7 +115,10 @@ function ObjectiveEditor({ gateway, repo, sprint, sprintName, saved, limit, onSa
                 }
                 return;
             }
-            queue.current.shift();
+            const done: ObjectiveChange | undefined = queue.current.shift();
+            if (done?.change === "move" && mounted.current) {
+                setMoves((m) => m.slice(1));
+            }
             confirmed.current = result.items;
             onSaved?.(result.items);
             if (mounted.current) {
@@ -130,7 +145,29 @@ function ObjectiveEditor({ gateway, repo, sprint, sprintName, saved, limit, onSa
         pump();
     };
 
-    const rows: Objective[] = shownRows(list, drafts, adds);
+    const base: Objective[] = shownRows(list, drafts, adds);
+    // While a write has failed the card shows the saved order; Try again shows the moves again.
+    const rows: Objective[] = failed === null ? moves.reduce((acc: Objective[], m) => applyMove(acc, m.id, m.after), base) : base;
+
+    useEffect(() => {
+        if (refocus.current !== null) {
+            const id: string = refocus.current;
+            refocus.current = null;
+            listEl.current?.querySelector<HTMLInputElement>(`[data-objective="${id}"]`)?.focus();
+        }
+    });
+
+    const moveRow = (id: string, to: number): void => {
+        const from: number = rows.findIndex((o: Objective) => o.id === id);
+        if (from < 0 || to < 0 || to >= rows.length || to === from) {
+            return;
+        }
+        const after: string = moveTarget(rows, id, to);
+        setMoves((m) => [...m, { id, after }]);
+        setAnnounce(`Rank ${to + 1} of ${rows.length}`);
+        refocus.current = id;
+        enqueue({ change: "move", id, after });
+    };
 
     const commitRow = (o: Objective, raw: string): void => {
         const value: string = normalizeObjective(raw);
@@ -182,11 +219,51 @@ function ObjectiveEditor({ gateway, repo, sprint, sprintName, saved, limit, onSa
             <h3 class="rd-text-small rd-band__objectives-title" id={`rd-objectives-${sprint}`}>
                 Objectives
             </h3>
-            <ol class="rd-band__objectives" aria-labelledby={`rd-objectives-${sprint}`}>
+            <ol ref={listEl} class="rd-band__objectives" aria-labelledby={`rd-objectives-${sprint}`}>
                 {rows.map((o: Objective, i: number) => (
-                    <li key={o.id} class="rd-band__objective">
+                    <li
+                        key={o.id}
+                        class="rd-band__objective"
+                        onDragOver={(e: DragEvent) => {
+                            if (dragging.current !== null && Array.from((e.dataTransfer?.types ?? []) as ArrayLike<string>).includes(OBJECTIVE_MARKER)) {
+                                e.preventDefault();
+                                e.stopPropagation();
+                                if (e.dataTransfer) {
+                                    e.dataTransfer.dropEffect = "move";
+                                }
+                            }
+                        }}
+                        onDrop={(e: DragEvent) => {
+                            const id: string | null = dragging.current;
+                            const types: string[] = Array.from((e.dataTransfer?.types ?? []) as ArrayLike<string>);
+                            if (id === null || types.length !== 1 || types[0] !== OBJECTIVE_MARKER) {
+                                return;
+                            }
+                            e.preventDefault();
+                            e.stopPropagation();
+                            dragging.current = null;
+                            moveRow(id, i);
+                        }}
+                    >
+                        <span
+                            class="rd-band__handle rd-text-small"
+                            aria-hidden="true"
+                            draggable={rows.length > 1}
+                            onDragStart={(e: DragEvent) => {
+                                e.stopPropagation();
+                                dragging.current = o.id;
+                                e.dataTransfer?.setData(OBJECTIVE_MARKER, o.id);
+                                if (e.dataTransfer) {
+                                    e.dataTransfer.effectAllowed = "move";
+                                }
+                            }}
+                            onDragEnd={() => (dragging.current = null)}
+                        >
+                            ⠿
+                        </span>
                         <span class="rd-band__rank rd-text-small" aria-hidden="true">{`${i + 1}.`}</span>
                         <input
+                            data-objective={o.id}
                             type="text"
                             class="rd-input rd-input--inline rd-band__objective-field"
                             maxLength={OBJECTIVE_CAP}
@@ -200,6 +277,10 @@ function ObjectiveEditor({ gateway, repo, sprint, sprintName, saved, limit, onSa
                                 if (e.key === "Enter") {
                                     e.preventDefault();
                                     (e.currentTarget as HTMLInputElement).blur();
+                                } else if (e.altKey && !e.shiftKey && (e.key === "ArrowUp" || e.key === "ArrowDown")) {
+                                    e.preventDefault();
+                                    e.stopPropagation();
+                                    moveRow(o.id, i + (e.key === "ArrowUp" ? -1 : 1));
                                 }
                             }}
                             onBlur={(e) => commitRow(o, (e.currentTarget as HTMLInputElement).value)}
@@ -229,6 +310,14 @@ function ObjectiveEditor({ gateway, repo, sprint, sprintName, saved, limit, onSa
                     </li>
                 )}
             </ol>
+            {rows.length > 1 && (
+                <p class="rd-band__goal-state rd-text-small" data-objectives-hint="">
+                    {RANK_HINT}
+                </p>
+            )}
+            <span class="rd-sr-only" role="status">
+                {announce}
+            </span>
             {atLimit && (
                 <p class="rd-band__goal-state rd-text-small" data-objectives-limit="">
                     {LIMIT_NOTE}

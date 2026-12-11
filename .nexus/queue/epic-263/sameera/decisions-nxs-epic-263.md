@@ -7,3 +7,13 @@
 - **Choice:** Settings reads the limit from the cached sync, or runs one sync when none is cached.
 - **Why:** The limit rides on the sync answer (D10), so no new read route is needed.
 - **Refuted alternative:** A separate read route for the limit.
+
+## 2026-12-11 — A move names its place as "top" or the objective above it
+- **Choice:** The move change carries `after`: "top" or the id of the objective it now sits directly below. Drag and keys both compute it with one function, `moveTarget`.
+- **Why:** The record's Mechanism states the new place this way, and one function makes a drag and a key step save the same order.
+- **Refuted alternative:** A numeric target index; it goes wrong when a teammate adds or removes an objective before the move lands.
+
+## 2026-12-11 — The card shows queued moves applied and drops them on failure
+- **Choice:** Pending moves are applied over the saved list for display; on a failed save the card shows the saved order, and Try again shows them again.
+- **Why:** G17 asks the card to return to the saved order on failure, and a drag should feel immediate.
+- **Refuted alternative:** Wait for the answer before reordering; the card would lag behind the drag.

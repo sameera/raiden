@@ -31,6 +31,8 @@ const (
 	MaxObjectiveLimit = 50
 	// guardedTries is how many times a change is read and applied again after a raced save.
 	guardedTries = 5
+	// moveTop names the first place in a move.
+	moveTop = "top"
 )
 
 var (
@@ -48,9 +50,10 @@ type Objective struct {
 
 // objectiveChange is one change to a list.
 type objectiveChange struct {
-	Kind string // "add", "text" or "remove"
-	ID   string
-	Text string
+	Kind  string // "add", "text", "remove" or "move"
+	ID    string
+	Text  string
+	After string // for a move: "top", or the objective it now sits directly below
 }
 
 // applyObjective applies one change to a list and returns the new list. It never changes the list
@@ -81,6 +84,27 @@ func applyObjective(list []Objective, c objectiveChange, limit int) (out []Objec
 		}
 		out[at].Text = c.Text
 		return out, true, nil
+	case "move":
+		after := -1
+		for i, o := range list {
+			if o.ID == c.After {
+				after = i
+			}
+		}
+		if at < 0 || (c.After != moveTop && after < 0) {
+			return nil, false, errUnknownObjective
+		}
+		moved := list[at]
+		rest := append([]Objective{}, list[:at]...)
+		rest = append(rest, list[at+1:]...)
+		place := 0
+		for i, o := range rest {
+			if c.After != moveTop && o.ID == c.After {
+				place = i + 1
+			}
+		}
+		out = append(append(append([]Objective{}, rest[:place]...), moved), rest[place:]...)
+		return out, out[at].ID != moved.ID, nil
 	default: // remove
 		if at < 0 {
 			return out, false, nil
@@ -130,9 +154,10 @@ func (h *Handler) groomingObjective(ctx context.Context, req events.APIGatewayV2
 		Change string `json:"change"`
 		ID     string `json:"id"`
 		Text   string `json:"text"`
+		After  string `json:"after"`
 	}
 	if err := json.Unmarshal([]byte(req.Body), &in); err != nil || !namePart.MatchString(in.Owner) || !namePart.MatchString(in.Name) ||
-		in.Name == ".." || in.Owner == ".." || in.Sprint == "" || !objectiveID.MatchString(in.ID) {
+		in.Name == ".." || in.Owner == ".." || in.Sprint == "" || in.ID == moveTop || !objectiveID.MatchString(in.ID) {
 		return failWith(errBadRequest, cors)
 	}
 	c := objectiveChange{Kind: in.Change, ID: in.ID}
@@ -144,6 +169,11 @@ func (h *Handler) groomingObjective(ctx context.Context, req events.APIGatewayV2
 		}
 		c.Text = text
 	case "remove":
+	case "move":
+		if in.After == "" || in.After == in.ID || (in.After != moveTop && !objectiveID.MatchString(in.After)) {
+			return failWith(errBadRequest, cors)
+		}
+		c.After = in.After
 	default:
 		return failWith(errBadRequest, cors)
 	}
