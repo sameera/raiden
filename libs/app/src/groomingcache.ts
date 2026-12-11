@@ -2,6 +2,7 @@
 // It lives as long as the page and is lost on reload. A host may also keep the fresh answers in its
 // saved copy (savedcopy.ts), which seeds this memory on the next visit. Its edits are never saved.
 import type { Milestone, Sprint, SyncLoad } from "./groomingsync.ts";
+import type { Objective } from "./objectives.ts";
 import type { LoadState } from "./livebacklog.tsx";
 import type { SprintProgress } from "./bands.tsx";
 import { currentSprint, localToday } from "./progress.ts";
@@ -18,6 +19,9 @@ export type Edit =
     | { kind: "milestone"; at: number; milestone: Milestone }
     | { kind: "goal"; at: number; sprint: string; text: string }
     | { kind: "order"; at: number; band: string; ids: string[] }
+    // The list the backend answered after an objective change, and the limit it confirmed (epic #263).
+    | { kind: "objectives"; at: number; sprint: string; items: Objective[] }
+    | { kind: "limit"; at: number; value: number }
     // The band Raiden confirmed for an issue, and its GitHub sprint when GitHub was written too.
     | { kind: "move"; at: number; id: string; band: string | null; github?: string | null };
 
@@ -101,6 +105,8 @@ export function applyEdits(sync: SyncOk, edits: Edit[]): SyncOk {
     let milestones: Milestone[] = sync.milestones;
     let goals: Record<string, string> = sync.goals;
     let orders: Map<string, string[]> = sync.orders;
+    let objectives: Record<string, Objective[]> = sync.objectives;
+    let objectiveLimit: number = sync.objectiveLimit;
     let changed: boolean = false;
     for (const edit of edits) {
         if (edit.kind === "sprint") {
@@ -111,12 +117,16 @@ export function applyEdits(sync: SyncOk, edits: Edit[]): SyncOk {
             goals = { ...goals, [edit.sprint]: edit.text };
         } else if (edit.kind === "order") {
             orders = new Map(orders).set(edit.band, edit.ids);
+        } else if (edit.kind === "objectives") {
+            objectives = { ...objectives, [edit.sprint]: edit.items };
+        } else if (edit.kind === "limit") {
+            objectiveLimit = edit.value;
         } else {
             continue;
         }
         changed = true;
     }
-    return changed ? { ...sync, sprints, milestones, goals, orders, current: currentSprint(sprints, localToday()) } : sync;
+    return changed ? { ...sync, sprints, milestones, goals, orders, objectives, objectiveLimit, current: currentSprint(sprints, localToday()) } : sync;
 }
 
 // The confirmed band of each moved issue, the last move winning.

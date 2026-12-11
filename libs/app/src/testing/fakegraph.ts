@@ -64,6 +64,11 @@ export interface FakeOptions {
     // What Raiden's backend answers to a band order write, when it returns a result. Otherwise the
     // order is saved in `orders`, which every later sync answer returns (epic #149).
     order?: (request: GitHubRequest) => GitHubResult | undefined | Promise<GitHubResult | undefined>;
+    // What Raiden's backend answers to an objective change, when it returns a result. Otherwise the
+    // change is applied to `objectives`, as the real backend does (epic #263).
+    objective?: (request: GitHubRequest) => GitHubResult | undefined | Promise<GitHubResult | undefined>;
+    // What Raiden's backend answers to an objective limit write, when it returns a result.
+    limit?: (request: GitHubRequest) => GitHubResult | undefined | Promise<GitHubResult | undefined>;
 }
 
 export interface FakeSync {
@@ -78,6 +83,9 @@ export interface FakeSync {
     assignments?: Record<string, string | null>;
     // Saved band orders; a null band is the no-sprint band (epic #149).
     orders?: { band: string | null; issues: string[] }[];
+    // Saved objectives by sprint id, in rank order, and the repository's objective limit (epic #263).
+    objectives?: Record<string, { id: string; text: string }[]>;
+    objectiveLimit?: number;
     mayEdit?: boolean;
 }
 
@@ -96,6 +104,9 @@ export interface FakeGitHub extends GitHubGateway {
     milestones: Record<string, unknown>[];
     // The band orders the fake backend holds, by band key ("" for no sprint).
     orders: Map<string, string[]>;
+    // The objectives the fake backend holds by sprint id, and its objective limit (epic #263).
+    objectives: Record<string, { id: string; text: string }[]>;
+    objectiveLimit: number;
 }
 
 // How many ancestor levels the query asks for in full: one less than its `parent {` selections,
@@ -179,6 +190,8 @@ export function fakeGitHub(o: FakeOptions): FakeGitHub {
         sprints: [],
         milestones: [],
         orders: new Map((typeof o.sync === "object" ? (o.sync.orders ?? []) : []).map((x) => [x.band ?? "", x.issues])),
+        objectives: typeof o.sync === "object" ? structuredClone(o.sync.objectives ?? {}) : {},
+        objectiveLimit: typeof o.sync === "object" ? (o.sync.objectiveLimit ?? 3) : 3,
         async request(request: GitHubRequest): Promise<GitHubResult> {
             if (request.to === "backend") {
                 gateway.backend.push(request);
@@ -194,6 +207,38 @@ export function fakeGitHub(o: FakeOptions): FakeGitHub {
                         gateway.goals[b.sprint] = b.text;
                     }
                     return { ok: true, status: 200, body: { sprint: b.sprint, text: b.text } };
+                }
+                if (request.path === "/grooming/objective") {
+                    const forced = await o.objective?.(request);
+                    if (forced) {
+                        return forced;
+                    }
+                    const b = request.body as { sprint: string; change: string; id: string; text?: string };
+                    const list = [...(gateway.objectives[b.sprint] ?? [])];
+                    const at = list.findIndex((x) => x.id === b.id);
+                    if (b.change === "add" && at < 0) {
+                        if (list.length >= gateway.objectiveLimit) {
+                            return { ok: false, kind: "other", reason: "objective-limit" };
+                        }
+                        list.push({ id: b.id, text: b.text ?? "" });
+                    } else if (b.change === "text") {
+                        if (at < 0) {
+                            return { ok: false, kind: "other", reason: "unknown-objective" };
+                        }
+                        list[at] = { id: b.id, text: b.text ?? "" };
+                    } else if (b.change === "remove" && at >= 0) {
+                        list.splice(at, 1);
+                    }
+                    gateway.objectives[b.sprint] = list;
+                    return { ok: true, status: 200, body: { sprint: b.sprint, objectives: list, limit: gateway.objectiveLimit } };
+                }
+                if (request.path === "/grooming/limit") {
+                    const forced = await o.limit?.(request);
+                    if (forced) {
+                        return forced;
+                    }
+                    gateway.objectiveLimit = (request.body as { limit: number }).limit;
+                    return { ok: true, status: 200, body: { limit: gateway.objectiveLimit } };
                 }
                 if (request.path === "/grooming/move") {
                     const forced = await o.move?.(request);
@@ -265,6 +310,8 @@ export function fakeGitHub(o: FakeOptions): FakeGitHub {
                         goals: Object.entries(gateway.goals).map(([sprint, text]) => ({ sprint, text })),
                         assignments: Object.entries(gateway.assignments).map(([issue, sprint]) => ({ issue, sprint })),
                         orders: [...gateway.orders].map(([band, issues]) => ({ band: band === "" ? null : band, issues })),
+                        objectives: Object.entries(gateway.objectives).filter(([, items]) => items.length > 0).map(([sprint, items]) => ({ sprint, items })),
+                        objectiveLimit: gateway.objectiveLimit,
                         mayEdit: sync.mayEdit ?? false,
                     },
                 };

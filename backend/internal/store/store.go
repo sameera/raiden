@@ -4,6 +4,7 @@ package store
 
 import (
 	"context"
+	"errors"
 	"log/slog"
 	"os"
 
@@ -45,7 +46,14 @@ type Records interface {
 	Query(ctx context.Context, pk string) ([]Item, error)
 	Put(ctx context.Context, pk string, item Item) error
 	Delete(ctx context.Context, pk, sk string) error
+	// PutGuarded replaces a record only when its "rev" attribute is still prev; prev "" means the
+	// record must not exist yet. It answers ErrConflict when the record changed since it was read
+	// (epic #263, R1).
+	PutGuarded(ctx context.Context, pk string, item Item, prev string) error
 }
+
+// ErrConflict is the answer of a guarded save that lost a race with another write.
+var ErrConflict = errors.New("record changed since it was read")
 
 // Dynamo stores records in the single table, with the partition in "pk" and the record in "sk".
 type Dynamo struct {
@@ -89,7 +97,7 @@ func (d Dynamo) Query(ctx context.Context, pk string) ([]Item, error) {
 	}
 }
 
-func (d Dynamo) Put(ctx context.Context, pk string, item Item) error {
+func rawItem(pk string, item Item) map[string]types.AttributeValue {
 	raw := map[string]types.AttributeValue{
 		"pk": &types.AttributeValueMemberS{Value: pk},
 		"sk": &types.AttributeValueMemberS{Value: item.SK},
@@ -99,7 +107,28 @@ func (d Dynamo) Put(ctx context.Context, pk string, item Item) error {
 			raw[k] = &types.AttributeValueMemberS{Value: v}
 		}
 	}
-	_, err := d.Client.PutItem(ctx, &dynamodb.PutItemInput{TableName: aws.String(TableName()), Item: raw})
+	return raw
+}
+
+func (d Dynamo) Put(ctx context.Context, pk string, item Item) error {
+	_, err := d.Client.PutItem(ctx, &dynamodb.PutItemInput{TableName: aws.String(TableName()), Item: rawItem(pk, item)})
+	return err
+}
+
+func (d Dynamo) PutGuarded(ctx context.Context, pk string, item Item, prev string) error {
+	in := &dynamodb.PutItemInput{TableName: aws.String(TableName()), Item: rawItem(pk, item)}
+	if prev == "" {
+		in.ConditionExpression = aws.String("attribute_not_exists(sk)")
+	} else {
+		in.ConditionExpression = aws.String("#rev = :prev")
+		in.ExpressionAttributeNames = map[string]string{"#rev": "rev"}
+		in.ExpressionAttributeValues = map[string]types.AttributeValue{":prev": &types.AttributeValueMemberS{Value: prev}}
+	}
+	_, err := d.Client.PutItem(ctx, in)
+	var failed *types.ConditionalCheckFailedException
+	if errors.As(err, &failed) {
+		return ErrConflict
+	}
 	return err
 }
 

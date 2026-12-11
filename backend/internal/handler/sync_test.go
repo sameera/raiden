@@ -28,6 +28,9 @@ type memStore struct {
 	fail  bool
 	// Every write fails, while reads still succeed (epic #149).
 	failPut bool
+	// Runs after each read, so a test can land a competing write between a read and the save
+	// that follows it (epic #263, R1).
+	afterQuery func(pk string)
 }
 
 func newMemStore() *memStore { return &memStore{parts: map[string]map[string]store.Item{}} }
@@ -42,7 +45,28 @@ func (m *memStore) Query(_ context.Context, pk string) ([]store.Item, error) {
 		out = append(out, it)
 	}
 	sort.Slice(out, func(i, j int) bool { return out[i].SK < out[j].SK })
+	if m.afterQuery != nil {
+		m.afterQuery(pk)
+	}
 	return out, nil
+}
+
+// PutGuarded plays the store's guarded save: the record is replaced only when its "rev" attribute
+// is still prev, and prev "" means the record must not exist (epic #263, R1).
+func (m *memStore) PutGuarded(_ context.Context, pk string, it store.Item, prev string) error {
+	m.calls++
+	if m.failPut {
+		return context.DeadlineExceeded
+	}
+	cur, ok := m.parts[pk][it.SK]
+	if (prev == "" && ok) || (prev != "" && (!ok || cur.Attrs["rev"] != prev)) {
+		return store.ErrConflict
+	}
+	if m.parts[pk] == nil {
+		m.parts[pk] = map[string]store.Item{}
+	}
+	m.parts[pk][it.SK] = it
+	return nil
 }
 
 func (m *memStore) Put(_ context.Context, pk string, it store.Item) error {

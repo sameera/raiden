@@ -5,6 +5,7 @@ import type { GitHubResult } from "@raiden/shared";
 import type { GitHubGateway } from "./gateway.ts";
 import type { Repo } from "./repo.tsx";
 import { isRecord } from "./backlogload.ts";
+import { DEFAULT_OBJECTIVE_LIMIT, MAX_OBJECTIVE_LIMIT, readObjectives, type Objective } from "./objectives.ts";
 
 export const SYNC_PATH: string = "/grooming/sync";
 const NAME_PART: RegExp = /^[A-Za-z0-9_.-]+$/;
@@ -54,6 +55,10 @@ export type SyncLoad =
           milestones: Milestone[];
           // Saved sprint goals by sprint id, and whether the caller may edit them (story #103, D2, D3).
           goals: Record<string, string>;
+          // Saved sprint objectives by sprint id, in rank order, and the most a sprint may hold
+          // (epic #263, D10).
+          objectives: Record<string, Objective[]>;
+          objectiveLimit: number;
           mayEdit: boolean;
           // Saved sprint assignments by issue identity; null is the no-sprint mark (story #114, D3).
           assignments: Map<string, string | null>;
@@ -164,6 +169,27 @@ export async function syncGrooming(gateway: GitHubGateway, repo: Repo): Promise<
             goals[g.sprint] = g.text;
         }
     }
+    const objectives: Record<string, Objective[]> = {};
+    if (body.objectives !== undefined) {
+        if (!Array.isArray(body.objectives)) {
+            return { ok: false, cause: "other" };
+        }
+        for (const entry of body.objectives) {
+            const items: Objective[] | null = isRecord(entry) && str(entry.sprint) ? readObjectives(entry.items) : null;
+            if (items === null) {
+                return { ok: false, cause: "other" };
+            }
+            objectives[(entry as { sprint: string }).sprint] = items;
+        }
+    }
+    let objectiveLimit: number = DEFAULT_OBJECTIVE_LIMIT;
+    if (body.objectiveLimit !== undefined) {
+        const limit: unknown = body.objectiveLimit;
+        if (typeof limit !== "number" || !Number.isInteger(limit) || limit < 1 || limit > MAX_OBJECTIVE_LIMIT) {
+            return { ok: false, cause: "other" };
+        }
+        objectiveLimit = limit;
+    }
     const assignments: Map<string, string | null> = new Map();
     if (body.assignments !== undefined) {
         if (!Array.isArray(body.assignments)) {
@@ -197,6 +223,8 @@ export async function syncGrooming(gateway: GitHubGateway, repo: Repo): Promise<
         sprints: sprints as Sprint[],
         milestones: milestones as Milestone[],
         goals,
+        objectives,
+        objectiveLimit,
         mayEdit: body.mayEdit === true,
     };
 }

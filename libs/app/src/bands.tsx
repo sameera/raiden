@@ -25,6 +25,8 @@ import { sameSource, useRememberedSync, writeRememberedSync, type BacklogHint } 
 import { readSaved, removeSaved, writeSaved } from "./savedcopy.ts";
 import { editsOpen, WAITING_NOTE } from "./editgate.ts";
 import { SprintGoal } from "./goalcard.tsx";
+import { SprintObjectives } from "./objectivecard.tsx";
+import { DEFAULT_OBJECTIVE_LIMIT, type Objective } from "./objectives.ts";
 import { SprintForm } from "./sprintform.tsx";
 import { saveSprint, type SprintInput } from "./sprints.ts";
 import { MilestoneForm } from "./milestoneform.tsx";
@@ -506,6 +508,7 @@ interface GroomingLoad {
 }
 
 const NO_EDITS: Edit[] = [];
+const NO_OBJECTIVES: Objective[] = [];
 const isSprintEdit = (edit: Edit): boolean => edit.kind === "sprint" || edit.kind === "milestone";
 
 function useGroomingLoad(live: LiveSource, repo: Repo | null, attempt: number): GroomingLoad {
@@ -1295,16 +1298,29 @@ export function BandPage({ live, backlogWidth, onBacklogWidth, sheetWidth, onShe
                                         }
                                         goal={
                                             sync?.ok && repo ? (
-                                                <SprintGoal
-                                                    key={`${repo.owner}/${repo.name}#${entry.sprint.id}`}
-                                                    gateway={live.gateway}
-                                                    repo={repo}
-                                                    sprint={entry.sprint.id}
-                                                    sprintName={entry.sprint.name}
-                                                    saved={sync.goals[entry.sprint.id] ?? ""}
-                                                    mayEdit={mayEdit}
-                                                    onSaved={(text: string) => edit({ kind: "goal", sprint: entry.sprint.id, text })}
-                                                />
+                                                <>
+                                                    <SprintGoal
+                                                        key={`${repo.owner}/${repo.name}#${entry.sprint.id}`}
+                                                        gateway={live.gateway}
+                                                        repo={repo}
+                                                        sprint={entry.sprint.id}
+                                                        sprintName={entry.sprint.name}
+                                                        saved={sync.goals[entry.sprint.id] ?? ""}
+                                                        mayEdit={mayEdit}
+                                                        onSaved={(text: string) => edit({ kind: "goal", sprint: entry.sprint.id, text })}
+                                                    />
+                                                    <SprintObjectives
+                                                        key={`${repo.owner}/${repo.name}#${entry.sprint.id}#objectives`}
+                                                        gateway={live.gateway}
+                                                        repo={repo}
+                                                        sprint={entry.sprint.id}
+                                                        sprintName={entry.sprint.name}
+                                                        saved={sync.objectives?.[entry.sprint.id] ?? NO_OBJECTIVES}
+                                                        limit={sync.objectiveLimit ?? DEFAULT_OBJECTIVE_LIMIT}
+                                                        mayEdit={mayEdit}
+                                                        onSaved={(items: Objective[]) => edit({ kind: "objectives", sprint: entry.sprint.id, items })}
+                                                    />
+                                                </>
                                             ) : null
                                         }
                                     >

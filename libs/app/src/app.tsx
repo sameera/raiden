@@ -8,6 +8,7 @@ import { Banner } from "./banner.tsx";
 import { RepoMenu } from "./repomenu.tsx";
 import { AccountMenu } from "./accountmenu.tsx";
 import { GroomingPage } from "./grooming.tsx";
+import { ObjectiveLimitSetting } from "./objectivelimit.tsx";
 import type { BandFilters } from "./bands.tsx";
 import { PlaceholderPage } from "./pages.tsx";
 import { RepoContext, useRepo, useRepoStore, type RepoStore } from "./repo.tsx";
@@ -138,19 +139,24 @@ function Shell({
                 }}
             />
             <main class="rd-main">
-                {page === "settings" && !banner && signIn?.signOut && auth?.login ? (
+                {page === "settings" && ((!banner && signIn?.signOut && auth?.login) || (live && current)) ? (
                     <section class="rd-page" aria-labelledby="rd-page-settings">
                         <h1 class="rd-text-view-title" id="rd-page-settings">Settings</h1>
-                        <p id="rd-settings-sign-out">You’ll stay signed in to GitHub.</p>
-                        <button
-                            type="button"
-                            class="rd-btn rd-btn--danger"
-                            aria-describedby="rd-settings-sign-out"
-                            disabled={auth.busy}
-                            onClick={signIn.signOut}
-                        >
-                            Sign Out from Raiden
-                        </button>
+                        {live && current && <ObjectiveLimitSetting gateway={live.gateway} repo={current} login={live.login} />}
+                        {!banner && signIn?.signOut && auth?.login && (
+                            <>
+                                <p id="rd-settings-sign-out">You’ll stay signed in to GitHub.</p>
+                                <button
+                                    type="button"
+                                    class="rd-btn rd-btn--danger"
+                                    aria-describedby="rd-settings-sign-out"
+                                    disabled={auth.busy}
+                                    onClick={signIn.signOut}
+                                >
+                                    Sign Out from Raiden
+                                </button>
+                            </>
+                        )}
                     </section>
                 ) : !current ? (
                     <PickPrompt />

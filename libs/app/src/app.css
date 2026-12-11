@@ -224,6 +224,14 @@
 .rd-band__goal-state { margin: 0; color: var(--rd-fg-muted); }
 .rd-band__goal-failed { display: flex; flex-wrap: wrap; align-items: center; gap: var(--rd-space-2); }
 .rd-band__goal-failed .rd-band__goal-state { color: var(--rd-danger); }
+.rd-band__objectives { margin: var(--rd-space-2) 0 0; display: flex; flex-direction: column; gap: var(--rd-space-1); }
+.rd-objectives__title { margin: 0; color: var(--rd-fg-muted); }
+.rd-objectives { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--rd-space-1); }
+.rd-objective, .rd-objective-add { display: flex; align-items: baseline; gap: var(--rd-space-2); }
+.rd-objective__rank { min-width: 1.5em; color: var(--rd-fg-muted); text-align: right; }
+.rd-objective__text { color: var(--rd-fg); white-space: pre-wrap; overflow-wrap: anywhere; }
+.rd-objective__field, .rd-objective__add { flex: 1; min-width: 0; font: inherit; }
+.rd-objectives__note { margin: 0; color: var(--rd-fg-muted); }
 
 /* Below 760px the columns stack (story #92, D11): each band shows its card above its rows, the
    divider hides, and long issue titles wrap, so a 360px page never scrolls sideways. */
