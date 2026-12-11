@@ -3,6 +3,7 @@
 // an empty row at the bottom, and each change is sent to the backend as one write (D3).
 import type { VNode } from "preact";
 import { useEffect, useRef, useState } from "preact/hooks";
+import type { CardQueue } from "./cardqueue.ts";
 import type { GitHubGateway } from "./gateway.ts";
 import type { Repo } from "./repo.tsx";
 import type { Objective } from "./groomingsync.ts";
@@ -20,7 +21,7 @@ import {
     type ObjectiveChange,
 } from "./objectives.ts";
 
-interface SprintObjectivesProps {
+export interface SprintObjectivesProps {
     gateway: GitHubGateway;
     repo: Repo;
     sprint: string;
@@ -29,6 +30,8 @@ interface SprintObjectivesProps {
     saved: Objective[];
     limit: number;
     mayEdit: boolean;
+    // The card's one queue of saves, shared with its sprint goal (D6, G24).
+    queue: CardQueue;
     // Hears each list the store confirmed, also after the card went away.
     onSaved?: (items: Objective[]) => void;
 }
@@ -55,7 +58,7 @@ export function SprintObjectives(props: SprintObjectivesProps): VNode | null {
     return <ObjectiveEditor {...props} />;
 }
 
-function ObjectiveEditor({ gateway, repo, sprint, sprintName, saved, limit, onSaved }: SprintObjectivesProps): VNode {
+function ObjectiveEditor({ gateway, repo, sprint, sprintName, saved, limit, queue, onSaved }: SprintObjectivesProps): VNode {
     // The list as the store last confirmed it, the text typed into rows and not yet saved, and the
     // adds waiting for their answer.
     const [list, setList] = useState<Objective[]>(saved);
@@ -70,10 +73,9 @@ function ObjectiveEditor({ gateway, repo, sprint, sprintName, saved, limit, onSa
     const dragging = useRef<string | null>(null);
     const refocus = useRef<string | null>(null);
     const listEl = useRef<HTMLOListElement>(null);
-    // One ordered queue per card, one write at a time; a failure holds the rest back (D6, G24).
-    const queue = useRef<ObjectiveChange[]>([]);
-    const inFlight = useRef<boolean>(false);
-    const halted = useRef<boolean>(false);
+    // The card's queue sends one save at a time, in the order the changes were made, and holds the
+    // rest back after a failure (D6, G24). `pending` counts this editor's changes not yet saved.
+    const pending = useRef<number>(0);
     const confirmed = useRef<Objective[]>(saved);
     const mounted = useRef<boolean>(true);
     const addField = useRef<HTMLInputElement>(null);
@@ -86,63 +88,53 @@ function ObjectiveEditor({ gateway, repo, sprint, sprintName, saved, limit, onSa
 
     // A fresh sync answer replaces the list shown while nothing is waiting to be saved.
     useEffect(() => {
-        if (saved !== confirmed.current && !inFlight.current && queue.current.length === 0 && !halted.current) {
+        if (saved !== confirmed.current && pending.current === 0) {
             confirmed.current = saved;
             setList(saved);
         }
     }, [saved]);
 
-    const pump = (): void => {
-        const next: ObjectiveChange | undefined = queue.current[0];
-        if (next === undefined || inFlight.current || halted.current) {
-            if (next === undefined && mounted.current) {
-                setSaving(false);
-            }
-            return;
-        }
-        inFlight.current = true;
-        if (mounted.current) {
-            setSaving(true);
-            setFailed(null);
-        }
-        void saveObjective(gateway, repo, sprint, next).then((result) => {
-            inFlight.current = false;
-            if (!result.ok) {
-                halted.current = true;
+    const enqueue = (next: ObjectiveChange): void => {
+        pending.current += 1;
+        queue.push({
+            run: async () => {
+                if (mounted.current) {
+                    setSaving(true);
+                    setFailed(null);
+                }
+                const result = await saveObjective(gateway, repo, sprint, next);
+                if (!result.ok) {
+                    if (mounted.current) {
+                        setSaving(false);
+                        setFailed(result.cause);
+                    }
+                    return false;
+                }
+                pending.current -= 1;
+                if (next.change === "move" && mounted.current) {
+                    setMoves((m) => m.slice(1));
+                }
+                confirmed.current = result.items;
+                onSaved?.(result.items);
                 if (mounted.current) {
                     setSaving(false);
-                    setFailed(result.cause);
-                }
-                return;
-            }
-            const done: ObjectiveChange | undefined = queue.current.shift();
-            if (done?.change === "move" && mounted.current) {
-                setMoves((m) => m.slice(1));
-            }
-            confirmed.current = result.items;
-            onSaved?.(result.items);
-            if (mounted.current) {
-                const ids: Set<string> = new Set(result.items.map((o: Objective) => o.id));
-                setList(result.items);
-                setAdds((a: Objective[]) => a.filter((x: Objective) => !ids.has(x.id)));
-                // Text the person has typed and not saved stays in its row (G25).
-                setDrafts((d: Record<string, string>) => {
-                    const kept: Record<string, string> = {};
-                    for (const o of result.items) {
-                        if (d[o.id] !== undefined && d[o.id] !== o.text) {
-                            kept[o.id] = d[o.id]!;
+                    const ids: Set<string> = new Set(result.items.map((o: Objective) => o.id));
+                    setList(result.items);
+                    setAdds((a: Objective[]) => a.filter((x: Objective) => !ids.has(x.id)));
+                    // Text the person has typed and not saved stays in its row (G25).
+                    setDrafts((d: Record<string, string>) => {
+                        const kept: Record<string, string> = {};
+                        for (const o of result.items) {
+                            if (d[o.id] !== undefined && d[o.id] !== o.text) {
+                                kept[o.id] = d[o.id]!;
+                            }
                         }
-                    }
-                    return kept;
-                });
-            }
-            pump();
+                        return kept;
+                    });
+                }
+                return true;
+            },
         });
-    };
-
-    const enqueue = (change: ObjectiveChange): void => {
-        queue.current.push(change);
-        pump();
     };
 
     const base: Objective[] = shownRows(list, drafts, adds);
@@ -208,9 +200,8 @@ function ObjectiveEditor({ gateway, repo, sprint, sprintName, saved, limit, onSa
     };
 
     const retry = (): void => {
-        halted.current = false;
         setFailed(null);
-        pump();
+        queue.resume();
     };
 
     const atLimit: boolean = !offersAddRow(rows.length, limit);

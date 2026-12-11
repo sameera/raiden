@@ -12,6 +12,7 @@ import { createSignInController } from "./signin.ts";
 import { fakeGitHub, type FakeGitHub, type FakeOptions } from "./testing/fakegraph.ts";
 import { OBJECTIVE_PATH, LIMIT_PATH, normalizeObjective, offersAddRow, shownRows } from "./objectives.ts";
 import { GOAL_PATH, normalizeGoal } from "./goals.ts";
+import { CardQueue } from "./cardqueue.ts";
 import { SprintObjectives, LIMIT_NOTE } from "./objectivecard.tsx";
 import { editsOpen } from "./editgate.ts";
 import { syncGrooming, type Objective } from "./groomingsync.ts";
@@ -249,7 +250,7 @@ describe("objectives on the card", () => {
         expect(editsOpen(true, { status: "running" })).toBe(false);
         expect(editsOpen(true, { status: "failed", cause: "x" })).toBe(false);
         const host = document.createElement("div");
-        const props = { gateway: live(), repo: WIDGETS, sprint: "a", sprintName: "Sprint a", saved: [obj("1", "One")], limit: 3 };
+        const props = { gateway: live(), repo: WIDGETS, sprint: "a", sprintName: "Sprint a", saved: [obj("1", "One")], limit: 3, queue: new CardQueue() };
         render(<SprintObjectives {...props} mayEdit={editsOpen(true, { status: "running" })} />, host);
         expect(host.querySelectorAll("input, button")).toHaveLength(0);
         expect(host.textContent).toBe("One");

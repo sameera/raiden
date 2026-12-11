@@ -24,8 +24,7 @@ import { loadShown, loadStarted, logTiming, now, span } from "./timing.ts";
 import { sameSource, useRememberedSync, writeRememberedSync, type BacklogHint } from "./syncmemory.ts";
 import { readSaved, removeSaved, writeSaved } from "./savedcopy.ts";
 import { editsOpen, WAITING_NOTE } from "./editgate.ts";
-import { SprintGoal } from "./goalcard.tsx";
-import { SprintObjectives } from "./objectivecard.tsx";
+import { SprintGoalAndObjectives } from "./sprintnotes.tsx";
 
 const NO_OBJECTIVES: Objective[] = [];
 import { SprintForm } from "./sprintform.tsx";
@@ -1299,26 +1298,27 @@ export function BandPage({ live, backlogWidth, onBacklogWidth, sheetWidth, onShe
                                         goal={
                                             sync?.ok && repo ? (
                                                 <>
-                                                <SprintGoal
+                                                <SprintGoalAndObjectives
                                                     key={`${repo.owner}/${repo.name}#${entry.sprint.id}`}
-                                                    gateway={live.gateway}
-                                                    repo={repo}
-                                                    sprint={entry.sprint.id}
-                                                    sprintName={entry.sprint.name}
-                                                    saved={sync.goals[entry.sprint.id] ?? ""}
-                                                    mayEdit={mayEdit}
-                                                    onSaved={(text: string) => edit({ kind: "goal", sprint: entry.sprint.id, text })}
-                                                />
-                                                <SprintObjectives
-                                                    key={`${repo.owner}/${repo.name}#${entry.sprint.id}#objectives`}
-                                                    gateway={live.gateway}
-                                                    repo={repo}
-                                                    sprint={entry.sprint.id}
-                                                    sprintName={entry.sprint.name}
-                                                    saved={sync.objectives[entry.sprint.id] ?? NO_OBJECTIVES}
-                                                    limit={sync.objectiveLimit}
-                                                    mayEdit={mayEdit}
-                                                    onSaved={(items) => edit({ kind: "objectives", sprint: entry.sprint.id, items })}
+                                                    goal={{
+                                                        gateway: live.gateway,
+                                                        repo,
+                                                        sprint: entry.sprint.id,
+                                                        sprintName: entry.sprint.name,
+                                                        saved: sync.goals[entry.sprint.id] ?? "",
+                                                        mayEdit,
+                                                        onSaved: (text: string) => edit({ kind: "goal", sprint: entry.sprint.id, text }),
+                                                    }}
+                                                    objectives={{
+                                                        gateway: live.gateway,
+                                                        repo,
+                                                        sprint: entry.sprint.id,
+                                                        sprintName: entry.sprint.name,
+                                                        saved: sync.objectives[entry.sprint.id] ?? NO_OBJECTIVES,
+                                                        limit: sync.objectiveLimit,
+                                                        mayEdit,
+                                                        onSaved: (items) => edit({ kind: "objectives", sprint: entry.sprint.id, items }),
+                                                    }}
                                                 />
                                                 </>
                                             ) : null

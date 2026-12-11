@@ -17,3 +17,8 @@
 - **Choice:** Pending moves are applied over the saved list for display; on a failed save the card shows the saved order, and Try again shows them again.
 - **Why:** G17 asks the card to return to the saved order on failure, and a drag should feel immediate.
 - **Refuted alternative:** Wait for the answer before reordering; the card would lag behind the drag.
+
+## 2026-12-11 — One shared CardQueue object, made by a wrapper component per card
+- **Choice:** `CardQueue` (cardqueue.ts) holds a card's pending saves; `SprintGoalAndObjectives` makes one per card and passes it to the goal field and the objective editor. A goal save carries the key "goal", so a newer goal text replaces one that has not started.
+- **Why:** The goal and the objectives must share one write at a time (D6, G24), and a queue that lives with the card cannot leak a halted state between cards or tests.
+- **Refuted alternative:** A module-level queue keyed by repository and sprint; it outlives the card and carries a failure into the next page.
