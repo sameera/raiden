@@ -151,6 +151,27 @@ describe("objectives on the card", () => {
         expect(writes(gateway)).toHaveLength(before);
     });
 
+    it("removes an objective only after the person confirms, and Keep leaves it", async () => {
+        const gateway = live({ objectives: { a: [obj("1", "One"), obj("2", "Two")] }, limit: 5 });
+        await open(gateway);
+        const press = async (sel: string): Promise<void> => {
+            await act(async () => void (card("a").querySelector(sel) as HTMLElement).click());
+            await settle();
+        };
+        const keep = (): HTMLElement => Array.from(card("a").querySelectorAll("button")).find((b) => b.textContent === "Keep") as HTMLElement;
+        await press("[data-objective-remove='1']");
+        expect(card("a").textContent).toContain("Remove this objective?");
+        expect(writes(gateway)).toHaveLength(0);
+        await act(async () => void keep().click());
+        expect(writes(gateway)).toHaveLength(0);
+        expect(rowFields("a").map((f) => f.value)).toEqual(["One", "Two", ""]);
+        await press("[data-objective-remove='1']");
+        await press("[data-objective-confirm='1']");
+        expect(writes(gateway)).toHaveLength(1);
+        expect(gateway.objectives.a!.map((o) => o.text)).toEqual(["Two"]);
+        expect(rowFields("a").map((f) => f.value)).toEqual(["Two", ""]);
+    });
+
     it("keeps typed text with Not saved, the cause and Try again, and leaves the saved list alone (263:G23, 263:G9)", async () => {
         let fail = true;
         const gateway = live({ objectives: { a: [obj("1", "One")] }, objective: () => (fail ? { ok: false, kind: "network" } : undefined) });
