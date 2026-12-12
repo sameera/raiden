@@ -641,7 +641,8 @@ span.rd-banner__avatar { cursor: default; }
     background: var(--rd-canvas-inset); color: var(--rd-fg-muted); font: 600 11px/18px var(--font-sans); text-align: center;
 }
 .rd-issue-tab[aria-selected="true"] .rd-issue-tab__count { background: var(--rd-brand-muted); color: var(--rd-brand-fg); }
-.rd-issue-tab .rd-issue-tab__count--danger { background: var(--rd-danger-muted); color: var(--rd-danger); }
+.rd-issue-tab .rd-issue-tab__count--danger,
+.rd-issue-tab[aria-selected="true"] .rd-issue-tab__count--danger { background: var(--rd-danger-muted); color: var(--rd-danger); }
 .rd-issue-sheet__subissues { display: grid; gap: var(--rd-space-3); }
 .rd-issue-sheet__subissues-head { display: flex; align-items: center; justify-content: space-between; gap: var(--rd-space-2); flex-wrap: wrap; }
 .rd-issue-sheet__subissues-heading { margin: 0; font-size: 0.875rem; font-weight: 600; }

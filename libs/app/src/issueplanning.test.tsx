@@ -401,6 +401,32 @@ describe("the Blocked by fact and Planning count (story #300)", () => {
         expect(red()).toBe(true);
     });
 
+    it("paints the count red while a blocker is open, whether or not the Planning tab is selected (296:G16)", async () => {
+        // jsdom applies the cascade but does not resolve var(), so the two tokens get stand-in colours.
+        const RED: string = "rgb(255, 0, 0)";
+        const BRAND: string = "rgb(0, 0, 255)";
+        const style: HTMLStyleElement = document.createElement("style");
+        style.textContent = readFileSync(fileURLToPath(new NodeURL("../../design-system/components.css", import.meta.url)), "utf8")
+            .replaceAll("var(--rd-danger)", RED)
+            .replaceAll("var(--rd-brand-fg)", BRAND);
+        document.head.append(style);
+        try {
+            const colour = (): string => getComputedStyle(tab("Planning").querySelector(".rd-issue-tab__count")!).color;
+            await openSheet();
+            expect(tab("Planning").getAttribute("aria-selected")).toBe("false");
+            expect(colour()).toBe(RED);
+            await click(tab("Planning"));
+            expect(tab("Planning").getAttribute("aria-selected")).toBe("true");
+            expect(colour()).toBe(RED);
+            await escape();
+            tree["acme/widgets#8"]!.state = "closed";
+            await openPlanning();
+            expect(colour()).toBe(BRAND);
+        } finally {
+            style.remove();
+        }
+    });
+
     it("reads Nothing and counts 0 only for a known zero (296:G13)", async () => {
         Object.assign(tree["acme/widgets#4"]!, { blockedBy: [], blocking: [] });
         await openPlanning();
