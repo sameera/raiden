@@ -164,7 +164,7 @@ func (g *graphClient) postMilestone(ctx context.Context, owner, name string, f m
 		description = *m.Description
 	}
 	// REST names the state in lower case; the sync's GraphQL read names it in upper case.
-	record := milestoneRecord(m.NodeID, m.Number, m.Title, due, description, strings.ToUpper(m.State))
+	record := milestoneRecord(m.NodeID, m.Number, m.Title, due, description, strings.ToUpper(m.State), "")
 	return &record, nil
 }
 

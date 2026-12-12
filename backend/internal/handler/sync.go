@@ -216,17 +216,22 @@ const milestonesQuery = `query Milestones($owner: String!, $name: String!, $curs
   repository(owner: $owner, name: $name) {
     milestones(first: 100, after: $cursor, states: [OPEN, CLOSED]) {
       pageInfo { hasNextPage endCursor }
-      nodes { id number title dueOn description state }
+      nodes { id number title dueOn description state closedAt }
     }
   }
 }`
 
 // milestoneRecord is a milestone as a synced record. The sync and the milestone create both write
 // this form, so a sync after a create finds nothing to change (epic #214, D7).
-func milestoneRecord(id string, number int, title, due, description, state string) store.Item {
+// closed is the moment GitHub closed the milestone, or "" for a milestone that is open (epic #264,
+// D3): an open or reopened milestone carries none, whatever GitHub reports.
+func milestoneRecord(id string, number int, title, due, description, state, closed string) store.Item {
+	if state != "CLOSED" {
+		closed = ""
+	}
 	return store.Item{SK: milestonePrefix + id, Attrs: map[string]string{
 		"origin": originGitHub, "number": strconv.Itoa(number), "title": title, "due": due,
-		"description": description, "state": state,
+		"description": description, "state": state, "closed": closed,
 	}}
 }
 
@@ -235,7 +240,7 @@ func milestoneAnswer(it store.Item) map[string]any {
 	number, _ := strconv.Atoi(it.Attrs["number"])
 	return map[string]any{
 		"id": strings.TrimPrefix(it.SK, milestonePrefix), "number": number, "title": it.Attrs["title"], "due": it.Attrs["due"],
-		"description": it.Attrs["description"], "state": it.Attrs["state"], "origin": origin(it.Attrs),
+		"description": it.Attrs["description"], "state": it.Attrs["state"], "closed": it.Attrs["closed"], "origin": origin(it.Attrs),
 	}
 }
 
@@ -258,6 +263,7 @@ func readMilestones(ctx context.Context, gh *graphClient, owner, name string) ([
 						DueOn       *string `json:"dueOn"`
 						Description *string `json:"description"`
 						State       string  `json:"state"`
+						ClosedAt    *string `json:"closedAt"`
 					} `json:"nodes"`
 				} `json:"milestones"`
 			} `json:"repository"`
@@ -279,14 +285,17 @@ func readMilestones(ctx context.Context, gh *graphClient, owner, name string) ([
 			if m.ID == "" || m.Number <= 0 {
 				return nil, errGitHub
 			}
-			due, description := "", ""
+			due, description, closed := "", "", ""
 			if m.DueOn != nil {
 				due = *m.DueOn
 			}
 			if m.Description != nil {
 				description = *m.Description
 			}
-			out = append(out, milestoneRecord(m.ID, m.Number, m.Title, due, description, m.State))
+			if m.ClosedAt != nil {
+				closed = *m.ClosedAt
+			}
+			out = append(out, milestoneRecord(m.ID, m.Number, m.Title, due, description, m.State, closed))
 		}
 		info := data.Repository.Milestones.PageInfo
 		if !info.HasNextPage {

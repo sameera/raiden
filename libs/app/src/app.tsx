@@ -10,6 +10,7 @@ import { AccountMenu } from "./accountmenu.tsx";
 import { GroomingPage } from "./grooming.tsx";
 import type { BandFilters } from "./bands.tsx";
 import { PlaceholderPage } from "./pages.tsx";
+import { TimelinePage } from "./timeline.tsx";
 import { RepoSettings } from "./reposettings.tsx";
 import { RepoContext, useRepo, useRepoStore, type RepoStore } from "./repo.tsx";
 import { useRepoList } from "./repolist.ts";
@@ -185,6 +186,8 @@ function Shell({
                             onBandFilters?.(value);
                         }}
                     />
+                ) : page === "timeline" && live ? (
+                    <TimelinePage live={live} onOpenGrooming={() => setPage("grooming")} />
                 ) : (
                     <PlaceholderPage page={page} />
                 )}

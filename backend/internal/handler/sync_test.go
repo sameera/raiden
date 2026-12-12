@@ -7,6 +7,7 @@ import (
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
+	"reflect"
 	"sort"
 	"strconv"
 	"strings"
@@ -107,8 +108,8 @@ type fakeProject struct {
 }
 
 type fakeMilestone struct {
-	ID, Title, Due, Description, State string
-	Number                             int
+	ID, Title, Due, Description, State, Closed string
+	Number                                     int
 }
 
 // graphGitHub plays GitHub's GraphQL endpoint for the sync.
@@ -252,8 +253,12 @@ func (g *graphGitHub) server(t *testing.T) *httptest.Server {
 				if m.Due != "" {
 					due = m.Due
 				}
+				var closed any
+				if m.Closed != "" {
+					closed = m.Closed
+				}
 				nodes = append(nodes, map[string]any{"id": m.ID, "number": m.Number, "title": m.Title, "dueOn": due,
-					"description": m.Description, "state": m.State})
+					"description": m.Description, "state": m.State, "closedAt": closed})
 			}
 			write(map[string]any{"data": map[string]any{"repository": map[string]any{"milestones": map[string]any{
 				"pageInfo": map[string]any{"hasNextPage": next != nil, "endCursor": next}, "nodes": nodes,
@@ -459,6 +464,7 @@ type syncAnswer struct {
 		Due         string `json:"due"`
 		Description string `json:"description"`
 		State       string `json:"state"`
+		Closed      string `json:"closed"`
 		Origin      string `json:"origin"`
 	} `json:"milestones"`
 	Goals []struct {
@@ -818,6 +824,38 @@ func TestSyncHoldsOneMilestonePerGitHubMilestone(t *testing.T) {
 	}
 }
 
+// Epic #264 D3, R1 (264:G6): after a load every closed milestone's record carries the moment GitHub
+// reports it closed, and an open milestone's carries none, even when GitHub reports a stale one. A
+// record written before the field existed is filled by the next load.
+func TestSyncKeepsTheCloseDateOfClosedMilestones(t *testing.T) {
+	t.Run("every closed milestone carries its close date and an open one none (264:G6)", func(t *testing.T) {
+		g := &graphGitHub{databaseID: 7, milestones: []fakeMilestone{
+			{ID: "M_1", Number: 1, Title: "Alpha", Due: "2026-10-01T00:00:00Z", State: "CLOSED", Closed: "2026-09-28T10:00:00Z"},
+			{ID: "M_2", Number: 2, Title: "Beta", Due: "2026-12-31T00:00:00Z", State: "OPEN", Closed: "2026-01-01T00:00:00Z"},
+		}}
+		s := newMemStore()
+		h := syncHandler(t, g, s)
+		_, a := runSync(t, h, syncReq(webOrigin, secretToken, widgets))
+		if len(a.Milestones) != 2 || a.Milestones[0].Closed != "2026-09-28T10:00:00Z" || a.Milestones[1].Closed != "" {
+			t.Fatalf("milestones %+v", a.Milestones)
+		}
+		// A record from before the field existed has no "closed" attribute; the next load fills it.
+		old := s.parts["repo#7"][milestonePrefix+"M_1"]
+		delete(old.Attrs, "closed")
+		s.parts["repo#7"][milestonePrefix+"M_1"] = old
+		_, a = runSync(t, h, syncReq(webOrigin, secretToken, widgets))
+		if a.Milestones[0].Closed != "2026-09-28T10:00:00Z" || s.parts["repo#7"][milestonePrefix+"M_1"].Attrs["closed"] != "2026-09-28T10:00:00Z" {
+			t.Fatalf("close date not filled: %+v", a.Milestones[0])
+		}
+		// Reopened: the record carries none.
+		g.milestones[0].State, g.milestones[0].Closed = "OPEN", ""
+		_, a = runSync(t, h, syncReq(webOrigin, secretToken, widgets))
+		if a.Milestones[0].Closed != "" || s.parts["repo#7"][milestonePrefix+"M_1"].Attrs["closed"] != "" {
+			t.Fatalf("reopened milestone kept a close date: %+v", a.Milestones[0])
+		}
+	})
+}
+
 // Story #86 AC2, G9, G10, G12: added, edited and deleted milestones are matched after the next
 // sync; an edited milestone keeps its record; Raiden-owned milestones are never touched.
 func TestSyncFollowsMilestoneChanges(t *testing.T) {
@@ -1000,6 +1038,51 @@ func TestBacklogProjectUnreadableSprintProject(t *testing.T) {
 		}
 		if strings.Contains(res.Body, "backlogProject") {
 			t.Fatalf("a failed answer names a backlog project: %s", res.Body)
+		}
+	})
+}
+
+// Epic #264 G31: a load never creates, changes or deletes a Raiden-owned record or a record keyed to
+// a sprint, so goals, objectives, assignments, orders and Raiden-owned sprints and milestones come
+// through every load untouched, and a second load writes nothing.
+func TestSyncLeavesRaidenOwnedRecordsAlone(t *testing.T) {
+	t.Run("keeps goals, objectives, assignments, orders and Raiden-owned records as they were (264:G31)", func(t *testing.T) {
+		g := &graphGitHub{databaseID: 7, projects: twoProjects(), milestones: []fakeMilestone{
+			{ID: "M_1", Number: 1, Title: "Alpha", Due: "2026-10-01T00:00:00Z", State: "CLOSED", Closed: "2026-09-28T10:00:00Z"},
+		}}
+		s := newMemStore()
+		h := syncHandler(t, g, s)
+		runSync(t, h, syncReq(webOrigin, secretToken, widgets))
+		owned := map[string]store.Item{
+			goalPrefix + "F_first#a2":       {SK: goalPrefix + "F_first#a2", Attrs: map[string]string{"text": "Ship it"}},
+			objectivesPrefix + "F_first#a2": {SK: objectivesPrefix + "F_first#a2", Attrs: map[string]string{"items": "[]"}},
+			assignPrefix + "1":              {SK: assignPrefix + "1", Attrs: map[string]string{"sprint": "F_first#a2"}},
+			orderPrefix + "F_first#a2":      {SK: orderPrefix + "F_first#a2", Attrs: map[string]string{"order": "1,2"}},
+			sprintPrefix + "raiden#1":       {SK: sprintPrefix + "raiden#1", Attrs: map[string]string{"origin": "raiden", "name": "Own sprint", "start": "2026-12-14", "end": "2026-12-27"}},
+			milestonePrefix + "raiden#1":    {SK: milestonePrefix + "raiden#1", Attrs: map[string]string{"origin": "raiden", "title": "Own", "number": "0", "state": "OPEN"}},
+		}
+		for sk, it := range owned {
+			s.parts["repo#7"][sk] = it
+		}
+		before := snapshot(s)
+		// GitHub changes under the records; the load follows GitHub and touches nothing Raiden owns.
+		g.milestones[0].Title = "Alpha 1.0"
+		runSync(t, h, syncReq(webOrigin, secretToken, widgets))
+		for sk, want := range owned {
+			if got, ok := s.parts["repo#7"][sk]; !ok || !reflect.DeepEqual(got.Attrs, want.Attrs) {
+				t.Fatalf("%s changed: %+v want %+v", sk, got, want)
+			}
+		}
+		after := snapshot(s)
+		for sk := range before["repo#7"] {
+			if strings.HasPrefix(sk, goalPrefix) || strings.HasPrefix(sk, objectivesPrefix) || strings.HasPrefix(sk, assignPrefix) || strings.HasPrefix(sk, orderPrefix) {
+				if !reflect.DeepEqual(before["repo#7"][sk], after["repo#7"][sk]) {
+					t.Fatalf("%s changed", sk)
+				}
+			}
+		}
+		if len(after["repo#7"]) != len(before["repo#7"]) {
+			t.Fatalf("a record was created or deleted: %d then %d", len(before["repo#7"]), len(after["repo#7"]))
 		}
 	})
 }

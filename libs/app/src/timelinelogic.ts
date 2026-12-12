@@ -1,0 +1,292 @@
+// The Timeline's pure logic (epic #264, story #273): placement of sprints under milestones, the
+// axis range, the today line and milestone status. It reads only the Grooming load's answer.
+import type { Milestone, Objective, Sprint } from "./groomingsync.ts";
+import { localToday } from "./progress.ts";
+
+const DAY_MS: number = 24 * 60 * 60 * 1000;
+
+// A milestone's due date as a calendar date read in UTC, as GitHub's milestone page shows it.
+export function dueDate(m: Milestone): string | null {
+    if (!m.due) {
+        return null;
+    }
+    const t: number = Date.parse(m.due);
+    return Number.isNaN(t) ? null : new Date(t).toISOString().slice(0, 10);
+}
+
+// The local calendar day a closed milestone was closed (D3), or null when it has no close date.
+export function closeDay(m: Milestone): string | null {
+    if (m.state !== "CLOSED" || !m.closed) {
+        return null;
+    }
+    const t: number = Date.parse(m.closed);
+    return Number.isNaN(t) ? null : localToday(new Date(t));
+}
+
+export function bySprintDate(a: Sprint, b: Sprint): number {
+    return a.start.localeCompare(b.start) || a.end.localeCompare(b.end) || a.id.localeCompare(b.id);
+}
+
+export interface Placement {
+    // Milestones with a due date, by due date then number. Open ones always; closed ones with a
+    // close date only when asked for.
+    dated: { milestone: Milestone; due: string; closed: string | null }[];
+    // Each dated milestone's sprints, by milestone id, in start-date order.
+    under: Map<string, Sprint[]>;
+    // Sprints that start after every candidate's due date.
+    loose: Sprint[];
+}
+
+// The one placement rule both pages use (D4): a sprint goes to the candidate milestone with the
+// earliest due date on or after the sprint's start; ties go to the lower number. Candidates are
+// the open milestones with a due date. With withClosed (the Timeline), a closed milestone with a
+// due date counts too, but only for a sprint that starts on or before the day it closed (G9). A
+// sprint with no candidate is loose. The delivered switch never reaches this function (G11).
+export function placement(sprints: Sprint[], milestones: Milestone[], withClosed: boolean = false): Placement {
+    const dated: Placement["dated"] = [];
+    for (const m of milestones) {
+        const due: string | null = dueDate(m);
+        if (due === null) {
+            continue;
+        }
+        if (m.state !== "CLOSED") {
+            dated.push({ milestone: m, due, closed: null });
+        } else if (withClosed) {
+            const closed: string | null = closeDay(m);
+            if (closed !== null) {
+                dated.push({ milestone: m, due, closed });
+            }
+        }
+    }
+    dated.sort((a, b) => a.due.localeCompare(b.due) || a.milestone.number - b.milestone.number);
+    const under: Map<string, Sprint[]> = new Map(dated.map((d) => [d.milestone.id, []]));
+    const loose: Sprint[] = [];
+    for (const s of [...sprints].sort(bySprintDate)) {
+        const placing = dated.find((d) => d.due >= s.start && (d.closed === null || d.closed >= s.start));
+        if (placing) {
+            under.get(placing.milestone.id)!.push(s);
+        } else {
+            loose.push(s);
+        }
+    }
+    return { dated, under, loose };
+}
+
+export function dayNumber(date: string): number {
+    return Math.round(Date.parse(`${date}T00:00:00Z`) / DAY_MS);
+}
+
+// The sprints the axis shows: up to three before the anchor sprint, the anchor, and up to five
+// after it (G13). The anchor is the current sprint, else the first sprint that starts after
+// today, else the last sprint.
+export function axisRange(sprints: Sprint[], today: string, current: Sprint | null): Sprint[] {
+    const sorted: Sprint[] = [...sprints].sort(bySprintDate);
+    if (sorted.length === 0) {
+        return [];
+    }
+    let at: number = current ? sorted.findIndex((s) => s.id === current.id) : sorted.findIndex((s) => s.start > today);
+    if (at < 0) {
+        at = sorted.length - 1;
+    }
+    return sorted.slice(Math.max(0, at - 3), at + 6);
+}
+
+// Where the today line sits, in columns from the axis's left edge (G14): inside the current
+// sprint's column at today's share of its days; else the left edge of the first column after
+// today; else the right end of the axis.
+export function todayColumn(range: Sprint[], today: string, current: Sprint | null): number {
+    if (current) {
+        const at: number = range.findIndex((s) => s.id === current.id);
+        if (at >= 0) {
+            const days: number = dayNumber(current.end) - dayNumber(current.start) + 1;
+            return at + Math.min(1, Math.max(0, (dayNumber(today) - dayNumber(current.start)) / days));
+        }
+    }
+    const next: number = range.findIndex((s) => s.start > today);
+    return next >= 0 ? next : range.length;
+}
+
+// days of a delivered milestone: positive after the due date, negative before it.
+export type Status =
+    | { kind: "overdue"; days: number }
+    | { kind: "in-progress" }
+    | { kind: "next" }
+    | { kind: "planned" }
+    | { kind: "delivered"; closed: string; days: number };
+
+function plural(n: number): string {
+    return `${n} ${n === 1 ? "day" : "days"}`;
+}
+
+export function statusText(s: Status, format: (day: string) => string = (d) => d): string {
+    switch (s.kind) {
+        case "overdue":
+            return `Overdue by ${s.days} ${s.days === 1 ? "day" : "days"}`;
+        case "delivered":
+            return `Delivered ${format(s.closed)}, ${s.days === 0 ? "on its due date" : s.days < 0 ? `${plural(-s.days)} before its due date` : `${plural(s.days)} after its due date`}`;
+        case "in-progress":
+            return "In progress";
+        case "next":
+            return "Next";
+        default:
+            return "Planned";
+    }
+}
+
+// The status of every dated milestone, by milestone id (D6, G16, G17): Delivered for a closed one. The first that applies:
+// Overdue, In progress, Next, Planned. Next is the earliest-due open milestone due on or after
+// today that is not In progress.
+export function statuses(place: Placement, today: string, current: Sprint | null): Map<string, Status> {
+    const out: Map<string, Status> = new Map();
+    let nextTaken = false;
+    for (const { milestone, due, closed } of place.dated) {
+        if (closed !== null) {
+            out.set(milestone.id, { kind: "delivered", closed, days: dayNumber(closed) - dayNumber(due) });
+        } else if (today > due) {
+            out.set(milestone.id, { kind: "overdue", days: dayNumber(today) - dayNumber(due) });
+        } else if (current !== null && place.under.get(milestone.id)!.some((s) => s.id === current.id)) {
+            out.set(milestone.id, { kind: "in-progress" });
+        } else if (!nextTaken) {
+            nextTaken = true;
+            out.set(milestone.id, { kind: "next" });
+        } else {
+            out.set(milestone.id, { kind: "planned" });
+        }
+    }
+    return out;
+}
+
+export interface LaneBlock {
+    milestone: Milestone;
+    due: string;
+    // The axis columns the block spans, 0-based, inclusive.
+    first: number;
+    last: number;
+}
+
+export interface Layout {
+    range: Sprint[];
+    blocks: LaneBlock[];
+    // Dated open milestones that hold no column in range (D7, G18).
+    offAxis: { milestone: Milestone; due: string }[];
+    // Open milestones with no due date (G19).
+    undated: Milestone[];
+    // The columns of the in-range sprints that no milestone takes, or null when there are none.
+    noMilestone: { first: number; last: number } | null;
+    // The sprints in range whose blocks are hidden because they sit under a hidden delivered
+    // milestone (G11). Their columns stay.
+    hidden: Set<string>;
+}
+
+// What a sprint's block shows (D5, G21): the goal, then the objectives in rank order, at most
+// three with a goal and four without, and the count of the rest.
+export interface SprintBlock {
+    goal: string;
+    shown: Objective[];
+    more: number;
+    empty: boolean;
+}
+
+export function sprintBlock(goal: string, objectives: Objective[]): SprintBlock {
+    const text: string = goal.trim();
+    const limit: number = text === "" ? 4 : 3;
+    return { goal: text, shown: objectives.slice(0, limit), more: Math.max(0, objectives.length - limit), empty: text === "" && objectives.length === 0 };
+}
+
+export function layout(sprints: Sprint[], milestones: Milestone[], today: string, current: Sprint | null, showDelivered: boolean = false): Layout {
+    const place: Placement = placement(sprints, milestones, true);
+    const range: Sprint[] = axisRange(sprints, today, current);
+    const column: Map<string, number> = new Map(range.map((s, i) => [s.id, i]));
+    const blocks: LaneBlock[] = [];
+    const offAxis: Layout["offAxis"] = [];
+    const hidden: Set<string> = new Set();
+    for (const { milestone, due, closed } of place.dated) {
+        const own: Sprint[] = place.under.get(milestone.id)!;
+        if (closed !== null && !showDelivered) {
+            own.forEach((s) => hidden.add(s.id));
+            continue;
+        }
+        const cols: number[] = own.flatMap((s) => (column.has(s.id) ? [column.get(s.id)!] : []));
+        if (cols.length > 0) {
+            blocks.push({ milestone, due, first: Math.min(...cols), last: Math.max(...cols) });
+        } else if (closed === null) {
+            offAxis.push({ milestone, due });
+        }
+    }
+    const undated: Milestone[] = milestones.filter((m) => m.state !== "CLOSED" && dueDate(m) === null).sort((a, b) => a.number - b.number);
+    const loose: Set<string> = new Set(place.loose.map((s) => s.id));
+    const cols: number[] = range.flatMap((s, i) => (loose.has(s.id) ? [i] : []));
+    const noMilestone = cols.length === 0 ? null : { first: cols[0]!, last: cols[cols.length - 1]! };
+    return { range, blocks, offAxis, undated, noMilestone, hidden };
+}
+
+// The blocks Tab visits, left to right: each milestone block before the sprint blocks under it,
+// every shown sprint block, and never the "No milestone" block (D8, G25).
+export type FocusStop = { kind: "milestone" | "sprint"; id: string };
+
+export function focusOrder(lay: Layout): FocusStop[] {
+    const starts: Map<number, LaneBlock> = new Map(lay.blocks.map((b) => [b.first, b]));
+    const out: FocusStop[] = [];
+    lay.range.forEach((s, i) => {
+        const b: LaneBlock | undefined = starts.get(i);
+        if (b) {
+            out.push({ kind: "milestone", id: b.milestone.id });
+        }
+        if (!lay.hidden.has(s.id)) {
+            out.push({ kind: "sprint", id: s.id });
+        }
+    });
+    return out;
+}
+
+// What a sprint's card shows (D8, G24): its dates, goal, every objective in rank order and the
+// milestone it leads to.
+export interface SprintCard {
+    name: string;
+    start: string;
+    end: string;
+    goal: string;
+    objectives: string[];
+    milestone: { title: string; due: string } | null;
+}
+
+export function sprintCard(s: Sprint, goal: string, objectives: Objective[], under: { milestone: Milestone; due: string } | null): SprintCard {
+    return {
+        name: s.name,
+        start: s.start,
+        end: s.end,
+        goal: goal.trim(),
+        objectives: objectives.map((o) => o.text),
+        milestone: under ? { title: under.milestone.title, due: under.due } : null,
+    };
+}
+
+// What a milestone's card shows for its sprints: all of them, not only those in range, each with
+// its goal or else its first objective.
+export function milestoneCard(sprints: Sprint[], goals: Record<string, string>, objectives: Record<string, Objective[]>): { count: number; sprints: { name: string; summary: string }[] } {
+    return {
+        count: sprints.length,
+        sprints: sprints.map((s) => ({ name: s.name, summary: (goals[s.id] ?? "").trim() || (objectives[s.id]?.[0]?.text ?? "") })),
+    };
+}
+
+// What the narrow-window list shows (D9, G28): the open dated milestones in due order, each with
+// its sprints from the axis range; then the in-range sprints under no milestone; then the open
+// milestones with no due date. It reads the same placement and range as the axis, so crossing the
+// breakpoint never changes what data is shown.
+export interface NarrowList {
+    milestones: { milestone: Milestone; due: string; sprints: Sprint[] }[];
+    loose: Sprint[];
+    undated: Milestone[];
+}
+
+export function narrowList(sprints: Sprint[], milestones: Milestone[], today: string, current: Sprint | null): NarrowList {
+    const place: Placement = placement(sprints, milestones, true);
+    const lay: Layout = layout(sprints, milestones, today, current);
+    const inRange: Set<string> = new Set(lay.range.map((s) => s.id));
+    return {
+        milestones: place.dated.filter((d) => d.closed === null).map((d) => ({ milestone: d.milestone, due: d.due, sprints: place.under.get(d.milestone.id)!.filter((s) => inRange.has(s.id)) })),
+        loose: place.loose.filter((s) => inRange.has(s.id)),
+        undated: lay.undated,
+    };
+}

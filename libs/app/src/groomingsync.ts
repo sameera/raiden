@@ -40,6 +40,8 @@ export interface Milestone {
     due: string | null;
     description: string;
     state: string;
+    // The moment GitHub closed a closed milestone (epic #264, D3). Missing when it has none.
+    closed?: string;
     synced: boolean;
 }
 
@@ -119,6 +121,7 @@ export function readMilestone(v: unknown): Milestone | null {
         due: str(v.due) && v.due !== "" ? v.due : null,
         description: str(v.description) ? v.description : "",
         state: v.state,
+        ...(str(v.closed) && v.closed !== "" ? { closed: v.closed } : {}),
         synced: v.origin === "github",
     };
 }
