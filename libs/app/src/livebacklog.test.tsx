@@ -137,6 +137,17 @@ describe("reading the backlog from GitHub (D1)", () => {
         expect(row(2).querySelector(".rd-ref__icon")?.getAttribute("data-kind")).toBe("unknown");
     });
 
+    it("marks a deferred epic stub, and only an epic, for the less prominent style", async () => {
+        await open(fakeGitHub({ issues: [
+            { n: 1, title: "Stub epic", issueType: "Epic", labels: ["needs-refinement"] },
+            { n: 2, title: "Live epic", issueType: "Epic" },
+            { n: 3, title: "Stub story", issueType: "Story", labels: ["needs-refinement"] },
+        ] }));
+        expect(row(1).querySelector(".rd-ref")!.classList.contains("needs-refinement")).toBe(true);
+        expect(row(2).querySelector(".rd-ref")!.classList.contains("needs-refinement")).toBe(false);
+        expect(row(3).querySelector(".rd-ref")!.classList.contains("needs-refinement")).toBe(false);
+    });
+
     it("lists the issues the fixed query returns for the current repository", async () => {
         const github = fakeGitHub({ issues: TREE });
         await open(github);

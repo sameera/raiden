@@ -227,6 +227,8 @@ describe("band view (story #88)", () => {
         expect(rule(".rd-band")).toMatch(/border-top:\s*1px dotted var\(--rd-border-muted\)/);
         expect(rule(".rd-milestone + .rd-band")).toMatch(/border-top:\s*1px solid var\(--rd-border\)/);
         expect(rule(".rd-lb-group + .rd-lb-group, .rd-lb-group > .rd-lb-row + .rd-lb-row")).toMatch(/border-top:\s*1px dotted var\(--rd-border-muted\)/);
+        // A deferred epic stub is drawn at 60% alpha, so it reads as less prominent than an epic.
+        expect(rule(".rd-ref.needs-refinement")).toMatch(/opacity:\s*0\.6/);
         // The divider is a drag handle only: its line is transparent at rest.
         expect(rule(".rd-divider::after")).toMatch(/background:\s*transparent/);
         expect(CSS_TEXT).not.toMatch(/\.rd-bands > \.rd-divider::after\s*\{[^}]*var\(--rd-border-muted\)/);
