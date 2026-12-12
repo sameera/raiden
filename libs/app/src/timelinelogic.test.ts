@@ -2,7 +2,7 @@
 import { describe, expect, it } from "vitest";
 import type { Milestone, Sprint } from "./groomingsync.ts";
 import { placeSprints } from "./bands.tsx";
-import { axisRange, dayNumber, layout, placement, sprintBlock, statuses, todayColumn, type Status } from "./timelinelogic.ts";
+import { axisRange, dayNumber, focusOrder, layout, milestoneCard, sprintCard, placement, sprintBlock, statuses, todayColumn, type Status } from "./timelinelogic.ts";
 import { currentSprint } from "./progress.ts";
 
 const day = (n: number): string => new Date((dayNumber("2026-01-01") + n) * 86_400_000).toISOString().slice(0, 10);
@@ -245,5 +245,46 @@ describe("no-milestone span (264:G23)", () => {
                 expect(want.length, `seed ${seed}`).toBe(want[want.length - 1]! - want[0]! + 1);
             }
         }
+    });
+});
+
+// Story #275 (epic #264): the order Tab visits the blocks in, and what a card shows.
+describe("Tab order (264:G25)", () => {
+    it("visits each milestone before the sprints under it, left to right, every shown sprint once (264:G25)", () => {
+        const sprints = [sprint(1, 0), sprint(2, 14), sprint(3, 28), sprint(4, 42), sprint(5, 56)];
+        const lay = layout(sprints, [milestone(1, 20), milestone(2, 45)], day(15), sprints[1]!);
+        expect(focusOrder(lay).map((f) => `${f.kind}:${f.id}`)).toEqual(["milestone:M1", "sprint:S1", "sprint:S2", "milestone:M2", "sprint:S3", "sprint:S4", "sprint:S5"]);
+    });
+
+    it("holds, for any sprints and milestones, one stop per shown block, in column order, and never the 'No milestone' block (264:G25)", () => {
+        for (const seed of SEEDS) {
+            const { sprints, milestones, today } = world(seed);
+            const lay = layout(sprints, milestones, today, currentSprint(sprints.map((s) => ({ ...s })), today));
+            const order = focusOrder(lay);
+            const sprintIds = order.filter((f) => f.kind === "sprint").map((f) => f.id);
+            expect(sprintIds).toEqual(lay.range.map((s) => s.id));
+            expect(order.filter((f) => f.kind === "milestone").map((f) => f.id).sort()).toEqual(lay.blocks.map((b) => b.milestone.id).sort());
+            for (const b of lay.blocks) {
+                const at = order.findIndex((f) => f.kind === "milestone" && f.id === b.milestone.id);
+                expect(order[at + 1]).toEqual({ kind: "sprint", id: lay.range[b.first]!.id });
+            }
+            expect(order.length).toBe(lay.range.length + lay.blocks.length);
+        }
+    });
+});
+
+describe("card content (264:G24)", () => {
+    const objs = (...t: string[]) => t.map((text, i) => ({ id: `o${i}`, text }));
+    it("lists a sprint's every objective and its milestone, or no milestone (264:G24)", () => {
+        const s = sprint(1, 0);
+        const c = sprintCard(s, "Goal", objs("A", "B", "C", "D", "E"), { milestone: milestone(1, 20), due: day(20) });
+        expect(c).toMatchObject({ name: "Sprint 1", goal: "Goal", objectives: ["A", "B", "C", "D", "E"], milestone: { title: "M1", due: day(20) } });
+        expect(sprintCard(s, "", [], null).milestone).toBeNull();
+    });
+
+    it("gives each of a milestone's sprints its goal, else its first objective (264:G24)", () => {
+        const c = milestoneCard([sprint(1, 0), sprint(2, 14), sprint(3, 28)], { S1: "Goal one", S2: "" }, { S1: objs("x"), S2: objs("First", "Second") });
+        expect(c.count).toBe(3);
+        expect(c.sprints.map((s) => s.summary)).toEqual(["Goal one", "First", ""]);
     });
 });

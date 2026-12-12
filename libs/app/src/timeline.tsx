@@ -3,12 +3,13 @@
 // writes nothing (D1, D2). It shows milestones on a sprint axis.
 import type { VNode } from "preact";
 import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
+import { repoPage } from "./links.tsx";
 import { syncGrooming, type Milestone, type Objective, type SyncLoad } from "./groomingsync.ts";
 import { LoadStatus, type LiveSource, type LoadState } from "./livebacklog.tsx";
 import { formatDate } from "./bands.tsx";
 import { useRepo, type Repo } from "./repo.tsx";
 import { currentSprint, localToday } from "./progress.ts";
-import { layout, placement, sprintBlock, statuses, statusText, todayColumn, type Layout, type Placement, type Status } from "./timelinelogic.ts";
+import { focusOrder, layout, milestoneCard, placement, sprintBlock, sprintCard, statuses, statusText, todayColumn, type LaneBlock, type Layout, type Placement, type Status } from "./timelinelogic.ts";
 
 interface TimelineProps {
     live: LiveSource;
@@ -69,8 +70,67 @@ function SprintBlockView({ goal, objectives, now }: { goal: string; objectives: 
     );
 }
 
+const CARD_ID = "rd-tl-card";
+
+// Where the open card sits, relative to the page's own box, and which block opened it.
+interface OpenCard {
+    key: string;
+    left: number;
+    top: number;
+}
+
+function CardBody({ open, lay, place, status, goals, objectives }: { open: string; lay: Layout; place: Placement; status: Map<string, Status>; goals: Record<string, string>; objectives: Record<string, Objective[]> }): VNode | null {
+    const [kind, id] = [open.slice(0, 1), open.slice(2)];
+    if (kind === "m") {
+        const b: LaneBlock | undefined = lay.blocks.find((x) => x.milestone.id === id);
+        if (!b) {
+            return null;
+        }
+        const c = milestoneCard(place.under.get(id) ?? [], goals, objectives);
+        const st: Status | undefined = status.get(id);
+        return (
+            <>
+                <strong class="rd-tl-card__title">{b.milestone.title}</strong>
+                {b.milestone.description !== "" && <span class="rd-tl-card__text">{b.milestone.description}</span>}
+                <span class="rd-text-small">{`Due ${formatDate(b.due)}`}</span>
+                {st && <span class="rd-text-small">{statusText(st)}</span>}
+                <span class="rd-text-small">{`${c.count} ${c.count === 1 ? "sprint" : "sprints"}`}</span>
+                <ul class="rd-tl-card__list rd-text-small">
+                    {c.sprints.map((s) => (
+                        <li>{s.summary === "" ? s.name : `${s.name}: ${s.summary}`}</li>
+                    ))}
+                </ul>
+            </>
+        );
+    }
+    const s = lay.range.find((x) => x.id === id);
+    if (!s) {
+        return null;
+    }
+    const owner = place.dated.find((d) => place.under.get(d.milestone.id)!.some((x) => x.id === id)) ?? null;
+    const c = sprintCard(s, goals[id] ?? "", objectives[id] ?? [], owner);
+    return (
+        <>
+            <strong class="rd-tl-card__title">{c.name}</strong>
+            <span class="rd-text-small">{`${formatDate(c.start)} – ${formatDate(c.end)}`}</span>
+            {c.goal !== "" && <span class="rd-tl-card__text">{c.goal}</span>}
+            {c.objectives.length > 0 && (
+                <ol class="rd-tl-card__list rd-text-small">
+                    {c.objectives.map((o) => (
+                        <li class="rd-tl-card__text">{o}</li>
+                    ))}
+                </ol>
+            )}
+            <span class="rd-text-small">{c.milestone ? `${c.milestone.title}, due ${formatDate(c.milestone.due)}` : "No milestone"}</span>
+        </>
+    );
+}
+
 function Axis({ lay, place, today, current, goals, objectives }: { lay: Layout; place: Placement; today: string; current: ReturnType<typeof currentSprint>; goals: Record<string, string>; objectives: Record<string, Objective[]> }): VNode {
+    const repo: Repo | null = useRepo();
     const line = useRef<HTMLDivElement>(null);
+    const box = useRef<HTMLDivElement>(null);
+    const [open, setOpen] = useState<OpenCard | null>(null);
     const status: Map<string, Status> = statuses(place, today, current);
     const columns: number = lay.range.length;
     const at: number = todayColumn(lay.range, today, current);
@@ -78,55 +138,112 @@ function Axis({ lay, place, today, current, goals, objectives }: { lay: Layout; 
     useLayoutEffect(() => {
         line.current?.scrollIntoView?.({ inline: "center", block: "nearest" });
     }, []);
+    // A layout effect runs at once, so no frame callback is left behind when the host unmounts.
+    useLayoutEffect(() => {
+        if (open === null) {
+            return;
+        }
+        const onKey = (e: KeyboardEvent): void => {
+            if (e.key === "Escape") {
+                setOpen(null);
+            }
+        };
+        document.addEventListener("keydown", onKey);
+        return () => document.removeEventListener("keydown", onKey);
+    }, [open !== null]);
+    // The card opens under its block (D8). The page keeps no other card state.
+    const show = (key: string, el: HTMLElement): void => {
+        const b: DOMRect = el.getBoundingClientRect();
+        const p: DOMRect | undefined = box.current?.getBoundingClientRect();
+        setOpen({ key, left: Math.max(0, b.left - (p?.left ?? 0)), top: b.bottom - (p?.top ?? 0) });
+    };
+    const hide = (key: string, e?: { relatedTarget: EventTarget | null }): void => {
+        const to: Node | null = (e?.relatedTarget ?? null) as Node | null;
+        if (to !== null && document.getElementById(CARD_ID)?.contains(to)) {
+            return;
+        }
+        setOpen((cur) => (cur?.key === key ? null : cur));
+    };
+    const handlers = (key: string) => ({
+        "data-stop": key,
+        "aria-describedby": open?.key === key ? CARD_ID : undefined,
+        onMouseEnter: (e: MouseEvent) => show(key, e.currentTarget as HTMLElement),
+        onMouseLeave: (e: MouseEvent) => hide(key, e),
+        onFocus: (e: FocusEvent) => show(key, e.currentTarget as HTMLElement),
+        onBlur: () => hide(key),
+    });
+    const blockOf: Map<string, LaneBlock> = new Map(lay.blocks.map((b) => [b.milestone.id, b]));
+    const milestoneBlock = (b: LaneBlock): VNode => {
+        const st: Status | undefined = status.get(b.milestone.id);
+        const href: string | null = repoPage(repo?.url, `milestones/${b.milestone.number}`);
+        const inner: VNode = (
+            <>
+                <span class="rd-tl-milestone__title">{b.milestone.title}</span>
+                {st && <span class="rd-tl-status rd-text-small">{statusText(st)}</span>}
+                <span class="rd-tl-due rd-text-small">{`Due ${formatDate(b.due)}`}</span>
+                {b.milestone.description !== "" && <span class="rd-tl-milestone__desc rd-text-small">{b.milestone.description}</span>}
+            </>
+        );
+        const props = { class: "rd-tl-milestone", "data-milestone": b.milestone.number, style: { gridColumn: `${b.first + 1} / ${b.last + 2}`, gridRow: 1 }, ...handlers(`m:${b.milestone.id}`) };
+        return href === null ? (
+            <div tabIndex={0} {...props}>
+                {inner}
+            </div>
+        ) : (
+            <a href={href} target="_blank" rel="noopener noreferrer" draggable={false} {...props}>
+                {inner}
+            </a>
+        );
+    };
+    const sprintBlockEl = (i: number): VNode => {
+        const s = lay.range[i]!;
+        return (
+            <div tabIndex={0} class={`rd-tl-sprint${current?.id === s.id ? " is-current" : ""}`} data-sprint={s.id} style={{ gridColumn: String(i + 1), gridRow: 3 }} {...handlers(`s:${s.id}`)}>
+                <SprintBlockView goal={goals[s.id] ?? ""} objectives={objectives[s.id] ?? []} now={current?.id === s.id} />
+            </div>
+        );
+    };
+    const index: Map<string, number> = new Map(lay.range.map((s, i) => [s.id, i]));
     return (
-        <div class="rd-tl">
+        <div class="rd-tl" ref={box}>
             <div class="rd-tl__bar">
                 <button type="button" class="rd-btn rd-btn--sm rd-tl__today" onClick={toToday}>
                     Today
                 </button>
             </div>
-            <div class="rd-tl__scroll">
+            <div class="rd-tl__scroll" onScroll={() => setOpen(null)}>
                 <div class="rd-tl__axis" style={{ "--rd-tl-columns": String(columns) }}>
                     <div class="rd-tl__line" ref={line} data-today={today} style={{ left: `${(at / columns) * 100}%` }} aria-hidden="true" />
-                    <div class="rd-tl__lane rd-tl__lane--milestones">
-                        {lay.noMilestone && (
-                            <div class="rd-tl-nomilestone rd-text-small" style={{ gridColumn: `${lay.noMilestone.first + 1} / ${lay.noMilestone.last + 2}` }}>
-                                No milestone
-                            </div>
-                        )}
-                        {lay.blocks.map((b) => {
-                            const st: Status | undefined = status.get(b.milestone.id);
-                            return (
-                                <div
-                                    class="rd-tl-milestone"
-                                    data-milestone={b.milestone.number}
-                                    style={{ gridColumn: `${b.first + 1} / ${b.last + 2}` }}
-                                >
-                                    <span class="rd-tl-milestone__title">{b.milestone.title}</span>
-                                    {st && <span class="rd-tl-status rd-text-small">{statusText(st)}</span>}
-                                    <span class="rd-tl-due rd-text-small">{`Due ${formatDate(b.due)}`}</span>
-                                    {b.milestone.description !== "" && <span class="rd-tl-milestone__desc rd-text-small">{b.milestone.description}</span>}
-                                </div>
-                            );
-                        })}
-                    </div>
-                    <div class="rd-tl__lane rd-tl__lane--sprints">
-                        {lay.range.map((s, i) => (
-                            <div class={`rd-tl-column${current?.id === s.id ? " is-current" : ""}`} data-sprint={s.id} style={{ gridColumn: String(i + 1) }}>
-                                <span class="rd-tl-column__name">{s.name}</span>
-                                <span class="rd-tl-column__dates rd-text-small">{`${formatDate(s.start)} – ${formatDate(s.end)}`}</span>
-                            </div>
-                        ))}
-                    </div>
-                    <div class="rd-tl__lane rd-tl__lane--objectives">
-                        {lay.range.map((s, i) => (
-                            <div class={`rd-tl-sprint${current?.id === s.id ? " is-current" : ""}`} data-sprint={s.id} style={{ gridColumn: String(i + 1) }}>
-                                <SprintBlockView goal={goals[s.id] ?? ""} objectives={objectives[s.id] ?? []} now={current?.id === s.id} />
-                            </div>
-                        ))}
-                    </div>
+                    {lay.noMilestone && (
+                        <div class="rd-tl-nomilestone rd-text-small" style={{ gridColumn: `${lay.noMilestone.first + 1} / ${lay.noMilestone.last + 2}`, gridRow: 1 }}>
+                            No milestone
+                        </div>
+                    )}
+                    {lay.range.map((s, i) => (
+                        <div class={`rd-tl-column${current?.id === s.id ? " is-current" : ""}`} data-sprint={s.id} style={{ gridColumn: String(i + 1), gridRow: 2 }}>
+                            <span class="rd-tl-column__name">{s.name}</span>
+                            <span class="rd-tl-column__dates rd-text-small">{`${formatDate(s.start)} – ${formatDate(s.end)}`}</span>
+                        </div>
+                    ))}
+                    {focusOrder(lay).map((f) => (f.kind === "milestone" ? milestoneBlock(blockOf.get(f.id)!) : sprintBlockEl(index.get(f.id)!)))}
                 </div>
             </div>
+            {open && (
+                <div
+                    class="rd-tl-card"
+                    id={CARD_ID}
+                    role="tooltip"
+                    style={{ left: `${open.left}px`, top: `${open.top}px` }}
+                    onMouseLeave={(e: MouseEvent) => {
+                        const to = e.relatedTarget as Element | null;
+                        if (to === null || to.closest?.(`[data-stop="${open.key}"]`) === null) {
+                            setOpen(null);
+                        }
+                    }}
+                >
+                    <CardBody open={open.key} lay={lay} place={place} status={status} goals={goals} objectives={objectives} />
+                </div>
+            )}
             {lay.offAxis.length > 0 && (
                 <ul class="rd-tl-list" aria-label="Milestones with no sprint in view">
                     {lay.offAxis.map(({ milestone, due }) => (

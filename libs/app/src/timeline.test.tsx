@@ -334,3 +334,107 @@ describe("the sprint lane (264:G15, 264:G21, 264:G22)", () => {
         expect(root.querySelector(".rd-tl-nomilestone")).toBeNull();
     });
 });
+
+describe("cards, keyboard and links (264:G22, 264:G24, 264:G25, 264:G26)", () => {
+    const objs = (...t: string[]) => t.map((text, i) => ({ id: `o${i}`, text }));
+    const WORLD = () =>
+        withSync({
+            sprints: SPRINTS,
+            milestones: [mile(2, "2026-12-05"), mile(3, "2026-12-31")],
+            goals: { "F#s2": "Ship <b>checkout</b>" },
+            objectives: { "F#s2": objs("A", "B", "C", "D", "E"), "F#s3": objs("Third first", "Third second") },
+        });
+    const sprintBlockEl = (n: number) => root.querySelector<HTMLElement>(`.rd-timeline .rd-tl-sprint[data-sprint="F#s${n}"]`)!;
+    const milestoneEl = (n: number) => root.querySelector<HTMLElement>(`.rd-timeline .rd-tl-milestone[data-milestone="${n}"]`)!;
+    const card = () => root.querySelector<HTMLElement>(".rd-tl-card");
+    const fire = (el: Element, type: string, init: object = {}) => act(() => void el.dispatchEvent(new MouseEvent(type, { bubbles: false, ...init })));
+    const focus = (el: HTMLElement) => act(() => void el.focus());
+
+    it("opens a sprint card on hover with every objective and its milestone, and closes when the pointer leaves (264:G24)", async () => {
+        await openTimeline(WORLD());
+        await fire(sprintBlockEl(2), "mouseenter");
+        const c = card()!;
+        expect(c.textContent).toContain("Sprint 2");
+        expect(c.textContent).toContain("Nov 16, 2026");
+        for (const o of ["A", "B", "C", "D", "E"]) {
+            expect(c.textContent).toContain(o);
+        }
+        expect(c.textContent).toContain("Milestone 2");
+        expect(c.textContent).toContain("Dec 5, 2026");
+        expect(sprintBlockEl(2).getAttribute("aria-describedby")).toBe(c.id);
+        await fire(sprintBlockEl(2), "mouseleave", { relatedTarget: document.body });
+        expect(card()).toBeNull();
+    });
+
+    it("reads 'No milestone' on the card of a sprint under none (264:G24)", async () => {
+        await openTimeline(withSync({ sprints: SPRINTS, milestones: [mile(2, "2026-12-05")] }));
+        await fire(sprintBlockEl(4), "mouseenter");
+        expect(card()!.textContent).toContain("No milestone");
+    });
+
+    it("opens a milestone card on focus with description, due date, status, sprint count and each sprint's goal or first objective (264:G24)", async () => {
+        await openTimeline(WORLD());
+        await focus(milestoneEl(2));
+        const t = card()!.textContent!;
+        expect(t).toContain("About 2");
+        expect(t).toContain("Dec 5, 2026");
+        expect(t).toContain("In progress");
+        expect(t).toContain("3 sprints");
+        expect(t).toContain("Sprint 2");
+        expect(t).toContain("Ship <b>checkout</b>");
+        expect(t).toContain("Third first");
+    });
+
+    it("shows goals, objectives and descriptions on a card as plain text (264:G22)", async () => {
+        await openTimeline(WORLD());
+        await fire(sprintBlockEl(2), "mouseenter");
+        expect(card()!.querySelector("b")).toBeNull();
+        expect(card()!.textContent).toContain("Ship <b>checkout</b>");
+    });
+
+    it("never takes focus and stays open while the pointer moves from the block onto the card (264:G24)", async () => {
+        await openTimeline(WORLD());
+        await fire(sprintBlockEl(2), "mouseenter");
+        expect(card()!.matches("[tabindex]")).toBe(false);
+        expect(card()!.querySelector("a, button, input, [tabindex]")).toBeNull();
+        await fire(sprintBlockEl(2), "mouseleave", { relatedTarget: card() });
+        expect(card()).not.toBeNull();
+        await fire(card()!, "mouseleave", { relatedTarget: document.body });
+        expect(card()).toBeNull();
+    });
+
+    it("closes on Escape, when focus leaves the block, and when the axis scrolls (264:G24)", async () => {
+        await openTimeline(WORLD());
+        await focus(sprintBlockEl(2));
+        expect(card()).not.toBeNull();
+        await act(() => void document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true })));
+        expect(card()).toBeNull();
+        await focus(sprintBlockEl(2));
+        await act(() => void sprintBlockEl(2).blur());
+        expect(card()).toBeNull();
+        await focus(sprintBlockEl(3));
+        await act(() => void root.querySelector(".rd-tl__scroll")!.dispatchEvent(new Event("scroll")));
+        expect(card()).toBeNull();
+    });
+
+    it("links a milestone block to its GitHub page in a new tab, as Grooming's links do (264:G26)", async () => {
+        await openTimeline(WORLD());
+        const a = milestoneEl(2).closest("a") ?? milestoneEl(2);
+        expect(a.getAttribute("href")).toBe("https://github.com/acme/widgets/milestones/2");
+        expect(a.getAttribute("target")).toBe("_blank");
+        expect(a.getAttribute("rel")).toBe("noopener noreferrer");
+    });
+
+    it("puts every milestone block and every shown sprint block in Tab order, each milestone before its sprints (264:G25)", async () => {
+        await openTimeline(WORLD());
+        const stops = [...root.querySelectorAll<HTMLElement>(".rd-timeline .rd-tl__axis [data-stop]")];
+        expect(stops.every((e) => e.matches("a[href], [tabindex='0']"))).toBe(true);
+        expect(stops.map((e) => e.getAttribute("data-stop"))).toEqual(["m:MI_2", "s:F#s1", "s:F#s2", "s:F#s3", "m:MI_3", "s:F#s4"]);
+    });
+
+    it("does not make the 'No milestone' block a Tab stop (264:G25)", async () => {
+        await openTimeline(withSync({ sprints: SPRINTS, milestones: [mile(2, "2026-12-05")] }));
+        expect(root.querySelector(".rd-tl-nomilestone")!.matches("[tabindex], a, [data-stop]")).toBe(false);
+        expect([...root.querySelectorAll("[data-stop]")].map((e) => e.getAttribute("data-stop"))).toEqual(["m:MI_2", "s:F#s1", "s:F#s2", "s:F#s3", "s:F#s4"]);
+    });
+});

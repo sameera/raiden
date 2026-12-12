@@ -7,3 +7,8 @@
 - **Choice:** The goal and objectives sit in a separate `rd-tl__lane--objectives` lane below the sprint name/date lane, as one block per column.
 - **Why:** The lane reuses the axis grid, so blocks align with columns and the "No milestone" block aligns with the milestone lane.
 - **Refuted alternative:** Put the goal and objectives inside the existing column element; it would make #275's block focus and card target the whole column.
+
+## 2026-12-11 — Milestone block is a plain anchor to the milestone page; blocks are laid out by explicit grid rows
+- **Choice:** The milestone block is a native `<a>` to `milestones/<n>` (new tab, `noopener noreferrer`), and all blocks sit in one grid with explicit rows, so DOM order can follow Tab order (each milestone before its sprints).
+- **Why:** `ExternalLink` takes no style or data attributes, and the three lanes put every milestone ahead of every sprint in the DOM.
+- **Refuted alternative:** Positive `tabindex` values on the existing lanes; they break the page's natural focus order.

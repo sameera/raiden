@@ -171,3 +171,51 @@ export function layout(sprints: Sprint[], milestones: Milestone[], today: string
     const noMilestone = cols.length === 0 ? null : { first: cols[0]!, last: cols[cols.length - 1]! };
     return { range, blocks, offAxis, undated, noMilestone };
 }
+
+// The blocks Tab visits, left to right: each milestone block before the sprint blocks under it,
+// every shown sprint block, and never the "No milestone" block (D8, G25).
+export type FocusStop = { kind: "milestone" | "sprint"; id: string };
+
+export function focusOrder(lay: Layout): FocusStop[] {
+    const starts: Map<number, LaneBlock> = new Map(lay.blocks.map((b) => [b.first, b]));
+    const out: FocusStop[] = [];
+    lay.range.forEach((s, i) => {
+        const b: LaneBlock | undefined = starts.get(i);
+        if (b) {
+            out.push({ kind: "milestone", id: b.milestone.id });
+        }
+        out.push({ kind: "sprint", id: s.id });
+    });
+    return out;
+}
+
+// What a sprint's card shows (D8, G24): its dates, goal, every objective in rank order and the
+// milestone it leads to.
+export interface SprintCard {
+    name: string;
+    start: string;
+    end: string;
+    goal: string;
+    objectives: string[];
+    milestone: { title: string; due: string } | null;
+}
+
+export function sprintCard(s: Sprint, goal: string, objectives: Objective[], under: { milestone: Milestone; due: string } | null): SprintCard {
+    return {
+        name: s.name,
+        start: s.start,
+        end: s.end,
+        goal: goal.trim(),
+        objectives: objectives.map((o) => o.text),
+        milestone: under ? { title: under.milestone.title, due: under.due } : null,
+    };
+}
+
+// What a milestone's card shows for its sprints: all of them, not only those in range, each with
+// its goal or else its first objective.
+export function milestoneCard(sprints: Sprint[], goals: Record<string, string>, objectives: Record<string, Objective[]>): { count: number; sprints: { name: string; summary: string }[] } {
+    return {
+        count: sprints.length,
+        sprints: sprints.map((s) => ({ name: s.name, summary: (goals[s.id] ?? "").trim() || (objectives[s.id]?.[0]?.text ?? "") })),
+    };
+}
