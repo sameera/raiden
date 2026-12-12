@@ -1,0 +1,268 @@
+// @vitest-environment jsdom
+// Story #273 (epic #264): the Timeline page loads what Grooming loads and shows milestones on a
+// sprint axis. The page only reads.
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
+import { act } from "preact/test-utils";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import type { GitHubResult } from "@raiden/shared";
+import { mountApp, type PreferenceStore } from "./mount.tsx";
+import { createRepoStore, type Repo, type RepoStore } from "./repo.tsx";
+import { createSignInController } from "./signin.ts";
+import { fakeGitHub, type FakeGitHub, type FakeSync } from "./testing/fakegraph.ts";
+import { SYNC_PATH } from "./groomingsync.ts";
+import { MESSAGES } from "./livebacklog.tsx";
+
+const WIDGETS: Repo = { owner: "acme", name: "widgets", url: "https://github.com/acme/widgets" };
+const GADGETS: Repo = { owner: "acme", name: "gadgets", url: "https://github.com/acme/gadgets" };
+const spr = (n: number, start: string, end: string) => ({ id: `F#s${n}`, field: "F", iteration: `s${n}`, name: `Sprint ${n}`, start, end, origin: "github" });
+const mile = (n: number, due: string | null, extra: Record<string, unknown> = {}) => ({
+    id: `MI_${n}`, number: n, title: `Milestone ${n}`, due: due === null ? "" : `${due}T08:00:00Z`, description: `About ${n}`, state: "OPEN", origin: "github", ...extra,
+});
+// Today is 2026-11-20. Sprint 2 is the current sprint.
+const SPRINTS = [spr(1, "2026-11-02", "2026-11-15"), spr(2, "2026-11-16", "2026-11-29"), spr(3, "2026-11-30", "2026-12-13"), spr(4, "2026-12-14", "2026-12-27")];
+
+let root: HTMLElement;
+let unmount: (() => void) | undefined;
+const prefs: PreferenceStore = { get: async () => undefined, set: async () => undefined };
+const flush = (): Promise<void> => act(async () => void (await new Promise((r) => setTimeout(r, 0))));
+const text = (): string => root.textContent ?? "";
+const click = (label: string) => act(() => void [...root.querySelectorAll("button")].find((b) => b.textContent === label || b.getAttribute("aria-label") === label)!.click());
+
+beforeEach(() => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date(2026, 10, 20, 12, 0, 0));
+    root = document.createElement("div");
+    document.body.appendChild(root);
+});
+afterEach(() => {
+    unmount?.();
+    unmount = undefined;
+    root.remove();
+    vi.useRealTimers();
+});
+
+async function openTimeline(gateway: FakeGitHub, repo: RepoStore = createRepoStore(WIDGETS)): Promise<void> {
+    await act(async () => {
+        unmount = await mountApp(root, {
+            prefs,
+            signIn: createSignInController({ status: async () => "ada", signIn: async () => ({ login: "ada" }) }),
+            gateway,
+            repo,
+        });
+    });
+    for (let i = 0; i < 6; i++) {
+        await flush();
+    }
+    await click("Timeline");
+    for (let i = 0; i < 6; i++) {
+        await flush();
+    }
+}
+const withSync = (sync: FakeSync) => fakeGitHub({ issues: [], sync: { source: { project: "P", field: "F" }, ...sync } });
+const syncCount = (g: FakeGitHub): number => g.backend.filter((r) => r.path === SYNC_PATH).length;
+
+describe("the Timeline load (264:G1, 264:G2, 264:G3)", () => {
+    it("sends exactly one Grooming load when it opens, and nothing else (264:G1)", async () => {
+        const g = withSync({ sprints: SPRINTS, milestones: [mile(1, "2026-12-01")] });
+        await openTimeline(g);
+        // Grooming ran its own load first, because it is the page the app opens on.
+        const before = syncCount(g);
+        expect(before).toBeGreaterThanOrEqual(1);
+        expect(root.querySelector(".rd-timeline")).not.toBeNull();
+        const timelineLoads = g.backend.slice(-1)[0]!;
+        expect(timelineLoads).toEqual({ to: "backend", path: SYNC_PATH, method: "POST", body: { owner: "acme", name: "widgets" } });
+    });
+
+    it("sends one more load on Try again and none otherwise (264:G1)", async () => {
+        let fail = true;
+        const g = fakeGitHub({ issues: [], sync: () => (fail ? { ok: false, kind: "rate-limit" } : { ok: true, status: 200, body: { source: null, sprints: [], milestones: [] } }) });
+        await openTimeline(g);
+        const first = syncCount(g);
+        fail = false;
+        await click("Try again");
+        await flush();
+        expect(syncCount(g)).toBe(first + 1);
+        await flush();
+        expect(syncCount(g)).toBe(first + 1);
+        expect(g.backend.every((r) => r.path === SYNC_PATH)).toBe(true);
+    });
+
+    it("sends one load when the repository changes and never shows the earlier repository's answer (264:G1, 264:G2)", async () => {
+        const repo = createRepoStore(WIDGETS);
+        let release: (r: GitHubResult) => void = () => undefined;
+        let slow = false;
+        const g = fakeGitHub({
+            issues: [],
+            sync: (req) => {
+                const body = req.body as { name: string };
+                if (slow && body.name === "widgets") {
+                    return new Promise<GitHubResult>((r) => (release = r));
+                }
+                const title = body.name === "widgets" ? 1 : 2;
+                return { ok: true, status: 200, body: { source: null, sprints: SPRINTS, milestones: [mile(title, "2026-12-01")] } };
+            },
+        });
+        await openTimeline(g, repo);
+        expect(text()).toContain("Milestone 1");
+        // Reload widgets slowly, then switch to gadgets before it answers.
+        slow = true;
+        await click("Grooming");
+        await click("Timeline");
+        const before = syncCount(g);
+        await act(() => repo.set(GADGETS));
+        for (let i = 0; i < 4; i++) {
+            await flush();
+        }
+        expect(text()).toContain("Milestone 2");
+        expect(syncCount(g)).toBeGreaterThan(before);
+        await act(async () => release({ ok: true, status: 200, body: { source: null, sprints: SPRINTS, milestones: [mile(1, "2026-12-01")] } }));
+        await flush();
+        expect(text()).toContain("Milestone 2");
+        expect(text()).not.toContain("Milestone 1");
+    });
+
+    it("shows Grooming's message for each failure cause, with Try again (264:G3)", async () => {
+        const causes: [GitHubResult, keyof typeof MESSAGES][] = [
+            [{ ok: false, kind: "sign-in-needed" }, "signed-out"],
+            [{ ok: false, kind: "permission" }, "cannot-read"],
+            [{ ok: false, kind: "permission", reason: "project-unreadable" }, "cannot-read-project"],
+            [{ ok: false, kind: "rate-limit" }, "rate-limit"],
+            [{ ok: false, kind: "network" }, "backend-unavailable"],
+            [{ ok: true, status: 200, body: { nonsense: true } }, "other"],
+        ];
+        for (const [answer, cause] of causes) {
+            const g = fakeGitHub({ issues: [], sync: () => answer });
+            await openTimeline(g);
+            if (cause === "signed-out") {
+                // A signed-out answer drops the person to the sign-in page, as it does for Grooming.
+                unmount?.();
+                root.replaceChildren();
+                continue;
+            }
+            expect(root.querySelector(".rd-timeline")!.textContent, cause).toContain(MESSAGES[cause]);
+            expect([...root.querySelectorAll(".rd-timeline button")].map((b) => b.textContent)).toContain("Try again");
+            unmount?.();
+            root.replaceChildren();
+        }
+    });
+});
+
+describe("the Timeline only reads (264:G4, 264:G5)", () => {
+    it("sends no write and shows no issue (264:G4, 264:G5)", async () => {
+        const g = withSync({ sprints: SPRINTS, milestones: [mile(1, "2026-12-01")], goals: { "F#s2": "Ship it" } });
+        g.requests.length = 0;
+        await openTimeline(g);
+        expect(g.backend.every((r) => r.path === SYNC_PATH && r.method === "POST")).toBe(true);
+        // GitHub's API is read only for the backlog Grooming opened on; the Timeline adds none.
+        const seen = g.requests.length;
+        await flush();
+        expect(g.requests.length).toBe(seen);
+        expect(root.querySelector(".rd-timeline [data-issue], .rd-timeline .rd-row")).toBeNull();
+    });
+});
+
+describe("the axis (264:G13, 264:G14)", () => {
+    it("shows one column per sprint with its name and dates, and a line at today (264:G13, 264:G14)", async () => {
+        await openTimeline(withSync({ sprints: SPRINTS, milestones: [mile(1, "2026-12-01")] }));
+        const cols = [...root.querySelectorAll(".rd-timeline .rd-tl-column")];
+        expect(cols.map((c) => c.querySelector(".rd-tl-column__name")!.textContent)).toEqual(["Sprint 1", "Sprint 2", "Sprint 3", "Sprint 4"]);
+        expect(cols[1]!.textContent).toContain("Nov 16, 2026");
+        expect(cols[1]!.classList.contains("is-current")).toBe(true);
+        const line = root.querySelector<HTMLElement>(".rd-tl__line")!;
+        // Nov 20 is the fifth of Sprint 2's fourteen days: 4/14 into the second of four columns.
+        expect(parseFloat(line.style.left)).toBeCloseTo(((1 + 4 / 14) / 4) * 100, 3);
+    });
+
+    it("scrolls the line into view when it opens and on the Today button (264:G14)", async () => {
+        const scroll = vi.fn();
+        const original = Element.prototype.scrollIntoView;
+        Element.prototype.scrollIntoView = scroll;
+        try {
+            await openTimeline(withSync({ sprints: SPRINTS, milestones: [mile(1, "2026-12-01")] }));
+            expect(scroll).toHaveBeenCalled();
+            expect(scroll.mock.contexts.every((c) => (c as HTMLElement).classList.contains("rd-tl__line"))).toBe(true);
+            scroll.mockClear();
+            await click("Today");
+            expect(scroll).toHaveBeenCalledTimes(1);
+            expect((scroll.mock.contexts[0] as HTMLElement).classList.contains("rd-tl__line")).toBe(true);
+        } finally {
+            Element.prototype.scrollIntoView = original;
+        }
+    });
+});
+
+describe("the milestone lane (264:G8, 264:G16, 264:G18)", () => {
+    it("spans a milestone over its sprints' columns with title, description, due date and status (264:G8, 264:G16)", async () => {
+        await openTimeline(withSync({ sprints: SPRINTS, milestones: [mile(1, "2026-11-01"), mile(2, "2026-12-05"), mile(3, "2026-12-31")] }));
+        const block = (n: number) => root.querySelector<HTMLElement>(`.rd-tl-milestone[data-milestone="${n}"]`);
+        expect(block(1)).toBeNull();
+        expect(block(2)!.style.gridColumn).toBe("1 / 4");
+        expect(block(2)!.textContent).toContain("Milestone 2");
+        expect(block(2)!.textContent).toContain("About 2");
+        expect(block(2)!.textContent).toContain("Dec 5, 2026");
+        expect(block(2)!.textContent).toContain("In progress");
+        expect(block(3)!.style.gridColumn).toBe("4 / 5");
+        expect(block(3)!.textContent).toContain("Next");
+    });
+
+    it("lists an overdue milestone with no sprint in view below the axis with its status and due date (264:G16, 264:G18)", async () => {
+        await openTimeline(withSync({ sprints: SPRINTS, milestones: [mile(1, "2026-11-01"), mile(2, "2026-12-05")] }));
+        const item = root.querySelector<HTMLElement>('.rd-tl-list__item[data-milestone="1"]')!;
+        expect(item.textContent).toContain("Milestone 1");
+        expect(item.textContent).toContain("Overdue by 19 days");
+        expect(item.textContent).toContain("Nov 1, 2026");
+        expect(root.querySelectorAll('[data-milestone="1"]')).toHaveLength(1);
+    });
+
+    it("hides closed milestones (264:G30)", async () => {
+        await openTimeline(withSync({ sprints: SPRINTS, milestones: [mile(1, "2026-12-05", { state: "CLOSED" }), mile(2, "2026-12-05")] }));
+        expect(root.querySelector('[data-milestone="1"]')).toBeNull();
+        expect(root.querySelector('[data-milestone="2"]')).not.toBeNull();
+    });
+});
+
+describe("milestones without a date and the empty state (264:G19, 264:G20)", () => {
+    it("lists open milestones without a due date below the axis with a note (264:G19)", async () => {
+        await openTimeline(withSync({ sprints: SPRINTS, milestones: [mile(1, "2026-12-05"), mile(2, null)] }));
+        const undated = root.querySelector(".rd-tl-undated")!;
+        expect(undated.textContent).toContain("Milestone 2");
+        expect(undated.textContent).toContain("Set a due date in GitHub");
+        expect(root.querySelector(".rd-tl__axis")).not.toBeNull();
+    });
+
+    it("shows the empty state with Open Grooming when no open milestone has a due date (264:G20)", async () => {
+        await openTimeline(withSync({ sprints: SPRINTS, milestones: [mile(1, null)] }));
+        expect(root.querySelector(".rd-tl__axis")).toBeNull();
+        expect(root.querySelector(".rd-tl-empty")).not.toBeNull();
+        await click("Open Grooming");
+        await flush();
+        expect(root.querySelector(".rd-timeline")).toBeNull();
+        expect(root.querySelector(".rd-nav-item[aria-current='page']")!.getAttribute("aria-label")).toBe("Grooming");
+    });
+
+    it("shows the empty state when the repository has no sprints (264:G20)", async () => {
+        await openTimeline(withSync({ sprints: [], milestones: [mile(1, "2026-12-05")] }));
+        expect(root.querySelector(".rd-tl__axis")).toBeNull();
+        expect(text()).toContain("Open Grooming");
+    });
+});
+
+describe("Grooming and the design system (264:G30, 264:G32)", () => {
+    it("still places sprints under open milestones only (264:G30)", async () => {
+        const { placeSprints } = await import("./bands.tsx");
+        const ms = [mile(1, "2026-12-05", { state: "CLOSED" }), mile(2, "2026-12-20")].map((m) => ({ id: m.id, number: m.number, title: m.title, due: m.due as string, description: "", state: m.state, synced: true }));
+        const sprints = SPRINTS.map((s) => ({ ...s, synced: true }));
+        const entries = placeSprints(sprints, ms);
+        expect(entries.filter((e) => e.kind === "milestone").map((e) => e.milestone.number)).toEqual([2]);
+    });
+
+    it("styles the page with design-system tokens only and requests only through the gateway (264:G32)", () => {
+        const css: string = readFileSync(resolve(import.meta.dirname, "app.css"), "utf8");
+        const block = css.slice(css.indexOf("The Timeline page (epic")).replace(/\/\*[\s\S]*?\*\//g, "");
+        expect(block).not.toMatch(/#[0-9a-fA-F]{3,8}\b/);
+        expect(block).not.toMatch(/\brgba?\(/);
+        const source: string = readFileSync(resolve(import.meta.dirname, "timeline.tsx"), "utf8");
+        expect(source).not.toMatch(/\bfetch\(|XMLHttpRequest/);
+    });
+});

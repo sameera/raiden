@@ -9,6 +9,7 @@ import { ExternalLink, repoPage } from "./links.tsx";
 import { useRepo, type Repo } from "./repo.tsx";
 import { LoadStatus, MESSAGES, useBacklogLoad, type BacklogSync, type LiveSource, type LoadCause, type LoadState } from "./livebacklog.tsx";
 import { applyEdits, dropFinished, finishedFor, movedBands, recordEdit, seedFinished, storeFinished, writtenSprints, type Edit, type EditInput, type Finished } from "./groomingcache.ts";
+import { dueDate, placement } from "./timelinelogic.ts";
 import { syncGrooming, type Milestone, type Objective, type Sprint, type SyncLoad } from "./groomingsync.ts";
 import { DEFAULT_BACKLOG_WIDTH, Divider, fit, limits } from "./grooming.tsx";
 import { columnMax, fitIssueWidth, isColumn, useIssueLayout, type IssueSprintData } from "./issuesheet.tsx";
@@ -48,49 +49,23 @@ export type BandEntry =
     | { kind: "milestone"; milestone: Milestone; sprints: Sprint[]; start: string | null }
     | { kind: "sprint"; sprint: Sprint; milestone: Milestone | null };
 
-// A milestone's due date as a calendar date read in UTC, as GitHub's milestone page shows it (D9).
-export function dueDate(m: Milestone): string | null {
-    if (!m.due) {
-        return null;
-    }
-    const t: number = Date.parse(m.due);
-    return Number.isNaN(t) ? null : new Date(t).toISOString().slice(0, 10);
-}
-
-function bySprintDate(a: Sprint, b: Sprint): number {
-    return a.start.localeCompare(b.start) || a.end.localeCompare(b.end) || a.id.localeCompare(b.id);
-}
+export { dueDate } from "./timelinelogic.ts";
 
 // The view top to bottom. Sprints go in date order. Each sprint sits under its placing milestone:
-// the one with the earliest due date on or after the sprint's start. A sprint after every due
-// date has no header. A milestone with no due date takes no sprints; its header follows the last
-// sprint band (D9, G28, G30).
+// the one with the earliest due date on or after the sprint's start (the rule shared with the
+// Timeline, in timelinelogic.ts). A sprint after every due date has no header. A milestone with no
+// due date takes no sprints; its header follows the last sprint band (D9, G28, G30).
 export function placeSprints(sprints: Sprint[], milestones: Milestone[]): BandEntry[] {
-    const sorted: Sprint[] = [...sprints].sort(bySprintDate);
-    const openMilestones = milestones.filter((m) => m.state !== "CLOSED");
-    const dated = openMilestones
-        .filter((m) => dueDate(m) !== null)
-        .map((m) => ({ m, due: dueDate(m)! }))
-        .sort((a, b) => a.due.localeCompare(b.due) || a.m.number - b.m.number);
-    const under: Map<string, Sprint[]> = new Map(dated.map((d) => [d.m.id, []]));
-    const loose: Sprint[] = [];
-    for (const s of sorted) {
-        const placing = dated.find((d) => d.due >= s.start);
-        if (placing) {
-            under.get(placing.m.id)!.push(s);
-        } else {
-            loose.push(s);
-        }
-    }
+    const { dated, under, loose } = placement(sprints, milestones);
     const out: BandEntry[] = [];
-    for (const { m } of dated) {
+    for (const { milestone: m } of dated) {
         const own: Sprint[] = under.get(m.id)!;
         out.push({ kind: "milestone", milestone: m, sprints: own, start: own[0]?.start ?? null });
         own.forEach((s) => out.push({ kind: "sprint", sprint: s, milestone: m }));
     }
     loose.forEach((s) => out.push({ kind: "sprint", sprint: s, milestone: null }));
-    openMilestones
-        .filter((m) => dueDate(m) === null)
+    milestones
+        .filter((m) => m.state !== "CLOSED" && dueDate(m) === null)
         .sort((a, b) => a.number - b.number)
         .forEach((m) => out.push({ kind: "milestone", milestone: m, sprints: [], start: null }));
     return out;
