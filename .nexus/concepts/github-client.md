@@ -1,8 +1,8 @@
 ---
 title: GitHub Client
 aliases: [github gateway, shared github client, github requests]
-touches: [github-sign-in, raiden-app-shell, raiden-page-host, raiden-web-view, web-repository-picker, web-view-sign-out, live-backlog, grooming-sync, sprint-goals, sprint-objective-writes]
-last_updated_by: "#169"
+touches: [github-sign-in, raiden-app-shell, raiden-page-host, raiden-web-view, web-repository-picker, web-view-sign-out, live-backlog, grooming-sync, sprint-goals, sprint-objective-writes, people-copy]
+last_updated_by: "#265"
 status: active
 verification: verified
 ---
@@ -39,6 +39,7 @@ The client never throws. It returns plain data: a success with its status and bo
 - [grooming-sync](grooming-sync.md) — the Grooming sync request goes through this client to the team's backend, with the token, the same renewal and the same failure kinds.
 - [sprint-goals](sprint-goals.md) — the goal write goes through this client to the team's backend, and a permission failure becomes the card's not-allowed cause.
 - [sprint-objective-writes](sprint-objective-writes.md) — each objective change goes through this client to the team's backend, and a refusal carries a reason from the fixed list.
+- [people-copy](people-copy.md) — the page reads GitHub people and teams through this client with the signed-in person's token.
 
 ## Decision Log
 
@@ -68,3 +69,6 @@ The extension no longer mounts the shell, so no gateway request passes through i
 
 ### 2026-12-11 — #263 — Reciprocal link from sprint-objective-writes
 Each objective change goes through the shared client to the team's backend, and the fixed list of backend reasons now names the three objective refusals, which sprint-objective-writes records.
+
+### 2026-12-11 — #265 — Reciprocal link from people-copy
+The people copy page names this page as a neighbour: every people and teams read goes through the shared client.

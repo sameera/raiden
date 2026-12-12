@@ -1,6 +1,6 @@
 ---
 concept: sprint-objective-writes
-source_sha: e5aed1258f146a53791481dbbb3b07b4671f5504
+source_sha: c895f0c3583a6ac1e2bfa9f71bebd4cc7459fdcb
 generated: 2026-12-11
 ---
 

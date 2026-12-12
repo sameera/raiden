@@ -4,7 +4,7 @@
 
 # Concept Atlas
 
-Orientation map of the concept store — 60 active concepts. Each links to its full page
+Orientation map of the concept store — 63 active concepts. Each links to its full page
 (behavior, invariants, decision history); code locations live in the matching
 `.nexus/anchors/<slug>.md` sidecar.
 
@@ -59,6 +59,9 @@ Orientation map of the concept store — 60 active concepts. Each links to its f
 - [Raiden Tab Storage](../.nexus/concepts/raiden-tab-storage.md) — On github.com, the extension keeps no preferences, and its content script has no access to extension storage.
 - [Repository Menu](../.nexus/concepts/repository-menu.md) — The repository menu is the searchable list a person opens from the repository breadcrumb in the web view's banner.
 - [Sprint Card Save Queue](../.nexus/concepts/sprint-card-save-queue.md) — Each sprint card in Grooming sends one save at a time, for its sprint goal and its objectives together, in the order the goal editor made the changes.
+- [Objective Owner Menu](../.nexus/concepts/objective-owner-menu.md) — A goal editor names an objective's owner by typing @ in the objective field and picking a GitHub person or team.
+- [Objective Owner](../.nexus/concepts/objective-owner.md) — An objective can name one owner: a GitHub person or team.
+- [People and Teams Copy](../.nexus/concepts/people-copy.md) — Raiden keeps a copy of a repository's GitHub people and teams in the lead's browser, so the owner menu opens at once.
 - [Sprint Objective Rank](../.nexus/concepts/sprint-objective-rank.md) — A goal editor changes an objective's rank by dragging it within its sprint card, or with Alt+Up and Alt+Down on the focused objective.
 - [Timeline Narrow List](../.nexus/concepts/timeline-narrow-list.md) — In a window narrower than 760 pixels, the Timeline shows a list in place of the axis.
 - [AWS Deployment](../.nexus/concepts/aws-deployment.md) — A lead deploys the Raiden backend and the web view into the team's own AWS account from a terminal.
