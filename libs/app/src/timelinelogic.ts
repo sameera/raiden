@@ -290,3 +290,56 @@ export function narrowList(sprints: Sprint[], milestones: Milestone[], today: st
         undated: lay.undated,
     };
 }
+
+// Where a calendar date sits, in columns from the axis's left edge, by the today line's rule:
+// inside a sprint's column at the date's share of its days; in a gap, at the left edge of the next
+// column; before the first sprint, at 0; after the last, at the right end. Due flags, the elapsed
+// ground and month labels use it, so they line up with the today line.
+export function dateColumn(range: Sprint[], date: string): number {
+    for (let i = 0; i < range.length; i++) {
+        const s: Sprint = range[i]!;
+        if (date < s.start) {
+            return i;
+        }
+        if (date <= s.end) {
+            const days: number = dayNumber(s.end) - dayNumber(s.start) + 1;
+            return i + (dayNumber(date) - dayNumber(s.start)) / days;
+        }
+    }
+    return range.length;
+}
+
+const MONTH_NAMES: string[] = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+
+// The month labels over the axis: the first sprint's month at the left edge, then each first day
+// of a month the axis reaches. The year shows on the first label and on each January.
+export function monthMarks(range: Sprint[]): { month: string; year: string; at: number }[] {
+    if (range.length === 0) {
+        return [];
+    }
+    const first: string = range[0]!.start;
+    const last: string = range[range.length - 1]!.end;
+    let y: number = Number(first.slice(0, 4));
+    let m: number = Number(first.slice(5, 7));
+    const out: { month: string; year: string; at: number }[] = [{ month: MONTH_NAMES[m - 1]!, year: String(y), at: 0 }];
+    for (;;) {
+        m += 1;
+        if (m > 12) {
+            m = 1;
+            y += 1;
+        }
+        const day: string = `${y}-${String(m).padStart(2, "0")}-01`;
+        if (day > last) {
+            break;
+        }
+        const at: number = dateColumn(range, day);
+        // A month that starts within half a column of the left edge takes the edge label's place.
+        if (out.length === 1 && at < 0.5) {
+            out.pop();
+            out.push({ month: MONTH_NAMES[m - 1]!, year: String(y), at: 0 });
+            continue;
+        }
+        out.push({ month: MONTH_NAMES[m - 1]!, year: m === 1 ? String(y) : "", at });
+    }
+    return out;
+}

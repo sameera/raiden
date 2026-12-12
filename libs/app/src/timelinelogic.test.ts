@@ -2,7 +2,7 @@
 import { describe, expect, it } from "vitest";
 import type { Milestone, Sprint } from "./groomingsync.ts";
 import { placeSprints } from "./bands.tsx";
-import { axisRange, dayNumber, narrowList, focusOrder, layout, milestoneCard, sprintCard, placement, sprintBlock, statuses, statusText, todayColumn, type Status } from "./timelinelogic.ts";
+import { axisRange, dateColumn, dayNumber, monthMarks, narrowList, focusOrder, layout, milestoneCard, sprintCard, placement, sprintBlock, statuses, statusText, todayColumn, type Status } from "./timelinelogic.ts";
 import { currentSprint } from "./progress.ts";
 
 const day = (n: number): string => new Date((dayNumber("2026-01-01") + n) * 86_400_000).toISOString().slice(0, 10);
@@ -488,5 +488,44 @@ describe("the narrow-window list (story #277, 264:G28)", () => {
             expect(new Set(shown).size, `seed ${seed}`).toBe(shown.length);
             expect(list.undated.map((m) => m.id), `seed ${seed}`).toEqual(lay.undated.map((m) => m.id));
         }
+    });
+});
+
+describe("dates on the axis", () => {
+    // Two sprints of ten days with a four-day gap between them.
+    const range: Sprint[] = [sprint(1, 0, 10), sprint(2, 14, 10)];
+
+    it("places a date at its share of its sprint's days, a gap date at the next column, and dates outside at the ends", () => {
+        expect(dateColumn(range, day(-3))).toBe(0);
+        expect(dateColumn(range, day(0))).toBe(0);
+        expect(dateColumn(range, day(5))).toBe(0.5);
+        expect(dateColumn(range, day(11))).toBe(1);
+        expect(dateColumn(range, day(19))).toBe(1.5);
+        expect(dateColumn(range, day(40))).toBe(2);
+    });
+
+    it("agrees with the today line inside the current sprint and in a gap", () => {
+        for (let n = -2; n < 28; n++) {
+            const current = currentSprint(range, day(n));
+            expect(dateColumn(range, day(n)), day(n)).toBeCloseTo(todayColumn(range, day(n), current), 9);
+        }
+    });
+
+    it("labels the first month at the left edge and each later month at its first day, with the year on the first and on January", () => {
+        const s: Sprint[] = [
+            { ...sprint(1, 0), start: "2026-11-20", end: "2026-12-03" },
+            { ...sprint(2, 0), start: "2026-12-04", end: "2026-12-17" },
+            { ...sprint(3, 0), start: "2026-12-18", end: "2027-01-10" },
+        ];
+        const marks = monthMarks(s);
+        expect(marks.map((m) => [m.month, m.year])).toEqual([["Nov", "2026"], ["Dec", ""], ["Jan", "2027"]]);
+        expect(marks[0]!.at).toBe(0);
+        expect(marks[1]!.at).toBeCloseTo(11 / 14, 9);
+        expect(monthMarks([])).toEqual([]);
+    });
+
+    it("drops the edge label when the next month starts within half a column", () => {
+        const s: Sprint[] = [{ ...sprint(1, 0), start: "2026-11-29", end: "2026-12-12" }];
+        expect(monthMarks(s).map((m) => m.month)).toEqual(["Dec"]);
     });
 });

@@ -73,3 +73,12 @@ export function ExternalIcon(): VNode {
         </svg>
     );
 }
+export function TeamIcon(): VNode {
+    return (
+        <svg {...SVG} stroke-width={1.6} stroke-linecap="round">
+            <circle cx="5.5" cy="5.5" r="2.2" />
+            <circle cx="11" cy="6.5" r="1.8" />
+            <path d="M1.8 13c.4-2.2 1.8-3.4 3.7-3.4s3.3 1.2 3.7 3.4M9.6 10c1.7-.4 3.6.5 4.1 3" />
+        </svg>
+    );
+}

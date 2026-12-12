@@ -135,10 +135,10 @@ describe("where the owner shows (265:G3, 265:G5, 265:G6, 265:G7)", () => {
     it("shows each owner beside its objective on the roadmap's sprint card, in rank order, as plain text (265:G5, 265:G7)", async () => {
         seed([ADA, CORE]);
         await open(world(false), "Timeline");
-        const block = root.querySelector<HTMLElement>('.rd-timeline .rd-tl-sprint[data-sprint="F#s2"]')!;
+        const block = root.querySelector<HTMLElement>('.rd-timeline .rd-rm-goal[data-sprint="F#s2"]')!;
         expect(owners(block)).toEqual([]);
         await act(async () => void block.dispatchEvent(new MouseEvent("mouseenter")));
-        const card = root.querySelector<HTMLElement>(".rd-tl-card")!;
+        const card = root.querySelector<HTMLElement>(".rd-rm-card")!;
         const items = [...card.querySelectorAll("li")];
         expect(items.map((li) => li.textContent)).toEqual(["First <b>goal</b>@ada", "Second@acme/core", "Third"]);
         expect(card.querySelector("b")).toBeNull();
@@ -149,8 +149,8 @@ describe("where the owner shows (265:G3, 265:G5, 265:G6, 265:G7)", () => {
         await open(world(false), "Timeline");
         window.dispatchEvent(new Event("resize"));
         await settle();
-        const sprintItem = root.querySelector<HTMLElement>('.rd-tl-narrow [data-sprint="F#s2"]')!;
-        expect([...sprintItem.querySelectorAll("li")].map((li) => li.textContent)).toEqual(["First <b>goal</b>@ada", "Second@acme/core", "Third"]);
+        const sprintItem = root.querySelector<HTMLElement>('.rd-rm-list [data-sprint="F#s2"]')!;
+        expect([...sprintItem.querySelectorAll("li")].map((li) => li.textContent)).toEqual(["@adaFirst <b>goal</b>", "@acme/coreSecond", "Third"]);
     });
     it("shows nothing in the owner's place for an objective with no owner, on every surface (265:G6)", async () => {
         const g = fakeGitHub({ issues: [], sync: { sprints: SPRINTS, objectives: { "F#s2": [{ id: "x", text: "Plain" }] }, mayEdit: false } });

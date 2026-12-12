@@ -165,11 +165,11 @@ describe("the Timeline only reads (264:G4, 264:G5)", () => {
 describe("the axis (264:G13, 264:G14)", () => {
     it("shows one column per sprint with its name and dates, and a line at today (264:G13, 264:G14)", async () => {
         await openTimeline(withSync({ sprints: SPRINTS, milestones: [mile(1, "2026-12-01")] }));
-        const cols = [...root.querySelectorAll(".rd-timeline .rd-tl-column")];
-        expect(cols.map((c) => c.querySelector(".rd-tl-column__name")!.textContent)).toEqual(["Sprint 1", "Sprint 2", "Sprint 3", "Sprint 4"]);
-        expect(cols[1]!.textContent).toContain("Nov 16, 2026");
-        expect(cols[1]!.classList.contains("is-current")).toBe(true);
-        const line = root.querySelector<HTMLElement>(".rd-tl__line")!;
+        const cols = [...root.querySelectorAll(".rd-timeline .rd-tl__tick")];
+        expect(cols.map((c) => c.querySelector(".rd-rm-tick__name")!.textContent)).toEqual(["Sprint 1", "Sprint 2", "Sprint 3", "Sprint 4"]);
+        expect(cols[1]!.textContent).toContain("Nov 16");
+        expect(cols[1]!.classList.contains("rd-tl__tick--current")).toBe(true);
+        const line = root.querySelector<HTMLElement>(".rd-tl__today")!;
         // Nov 20 is the fifth of Sprint 2's fourteen days: 4/14 into the second of four columns.
         expect(parseFloat(line.style.left)).toBeCloseTo(((1 + 4 / 14) / 4) * 100, 3);
     });
@@ -181,11 +181,11 @@ describe("the axis (264:G13, 264:G14)", () => {
         try {
             await openTimeline(withSync({ sprints: SPRINTS, milestones: [mile(1, "2026-12-01")] }));
             expect(scroll).toHaveBeenCalled();
-            expect(scroll.mock.contexts.every((c) => (c as HTMLElement).classList.contains("rd-tl__line"))).toBe(true);
+            expect(scroll.mock.contexts.every((c) => (c as HTMLElement).classList.contains("rd-tl__today"))).toBe(true);
             scroll.mockClear();
             await click("Today");
             expect(scroll).toHaveBeenCalledTimes(1);
-            expect((scroll.mock.contexts[0] as HTMLElement).classList.contains("rd-tl__line")).toBe(true);
+            expect((scroll.mock.contexts[0] as HTMLElement).classList.contains("rd-tl__today")).toBe(true);
         } finally {
             Element.prototype.scrollIntoView = original;
         }
@@ -195,12 +195,12 @@ describe("the axis (264:G13, 264:G14)", () => {
 describe("the milestone lane (264:G8, 264:G16, 264:G18)", () => {
     it("spans a milestone over its sprints' columns with title, description, due date and status (264:G8, 264:G16)", async () => {
         await openTimeline(withSync({ sprints: SPRINTS, milestones: [mile(1, "2026-11-01"), mile(2, "2026-12-05"), mile(3, "2026-12-31")] }));
-        const block = (n: number) => root.querySelector<HTMLElement>(`.rd-tl-milestone[data-milestone="${n}"]`);
+        const block = (n: number) => root.querySelector<HTMLElement>(`.rd-rm-ms[data-milestone="${n}"]`);
         expect(block(1)).toBeNull();
         expect(block(2)!.style.gridColumn).toBe("1 / 4");
         expect(block(2)!.textContent).toContain("Milestone 2");
         expect(block(2)!.textContent).toContain("About 2");
-        expect(block(2)!.textContent).toContain("Dec 5, 2026");
+        expect(block(2)!.textContent).toContain("Dec 5");
         expect(block(2)!.textContent).toContain("In progress");
         expect(block(3)!.style.gridColumn).toBe("4 / 5");
         expect(block(3)!.textContent).toContain("Next");
@@ -208,10 +208,10 @@ describe("the milestone lane (264:G8, 264:G16, 264:G18)", () => {
 
     it("lists an overdue milestone with no sprint in view below the axis with its status and due date (264:G16, 264:G18)", async () => {
         await openTimeline(withSync({ sprints: SPRINTS, milestones: [mile(1, "2026-11-01"), mile(2, "2026-12-05")] }));
-        const item = root.querySelector<HTMLElement>('.rd-tl-list__item[data-milestone="1"]')!;
+        const item = root.querySelector<HTMLElement>('.rd-rm-chip[data-milestone="1"]')!;
         expect(item.textContent).toContain("Milestone 1");
         expect(item.textContent).toContain("Overdue by 19 days");
-        expect(item.textContent).toContain("Nov 1, 2026");
+        expect(item.textContent).toContain("Nov 1");
         expect(root.querySelectorAll('[data-milestone="1"]')).toHaveLength(1);
     });
 
@@ -225,7 +225,7 @@ describe("the milestone lane (264:G8, 264:G16, 264:G18)", () => {
 describe("milestones without a date and the empty state (264:G19, 264:G20)", () => {
     it("lists open milestones without a due date below the axis with a note (264:G19)", async () => {
         await openTimeline(withSync({ sprints: SPRINTS, milestones: [mile(1, "2026-12-05"), mile(2, null)] }));
-        const undated = root.querySelector(".rd-tl-undated")!;
+        const undated = root.querySelector(".rd-rm-unsched")!;
         expect(undated.textContent).toContain("Milestone 2");
         expect(undated.textContent).toContain("Set a due date in GitHub");
         expect(root.querySelector(".rd-tl__axis")).not.toBeNull();
@@ -234,7 +234,7 @@ describe("milestones without a date and the empty state (264:G19, 264:G20)", () 
     it("shows the empty state with Open Grooming when no open milestone has a due date (264:G20)", async () => {
         await openTimeline(withSync({ sprints: SPRINTS, milestones: [mile(1, null)] }));
         expect(root.querySelector(".rd-tl__axis")).toBeNull();
-        expect(root.querySelector(".rd-tl-empty")).not.toBeNull();
+        expect(root.querySelector(".rd-rm-empty")).not.toBeNull();
         await click("Open Grooming");
         await flush();
         expect(root.querySelector(".rd-timeline")).toBeNull();
@@ -269,24 +269,24 @@ describe("Grooming and the design system (264:G30, 264:G32)", () => {
 
 describe("the sprint lane (264:G15, 264:G21, 264:G22)", () => {
     const objs = (...t: string[]) => t.map((text, i) => ({ id: `o${i}`, text }));
-    const lane = (g: FakeGitHub, id: string) => root.querySelector<HTMLElement>(`.rd-timeline .rd-tl-sprint[data-sprint="${id}"]`)!;
+    const lane = (g: FakeGitHub, id: string) => root.querySelector<HTMLElement>(`.rd-timeline .rd-rm-goal[data-sprint="${id}"]`)!;
 
     it("shows each sprint's name, goal and objectives in rank order (264:G21)", async () => {
         const g = withSync({ sprints: SPRINTS, milestones: [mile(1, "2026-12-31")], goals: { "F#s2": "Ship checkout" }, objectives: { "F#s2": objs("First", "Second") } });
         await openTimeline(g);
         const b = lane(g, "F#s2");
-        expect(root.querySelector('.rd-timeline .rd-tl-column[data-sprint="F#s2"]')!.textContent).toContain("Sprint 2");
-        expect(b.querySelector(".rd-tl-sprint__goal")!.textContent).toBe("Ship checkout");
-        expect([...b.querySelectorAll(".rd-tl-sprint__objective")].map((o) => o.textContent)).toEqual(["First", "Second"]);
+        expect(root.querySelector('.rd-timeline .rd-tl__tick[data-sprint="F#s2"]')!.textContent).toContain("Sprint 2");
+        expect(b.querySelector(".rd-rm-goal__text")!.textContent).toBe("Ship checkout");
+        expect([...b.querySelectorAll(".rd-rm-obj")].map((o) => o.textContent)).toEqual(["First", "Second"]);
     });
 
     it("truncates to three objectives with a goal and four without, then 'N more' (264:G21)", async () => {
         const five = objs("A", "B", "C", "D", "E");
         const g = withSync({ sprints: SPRINTS, milestones: [mile(1, "2026-12-31")], goals: { "F#s2": "Goal" }, objectives: { "F#s2": five, "F#s3": five } });
         await openTimeline(g);
-        expect(lane(g, "F#s2").querySelectorAll(".rd-tl-sprint__objective").length).toBe(3);
+        expect(lane(g, "F#s2").querySelectorAll(".rd-rm-obj").length).toBe(3);
         expect(lane(g, "F#s2").textContent).toContain("2 more");
-        expect(lane(g, "F#s3").querySelectorAll(".rd-tl-sprint__objective").length).toBe(4);
+        expect(lane(g, "F#s3").querySelectorAll(".rd-rm-obj").length).toBe(4);
         expect(lane(g, "F#s3").textContent).toContain("1 more");
     });
 
@@ -309,29 +309,29 @@ describe("the sprint lane (264:G15, 264:G21, 264:G22)", () => {
     it("marks exactly the current sprint's column and block as now (264:G15)", async () => {
         const g = withSync({ sprints: SPRINTS, milestones: [mile(1, "2026-12-31")] });
         await openTimeline(g);
-        expect([...root.querySelectorAll(".rd-timeline .is-current")].map((e) => e.closest("[data-sprint]")?.getAttribute("data-sprint"))).toEqual(["F#s2", "F#s2"]);
-        expect(lane(g, "F#s2").classList.contains("is-current")).toBe(true);
-        expect(lane(g, "F#s2").textContent).toContain("Now");
-        expect(lane(g, "F#s1").textContent).not.toContain("Now");
+        expect([...root.querySelectorAll(".rd-timeline .rd-tl__tick--current, .rd-timeline .rd-rm-goal--current")].map((e) => e.closest("[data-sprint]")?.getAttribute("data-sprint"))).toEqual(["F#s2", "F#s2"]);
+        expect(lane(g, "F#s2").classList.contains("rd-rm-goal--current")).toBe(true);
+        expect(lane(g, "F#s2").textContent).toContain("Sprint 2 · now");
+        expect(lane(g, "F#s1").textContent).not.toContain("now");
     });
 
     it("marks nothing as now when no sprint includes today (264:G15)", async () => {
         const g = withSync({ sprints: [spr(1, "2026-11-02", "2026-11-10"), spr(2, "2026-11-25", "2026-12-05")], milestones: [mile(1, "2026-12-31")] });
         await openTimeline(g);
-        expect(root.querySelector(".rd-timeline .is-current")).toBeNull();
+        expect(root.querySelector(".rd-timeline .rd-tl__tick--current, .rd-timeline .rd-rm-goal--current")).toBeNull();
     });
 
     it("shows a 'No milestone' block over sprints that start after the last due date", async () => {
         const g = withSync({ sprints: SPRINTS, milestones: [mile(1, "2026-12-05")] });
         await openTimeline(g);
-        const block = root.querySelector<HTMLElement>(".rd-tl-nomilestone")!;
-        expect(block.textContent).toBe("No milestone");
+        const block = root.querySelector<HTMLElement>(".rd-rm-ms--none")!;
+        expect(block.querySelector(".rd-rm-ms__name")!.textContent).toBe("No milestone");
         expect(block.style.gridColumn).toBe("4 / 5");
     });
 
     it("shows no 'No milestone' block when a milestone takes every sprint", async () => {
         await openTimeline(withSync({ sprints: SPRINTS, milestones: [mile(1, "2026-12-31")] }));
-        expect(root.querySelector(".rd-tl-nomilestone")).toBeNull();
+        expect(root.querySelector(".rd-rm-ms--none")).toBeNull();
     });
 });
 
@@ -344,9 +344,9 @@ describe("cards, keyboard and links (264:G22, 264:G24, 264:G25, 264:G26)", () =>
             goals: { "F#s2": "Ship <b>checkout</b>" },
             objectives: { "F#s2": objs("A", "B", "C", "D", "E"), "F#s3": objs("Third first", "Third second") },
         });
-    const sprintBlockEl = (n: number) => root.querySelector<HTMLElement>(`.rd-timeline .rd-tl-sprint[data-sprint="F#s${n}"]`)!;
-    const milestoneEl = (n: number) => root.querySelector<HTMLElement>(`.rd-timeline .rd-tl-milestone[data-milestone="${n}"]`)!;
-    const card = () => root.querySelector<HTMLElement>(".rd-tl-card");
+    const sprintBlockEl = (n: number) => root.querySelector<HTMLElement>(`.rd-timeline .rd-rm-goal[data-sprint="F#s${n}"]`)!;
+    const milestoneEl = (n: number) => root.querySelector<HTMLElement>(`.rd-timeline .rd-rm-ms[data-milestone="${n}"]`)!;
+    const card = () => root.querySelector<HTMLElement>(".rd-rm-card");
     const fire = (el: Element, type: string, init: object = {}) => act(() => void el.dispatchEvent(new MouseEvent(type, { bubbles: false, ...init })));
     const focus = (el: HTMLElement) => act(() => void el.focus());
 
@@ -355,12 +355,12 @@ describe("cards, keyboard and links (264:G22, 264:G24, 264:G25, 264:G26)", () =>
         await fire(sprintBlockEl(2), "mouseenter");
         const c = card()!;
         expect(c.textContent).toContain("Sprint 2");
-        expect(c.textContent).toContain("Nov 16, 2026");
+        expect(c.textContent).toContain("Nov 16");
         for (const o of ["A", "B", "C", "D", "E"]) {
             expect(c.textContent).toContain(o);
         }
         expect(c.textContent).toContain("Milestone 2");
-        expect(c.textContent).toContain("Dec 5, 2026");
+        expect(c.textContent).toContain("Dec 5");
         expect(sprintBlockEl(2).getAttribute("aria-describedby")).toBe(c.id);
         await fire(sprintBlockEl(2), "mouseleave", { relatedTarget: document.body });
         expect(card()).toBeNull();
@@ -369,7 +369,7 @@ describe("cards, keyboard and links (264:G22, 264:G24, 264:G25, 264:G26)", () =>
     it("reads 'No milestone' on the card of a sprint under none (264:G24)", async () => {
         await openTimeline(withSync({ sprints: SPRINTS, milestones: [mile(2, "2026-12-05")] }));
         await fire(sprintBlockEl(4), "mouseenter");
-        expect(card()!.textContent).toContain("No milestone");
+        expect(card()!.textContent).toContain("no milestone");
     });
 
     it("opens a milestone card on focus with description, due date, status, sprint count and each sprint's goal or first objective (264:G24)", async () => {
@@ -377,7 +377,7 @@ describe("cards, keyboard and links (264:G22, 264:G24, 264:G25, 264:G26)", () =>
         await focus(milestoneEl(2));
         const t = card()!.textContent!;
         expect(t).toContain("About 2");
-        expect(t).toContain("Dec 5, 2026");
+        expect(t).toContain("Dec 5");
         expect(t).toContain("In progress");
         expect(t).toContain("3 sprints");
         expect(t).toContain("Sprint 2");
@@ -413,7 +413,7 @@ describe("cards, keyboard and links (264:G22, 264:G24, 264:G25, 264:G26)", () =>
         await act(() => void sprintBlockEl(2).blur());
         expect(card()).toBeNull();
         await focus(sprintBlockEl(3));
-        await act(() => void root.querySelector(".rd-tl__scroll")!.dispatchEvent(new Event("scroll")));
+        await act(() => void root.querySelector(".rd-rm-tl")!.dispatchEvent(new Event("scroll")));
         expect(card()).toBeNull();
     });
 
@@ -460,22 +460,22 @@ describe("cards, keyboard and links (264:G22, 264:G24, 264:G25, 264:G26)", () =>
 
     it("puts every milestone block and every shown sprint block in Tab order, each milestone before its sprints (264:G25)", async () => {
         await openTimeline(WORLD());
-        const stops = [...root.querySelectorAll<HTMLElement>(".rd-timeline .rd-tl__axis [data-stop]")];
+        const stops = [...root.querySelectorAll<HTMLElement>(".rd-timeline .rd-rm-tl [data-stop]")];
         expect(stops.every((e) => e.matches("a[href], [tabindex='0']"))).toBe(true);
         expect(stops.map((e) => e.getAttribute("data-stop"))).toEqual(["m:MI_2", "s:F#s1", "s:F#s2", "s:F#s3", "m:MI_3", "s:F#s4"]);
     });
 
     it("does not make the 'No milestone' block a Tab stop (264:G25)", async () => {
         await openTimeline(withSync({ sprints: SPRINTS, milestones: [mile(2, "2026-12-05")] }));
-        expect(root.querySelector(".rd-tl-nomilestone")!.matches("[tabindex], a, [data-stop]")).toBe(false);
+        expect(root.querySelector(".rd-rm-ms--none")!.matches("[tabindex], a, [data-stop]")).toBe(false);
         expect([...root.querySelectorAll("[data-stop]")].map((e) => e.getAttribute("data-stop"))).toEqual(["m:MI_2", "s:F#s1", "s:F#s2", "s:F#s3", "s:F#s4"]);
     });
 });
 
 describe("the delivered milestones switch (264:G11, 264:G12, 264:G17)", () => {
     const sync = () => withSync({ sprints: SPRINTS, milestones: [mile(5, "2026-11-10", { state: "CLOSED", closed: "2026-11-09T12:00:00Z" }), mile(6, "2026-12-20")] });
-    const sprintBlocks = (): string[] => [...root.querySelectorAll(".rd-tl-sprint")].map((e) => e.getAttribute("data-sprint")!);
-    const milestoneTitles = (): string[] => [...root.querySelectorAll(".rd-tl-milestone__title")].map((e) => e.textContent!);
+    const sprintBlocks = (): string[] => [...root.querySelectorAll(".rd-rm-goal")].map((e) => e.getAttribute("data-sprint")!);
+    const milestoneTitles = (): string[] => [...root.querySelectorAll(".rd-rm-ms[data-milestone] .rd-rm-ms__name")].map((e) => e.textContent!);
     const switchEl = (): HTMLInputElement => [...root.querySelectorAll<HTMLInputElement>("input.rd-switch__input")].find((i) => i.parentElement!.textContent!.includes("Show delivered milestones"))!;
 
     it("hides closed milestones and the sprint blocks under them while the switch is off, and keeps every column (264:G11)", async () => {
@@ -483,7 +483,7 @@ describe("the delivered milestones switch (264:G11, 264:G12, 264:G17)", () => {
         expect(switchEl().checked).toBe(false);
         expect(milestoneTitles()).toEqual(["Milestone 6"]);
         expect(sprintBlocks()).toEqual(["F#s2", "F#s3", "F#s4"]);
-        expect(root.querySelectorAll(".rd-tl-column")).toHaveLength(4);
+        expect(root.querySelectorAll(".rd-tl__tick")).toHaveLength(4);
     });
 
     it("shows a closed milestone as Delivered with its close date and the days before its due date when on (264:G17)", async () => {
@@ -493,9 +493,10 @@ describe("the delivered milestones switch (264:G11, 264:G12, 264:G17)", () => {
         expect(milestoneTitles()).toEqual(["Milestone 5", "Milestone 6"]);
         expect(sprintBlocks()).toEqual(["F#s1", "F#s2", "F#s3", "F#s4"]);
         const delivered = root.querySelector("[data-milestone='5']")!;
-        expect(delivered.textContent).toContain("Delivered");
-        expect(delivered.textContent).toContain("1 day before its due date");
-        expect(root.querySelectorAll(".rd-tl-column")).toHaveLength(4);
+        expect(delivered.textContent).toContain("Delivered Nov 9 · due Nov 10");
+        await act(() => void (delivered as HTMLElement).focus());
+        expect(root.querySelector(".rd-rm-card")!.textContent).toContain("Delivered Nov 9, 1 day before its due date");
+        expect(root.querySelectorAll(".rd-tl__tick")).toHaveLength(4);
     });
 
     it("moves no sprint when the switch changes (264:G11)", async () => {
@@ -554,8 +555,8 @@ describe("the narrow-window list (story #277, 264:G22, 264:G27, 264:G28, 264:G29
     it("lists open milestones without a due date with the note beside the empty state in a narrow window too (264:G19, 264:G20)", async () => {
         setWidth(700);
         await openTimeline(withSync({ sprints: SPRINTS, milestones: [mile(3, null, { title: "Someday" })] }));
-        expect(root.querySelector(".rd-tl-empty")).not.toBeNull();
-        const undated = root.querySelector(".rd-tl-undated")!;
+        expect(root.querySelector(".rd-rm-empty")).not.toBeNull();
+        const undated = root.querySelector(".rd-rm-unsched")!;
         expect(undated.textContent).toContain("Someday");
         expect(undated.textContent).toContain("Set a due date in GitHub");
     });
@@ -563,13 +564,13 @@ describe("the narrow-window list (story #277, 264:G22, 264:G27, 264:G28, 264:G29
     it("shows a list in place of the axis below 760 pixels, and the axis from 760 up (264:G27)", async () => {
         setWidth(759);
         await openTimeline(withSync(SYNC));
-        expect(root.querySelector(".rd-tl-narrow")).not.toBeNull();
+        expect(root.querySelector(".rd-rm-list")).not.toBeNull();
         expect(root.querySelector(".rd-tl__axis")).toBeNull();
         unmount?.();
         root.replaceChildren();
         setWidth(1024);
         await openTimeline(withSync(SYNC));
-        expect(root.querySelector(".rd-tl-narrow")).toBeNull();
+        expect(root.querySelector(".rd-rm-list")).toBeNull();
         expect(root.querySelector(".rd-tl__axis")).not.toBeNull();
     });
 
@@ -578,10 +579,10 @@ describe("the narrow-window list (story #277, 264:G22, 264:G27, 264:G28, 264:G29
         await openTimeline(g);
         const loads = syncCount(g);
         await resize(700);
-        expect(root.querySelector(".rd-tl-narrow")).not.toBeNull();
+        expect(root.querySelector(".rd-rm-list")).not.toBeNull();
         expect(root.querySelector(".rd-tl__axis")).toBeNull();
         await resize(760);
-        expect(root.querySelector(".rd-tl-narrow")).toBeNull();
+        expect(root.querySelector(".rd-rm-list")).toBeNull();
         expect(root.querySelector(".rd-tl__axis")).not.toBeNull();
         await resize(500);
         await flush();
@@ -591,11 +592,11 @@ describe("the narrow-window list (story #277, 264:G22, 264:G27, 264:G28, 264:G29
     it("lists the open dated milestones in due order with title, status, description, due date and sprints, then No milestone, then the undated (264:G28)", async () => {
         setWidth(600);
         await openTimeline(withSync(SYNC));
-        const items = [...root.querySelectorAll<HTMLElement>(".rd-tl-narrow > [data-milestone], .rd-tl-narrow > [data-group]")];
+        const items = [...root.querySelectorAll<HTMLElement>(".rd-rm-list > [data-milestone], .rd-rm-list > [data-group]")];
         expect(items.map((e) => e.getAttribute("data-milestone") ?? e.getAttribute("data-group"))).toEqual(["1", "2", "none", "undated"]);
         const first = items[0]!.textContent!;
         expect(first).toContain("Milestone 1");
-        expect(first).toContain("Overdue by 10 days");
+        expect(first).toContain("10 days overdue");
         expect(first).toContain("Past due");
         expect(first).toContain("Due");
         expect(first).toContain("Sprint 1");
@@ -610,25 +611,25 @@ describe("the narrow-window list (story #277, 264:G22, 264:G27, 264:G28, 264:G29
     it("shows each sprint's goal and every objective in rank order, or No objectives set, as plain text (264:G29, 264:G22)", async () => {
         setWidth(600);
         await openTimeline(withSync(SYNC));
-        const s2 = root.querySelector<HTMLElement>('.rd-tl-narrow [data-sprint="F#s2"]')!;
+        const s2 = root.querySelector<HTMLElement>('.rd-rm-list [data-sprint="F#s2"]')!;
         expect(s2.textContent).toContain("Ship <b>it</b>");
         expect(s2.querySelector("b")).toBeNull();
         expect([...s2.querySelectorAll("li")].map((l) => l.textContent)).toEqual(["One", "Two", "Three", "Four", "Five"]);
-        expect(root.querySelector('.rd-tl-narrow [data-sprint="F#s1"]')!.textContent).toContain("No objectives set");
+        expect(root.querySelector('.rd-rm-list [data-sprint="F#s1"]')!.textContent).toContain("No objectives set");
     });
 
     it("highlights the current sprint and marks an overdue milestone (264:G28)", async () => {
         setWidth(600);
         await openTimeline(withSync(SYNC));
-        expect([...root.querySelectorAll(".rd-tl-narrow .is-current")].map((e) => e.getAttribute("data-sprint"))).toEqual(["F#s2"]);
-        expect(root.querySelector('.rd-tl-narrow [data-milestone="1"]')!.classList.contains("is-overdue")).toBe(true);
-        expect(root.querySelector('.rd-tl-narrow [data-milestone="2"]')!.classList.contains("is-overdue")).toBe(false);
+        expect([...root.querySelectorAll(".rd-rm-list .is-current")].map((e) => e.getAttribute("data-sprint"))).toEqual(["F#s2"]);
+        expect(root.querySelector('.rd-rm-list [data-milestone="1"]')!.classList.contains("rd-rm-ms--late")).toBe(true);
+        expect(root.querySelector('.rd-rm-list [data-milestone="2"]')!.classList.contains("rd-rm-ms--late")).toBe(false);
     });
 
     it("keeps an open dated milestone with no sprint in range in the list, and shows the empty state as the axis does (264:G28)", async () => {
         setWidth(600);
         await openTimeline(withSync({ sprints: SPRINTS, milestones: [mile(9, "2025-01-01")] }));
-        expect(root.querySelector('.rd-tl-narrow [data-milestone="9"]')).not.toBeNull();
+        expect(root.querySelector('.rd-rm-list [data-milestone="9"]')).not.toBeNull();
         unmount?.();
         root.replaceChildren();
         await openTimeline(withSync({ sprints: SPRINTS, milestones: [mile(3, null)] }));
@@ -638,7 +639,7 @@ describe("the narrow-window list (story #277, 264:G22, 264:G27, 264:G28, 264:G29
     it("hides closed milestones in the list (264:G28)", async () => {
         setWidth(600);
         await openTimeline(withSync({ sprints: SPRINTS, milestones: [mile(1, "2026-12-13"), mile(2, "2026-11-10", { state: "CLOSED", closed: "2026-11-09T08:00:00Z" })] }));
-        expect(root.querySelector('.rd-tl-narrow [data-milestone="2"]')).toBeNull();
-        expect(root.querySelector(".rd-tl-narrow")!.textContent).not.toContain("Delivered");
+        expect(root.querySelector('.rd-rm-list [data-milestone="2"]')).toBeNull();
+        expect(root.querySelector(".rd-rm-list")!.textContent).not.toContain("Delivered");
     });
 });
