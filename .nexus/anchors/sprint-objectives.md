@@ -20,3 +20,4 @@ generated: 2026-12-12
 - `libs/app/src/savedcopy.test.tsx` — saved copy tests, with the objectives and the limit in the copy
 - `libs/app/src/app.css` — objective list, rank number, handle, field, remove button and remove question styles
 - `libs/app/src/testing/fakegraph.ts` — a fake backend that stores objective lists and the limit for the tests
+- `libs/app/src/timeline.tsx` — shows each sprint's ranked objectives read-only on the Timeline

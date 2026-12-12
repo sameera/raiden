@@ -1,8 +1,8 @@
 ---
 title: Grooming Sprint Progress
 aliases: [current sprint, sprint progress, progress bar, glow]
-touches: [grooming-sprint-bands]
-last_updated_by: "#136"
+touches: [grooming-sprint-bands, timeline-milestone-status]
+last_updated_by: "#264"
 status: active
 verification: verified
 ---
@@ -25,8 +25,12 @@ The bands show once the backlog and the sync answer. The current sprint's card s
 ## Integration Points
 
 - [grooming-sprint-bands](grooming-sprint-bands.md) — the current sprint's band shows the glow, and its card shows the progress bar.
+- [timeline-milestone-status](timeline-milestone-status.md) — the Timeline finds the current sprint by the same rule, and marks a milestone In progress when that sprint is placed under it.
 
 ## Decision Log
 
 ### 2026-11-28 — #136 — split from grooming-sprint-bands
 Epic #136 added the side sheet's layout to grooming-sprint-bands and put that page over the 400-word cap. The current sprint's progress is read on its own, so it moved here, with the loading and failure behaviour the #127 entry on that page records. The grooming-sprint-bands Decision Log keeps the earlier reasons. Refuted alternative: none.
+
+### 2026-12-11 — #264 — Reciprocal link from timeline-milestone-status
+The Timeline uses this page's definition of the current sprint to decide which milestone is In progress, which timeline-milestone-status records. The glow and the progress bar are unchanged.
