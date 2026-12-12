@@ -22,3 +22,13 @@
 - **Choice:** "Not visible" when GitHub refuses the parent (FORBIDDEN or NOT_FOUND at the parent), or answers no parent while the issue read carries `parent_issue_url`.
 - **Why:** GitHub has answered an unreadable parent with null and no error before, so null alone does not mean top level.
 - **Refuted alternative:** none
+
+## 2026-12-12 — What Back shows for an issue never read
+- **Choice:** The trail entry takes the title and type from the sheet's issue read; with no successful read, Back shows the link's title and no type glyph.
+- **Why:** The generic glyph would claim a type that may differ from the backlog row's (G1).
+- **Refuted alternative:** Pass the type through every issue link when it opens the sheet.
+
+## 2026-12-12 — The issue named beside Back is not a link
+- **Choice:** Only the Back button moves; the reference beside it is plain text, as in the mockup.
+- **Why:** D6 lists the related issues that are links, and Back is not among them.
+- **Refuted alternative:** An issue link there, which would add to the trail instead of popping it.

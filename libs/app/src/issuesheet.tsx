@@ -16,6 +16,7 @@ import { createLimiter, type Limiter } from "./subtree.ts";
 import { WorkItemIcon, issueKind, type WorkItemKind } from "./workitemicon.tsx";
 import { loadRelations, parentState, type ParentState, type RelationsRead } from "./relations.ts";
 import { ParentLine, stateText } from "./issuestrip.tsx";
+import { IssueTrail, popTrail, pushTrail, type TrailEntry } from "./issuetrail.tsx";
 import { IssueTabPanel, IssueTabs, planningTabCount, subIssueCount, subIssueProgress, type SubIssueProgress, type TabCount, type TabId } from "./issuetabs.tsx";
 
 export interface IssueSprintData {
@@ -198,6 +199,10 @@ function Body({ html }: { html: string }): VNode {
 interface Shown {
     target: SheetTarget;
     opener: HTMLElement;
+    // The issues Back returns to, the last one first (epic #296, D5).
+    trail: TrailEntry[];
+    // What the sheet read of this issue, noted for the trail. It redraws nothing.
+    read?: { title: string; kind: WorkItemKind | null };
 }
 
 // D4: the element focus returns to on close. A request from inside the sheet keeps the first opener,
@@ -253,6 +258,7 @@ interface IssueSheetProps {
     shown: Shown;
     gateway: GitHubGateway;
     onClose: () => void;
+    onBack: () => void;
     column: IssueColumn | null;
     width: number | undefined;
     onWidth: (value: number, final: boolean) => void;
@@ -261,7 +267,7 @@ interface IssueSheetProps {
     onTab: (tab: TabId) => void;
 }
 
-function IssueSheet({ shown, gateway, onClose, column, width, onWidth, sprintData, tab, onTab }: IssueSheetProps): VNode {
+function IssueSheet({ shown, gateway, onClose, onBack, column, width, onWidth, sprintData, tab, onTab }: IssueSheetProps): VNode {
     const { target } = shown;
     const current = useRepo();
     const [load, setLoad] = useState<Load>({ status: "loading" });
@@ -276,6 +282,7 @@ function IssueSheet({ shown, gateway, onClose, column, width, onWidth, sprintDat
     const shownNow = useRef(shown);
     shownNow.current = shown;
     const panel = useRef<HTMLElement>(null);
+    const content = useRef<HTMLDivElement>(null);
     const { slot, windowWidth } = useSlot(!column);
     // G6: never below the minimum, never above the room of the layout.
     const max: number = column ? column.max : windowWidth;
@@ -313,6 +320,9 @@ function IssueSheet({ shown, gateway, onClose, column, width, onWidth, sprintDat
                 }
                 const read: IssueRead | null = readIssue(result);
                 const total: number | null = subIssueTotal(result);
+                if (read) {
+                    shown.read = { title: read.title, kind: read.kind };
+                }
                 setLoad(read ? { status: "done", read, subIssues: total } : { status: "failed", message: result.ok ? REASONS.other : REASONS[result.kind] });
                 // D1: a second, separate read, skipped when GitHub counts no sub-issues. A late
                 // answer for an issue no longer shown is dropped with the issue read's.
@@ -420,6 +430,13 @@ function IssueSheet({ shown, gateway, onClose, column, width, onWidth, sprintDat
             setSavingChildren(false);
         }
     };
+    // A move or Back starts the new issue from the top (epic #296, G10). A layout change keeps the
+    // shown issue, so it keeps the scroll.
+    useLayoutEffect(() => {
+        if (content.current) {
+            content.current.scrollTop = 0;
+        }
+    }, [shown]);
     // G8: the clicked child link leaves the page when the issue is swapped, so focus goes to the sheet
     // each time the shown issue changes.
     useEffect(() => {
@@ -489,6 +506,7 @@ function IssueSheet({ shown, gateway, onClose, column, width, onWidth, sprintDat
                     </svg>
                 </button>
             </header>
+            {shown.trail.length > 0 && <IssueTrail from={shown.trail[shown.trail.length - 1]!} onBack={onBack} />}
             {load.status === "done" && (
                 <div class="rd-issue-sheet__meta">
                     <span class={`rd-pill ${load.read.state === "closed" ? "rd-pill--done" : "rd-pill--success"} rd-issue-sheet__state`}>{stateText(load.read.state, load.read.reason)}</span>
@@ -502,7 +520,7 @@ function IssueSheet({ shown, gateway, onClose, column, width, onWidth, sprintDat
                 </div>
             )}
             {load.status === "done" && <IssueTabs selected={tab} counts={counts} onSelect={onTab} />}
-            <div class="rd-issue-sheet__content">
+            <div class="rd-issue-sheet__content" ref={content}>
                 {load.status === "loading" && (
                     <p class="rd-issue-sheet__status rd-text-small" role="status">
                         Loading the issue.
@@ -592,7 +610,11 @@ export function IssueSheetProvider({
                       open: (target: SheetTarget, opener: HTMLElement) => {
                           const fromInside: boolean = opener.closest(".rd-issue-sheet") !== null;
                           setTab("overview");
-                          setShown((prev: Shown | null) => ({ target, opener: keepOpener(prev?.opener, opener, fromInside) }));
+                          setShown((prev: Shown | null) => ({
+                              target,
+                              opener: keepOpener(prev?.opener, opener, fromInside),
+                              trail: prev ? pushTrail(prev.trail, { target: { ...prev.target, title: prev.read?.title ?? prev.target.title }, kind: prev.read?.kind }, fromInside) : [],
+                          }));
                       },
                   }
                 : undefined,
@@ -610,13 +632,23 @@ export function IssueSheetProvider({
         },
         [],
     );
+    const back = useMemo(
+        () => (): void => {
+            setTab("overview");
+            setShown((prev: Shown | null) => {
+                const step = prev && popTrail(prev.trail);
+                return step ? { target: step.entry.target, opener: prev.opener, trail: step.rest } : prev;
+            });
+        },
+        [],
+    );
     const [hosted, setHosted] = useState<boolean>(false);
     const open: boolean = shown !== null && gateway !== undefined;
     const onWidthRef = useRef(onWidth);
     onWidthRef.current = onWidth;
     const sheet = (column: IssueColumn | null): VNode | null =>
         shown && gateway ? (
-            <IssueSheet shown={shown} gateway={gateway} onClose={close} column={column} width={width} sprintData={sprintData} tab={tab} onTab={setTab} onWidth={(v: number, final: boolean) => onWidthRef.current?.(v, final)} />
+            <IssueSheet shown={shown} gateway={gateway} onClose={close} onBack={back} column={column} width={width} sprintData={sprintData} tab={tab} onTab={setTab} onWidth={(v: number, final: boolean) => onWidthRef.current?.(v, final)} />
         ) : null;
     const layout: IssueLayout = { open, width, sheet, host: setHosted, sprintData: setSprintData };
     // D3, D5: the Grooming page places the sheet in its own grid, in both layouts, at one stable
