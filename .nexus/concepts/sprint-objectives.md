@@ -1,8 +1,8 @@
 ---
 title: Sprint Objectives
 aliases: [sprint objective, ranked objectives, objective list, add row, objectives on the sprint card]
-touches: [sprint-goals, grooming-sprint-bands, grooming-sync, sprint-objective-writes, sprint-objective-rank, sprint-card-save-queue, objective-limit]
-last_updated_by: "#263"
+touches: [sprint-goals, grooming-sprint-bands, grooming-sync, sprint-objective-writes, sprint-objective-rank, sprint-card-save-queue, objective-limit, objective-owner, objective-owner-menu]
+last_updated_by: "#265"
 status: active
 verification: verified
 ---
@@ -38,8 +38,13 @@ After each save the card shows the list the backend answered with, so a teammate
 - [sprint-objective-rank](sprint-objective-rank.md) — a goal editor changes the rank of an objective by drag or by key on the same list.
 - [sprint-card-save-queue](sprint-card-save-queue.md) — every objective change joins the card's one save queue, so changes are sent one at a time and in order.
 - [objective-limit](objective-limit.md) — a card for a sprint at the repository's limit shows no add row and says why.
+- [objective-owner](objective-owner.md) — each entry can hold an owner, and the owner shows beside the objective text.
+- [objective-owner-menu](objective-owner-menu.md) — a goal editor names the owner by typing @ in an objective field.
 
 ## Decision Log
 
 ### 2026-12-11 — #263 — One ranked objective list per sprint, shown whole on the card
 One line of goal text cannot say which of a sprint's several commitments matters most, so each sprint now holds a ranked list of objectives. The list is one record per sprint. A remove, with the objectives below moving up, is then a single save that cannot fail halfway, and each entry can later take an owner without a new shape. The card shows the saved list after each save, so the goal editor's next edit is worked out against what is actually saved. The card shows every objective, because readers need them in view. Refuted alternatives: one record per objective with a sortable rank key, which makes a rank change or a removal several writes that can fail halfway. One sprint plan record that holds the goal and the objectives, which lets a goal save from a stale page overwrite the objectives. Objectives behind a disclosure, which keeps bands short but hides them from readers.
+
+### 2026-12-11 — #265 — Reciprocal link from objective-owner and objective-owner-menu
+The two new pages name this page as a neighbour: an entry in the list can now hold an owner, and the objective field offers the @ menu.

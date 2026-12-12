@@ -1,6 +1,6 @@
 ---
 concept: github-client
-source_sha: e5aed1258f146a53791481dbbb3b07b4671f5504
+source_sha: c895f0c3583a6ac1e2bfa9f71bebd4cc7459fdcb
 generated: 2026-12-11
 ---
 
@@ -18,3 +18,4 @@ generated: 2026-12-11
 - `libs/shared/src/github-backend.test.ts` — backend destination and reason tests
 - `libs/app/src/groomingsync.ts` — sends the Grooming sync through the gateway
 - `libs/app/src/objectives.ts` — sends objective changes and the limit write through the gateway
+- `libs/app/src/peoplecopy.ts` — sends the people and teams reads through the gateway (#286)

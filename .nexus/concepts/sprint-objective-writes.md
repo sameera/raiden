@@ -1,8 +1,8 @@
 ---
 title: Sprint Objective Writes
 aliases: [objective change, objective write, guarded save, objective identity, revision counter]
-touches: [sprint-objectives, github-client, objective-limit, sprint-objective-rank]
-last_updated_by: "#263"
+touches: [sprint-objectives, github-client, objective-limit, sprint-objective-rank, objective-owner, objective-owner-menu]
+last_updated_by: "#265"
 status: active
 verification: verified
 ---
@@ -35,8 +35,13 @@ The save succeeds only when the revision is unchanged since the read. Otherwise 
 - [github-client](github-client.md) — the change goes through the shared client to the team's backend, and a refusal carries a reason from the client's fixed list.
 - [objective-limit](objective-limit.md) — the backend reads the repository's limit on every add and refuses an add that would pass it.
 - [sprint-objective-rank](sprint-objective-rank.md) — a rank change is the move kind of change, naming the objective it now sits below.
+- [objective-owner](objective-owner.md) — the owner travels in the add change and the edit change.
+- [objective-owner-menu](objective-owner-menu.md) — the owner a goal editor picks is sent through these changes.
 
 ## Decision Log
 
 ### 2026-12-11 — #263 — Change-based writes with a guarded save, and identities chosen by the page
 The page sends one change and the backend applies it to the current list, so a stale page never erases objectives it did not touch. The save compares a revision counter, because two changes at the same moment must not drop one, and a revision compare works the same in the production store and the test store. The page chooses the identity, so Try again after a lost answer sends the same add and the backend keeps one objective. An unknown sprint or a gone objective is answered as a conflict, because the client reads a not-found as "not allowed". Trade-off: a text change aimed at an objective a teammate removed fails, and the goal editor must add it again. Refuted alternatives: the page sends the whole list and the last save wins, as band order and the goal do, which lets a stale page silently delete a teammate's objectives. The backend makes the identity, which makes a retried add a duplicate. A store transaction over a read and a write, which needs a second request kind in the store for no gain.
+
+### 2026-12-11 — #265 — Reciprocal link from objective-owner and objective-owner-menu
+The two new pages name this page as a neighbour: the add change may carry an owner, and a new edit change names text, an owner or both.

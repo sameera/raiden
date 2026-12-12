@@ -1,6 +1,6 @@
 ---
 concept: sprint-card-save-queue
-source_sha: e5aed1258f146a53791481dbbb3b07b4671f5504
+source_sha: c895f0c3583a6ac1e2bfa9f71bebd4cc7459fdcb
 generated: 2026-12-11
 ---
 
@@ -14,3 +14,4 @@ generated: 2026-12-11
 - `libs/app/src/goalcard.tsx` — the goal field puts its save on the card queue under one key
 - `libs/app/src/objectivecard.tsx` — the objective editor puts every change on the card queue
 - `libs/app/src/sprintgoal.test.tsx` — goal and objectives on one card: one save in flight, order kept, a goal save leaves the objectives unchanged
+- `libs/app/src/ownerfield.tsx` — puts the owner save on the card queue (#286)

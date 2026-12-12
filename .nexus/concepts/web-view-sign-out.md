@@ -1,8 +1,8 @@
 ---
 title: Web View Sign-Out
 aliases: [sign out, sign-out, account menu sign out, signed-out marker]
-touches: [github-sign-in, raiden-web-view, raiden-banner, web-repository-picker, github-client, raiden-app-shell, framed-web-view]
-last_updated_by: "#171"
+touches: [github-sign-in, raiden-web-view, raiden-banner, web-repository-picker, github-client, raiden-app-shell, framed-web-view, people-copy]
+last_updated_by: "#265"
 status: active
 verification: verified
 ---
@@ -41,6 +41,7 @@ While the marker is present, the sign-in screen says this browser may still be s
 - [github-client](github-client.md) — sign out takes the client's refresh lock so a renewal cannot sign the person back in.
 - [raiden-app-shell](raiden-app-shell.md) — the shell shows Sign out only when the host supplies the step, and shows the sign-in screen at once.
 - [framed-web-view](framed-web-view.md) — in framed mode, Sign out sits in the sidebar and the reload keeps the fragment.
+- [people-copy](people-copy.md) — sign out removes every people copy, because it holds names and team membership as one person saw them.
 
 ## Decision Log
 
@@ -52,3 +53,6 @@ A framed web view has no banner, so Sign out moves to the sidebar there. The rem
 
 ### 2026-12-05 — #171 — The extension has no sign-in to leave unchanged
 The extension no longer signs in, so there is no second sign-in for the web view's sign out to protect. The sign out steps do not change. Refuted alternative: none.
+
+### 2026-12-11 — #265 — Reciprocal link from people-copy
+The people copy page names this page as a neighbour: sign out removes every people copy together with the Grooming copies.
