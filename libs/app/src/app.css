@@ -139,9 +139,9 @@
 /* An ancestor that sits in another band: the muted foreground at its normal weight, a tooltip and
    a text label naming that band (epic #143, D10, D11). */
 .rd-lb-crumb.is-detached .rd-ref__num, .rd-lb-crumb.is-detached .rd-ref__title { color: var(--rd-fg-muted); }
-/* An epic stub, one deferred for refinement: the muted foreground, a heavier weight, and 60% alpha so
+/* An epic stub, one deferred for refinement: the muted foreground, a heavier weight, and 40% alpha so
    it reads as less prominent than an epic in the backlog. */
-.rd-ref.needs-refinement { opacity: 0.6; }
+.rd-ref.needs-refinement { opacity: 0.4; }
 .rd-ref.needs-refinement .rd-ref__num, .rd-ref.needs-refinement .rd-ref__title { color: var(--rd-fg-muted); font-weight: 600; }
 
 /* The band view (story #88): one band per sprint. The goal column is on the left and holds the
