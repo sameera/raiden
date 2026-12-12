@@ -394,6 +394,10 @@
 .rd-band__objective { display: flex; align-items: baseline; gap: var(--rd-space-2); overflow-wrap: anywhere; }
 ol.rd-band__objectives:not(.rd-band__objectives-edit *) { list-style: decimal inside; display: block; }
 .rd-band__rank { color: var(--rd-fg-muted); min-width: 2ch; }
+.rd-band__objective-remove { opacity: 0; }
+.rd-band__objective:hover .rd-band__objective-remove, .rd-band__objective:focus-within .rd-band__objective-remove { opacity: 1; }
+@media (hover: none) { .rd-band__objective-remove { opacity: 1; } }
+.rd-band__objective-confirm { display: inline-flex; align-items: baseline; gap: var(--rd-space-1); white-space: nowrap; }
 .rd-band__objective-field { flex: 1; min-width: 0; font: inherit; }
 .rd-settings-repo { margin: var(--rd-space-4) 0; }
 .rd-settings-repo__row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--rd-space-2); }
