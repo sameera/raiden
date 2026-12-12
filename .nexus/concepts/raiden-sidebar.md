@@ -1,8 +1,8 @@
 ---
 title: Raiden Sidebar
 aliases: [sidebar, collapsed sidebar, sidebar rail, sidebar tooltip]
-touches: [raiden-app-shell]
-last_updated_by: "#82"
+touches: [raiden-app-shell, roadmap-timeline]
+last_updated_by: "#264"
 status: active
 verification: verified
 ---
@@ -32,6 +32,7 @@ The sidebar item and the tooltip are design-system controls, each with its own g
 ## Integration Points
 
 - [raiden-app-shell](raiden-app-shell.md) — the shell draws the sidebar, keeps its collapsed choice through the preference store, and tells it which page is current.
+- [roadmap-timeline](roadmap-timeline.md) — the Timeline item now selects a working page, and that page's Open Grooming button selects the Grooming item without changing the address.
 
 ## Decision Log
 
@@ -46,3 +47,6 @@ Grooming must fit a 360-pixel window with the sidebar in either state. The expan
 
 ### 2026-11-28 — #82 — The Grooming item's not-planned count is removed
 The count described epics planned into sample goals, and the sample goals and the plan are deleted, so nothing is left to count. Invariants 3, 4 and 7 are struck with the count, and the not-planned count alias goes. The grooming-plan page is retired, so its edge is dropped. Refuted alternative: none.
+
+### 2026-12-11 — #264 — Reciprocal link from roadmap-timeline
+The Timeline item now opens the Timeline page, which roadmap-timeline records. Its empty state has an Open Grooming button that selects the Grooming item, and invariant 1 holds for it: the address does not change.

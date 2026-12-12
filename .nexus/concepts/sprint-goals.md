@@ -1,8 +1,8 @@
 ---
 title: Sprint Goals
 aliases: [sprint goal, goal field, goal editor, goal save, may-edit flag, goal cap, not saved]
-touches: [grooming-sprint-bands, grooming-sync, github-client, grooming-sprint-assignments, raiden-sprints, sprint-objectives, sprint-card-save-queue]
-last_updated_by: "#263"
+touches: [grooming-sprint-bands, grooming-sync, github-client, grooming-sprint-assignments, raiden-sprints, sprint-objectives, sprint-card-save-queue, roadmap-timeline]
+last_updated_by: "#264"
 status: active
 verification: verified
 ---
@@ -38,6 +38,7 @@ On each write the backend asks GitHub for the caller's role, with the caller's t
 - [raiden-sprints](raiden-sprints.md) — a sprint made in Raiden can take a goal, and the same may-edit flag gives New sprint and the edit action.
 - [sprint-objectives](sprint-objectives.md) — the goal field sits above the sprint's objectives, which are a separate record that a goal save never changes.
 - [sprint-card-save-queue](sprint-card-save-queue.md) — a goal save joins the card's one queue with the objective changes, and a newer goal text replaces one that has not started.
+- [roadmap-timeline](roadmap-timeline.md) — the Timeline shows each sprint's goal as plain text on its sprint block, in its card and in the narrow list, and never edits it.
 
 ## Decision Log
 
@@ -55,3 +56,6 @@ The no-sprint band is gone, and its issues show in a side sheet. Invariant 1 is 
 
 ### 2026-12-11 — #263 — The goal stays its own record and joins the card's save queue
 Sprints now hold ranked objectives beside the goal. The goal stays the record it was, with the same write and rules, so a goal save cannot touch the objectives and a goal saved earlier shows as the sprint goal with nothing to move. The card labels the field "Sprint goal" and puts it above the objectives. The rule of one write at a time per card now covers the goal and the objectives together, through one queue that sprint-card-save-queue describes. Trade-off: a goal save waits behind pending objective changes. Refuted alternative: one sprint plan record that holds the goal and the objectives. It gives one record per sprint, but a goal save from a stale page would overwrite the objectives, and existing goals would need a move.
+
+### 2026-12-11 — #264 — Reciprocal link from roadmap-timeline
+The Timeline now shows each sprint's goal, which roadmap-timeline records. It reads the goal from the sync answer, shows it as plain text, and offers no edit, so goals still change only in Grooming.

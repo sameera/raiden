@@ -1,6 +1,6 @@
 ---
 concept: sprint-goals
-source_sha: e5aed1258f146a53791481dbbb3b07b4671f5504
+source_sha: dab9c77f9baedb08c0c8623ed3a6ca4be2b46b53
 generated: 2026-12-11
 ---
 
@@ -24,3 +24,4 @@ generated: 2026-12-11
 - `libs/app/src/sprintnotes.tsx` — puts the goal field above the objectives and gives both the one card queue
 - `libs/app/src/cardqueue.ts` — the card queue the goal save joins
 - `libs/app/src/sprintgoal.test.tsx` — the goal field above the objectives: hidden empty goal for readers, goal saves leave objectives unchanged, one queue
+- `libs/app/src/timeline.tsx` — shows each sprint's goal read-only on the Timeline

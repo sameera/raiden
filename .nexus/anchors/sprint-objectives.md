@@ -1,6 +1,6 @@
 ---
 concept: sprint-objectives
-source_sha: e5aed1258f146a53791481dbbb3b07b4671f5504
+source_sha: dab9c77f9baedb08c0c8623ed3a6ca4be2b46b53
 generated: 2026-12-11
 ---
 
@@ -20,3 +20,4 @@ generated: 2026-12-11
 - `libs/app/src/savedcopy.test.tsx` — saved copy tests, with the objectives and the limit in the copy
 - `libs/app/src/app.css` — objective list, rank number, handle and field styles
 - `libs/app/src/testing/fakegraph.ts` — a fake backend that stores objective lists and the limit for the tests
+- `libs/app/src/timeline.tsx` — shows each sprint's ranked objectives read-only on the Timeline
