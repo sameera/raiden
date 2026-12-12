@@ -13,6 +13,8 @@ import { loadSprintValues } from "./sprintvalues.ts";
 import { saveMove, MOVE_CAUSE_TEXT, SAVE_LIMIT } from "./moves.ts";
 import { assignBands, shownBands } from "./bandrows.tsx";
 import { createLimiter, type Limiter } from "./subtree.ts";
+import { WorkItemIcon, workItemKind, type WorkItemKind } from "./workitemicon.tsx";
+import { IssueTabPanel, IssueTabs, planningTabCount, subIssueCount, subIssueProgress, type SubIssueProgress, type TabCount, type TabId } from "./issuetabs.tsx";
 
 export interface IssueSprintData {
     issues: LiveIssue[];
@@ -125,7 +127,14 @@ function readIssue(result: GitHubResult): IssueRead | null {
     };
 }
 
-// One direct sub-issue: where it lives, its number, title and state (story #240, D1).
+// Why the sub-issue read failed, said of the sub-issues where the issue's own reason says "it".
+const CHILD_REASONS: Record<GitHubFailureKind, string> = {
+    ...REASONS,
+    permission: "You may not have permission to read them, or Raiden cannot access their repository.",
+    other: "GitHub did not return them.",
+};
+
+// One direct sub-issue: where it lives, its number, title, state and kind (story #240, D1).
 interface Child {
     id: string | null;
     repo: string;
@@ -133,6 +142,16 @@ interface Child {
     title: string;
     state: string;
     href: string;
+    kind: WorkItemKind | null;
+}
+
+// The kind a backlog row would show: from GitHub's issue type, then from the labels.
+function childKind(type: unknown, labels: unknown): WorkItemKind | null {
+    const typeName: unknown = (type as { name?: unknown } | null | undefined)?.name;
+    const names: string[] = (Array.isArray(labels) ? (labels as unknown[]) : [])
+        .map((label) => (label as { name?: unknown } | null)?.name)
+        .filter((name): name is string => typeof name === "string");
+    return workItemKind(typeof typeName === "string" ? typeName : null, names);
 }
 
 // The sub-issue count GitHub gives inside the issue read, or null when it gave none (D1).
@@ -149,7 +168,7 @@ function readChildren(result: GitHubResult): Child[] | null {
     }
     const out: Child[] = [];
     for (const item of result.body as unknown[]) {
-        const c = item as { node_id?: unknown; number?: unknown; title?: unknown; state?: unknown; html_url?: unknown; repository_url?: unknown } | null;
+        const c = item as { node_id?: unknown; number?: unknown; title?: unknown; state?: unknown; html_url?: unknown; repository_url?: unknown; type?: unknown; labels?: unknown } | null;
         if (!c || typeof c.number !== "number" || typeof c.title !== "string" || typeof c.state !== "string" || typeof c.html_url !== "string") {
             return null;
         }
@@ -157,12 +176,12 @@ function readChildren(result: GitHubResult): Child[] | null {
         if (!fromUrl || !REPO_NAME.test(fromUrl[1]!)) {
             return null;
         }
-        out.push({ id: typeof c.node_id === "string" ? c.node_id : null, repo: fromUrl[1]!, num: c.number, title: c.title, state: c.state, href: c.html_url });
+        out.push({ id: typeof c.node_id === "string" ? c.node_id : null, repo: fromUrl[1]!, num: c.number, title: c.title, state: c.state, href: c.html_url, kind: childKind(c.type, c.labels) });
     }
     return out;
 }
 
-type ChildLoad = { status: "none" } | { status: "loading" } | { status: "failed" } | { status: "done"; children: Child[] };
+type ChildLoad = { status: "none" } | { status: "loading" } | { status: "failed"; message: string } | { status: "done"; children: Child[] };
 
 function stateText(read: IssueRead): string {
     if (read.state !== "closed") {
@@ -171,7 +190,7 @@ function stateText(read: IssueRead): string {
     return read.reason === "not_planned" ? "Closed as not planned" : read.reason === "duplicate" ? "Closed as duplicate" : "Closed";
 }
 
-type Load = { status: "loading" } | { status: "failed"; message: string } | { status: "done"; read: IssueRead };
+type Load = { status: "loading" } | { status: "failed"; message: string } | { status: "done"; read: IssueRead; subIssues: number | null };
 
 // The cleaned body, inserted as nodes Raiden made, never as the markup the body wrote (D4).
 function Body({ html }: { html: string }): VNode {
@@ -247,9 +266,11 @@ interface IssueSheetProps {
     width: number | undefined;
     onWidth: (value: number, final: boolean) => void;
     sprintData: IssueSprintData | null;
+    tab: TabId;
+    onTab: (tab: TabId) => void;
 }
 
-function IssueSheet({ shown, gateway, onClose, column, width, onWidth, sprintData }: IssueSheetProps): VNode {
+function IssueSheet({ shown, gateway, onClose, column, width, onWidth, sprintData, tab, onTab }: IssueSheetProps): VNode {
     const { target } = shown;
     const current = useRepo();
     const [load, setLoad] = useState<Load>({ status: "loading" });
@@ -292,10 +313,11 @@ function IssueSheet({ shown, gateway, onClose, column, width, onWidth, sprintDat
                     return;
                 }
                 const read: IssueRead | null = readIssue(result);
-                setLoad(read ? { status: "done", read } : { status: "failed", message: result.ok ? REASONS.other : REASONS[result.kind] });
+                const total: number | null = subIssueTotal(result);
+                setLoad(read ? { status: "done", read, subIssues: total } : { status: "failed", message: result.ok ? REASONS.other : REASONS[result.kind] });
                 // D1: a second, separate read, skipped when GitHub counts no sub-issues. A late
                 // answer for an issue no longer shown is dropped with the issue read's.
-                if (!read || subIssueTotal(result) === 0) {
+                if (!read || total === 0) {
                     return;
                 }
                 setKids({ status: "loading" });
@@ -303,10 +325,17 @@ function IssueSheet({ shown, gateway, onClose, column, width, onWidth, sprintDat
                     (answer: GitHubResult) => {
                         if (live) {
                             const children: Child[] | null = readChildren(answer);
-                            setKids(children === null ? { status: "failed" } : children.length === 0 ? { status: "none" } : { status: "done", children });
+                            // An empty list says there are none only when GitHub counts none either.
+                            setKids(
+                                children === null
+                                    ? { status: "failed", message: CHILD_REASONS[answer.ok ? "other" : answer.kind] }
+                                    : children.length === 0 && !total
+                                      ? { status: "none" }
+                                      : { status: "done", children },
+                            );
                         }
                     },
-                    () => live && setKids({ status: "failed" }),
+                    () => live && setKids({ status: "failed", message: CHILD_REASONS.network }),
                 );
             },
             () => live && setLoad({ status: "failed", message: REASONS.network }),
@@ -410,6 +439,21 @@ function IssueSheet({ shown, gateway, onClose, column, width, onWidth, sprintDat
     // repository, its muted name. The link's name keeps the full reference. It opens the issue on GitHub.
     const head: RefParts = refParts(target.repo, target.num, current);
     const title: string = load.status === "done" ? load.read.title : target.title;
+    const listed: number | null = kids.status === "done" ? kids.children.length : kids.status === "none" ? 0 : null;
+    const subTotal: number | undefined = load.status === "done" ? subIssueCount(load.subIssues, listed) : undefined;
+    const counts: Partial<Record<TabId, TabCount>> = {
+        subissues: subTotal === undefined ? undefined : { count: subTotal },
+        // The sheet does not read dependencies yet, so their number is not known.
+        planning: planningTabCount(undefined),
+    };
+    const progress: SubIssueProgress | null = load.status === "done" && kids.status === "done" ? subIssueProgress(kids.children.map((c) => c.state), load.subIssues) : null;
+    const github: VNode = (
+        <p class="rd-issue-sheet__github rd-text-small">
+            <a href={target.href} target="_blank" rel="noopener noreferrer">
+                Open on GitHub
+            </a>
+        </p>
+    );
     return (
         <aside
             class={`rd-issue-sheet${column ? " rd-issue-sheet--column" : slot ? " rd-issue-sheet--slotted" : ""}`}
@@ -444,6 +488,7 @@ function IssueSheet({ shown, gateway, onClose, column, width, onWidth, sprintDat
                     </svg>
                 </button>
             </header>
+            {load.status === "done" && <IssueTabs selected={tab} counts={counts} onSelect={onTab} />}
             <div class="rd-issue-sheet__content">
                 {load.status === "loading" && (
                     <p class="rd-issue-sheet__status rd-text-small" role="status">
@@ -455,41 +500,56 @@ function IssueSheet({ shown, gateway, onClose, column, width, onWidth, sprintDat
                         This issue could not be loaded. {load.message}
                     </p>
                 )}
-                {load.status === "done" && (load.read.html.trim() === "" ? <p class="rd-issue-sheet__status rd-text-small">No description provided.</p> : <Body html={load.read.html} />)}
-                {kids.status === "failed" && (
-                    <p class="rd-issue-sheet__status" role="alert">
-                        The child issues could not be loaded.
-                    </p>
+                {load.status !== "done" && github}
+                {load.status === "done" && (
+                    <>
+                        <IssueTabPanel id="overview" selected={tab}>
+                            {load.read.html.trim() === "" ? <p class="rd-issue-sheet__status rd-text-small">No description provided.</p> : <Body html={load.read.html} />}
+                            {github}
+                        </IssueTabPanel>
+                        <IssueTabPanel id="subissues" selected={tab}>
+                            {kids.status === "loading" && (
+                                <p class="rd-issue-sheet__status rd-text-small" role="status">
+                                    Loading the sub-issues.
+                                </p>
+                            )}
+                            {kids.status === "failed" && (
+                                <p class="rd-issue-sheet__status" role="alert">
+                                    The child issues could not be loaded. {kids.message}
+                                </p>
+                            )}
+                            {kids.status === "none" && <p class="rd-issue-sheet__empty">This issue has no sub-issues.</p>}
+                            {kids.status === "done" && progress && (
+                                <section class="rd-issue-sheet__subissues" aria-labelledby="rd-issue-sheet-subissues-heading">
+                                    <div class="rd-issue-sheet__subissues-head">
+                                        <h3 id="rd-issue-sheet-subissues-heading" class="rd-issue-sheet__subissues-heading">Sub-issues</h3>
+                                        {progress.unlisted === 0 && <span class="rd-issue-sheet__subissues-progress">{progress.done} of {progress.total} done</span>}
+                                        {canAddAll && <button type="button" class="rd-btn rd-btn--sm" disabled={savingChildren} onClick={() => void addAll()}>Add all to {parentSprint!.name}</button>}
+                                    </div>
+                                    {moveError && <p role="alert">Some sub-issues could not be added. {moveError}</p>}
+                                    <ul class="rd-issue-sheet__children" aria-label="Child issues">
+                                        {kids.children.map((c: Child) => {
+                                            const parts: RefParts = refParts(c.repo, c.num, current);
+                                            return (
+                                                <li key={`${c.repo}#${c.num}`}>
+                                                    <IssueLink class="rd-ref" href={c.href} repo={c.repo} num={c.num} title={c.title} label={parts.repoLabel === null ? undefined : `${parts.fullRef} ${c.title}`}>
+                                                        <span class="rd-ref__icon" data-kind={c.kind ?? "unknown"} role="img" aria-label={c.kind ?? "Issue"}><WorkItemIcon kind={c.kind} /></span>
+                                                        <span class="rd-ref__num">{parts.num}</span>
+                                                        <span class="rd-ref__title">{c.title}</span>
+                                                        <RefRepo parts={parts} repo={c.repo} />
+                                                    </IssueLink>
+                                                    <span class={`rd-pill ${c.state === "closed" ? "rd-pill--done" : "rd-pill--success"}`}>{c.state === "closed" ? "Closed" : "Open"}</span>
+                                                </li>
+                                            );
+                                        })}
+                                    </ul>
+                                    {progress.unlisted > 0 && <p class="rd-issue-sheet__status rd-text-small">{progress.unlisted} more not shown.</p>}
+                                </section>
+                            )}
+                        </IssueTabPanel>
+                        <IssueTabPanel id="planning" selected={tab} />
+                    </>
                 )}
-                {kids.status === "done" && (
-                    <section class="rd-issue-sheet__subissues" aria-labelledby="rd-issue-sheet-subissues-heading">
-                        <div class="rd-issue-sheet__subissues-head">
-                            <h3 id="rd-issue-sheet-subissues-heading" class="rd-issue-sheet__subissues-heading">Sub-issues</h3>
-                            {canAddAll && <button type="button" class="rd-btn rd-btn--sm" disabled={savingChildren} onClick={() => void addAll()}>Add all to {parentSprint!.name}</button>}
-                        </div>
-                        {moveError && <p role="alert">Some sub-issues could not be added. {moveError}</p>}
-                        <ul class="rd-issue-sheet__children" aria-label="Child issues">
-                            {kids.children.map((c: Child) => {
-                                const parts: RefParts = refParts(c.repo, c.num, current);
-                                return (
-                                <li key={`${c.repo}#${c.num}`}>
-                                    <IssueLink class="rd-ref" href={c.href} repo={c.repo} num={c.num} title={c.title} label={parts.repoLabel === null ? undefined : `${parts.fullRef} ${c.title}`}>
-                                        <span class="rd-ref__num">{parts.num}</span>
-                                        <span class="rd-ref__title">{c.title}</span>
-                                        <RefRepo parts={parts} repo={c.repo} />
-                                    </IssueLink>
-                                    <span class="rd-pill">{c.state === "closed" ? "Closed" : "Open"}</span>
-                                </li>
-                                );
-                            })}
-                        </ul>
-                    </section>
-                )}
-                <p class="rd-issue-sheet__github rd-text-small">
-                    <a href={target.href} target="_blank" rel="noopener noreferrer">
-                        Open on GitHub
-                    </a>
-                </p>
             </div>
         </aside>
     );
@@ -510,12 +570,15 @@ export function IssueSheetProvider({
     const gateway: GitHubGateway | undefined = useGateway();
     const [shown, setShown] = useState<Shown | null>(null);
     const [sprintData, setSprintData] = useState<IssueSprintData | null>(null);
+    // Held with the open sheet, not inside it, so a change of layout cannot lose it (epic #296).
+    const [tab, setTab] = useState<TabId>("overview");
     const api = useMemo<IssueSheetApi | undefined>(
         () =>
             gateway
                 ? {
                       open: (target: SheetTarget, opener: HTMLElement) => {
                           const fromInside: boolean = opener.closest(".rd-issue-sheet") !== null;
+                          setTab("overview");
                           setShown((prev: Shown | null) => ({ target, opener: keepOpener(prev?.opener, opener, fromInside) }));
                       },
                   }
@@ -540,7 +603,7 @@ export function IssueSheetProvider({
     onWidthRef.current = onWidth;
     const sheet = (column: IssueColumn | null): VNode | null =>
         shown && gateway ? (
-            <IssueSheet shown={shown} gateway={gateway} onClose={close} column={column} width={width} sprintData={sprintData} onWidth={(v: number, final: boolean) => onWidthRef.current?.(v, final)} />
+            <IssueSheet shown={shown} gateway={gateway} onClose={close} column={column} width={width} sprintData={sprintData} tab={tab} onTab={setTab} onWidth={(v: number, final: boolean) => onWidthRef.current?.(v, final)} />
         ) : null;
     const layout: IssueLayout = { open, width, sheet, host: setHosted, sprintData: setSprintData };
     // D3, D5: the Grooming page places the sheet in its own grid, in both layouts, at one stable
