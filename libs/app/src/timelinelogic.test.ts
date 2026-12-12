@@ -2,7 +2,7 @@
 import { describe, expect, it } from "vitest";
 import type { Milestone, Sprint } from "./groomingsync.ts";
 import { placeSprints } from "./bands.tsx";
-import { axisRange, dayNumber, layout, placement, statuses, todayColumn, type Status } from "./timelinelogic.ts";
+import { axisRange, dayNumber, layout, placement, sprintBlock, statuses, todayColumn, type Status } from "./timelinelogic.ts";
 import { currentSprint } from "./progress.ts";
 
 const day = (n: number): string => new Date((dayNumber("2026-01-01") + n) * 86_400_000).toISOString().slice(0, 10);
@@ -191,6 +191,58 @@ describe("every open milestone is accounted for (264:G18, 264:G19)", () => {
             for (const b of lay.blocks) {
                 expect(b.first, `seed ${seed}`).toBeLessThanOrEqual(b.last);
                 expect(b.last, `seed ${seed}`).toBeLessThan(lay.range.length);
+            }
+        }
+    });
+});
+
+describe("sprint block (264:G21)", () => {
+    const objs = (n: number) => Array.from({ length: n }, (_, i) => ({ id: `o${i}`, text: `Objective ${i + 1}` }));
+
+    it("shows at most three objectives with a goal and four without, then the rest as a count (264:G21)", () => {
+        expect(sprintBlock("Ship it", objs(5))).toMatchObject({ goal: "Ship it", more: 2, empty: false });
+        expect(sprintBlock("Ship it", objs(5)).shown.map((o) => o.text)).toEqual(["Objective 1", "Objective 2", "Objective 3"]);
+        expect(sprintBlock("", objs(5)).shown.map((o) => o.text)).toEqual(["Objective 1", "Objective 2", "Objective 3", "Objective 4"]);
+        expect(sprintBlock("", objs(5)).more).toBe(1);
+        expect(sprintBlock("Ship it", objs(3)).more).toBe(0);
+        expect(sprintBlock("", objs(4)).more).toBe(0);
+    });
+
+    it("is empty only with neither goal nor objectives (264:G21)", () => {
+        expect(sprintBlock("", []).empty).toBe(true);
+        expect(sprintBlock("  ", []).empty).toBe(true);
+        expect(sprintBlock("Goal", []).empty).toBe(false);
+        expect(sprintBlock("", objs(1)).empty).toBe(false);
+    });
+
+    it("keeps rank order and never loses an objective, for any goal and count (264:G21)", () => {
+        for (const seed of SEEDS) {
+            const q = rng(seed);
+            const list = objs(Math.floor(q() * 10));
+            const goal = q() < 0.5 ? "" : "A goal";
+            const b = sprintBlock(goal, list);
+            expect(b.shown.length + b.more, `seed ${seed}`).toBe(list.length);
+            expect(b.shown, `seed ${seed}`).toEqual(list.slice(0, b.shown.length));
+            expect(b.shown.length, `seed ${seed}`).toBeLessThanOrEqual(goal ? 3 : 4);
+            if (b.more > 0) {
+                expect(b.shown.length, `seed ${seed}`).toBe(goal ? 3 : 4);
+            }
+        }
+    });
+});
+
+describe("no-milestone span (264:G23)", () => {
+    it("covers exactly the in-range sprints that no milestone takes, at the right of the axis", () => {
+        for (const seed of SEEDS) {
+            const { sprints, milestones, today } = world(seed);
+            const lay = layout(sprints, milestones, today, currentSprint(sprints, today));
+            const loose = new Set(placement(sprints, milestones).loose.map((s) => s.id));
+            const want = lay.range.flatMap((s, i) => (loose.has(s.id) ? [i] : []));
+            if (want.length === 0) {
+                expect(lay.noMilestone, `seed ${seed}`).toBeNull();
+            } else {
+                expect(lay.noMilestone, `seed ${seed}`).toEqual({ first: want[0], last: want[want.length - 1] });
+                expect(want.length, `seed ${seed}`).toBe(want[want.length - 1]! - want[0]! + 1);
             }
         }
     });

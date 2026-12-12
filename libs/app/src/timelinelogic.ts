@@ -1,6 +1,6 @@
 // The Timeline's pure logic (epic #264, story #273): placement of sprints under milestones, the
 // axis range, the today line and milestone status. It reads only the Grooming load's answer.
-import type { Milestone, Sprint } from "./groomingsync.ts";
+import type { Milestone, Objective, Sprint } from "./groomingsync.ts";
 
 const DAY_MS: number = 24 * 60 * 60 * 1000;
 
@@ -132,6 +132,23 @@ export interface Layout {
     offAxis: { milestone: Milestone; due: string }[];
     // Open milestones with no due date (G19).
     undated: Milestone[];
+    // The columns of the in-range sprints that no milestone takes, or null when there are none.
+    noMilestone: { first: number; last: number } | null;
+}
+
+// What a sprint's block shows (D5, G21): the goal, then the objectives in rank order, at most
+// three with a goal and four without, and the count of the rest.
+export interface SprintBlock {
+    goal: string;
+    shown: Objective[];
+    more: number;
+    empty: boolean;
+}
+
+export function sprintBlock(goal: string, objectives: Objective[]): SprintBlock {
+    const text: string = goal.trim();
+    const limit: number = text === "" ? 4 : 3;
+    return { goal: text, shown: objectives.slice(0, limit), more: Math.max(0, objectives.length - limit), empty: text === "" && objectives.length === 0 };
 }
 
 export function layout(sprints: Sprint[], milestones: Milestone[], today: string, current: Sprint | null): Layout {
@@ -149,5 +166,8 @@ export function layout(sprints: Sprint[], milestones: Milestone[], today: string
         }
     }
     const undated: Milestone[] = milestones.filter((m) => m.state !== "CLOSED" && dueDate(m) === null).sort((a, b) => a.number - b.number);
-    return { range, blocks, offAxis, undated };
+    const loose: Set<string> = new Set(place.loose.map((s) => s.id));
+    const cols: number[] = range.flatMap((s, i) => (loose.has(s.id) ? [i] : []));
+    const noMilestone = cols.length === 0 ? null : { first: cols[0]!, last: cols[cols.length - 1]! };
+    return { range, blocks, offAxis, undated, noMilestone };
 }

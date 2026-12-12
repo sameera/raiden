@@ -3,12 +3,12 @@
 // writes nothing (D1, D2). It shows milestones on a sprint axis.
 import type { VNode } from "preact";
 import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
-import { syncGrooming, type Milestone, type SyncLoad } from "./groomingsync.ts";
+import { syncGrooming, type Milestone, type Objective, type SyncLoad } from "./groomingsync.ts";
 import { LoadStatus, type LiveSource, type LoadState } from "./livebacklog.tsx";
 import { formatDate } from "./bands.tsx";
 import { useRepo, type Repo } from "./repo.tsx";
 import { currentSprint, localToday } from "./progress.ts";
-import { layout, placement, statuses, statusText, todayColumn, type Layout, type Placement, type Status } from "./timelinelogic.ts";
+import { layout, placement, sprintBlock, statuses, statusText, todayColumn, type Layout, type Placement, type Status } from "./timelinelogic.ts";
 
 interface TimelineProps {
     live: LiveSource;
@@ -50,7 +50,26 @@ function MilestoneLine({ milestone, due, status }: { milestone: Milestone; due: 
     );
 }
 
-function Axis({ lay, place, today, current }: { lay: Layout; place: Placement; today: string; current: ReturnType<typeof currentSprint> }): VNode {
+function SprintBlockView({ goal, objectives, now }: { goal: string; objectives: Objective[]; now: boolean }): VNode {
+    const b = sprintBlock(goal, objectives);
+    return (
+        <div class="rd-tl-sprint__body">
+            {now && <span class="rd-tl-sprint__now rd-text-small">Now</span>}
+            {b.goal !== "" && <span class="rd-tl-sprint__goal">{b.goal}</span>}
+            {b.shown.length > 0 && (
+                <ol class="rd-tl-sprint__objectives rd-text-small">
+                    {b.shown.map((o) => (
+                        <li class="rd-tl-sprint__objective">{o.text}</li>
+                    ))}
+                </ol>
+            )}
+            {b.more > 0 && <span class="rd-tl-sprint__more rd-text-small">{`${b.more} more`}</span>}
+            {b.empty && <span class="rd-tl-sprint__empty rd-text-small">No objectives set</span>}
+        </div>
+    );
+}
+
+function Axis({ lay, place, today, current, goals, objectives }: { lay: Layout; place: Placement; today: string; current: ReturnType<typeof currentSprint>; goals: Record<string, string>; objectives: Record<string, Objective[]> }): VNode {
     const line = useRef<HTMLDivElement>(null);
     const status: Map<string, Status> = statuses(place, today, current);
     const columns: number = lay.range.length;
@@ -70,6 +89,11 @@ function Axis({ lay, place, today, current }: { lay: Layout; place: Placement; t
                 <div class="rd-tl__axis" style={{ "--rd-tl-columns": String(columns) }}>
                     <div class="rd-tl__line" ref={line} data-today={today} style={{ left: `${(at / columns) * 100}%` }} aria-hidden="true" />
                     <div class="rd-tl__lane rd-tl__lane--milestones">
+                        {lay.noMilestone && (
+                            <div class="rd-tl-nomilestone rd-text-small" style={{ gridColumn: `${lay.noMilestone.first + 1} / ${lay.noMilestone.last + 2}` }}>
+                                No milestone
+                            </div>
+                        )}
                         {lay.blocks.map((b) => {
                             const st: Status | undefined = status.get(b.milestone.id);
                             return (
@@ -91,6 +115,13 @@ function Axis({ lay, place, today, current }: { lay: Layout; place: Placement; t
                             <div class={`rd-tl-column${current?.id === s.id ? " is-current" : ""}`} data-sprint={s.id} style={{ gridColumn: String(i + 1) }}>
                                 <span class="rd-tl-column__name">{s.name}</span>
                                 <span class="rd-tl-column__dates rd-text-small">{`${formatDate(s.start)} – ${formatDate(s.end)}`}</span>
+                            </div>
+                        ))}
+                    </div>
+                    <div class="rd-tl__lane rd-tl__lane--objectives">
+                        {lay.range.map((s, i) => (
+                            <div class={`rd-tl-sprint${current?.id === s.id ? " is-current" : ""}`} data-sprint={s.id} style={{ gridColumn: String(i + 1) }}>
+                                <SprintBlockView goal={goals[s.id] ?? ""} objectives={objectives[s.id] ?? []} now={current?.id === s.id} />
                             </div>
                         ))}
                     </div>
@@ -129,7 +160,7 @@ export function TimelinePage({ live, onOpenGrooming, today: fixedToday }: Timeli
                         </button>
                     </div>
                 ) : (
-                    <Axis lay={lay} place={place} today={today} current={current} />
+                    <Axis lay={lay} place={place} today={today} current={current} goals={load.goals} objectives={load.objectives} />
                 )}
                 {lay.undated.length > 0 && (
                     <section class="rd-tl-undated" aria-label="Milestones without a due date">

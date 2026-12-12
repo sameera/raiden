@@ -413,6 +413,13 @@ ol.rd-band__objectives:not(.rd-band__objectives-edit *) { list-style: decimal in
 .rd-tl-status, .rd-tl-due, .rd-tl-column__dates { color: var(--rd-fg-muted); font-variant-numeric: tabular-nums; }
 .rd-tl-column { display: flex; flex-direction: column; padding: var(--rd-space-2); border-top: 1px solid var(--rd-border); }
 .rd-tl-column.is-current { box-shadow: var(--rd-shadow-glow); border-radius: var(--rd-radius-md); }
+.rd-tl-nomilestone { display: flex; align-items: center; padding: var(--rd-space-2); border: 1px dashed var(--rd-border); border-radius: var(--rd-radius-md); color: var(--rd-fg-muted); }
+.rd-tl-sprint { padding: var(--rd-space-2); border: 1px solid var(--rd-border); border-radius: var(--rd-radius-md); background: var(--rd-canvas); min-width: 0; overflow-wrap: anywhere; }
+.rd-tl-sprint.is-current { box-shadow: var(--rd-shadow-glow); }
+.rd-tl-sprint__body { display: flex; flex-direction: column; gap: var(--rd-space-1); }
+.rd-tl-sprint__goal { font-weight: 600; white-space: pre-wrap; }
+.rd-tl-sprint__objectives { margin: 0; padding-left: var(--rd-space-4); }
+.rd-tl-sprint__now, .rd-tl-sprint__more, .rd-tl-sprint__empty { color: var(--rd-fg-muted); }
 .rd-tl-list { list-style: none; margin: var(--rd-space-2) 0 0; padding: 0; display: flex; flex-direction: column; gap: var(--rd-space-1); }
 .rd-tl-list__item { display: flex; flex-wrap: wrap; gap: var(--rd-space-3); align-items: baseline; }
 .rd-tl-empty { display: flex; flex-direction: column; align-items: flex-start; gap: var(--rd-space-2); }

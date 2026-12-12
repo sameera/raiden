@@ -266,3 +266,71 @@ describe("Grooming and the design system (264:G30, 264:G32)", () => {
         expect(source).not.toMatch(/\bfetch\(|XMLHttpRequest/);
     });
 });
+
+describe("the sprint lane (264:G15, 264:G21, 264:G22)", () => {
+    const objs = (...t: string[]) => t.map((text, i) => ({ id: `o${i}`, text }));
+    const lane = (g: FakeGitHub, id: string) => root.querySelector<HTMLElement>(`.rd-timeline .rd-tl-sprint[data-sprint="${id}"]`)!;
+
+    it("shows each sprint's name, goal and objectives in rank order (264:G21)", async () => {
+        const g = withSync({ sprints: SPRINTS, milestones: [mile(1, "2026-12-31")], goals: { "F#s2": "Ship checkout" }, objectives: { "F#s2": objs("First", "Second") } });
+        await openTimeline(g);
+        const b = lane(g, "F#s2");
+        expect(root.querySelector('.rd-timeline .rd-tl-column[data-sprint="F#s2"]')!.textContent).toContain("Sprint 2");
+        expect(b.querySelector(".rd-tl-sprint__goal")!.textContent).toBe("Ship checkout");
+        expect([...b.querySelectorAll(".rd-tl-sprint__objective")].map((o) => o.textContent)).toEqual(["First", "Second"]);
+    });
+
+    it("truncates to three objectives with a goal and four without, then 'N more' (264:G21)", async () => {
+        const five = objs("A", "B", "C", "D", "E");
+        const g = withSync({ sprints: SPRINTS, milestones: [mile(1, "2026-12-31")], goals: { "F#s2": "Goal" }, objectives: { "F#s2": five, "F#s3": five } });
+        await openTimeline(g);
+        expect(lane(g, "F#s2").querySelectorAll(".rd-tl-sprint__objective").length).toBe(3);
+        expect(lane(g, "F#s2").textContent).toContain("2 more");
+        expect(lane(g, "F#s3").querySelectorAll(".rd-tl-sprint__objective").length).toBe(4);
+        expect(lane(g, "F#s3").textContent).toContain("1 more");
+    });
+
+    it("reads 'No objectives set' for a sprint with neither goal nor objectives (264:G21)", async () => {
+        const g = withSync({ sprints: SPRINTS, milestones: [mile(1, "2026-12-31")], goals: { "F#s2": "Goal" } });
+        await openTimeline(g);
+        expect(lane(g, "F#s1").textContent).toContain("No objectives set");
+        expect(lane(g, "F#s2").textContent).not.toContain("No objectives set");
+    });
+
+    it("shows goals and objectives as plain text (264:G22)", async () => {
+        const g = withSync({ sprints: SPRINTS, milestones: [mile(1, "2026-12-31", { title: "<b>bold</b>", description: "<i>x</i>" })], goals: { "F#s2": "<img src=x onerror=alert(1)>" }, objectives: { "F#s2": objs("<script>1</script>") } });
+        await openTimeline(g);
+        expect(lane(g, "F#s2").querySelector("img, script")).toBeNull();
+        expect(lane(g, "F#s2").textContent).toContain("<img src=x onerror=alert(1)>");
+        expect(lane(g, "F#s2").textContent).toContain("<script>1</script>");
+        expect(root.querySelector(".rd-timeline b, .rd-timeline i")).toBeNull();
+    });
+
+    it("marks exactly the current sprint's column and block as now (264:G15)", async () => {
+        const g = withSync({ sprints: SPRINTS, milestones: [mile(1, "2026-12-31")] });
+        await openTimeline(g);
+        expect([...root.querySelectorAll(".rd-timeline .is-current")].map((e) => e.closest("[data-sprint]")?.getAttribute("data-sprint"))).toEqual(["F#s2", "F#s2"]);
+        expect(lane(g, "F#s2").classList.contains("is-current")).toBe(true);
+        expect(lane(g, "F#s2").textContent).toContain("Now");
+        expect(lane(g, "F#s1").textContent).not.toContain("Now");
+    });
+
+    it("marks nothing as now when no sprint includes today (264:G15)", async () => {
+        const g = withSync({ sprints: [spr(1, "2026-11-02", "2026-11-10"), spr(2, "2026-11-25", "2026-12-05")], milestones: [mile(1, "2026-12-31")] });
+        await openTimeline(g);
+        expect(root.querySelector(".rd-timeline .is-current")).toBeNull();
+    });
+
+    it("shows a 'No milestone' block over sprints that start after the last due date", async () => {
+        const g = withSync({ sprints: SPRINTS, milestones: [mile(1, "2026-12-05")] });
+        await openTimeline(g);
+        const block = root.querySelector<HTMLElement>(".rd-tl-nomilestone")!;
+        expect(block.textContent).toBe("No milestone");
+        expect(block.style.gridColumn).toBe("4 / 5");
+    });
+
+    it("shows no 'No milestone' block when a milestone takes every sprint", async () => {
+        await openTimeline(withSync({ sprints: SPRINTS, milestones: [mile(1, "2026-12-31")] }));
+        expect(root.querySelector(".rd-tl-nomilestone")).toBeNull();
+    });
+});
