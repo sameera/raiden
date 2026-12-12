@@ -472,14 +472,14 @@ a.rd-ref:hover .rd-ref__title { color: var(--rd-accent); text-decoration: underl
 }
 
 /* ---------- Mention menu ---------- */
-/* A list of people and teams that opens under a text field when the person types @ and keeps
-   focus in the field. */
+/* A list of people and teams that opens under the cursor in a text field when the person types @
+   and keeps focus in the field. The field sets --rd-mention-x to the @'s place. */
 .rd-mention { position: relative; flex: 1; min-width: 0; display: flex; }
 .rd-mention > .rd-input { flex: 1; min-width: 0; }
 .rd-mention__menu {
     position: absolute;
     top: 100%;
-    left: 0;
+    left: var(--rd-mention-x, 0);
     z-index: 10;
     width: var(--rd-search-menu-width);
     max-width: 100%;
@@ -488,6 +488,14 @@ a.rd-ref:hover .rd-ref__title { color: var(--rd-accent); text-decoration: underl
     border-radius: var(--rd-radius-lg);
     background: var(--rd-overlay);
     box-shadow: var(--rd-shadow-overlay);
+}
+.rd-mention__mirror {
+    position: absolute;
+    top: 0;
+    left: 0;
+    visibility: hidden;
+    white-space: pre;
+    pointer-events: none;
 }
 .rd-mention__list {
     max-height: var(--rd-search-menu-height);

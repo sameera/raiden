@@ -1,9 +1,9 @@
 // An objective's one-line field with the @ menu inside it (epic #265, story #282, D11). Focus stays in
 // the field. The menu is the design system's Mention part.
 import type { VNode } from "preact";
-import { useEffect, useRef, useState } from "preact/hooks";
+import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import type { PeopleCopy, PeopleEntry } from "./peoplecopy.ts";
-import { insertPick, menuEntries, menuFooter, triggerAt, type Trigger } from "./ownermenu.ts";
+import { insertPick, menuEntries, menuFooter, menuLeft, triggerAt, type Trigger } from "./ownermenu.ts";
 
 // What the card knows about the list: a copy when it holds one, and whether a read is running or failed.
 export interface PeopleSource {
@@ -45,6 +45,10 @@ export function OwnerField(props: OwnerFieldProps): VNode {
     const caretTo = useRef<number | null>(null);
     const own = useRef<HTMLInputElement | null>(null);
     const input = props.inputRef ?? own;
+    const wrap = useRef<HTMLDivElement>(null);
+    const mirror = useRef<HTMLSpanElement>(null);
+    const menu = useRef<HTMLDivElement>(null);
+    const [left, setLeft] = useState<number>(0);
 
     useEffect(() => {
         if (caretTo.current !== null && input.current) {
@@ -56,6 +60,24 @@ export function OwnerField(props: OwnerFieldProps): VNode {
     const entries: PeopleEntry[] = trigger && source?.copy ? menuEntries(source.copy.entries, trigger.query).slice(0, MAX_SHOWN) : [];
     const open: boolean = trigger !== null && source !== undefined;
     const shown: number = Math.min(active, Math.max(0, entries.length - 1));
+
+    // The menu opens under the cursor (D11): a hidden copy of the text before the @, in the field's
+    // font, gives the @'s place in the field.
+    useLayoutEffect(() => {
+        const el = input.current;
+        if (!open || !el || !mirror.current || !wrap.current || !menu.current) {
+            return;
+        }
+        const style: CSSStyleDeclaration = getComputedStyle(el);
+        mirror.current.style.font = style.font;
+        mirror.current.style.letterSpacing = style.letterSpacing;
+        const px = (v: string): number => Number.parseFloat(v) || 0;
+        const caret: number = el.offsetLeft + px(style.borderLeftWidth) + px(style.paddingLeft) + mirror.current.offsetWidth - el.scrollLeft;
+        const next: number = menuLeft(caret, wrap.current.clientWidth, menu.current.offsetWidth);
+        if (next !== left) {
+            setLeft(next);
+        }
+    });
 
     const watch = (el: HTMLInputElement): void => {
         const next: Trigger | null = source ? triggerAt(el.value, el.selectionStart ?? el.value.length) : null;
@@ -83,7 +105,7 @@ export function OwnerField(props: OwnerFieldProps): VNode {
     const id: string = `rd-mention-${props.fieldId}`;
     const age: number = (props.now ?? Date.now)();
     return (
-        <div class="rd-mention">
+        <div class="rd-mention" ref={wrap}>
             <input
                 ref={input}
                 data-objective={props["data-objective"]}
@@ -138,7 +160,12 @@ export function OwnerField(props: OwnerFieldProps): VNode {
                 }}
             />
             {open && (
-                <div class="rd-mention__menu">
+                <span class="rd-mention__mirror" ref={mirror} aria-hidden="true">
+                    {value.slice(0, trigger!.start)}
+                </span>
+            )}
+            {open && (
+                <div class="rd-mention__menu" ref={menu} style={{ "--rd-mention-x": `${left}px` }}>
                     {source!.copy === null ? (
                         <p class="rd-mention__status rd-text-small" role="status">
                             {source!.state === "failed" ? "The people and teams could not be read." : "Loading people and teams"}

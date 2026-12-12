@@ -1,12 +1,12 @@
 # Mention
 
-A menu of people and teams (`rd-mention`) that opens under a text field when the person types `@` at the start of a word. Focus stays in the field. Use it where a field names a GitHub person or team inside its own text. The objective field on Grooming's sprint card is its first use.
+A menu of people and teams (`rd-mention`) that opens under the cursor in a text field when the person types `@` at the start of a word. Focus stays in the field. Use it where a field names a GitHub person or team inside its own text. The objective field on Grooming's sprint card is its first use.
 
 ## Structure
 
 - A wrapper `div.rd-mention` (position relative) holds the field and the menu.
 - The field is an `input.rd-input[role="combobox"]` with `aria-expanded`, `aria-controls` naming the list and `aria-activedescendant` naming the highlighted entry.
-- `div.rd-mention__menu` opens under the field's left edge. It holds `ul.rd-mention__list[role="listbox"]` of `li.rd-mention__option[role="option"]`, each with `span.rd-mention__handle` and, when there is one, `span.rd-mention__name`.
+- `div.rd-mention__menu` opens under the cursor: its left edge is at `--rd-mention-x`, the `@`'s place in the field, moved left only as far as keeps the menu inside the field. The field measures that place with a hidden `span.rd-mention__mirror[aria-hidden="true"]` that holds the text before the `@` in the field's font. The menu holds `ul.rd-mention__list[role="listbox"]` of `li.rd-mention__option[role="option"]`, each with `span.rd-mention__handle` and, when there is one, `span.rd-mention__name`.
 - `p.rd-mention__status[role="status"]` replaces the list with a message. `p.rd-mention__footer` is the last line.
 
 ## Behaviour

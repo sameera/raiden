@@ -65,6 +65,12 @@ export function triggerAt(text: string, caret: number): Trigger | null {
     return { start, end: caret, query: m[2]! };
 }
 
+// Where the menu starts, from the field's left edge: under the cursor at the @, moved left only as
+// far as keeps a menu of the given width inside the field (D11).
+export function menuLeft(caret: number, field: number, width: number): number {
+    return Math.max(0, Math.min(caret, field - width));
+}
+
 // The entries a typed query keeps, teams first (G20). The query matches a login or handle, a team
 // name or a full name, ignoring case.
 export function menuEntries(entries: PeopleEntry[], query: string): PeopleEntry[] {

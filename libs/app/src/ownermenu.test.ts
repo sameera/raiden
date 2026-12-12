@@ -3,7 +3,7 @@
 // (the repository has no property-testing library).
 import { describe, expect, it } from "vitest";
 import type { PeopleEntry } from "./peoplecopy.ts";
-import { atNames, insertPick, menuEntries, menuFooter, resolveField, triggerAt, withToken } from "./ownermenu.ts";
+import { atNames, insertPick, menuEntries, menuFooter, menuLeft, resolveField, triggerAt, withToken } from "./ownermenu.ts";
 import { keptOwner } from "./objectives.ts";
 
 function rng(seed: number): () => number {
@@ -46,6 +46,32 @@ describe("@ at the start of a word opens the menu (265:G15)", () => {
             expect(triggerAt(glued, glued.length)).toBeNull();
             const spaced: string = `${head} @${query}`;
             expect(triggerAt(spaced, spaced.length)).toEqual({ start: spaced.length - query.length - 1, end: spaced.length, query });
+        }
+    });
+});
+
+describe("the menu opens under the cursor, inside the field (story #282, D11, 265:G15)", () => {
+    it("starts at the @'s position, and moves left only as far as the field's right edge needs (265:G15)", () => {
+        expect(menuLeft(120, 400, 200)).toBe(120);
+        expect(menuLeft(300, 400, 200)).toBe(200);
+        expect(menuLeft(-15, 400, 200)).toBe(0);
+        expect(menuLeft(50, 150, 200)).toBe(0);
+    });
+
+    it("never leaves the field, and sits at the cursor whenever the menu fits there, for any widths (property) (265:G15)", () => {
+        for (let seed = 1; seed <= RUNS; seed++) {
+            const r = rng(seed);
+            const field: number = Math.floor(r() * 800);
+            const width: number = Math.floor(r() * 400);
+            const caret: number = Math.floor(r() * 1000) - 100;
+            const left: number = menuLeft(caret, field, width);
+            expect(left).toBeGreaterThanOrEqual(0);
+            if (width <= field) {
+                expect(left + width).toBeLessThanOrEqual(field);
+            }
+            if (caret >= 0 && caret + width <= field) {
+                expect(left).toBe(caret);
+            }
         }
     });
 });

@@ -175,6 +175,30 @@ describe("the @ menu opens at the start of a word and lists teams first (265:G15
         expect($(".rd-mention__status")!.textContent).toBe("No match");
     });
 
+    it("opens the menu under the cursor: at the @'s place in the field, not at its left edge (265:G15)", async () => {
+        // jsdom lays nothing out, so the widths a browser would measure are given here.
+        const widths = (el: HTMLElement): number =>
+            el.classList.contains("rd-mention__mirror") ? 7 * (el.textContent ?? "").length : el.classList.contains("rd-mention__menu") ? 200 : 0;
+        const offset = Object.getOwnPropertyDescriptor(HTMLElement.prototype, "offsetWidth")!;
+        const client = Object.getOwnPropertyDescriptor(Element.prototype, "clientWidth")!;
+        Object.defineProperty(HTMLElement.prototype, "offsetWidth", { configurable: true, get(this: HTMLElement) { return widths(this); } });
+        Object.defineProperty(Element.prototype, "clientWidth", { configurable: true, get(this: Element) { return this.classList.contains("rd-mention") ? 400 : 0; } });
+        try {
+            await open(live());
+            const add = addRow("a")!;
+            await typeAt(add, "Ship it @");
+            expect(menu()!.style.getPropertyValue("--rd-mention-x")).toBe("56px");
+            // Near the field's right edge the menu moves left just enough to stay inside the field.
+            await typeAt(add, `${"x".repeat(40)} @`);
+            expect(menu()!.style.getPropertyValue("--rd-mention-x")).toBe("200px");
+            // The mirror that measures the text is hidden from assistive technology.
+            expect($(".rd-mention__mirror")!.getAttribute("aria-hidden")).toBe("true");
+        } finally {
+            Object.defineProperty(HTMLElement.prototype, "offsetWidth", offset);
+            Object.defineProperty(Element.prototype, "clientWidth", client);
+        }
+    });
+
     it("opens no menu for an @ inside a word, as in an email address (265:G15)", async () => {
         await open(live());
         const add = addRow("a")!;
