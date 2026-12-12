@@ -269,3 +269,24 @@ export function milestoneCard(sprints: Sprint[], goals: Record<string, string>, 
         sprints: sprints.map((s) => ({ name: s.name, summary: (goals[s.id] ?? "").trim() || (objectives[s.id]?.[0]?.text ?? "") })),
     };
 }
+
+// What the narrow-window list shows (D9, G28): the open dated milestones in due order, each with
+// its sprints from the axis range; then the in-range sprints under no milestone; then the open
+// milestones with no due date. It reads the same placement and range as the axis, so crossing the
+// breakpoint never changes what data is shown.
+export interface NarrowList {
+    milestones: { milestone: Milestone; due: string; sprints: Sprint[] }[];
+    loose: Sprint[];
+    undated: Milestone[];
+}
+
+export function narrowList(sprints: Sprint[], milestones: Milestone[], today: string, current: Sprint | null): NarrowList {
+    const place: Placement = placement(sprints, milestones, true);
+    const lay: Layout = layout(sprints, milestones, today, current);
+    const inRange: Set<string> = new Set(lay.range.map((s) => s.id));
+    return {
+        milestones: place.dated.filter((d) => d.closed === null).map((d) => ({ milestone: d.milestone, due: d.due, sprints: place.under.get(d.milestone.id)!.filter((s) => inRange.has(s.id)) })),
+        loose: place.loose.filter((s) => inRange.has(s.id)),
+        undated: lay.undated,
+    };
+}

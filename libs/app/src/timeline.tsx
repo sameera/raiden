@@ -4,12 +4,12 @@
 import type { VNode } from "preact";
 import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import { repoPage } from "./links.tsx";
-import { syncGrooming, type Milestone, type Objective, type SyncLoad } from "./groomingsync.ts";
+import { syncGrooming, type Milestone, type Objective, type Sprint, type SyncLoad } from "./groomingsync.ts";
 import { LoadStatus, type LiveSource, type LoadState } from "./livebacklog.tsx";
 import { formatDate } from "./bands.tsx";
 import { useRepo, type Repo } from "./repo.tsx";
 import { currentSprint, localToday } from "./progress.ts";
-import { focusOrder, layout, milestoneCard, placement, sprintBlock, sprintCard, statuses, statusText, todayColumn, type LaneBlock, type Layout, type Placement, type Status } from "./timelinelogic.ts";
+import { focusOrder, layout, milestoneCard, narrowList, placement, sprintBlock, sprintCard, statuses, statusText, todayColumn, type LaneBlock, type Layout, type Placement, type Status } from "./timelinelogic.ts";
 
 interface TimelineProps {
     live: LiveSource;
@@ -71,6 +71,82 @@ function SprintBlockView({ goal, objectives, now }: { goal: string; objectives: 
 }
 
 const CARD_ID = "rd-tl-card";
+
+// Below this window width the list replaces the axis (D9): the sidebar overlay's breakpoint.
+const NARROW_BELOW = 760;
+
+function useNarrow(): boolean {
+    const [narrow, setNarrow] = useState<boolean>(window.innerWidth < NARROW_BELOW);
+    useEffect(() => {
+        const update = (): void => setNarrow(window.innerWidth < NARROW_BELOW);
+        update();
+        window.addEventListener("resize", update);
+        return () => window.removeEventListener("resize", update);
+    }, []);
+    return narrow;
+}
+
+function ListSprint({ sprint, goal, objectives, now }: { sprint: Sprint; goal: string; objectives: Objective[]; now: boolean }): VNode {
+    const g: string = goal.trim();
+    return (
+        <li class={`rd-tl-narrow__sprint${now ? " is-current" : ""}`} data-sprint={sprint.id}>
+            <span class="rd-tl-narrow__name">{sprint.name}</span>
+            <span class="rd-tl-narrow__dates rd-text-small">{`${formatDate(sprint.start)} – ${formatDate(sprint.end)}`}</span>
+            {now && <span class="rd-tl-sprint__now rd-text-small">Now</span>}
+            {g !== "" && <span class="rd-tl-sprint__goal">{g}</span>}
+            {objectives.length > 0 && (
+                <ol class="rd-tl-narrow__objectives rd-text-small">
+                    {objectives.map((o) => (
+                        <li>{o.text}</li>
+                    ))}
+                </ol>
+            )}
+            {g === "" && objectives.length === 0 && <span class="rd-tl-sprint__empty rd-text-small">No objectives set</span>}
+        </li>
+    );
+}
+
+// The list that replaces the axis in a narrow window (D9, G28, G29).
+function NarrowView({ load, today, current }: { load: Extract<SyncLoad, { ok: true }>; today: string; current: ReturnType<typeof currentSprint> }): VNode {
+    const list = narrowList(load.sprints, load.milestones, today, current);
+    const place: Placement = placement(load.sprints, load.milestones, true);
+    const status: Map<string, Status> = statuses(place, today, current);
+    const sprintItem = (s: Sprint): VNode => <ListSprint sprint={s} goal={load.goals[s.id] ?? ""} objectives={load.objectives[s.id] ?? []} now={current?.id === s.id} />;
+    return (
+        <ul class="rd-tl-narrow">
+            {list.milestones.map(({ milestone, due, sprints }) => {
+                const st: Status | undefined = status.get(milestone.id);
+                return (
+                    <li class={`rd-tl-narrow__milestone${st?.kind === "overdue" ? " is-overdue" : ""}`} data-milestone={milestone.number}>
+                        <span class="rd-tl-list__title">{milestone.title}</span>
+                        {st && <span class="rd-tl-status rd-text-small">{statusText(st, formatDate)}</span>}
+                        <span class="rd-tl-due rd-text-small">{`Due ${formatDate(due)}`}</span>
+                        {milestone.description !== "" && <span class="rd-tl-milestone__desc rd-text-small">{milestone.description}</span>}
+                        <ul class="rd-tl-narrow__sprints">{sprints.map(sprintItem)}</ul>
+                    </li>
+                );
+            })}
+            {list.loose.length > 0 && (
+                <li class="rd-tl-narrow__milestone" data-group="none">
+                    <span class="rd-tl-list__title">No milestone</span>
+                    <ul class="rd-tl-narrow__sprints">{list.loose.map(sprintItem)}</ul>
+                </li>
+            )}
+            {list.undated.length > 0 && (
+                <li class="rd-tl-narrow__milestone" data-group="undated">
+                    <p class="rd-text-small">Set a due date in GitHub to place these milestones on the axis.</p>
+                    <ul class="rd-tl-list">
+                        {list.undated.map((m) => (
+                            <li class="rd-tl-list__item" data-milestone={m.number}>
+                                <span class="rd-tl-list__title">{m.title}</span>
+                            </li>
+                        ))}
+                    </ul>
+                </li>
+            )}
+        </ul>
+    );
+}
 
 // Where the open card sits, relative to the page's own box, and which block opened it.
 interface OpenCard {
@@ -265,6 +341,7 @@ export function TimelinePage({ live, onOpenGrooming, today: fixedToday }: Timeli
     // Off each time the page opens, and kept nowhere (G12).
     const [showDelivered, setShowDelivered] = useState<boolean>(false);
     const load: SyncLoad | null = useTimelineLoad(live, repo, attempt);
+    const narrow: boolean = useNarrow();
     const state: LoadState = load === null ? null : load.ok ? { ok: true, issues: [], hidden: 0 } : { ok: false, cause: load.cause };
     const today: string = fixedToday ?? localToday();
     let body: VNode | null = null;
@@ -283,10 +360,12 @@ export function TimelinePage({ live, onOpenGrooming, today: fixedToday }: Timeli
                             Open Grooming
                         </button>
                     </div>
+                ) : narrow ? (
+                    <NarrowView load={load} today={today} current={current} />
                 ) : (
                     <Axis showDelivered={showDelivered} onShowDelivered={setShowDelivered} lay={lay} place={place} today={today} current={current} goals={load.goals} objectives={load.objectives} />
                 )}
-                {lay.undated.length > 0 && (
+                {!narrow && lay.undated.length > 0 && (
                     <section class="rd-tl-undated" aria-label="Milestones without a due date">
                         <p class="rd-text-small">Set a due date in GitHub to place these milestones on the axis.</p>
                         <ul class="rd-tl-list">

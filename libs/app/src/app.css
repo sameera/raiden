@@ -421,6 +421,14 @@ ol.rd-band__objectives:not(.rd-band__objectives-edit *) { list-style: decimal in
 .rd-tl-sprint__now, .rd-tl-sprint__more, .rd-tl-sprint__empty { color: var(--rd-fg-muted); }
 .rd-tl-list { list-style: none; margin: var(--rd-space-2) 0 0; padding: 0; display: flex; flex-direction: column; gap: var(--rd-space-1); }
 .rd-tl-list__item { display: flex; flex-wrap: wrap; gap: var(--rd-space-3); align-items: baseline; }
+.rd-tl-narrow, .rd-tl-narrow__sprints, .rd-tl-narrow__objectives { margin: 0; padding: 0; list-style: none; }
+.rd-tl-narrow { display: flex; flex-direction: column; gap: var(--rd-space-3); }
+.rd-tl-narrow__milestone { display: flex; flex-direction: column; gap: var(--rd-space-1); padding: var(--rd-space-3); border: 1px solid var(--rd-border); border-radius: var(--rd-radius-md); overflow-wrap: anywhere; }
+.rd-tl-narrow__milestone.is-overdue { border-color: var(--rd-accent); }
+.rd-tl-narrow__sprints { display: flex; flex-direction: column; gap: var(--rd-space-2); margin-top: var(--rd-space-2); }
+.rd-tl-narrow__sprint { display: flex; flex-direction: column; gap: var(--rd-space-1); padding: var(--rd-space-2); border-left: 2px solid var(--rd-border); }
+.rd-tl-narrow__sprint.is-current { border-left-color: var(--rd-accent); }
+.rd-tl-narrow__objectives { list-style: decimal; padding-left: var(--rd-space-4); }
 .rd-tl-empty { display: flex; flex-direction: column; align-items: flex-start; gap: var(--rd-space-2); }
 .rd-tl { position: relative; }
 a.rd-tl-milestone { color: inherit; text-decoration: none; }

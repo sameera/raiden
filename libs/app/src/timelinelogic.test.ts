@@ -2,7 +2,7 @@
 import { describe, expect, it } from "vitest";
 import type { Milestone, Sprint } from "./groomingsync.ts";
 import { placeSprints } from "./bands.tsx";
-import { axisRange, dayNumber, focusOrder, layout, milestoneCard, sprintCard, placement, sprintBlock, statuses, statusText, todayColumn, type Status } from "./timelinelogic.ts";
+import { axisRange, dayNumber, narrowList, focusOrder, layout, milestoneCard, sprintCard, placement, sprintBlock, statuses, statusText, todayColumn, type Status } from "./timelinelogic.ts";
 import { currentSprint } from "./progress.ts";
 
 const day = (n: number): string => new Date((dayNumber("2026-01-01") + n) * 86_400_000).toISOString().slice(0, 10);
@@ -461,6 +461,32 @@ describe("Delivered status (264:G17)", () => {
                     expect(s, `seed ${seed}`).toEqual({ kind: "delivered", closed, days: dayNumber(closed) - dayNumber(due) });
                 }
             }
+        }
+    });
+});
+
+describe("the narrow-window list (story #277, 264:G28)", () => {
+    it("lists every open dated milestone in due order, each with its sprints from the axis range, then the loose sprints, then the undated milestones, for any world (264:G28)", () => {
+        for (const seed of SEEDS) {
+            const { sprints, milestones, today } = world(seed);
+            const cur = currentSprint(sprints, today);
+            const lay = layout(sprints, milestones, today, cur);
+            const list = narrowList(sprints, milestones, today, cur);
+            const place = placement(sprints, milestones, true);
+            const open = place.dated.filter((d) => d.closed === null).map((d) => d.milestone.id);
+            expect(list.milestones.map((m) => m.milestone.id), `seed ${seed}`).toEqual(open);
+            const inRange = new Set(lay.range.map((s) => s.id));
+            const shown: string[] = [];
+            for (const m of list.milestones) {
+                const want = (place.under.get(m.milestone.id) ?? []).filter((s) => inRange.has(s.id)).map((s) => s.id);
+                expect(m.sprints.map((s) => s.id), `seed ${seed}`).toEqual(want);
+                shown.push(...want);
+            }
+            expect(list.loose.map((s) => s.id), `seed ${seed}`).toEqual(place.loose.filter((s) => inRange.has(s.id)).map((s) => s.id));
+            shown.push(...list.loose.map((s) => s.id));
+            // Every sprint in range sits in exactly one place, except those under a closed milestone.
+            expect(new Set(shown).size, `seed ${seed}`).toBe(shown.length);
+            expect(list.undated.map((m) => m.id), `seed ${seed}`).toEqual(lay.undated.map((m) => m.id));
         }
     });
 });

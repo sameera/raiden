@@ -501,3 +501,102 @@ describe("the delivered milestones switch (264:G11, 264:G12, 264:G17)", () => {
         expect(text()).toContain("Open Grooming");
     });
 });
+
+describe("the narrow-window list (story #277, 264:G22, 264:G27, 264:G28, 264:G29)", () => {
+    const objs = (...t: string[]) => t.map((text, i) => ({ id: `o${i}`, text }));
+    const setWidth = (w: number): void => void Object.defineProperty(window, "innerWidth", { configurable: true, value: w });
+    const resize = (w: number) =>
+        act(() => {
+            setWidth(w);
+            window.dispatchEvent(new Event("resize"));
+        });
+    afterEach(() => setWidth(1024));
+    const SYNC = {
+        sprints: SPRINTS,
+        milestones: [mile(1, "2026-11-10", { description: "Past due" }), mile(2, "2026-12-13", { description: "Second" }), mile(3, null, { title: "Someday" })],
+        goals: { "F#s2": "Ship <b>it</b>" },
+        objectives: { "F#s2": objs("One", "Two", "Three", "Four", "Five") },
+    };
+
+    it("shows a list in place of the axis below 760 pixels, and the axis from 760 up (264:G27)", async () => {
+        setWidth(759);
+        await openTimeline(withSync(SYNC));
+        expect(root.querySelector(".rd-tl-narrow")).not.toBeNull();
+        expect(root.querySelector(".rd-tl__axis")).toBeNull();
+        unmount?.();
+        root.replaceChildren();
+        setWidth(1024);
+        await openTimeline(withSync(SYNC));
+        expect(root.querySelector(".rd-tl-narrow")).toBeNull();
+        expect(root.querySelector(".rd-tl__axis")).not.toBeNull();
+    });
+
+    it("swaps the axis and the list as the window crosses 760 pixels, with no reload and no new load (264:G27)", async () => {
+        const g = withSync(SYNC);
+        await openTimeline(g);
+        const loads = syncCount(g);
+        await resize(700);
+        expect(root.querySelector(".rd-tl-narrow")).not.toBeNull();
+        expect(root.querySelector(".rd-tl__axis")).toBeNull();
+        await resize(760);
+        expect(root.querySelector(".rd-tl-narrow")).toBeNull();
+        expect(root.querySelector(".rd-tl__axis")).not.toBeNull();
+        await resize(500);
+        await flush();
+        expect(syncCount(g)).toBe(loads);
+    });
+
+    it("lists the open dated milestones in due order with title, status, description, due date and sprints, then No milestone, then the undated (264:G28)", async () => {
+        setWidth(600);
+        await openTimeline(withSync(SYNC));
+        const items = [...root.querySelectorAll<HTMLElement>(".rd-tl-narrow > [data-milestone], .rd-tl-narrow > [data-group]")];
+        expect(items.map((e) => e.getAttribute("data-milestone") ?? e.getAttribute("data-group"))).toEqual(["1", "2", "none", "undated"]);
+        const first = items[0]!.textContent!;
+        expect(first).toContain("Milestone 1");
+        expect(first).toContain("Overdue by 10 days");
+        expect(first).toContain("Past due");
+        expect(first).toContain("Due");
+        expect(first).toContain("Sprint 1");
+        expect(items[1]!.textContent).toContain("Sprint 2");
+        expect(items[1]!.textContent).toContain("Sprint 3");
+        expect(items[2]!.textContent).toContain("No milestone");
+        expect(items[2]!.textContent).toContain("Sprint 4");
+        expect(items[3]!.textContent).toContain("Someday");
+        expect(items[3]!.textContent).toContain("Set a due date in GitHub");
+    });
+
+    it("shows each sprint's goal and every objective in rank order, or No objectives set, as plain text (264:G29, 264:G22)", async () => {
+        setWidth(600);
+        await openTimeline(withSync(SYNC));
+        const s2 = root.querySelector<HTMLElement>('.rd-tl-narrow [data-sprint="F#s2"]')!;
+        expect(s2.textContent).toContain("Ship <b>it</b>");
+        expect(s2.querySelector("b")).toBeNull();
+        expect([...s2.querySelectorAll("li")].map((l) => l.textContent)).toEqual(["One", "Two", "Three", "Four", "Five"]);
+        expect(root.querySelector('.rd-tl-narrow [data-sprint="F#s1"]')!.textContent).toContain("No objectives set");
+    });
+
+    it("highlights the current sprint and marks an overdue milestone (264:G28)", async () => {
+        setWidth(600);
+        await openTimeline(withSync(SYNC));
+        expect([...root.querySelectorAll(".rd-tl-narrow .is-current")].map((e) => e.getAttribute("data-sprint"))).toEqual(["F#s2"]);
+        expect(root.querySelector('.rd-tl-narrow [data-milestone="1"]')!.classList.contains("is-overdue")).toBe(true);
+        expect(root.querySelector('.rd-tl-narrow [data-milestone="2"]')!.classList.contains("is-overdue")).toBe(false);
+    });
+
+    it("keeps an open dated milestone with no sprint in range in the list, and shows the empty state as the axis does (264:G28)", async () => {
+        setWidth(600);
+        await openTimeline(withSync({ sprints: SPRINTS, milestones: [mile(9, "2025-01-01")] }));
+        expect(root.querySelector('.rd-tl-narrow [data-milestone="9"]')).not.toBeNull();
+        unmount?.();
+        root.replaceChildren();
+        await openTimeline(withSync({ sprints: SPRINTS, milestones: [mile(3, null)] }));
+        expect(text()).toContain("Open Grooming");
+    });
+
+    it("hides closed milestones in the list (264:G28)", async () => {
+        setWidth(600);
+        await openTimeline(withSync({ sprints: SPRINTS, milestones: [mile(1, "2026-12-13"), mile(2, "2026-11-10", { state: "CLOSED", closed: "2026-11-09T08:00:00Z" })] }));
+        expect(root.querySelector('.rd-tl-narrow [data-milestone="2"]')).toBeNull();
+        expect(root.querySelector(".rd-tl-narrow")!.textContent).not.toContain("Delivered");
+    });
+});

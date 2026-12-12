@@ -22,3 +22,8 @@
 - **Choice:** `placement(..., withClosed)` adds closed candidates for the Timeline, and `layout(..., showDelivered)` only hides blocks.
 - **Why:** Grooming keeps calling `placement` with the default, so its candidates stay open-only, and the switch can never move a sprint.
 - **Refuted alternative:** Run placement again when the switch changes; it would move sprints.
+
+## 2026-12-11 — The narrow list reads the axis's own range through `narrowList`
+- **Choice:** `narrowList` in `timelinelogic.ts` builds the list from `placement` and `layout().range`, and the page picks list or axis from `window.innerWidth` and a resize listener.
+- **Why:** One placement and one range feed both views, so crossing 760 pixels changes the layout and never the data or the load.
+- **Refuted alternative:** A CSS media query that hides the axis; it would render both trees and could not drop the separate undated list.
