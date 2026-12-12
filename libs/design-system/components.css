@@ -663,3 +663,89 @@ span.rd-banner__avatar { cursor: default; }
 .rd-issue-facts dd .rd-ref { min-width: 0; max-width: 100%; }
 .rd-issue-facts__value--danger { color: var(--rd-danger); font-weight: 600; }
 .rd-issue-facts__value--success { color: var(--rd-success); }
+
+/* ---------- Issue sheet dependencies ---------- */
+/* Under the planning facts: a heading, a summary, the tree, a line legend and the list. */
+.rd-issue-deps { display: grid; gap: var(--rd-space-3); margin-top: var(--rd-space-3); }
+.rd-issue-deps__heading { margin: 0; padding-top: var(--rd-space-3); border-top: 1px solid var(--rd-border); font-size: 0.875rem; font-weight: 600; }
+.rd-issue-deps__summary { margin: 0; color: var(--rd-fg-muted); font-size: 12px; line-height: 18px; }
+.rd-issue-deps__summary b { color: var(--rd-fg); font-weight: 600; }
+
+/* ---------- Dependency tree ---------- */
+/* One trunk, read downward: blockers above the issue, what it blocks below. Each row draws its own
+   stretch of line in a 20px rail, so the trunk lines up at any width without measuring anything.
+   Colour and dash carry the state, and the arrowhead sits at the issue that waits. */
+/* The stems are the gaps the trunk crosses. Above the issue: the tree gap plus the issue group's top
+   padding. Below it: that, plus the group heading the trunk runs past. */
+.rd-deps__tree { display: grid; gap: var(--rd-space-3); --rd-dep-stem-in: 16px; --rd-dep-stem-out: 36px; }
+.rd-deps__group { display: grid; gap: var(--rd-space-1); }
+.rd-deps__group--this { padding: var(--rd-space-1) 0; }
+.rd-deps__group-head {
+    margin: 0; padding-inline-start: 20px; font: 600 11px/16px var(--font-sans); letter-spacing: 0.06em;
+    text-transform: uppercase; color: var(--rd-fg-muted);
+}
+.rd-deps__group-head--danger { color: var(--rd-danger); }
+.rd-deps__empty, .rd-deps__more { margin: 0; color: var(--rd-fg-subtle); font-size: 12px; line-height: 18px; }
+
+.rd-dep-tree { position: relative; list-style: none; margin: 0; padding: 0; display: grid; --rail-color: var(--rd-border-control); --rail-style: solid; }
+.rd-dep-tree--open { --rail-color: var(--rd-danger); --rail-style: solid; }
+.rd-dep-tree--resolved { --rail-color: var(--rd-done); --rail-style: dashed; }
+/* A row is muted and solid, as a waiting issue's is, until its blocker's state says otherwise. */
+.rd-dep-tree__row { position: relative; display: flex; align-items: stretch; min-width: 0; padding-block: 1px; --rail-color: var(--rd-border-control); --rail-style: solid; }
+.rd-dep-tree__row--open { --rail-color: var(--rd-danger); --rail-style: solid; }
+.rd-dep-tree__row--resolved { --rail-color: var(--rd-done); --rail-style: dashed; }
+.rd-dep-tree__rail { position: relative; flex: none; width: 20px; align-self: stretch; }
+/* The run down the trunk, and the connector out to the node, level with its first line. */
+.rd-dep-tree__rail::before { content: ""; position: absolute; inset-block: 0; inset-inline-start: 0; border-inline-start: 2px var(--rail-style) var(--rail-color); }
+.rd-dep-tree__rail::after { content: ""; position: absolute; top: 18px; inset-inline-start: 0; width: 20px; border-top: 2px var(--rail-style) var(--rail-color); }
+/* Under the issue the trunk stops at the last connector. */
+.rd-dep-tree--out .rd-dep-tree__row:last-child .rd-dep-tree__rail::before { inset-block: 0 auto; height: 20px; }
+/* Above the issue the trunk carries on to the issue and ends in an arrowhead on it. */
+.rd-dep-tree--in::before { content: ""; position: absolute; inset-inline-start: 0; top: 100%; height: var(--rd-dep-stem-in); border-inline-start: 2px var(--rail-style) var(--rail-color); }
+.rd-dep-tree--in::after { content: ""; position: absolute; inset-inline-start: -3px; top: calc(100% + var(--rd-dep-stem-in) - 5px); width: 0; height: 0; border-inline: 4px solid transparent; border-top: 5px solid var(--rail-color); }
+/* Below it a stem runs past the heading into the first connector, and each connector ends in an
+   arrowhead on its waiting issue. */
+.rd-dep-tree--out::before { content: ""; position: absolute; inset-inline-start: 0; top: calc(-1 * var(--rd-dep-stem-out)); height: var(--rd-dep-stem-out); border-inline-start: 2px solid var(--rail-color); }
+.rd-dep-tree--out .rd-dep-node::before { content: ""; position: absolute; inset-inline-start: -6px; top: 15px; width: 0; height: 0; border-block: 4px solid transparent; border-inline-start: 6px solid var(--rail-color); }
+
+/* A node is a box holding the issue's own link and, under a rule, the names of what blocks it. The
+   two sit side by side, never nested. The state word stays at the top right. */
+.rd-dep-node { position: relative; flex: 1 1 auto; min-width: 0; border: 1px solid var(--rd-border); border-radius: var(--rd-radius-md); background: var(--rd-canvas-subtle); color: var(--rd-fg); }
+.rd-dep-node:hover { background: var(--rd-canvas-inset); border-color: var(--rd-border-control); }
+.rd-dep-node__open { display: flex; flex-wrap: wrap; align-items: center; column-gap: var(--rd-space-1); min-width: 0; padding: var(--rd-space-2); }
+.rd-dep-node__open .rd-ref__num { margin-inline-end: auto; padding-inline-end: 4.5rem; }
+/* The title takes a line of its own and wraps in full. */
+.rd-dep-node__open .rd-ref__title { order: 1; flex-basis: 100%; white-space: normal; overflow: visible; overflow-wrap: anywhere; font-size: 12px; line-height: 18px; }
+.rd-dep-node__open .rd-ref__repo { order: 2; flex: 0 1 auto; overflow-wrap: anywhere; }
+.rd-dep-node__state { position: absolute; top: var(--rd-space-2); inset-inline-end: var(--rd-space-2); font: 600 11px/18px var(--font-sans); color: var(--rd-fg-subtle); }
+.rd-dep-node__state--danger { color: var(--rd-danger); }
+.rd-dep-node__state--done { color: var(--rd-done); }
+.rd-dep-node--resolved .rd-ref__title { color: var(--rd-fg-muted); font-weight: 500; }
+/* The shown issue: brand border and ground, without the glow (one glow per view). */
+.rd-dep-node--this, .rd-dep-node--this:hover { background: var(--rd-brand-muted); border-color: var(--rd-brand); }
+.rd-dep-node--this .rd-ref__title { font-size: 13px; }
+.rd-dep-node--this .rd-dep-node__state { color: var(--rd-brand-fg); }
+.rd-dep-chain { display: flex; flex-wrap: wrap; align-items: baseline; column-gap: var(--rd-space-2); min-width: 0; margin: 0 var(--rd-space-2) var(--rd-space-2); padding-top: 3px; border-top: 1px dashed var(--rd-border-muted); color: var(--rd-fg-muted); font-size: 11px; line-height: 16px; }
+.rd-dep-chain__ref { flex-wrap: wrap; min-width: 0; max-width: 100%; }
+.rd-dep-chain .rd-ref__num { font-size: 11px; line-height: 16px; }
+.rd-dep-chain .rd-ref__title { white-space: normal; overflow: visible; overflow-wrap: anywhere; font-weight: 400; }
+.rd-dep-chain .rd-ref__repo { flex: 0 1 auto; overflow-wrap: anywhere; }
+
+.rd-issue-deps__legend { display: flex; flex-wrap: wrap; gap: var(--rd-space-1) var(--rd-space-3); color: var(--rd-fg-muted); font-size: 11px; line-height: 16px; }
+.rd-issue-deps__legend span { display: inline-flex; align-items: center; gap: var(--rd-space-1); }
+.rd-issue-deps__legend i { display: inline-block; width: 18px; height: 0; border-top: 2px solid var(--rd-border-control); }
+.rd-issue-deps__legend i.rd-issue-deps__legend-line--open { border-top-color: var(--rd-danger); }
+.rd-issue-deps__legend i.rd-issue-deps__legend-line--resolved { border-top: 2px dashed var(--rd-done); }
+
+.rd-issue-deps__more { border-top: 1px solid var(--rd-border-muted); padding-top: var(--rd-space-2); }
+.rd-issue-deps__more-summary { cursor: pointer; color: var(--rd-fg-muted); font-size: 12px; line-height: 18px; }
+.rd-issue-deps__more-summary:hover { color: var(--rd-fg); }
+.rd-issue-deps__more[open] .rd-issue-deps__more-summary { margin-bottom: var(--rd-space-3); }
+.rd-issue-deps__lists { display: grid; gap: var(--rd-space-3); }
+.rd-issue-deps__list-head { margin: 0 0 var(--rd-space-2); font: 600 11px/16px var(--font-sans); letter-spacing: 0.06em; text-transform: uppercase; color: var(--rd-fg-muted); }
+.rd-issue-deps__list { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--rd-space-2); }
+.rd-issue-deps__list li { display: flex; flex-wrap: wrap; gap: var(--rd-space-1) var(--rd-space-2); align-items: baseline; justify-content: space-between; }
+.rd-issue-deps__ref { flex: 1 1 0; flex-wrap: wrap; min-width: 0; }
+.rd-issue-deps__ref .rd-ref__title { white-space: normal; overflow: visible; overflow-wrap: anywhere; }
+.rd-issue-deps__list .rd-pill { flex: none; }
+.rd-issue-deps__list .rd-dep-chain { flex-basis: 100%; margin: 0; }

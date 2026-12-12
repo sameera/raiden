@@ -47,3 +47,23 @@
 - **Choice:** The fact shows the total with `done count not known` when the list is partial or unread.
 - **Why:** It must agree with the panel head, which counts done only over a full list.
 - **Refuted alternative:** GitHub's `sub_issues_summary.completed`, which could disagree with the head.
+
+## 2026-12-12 — No tree until the dependencies are read
+- **Choice:** While the dependencies load or after they fail, the section says so in its summary line and inside the list disclosure, and draws no tree.
+- **Why:** A trunk with empty sides would read as having no blockers (G13).
+- **Refuted alternative:** The trunk with only the shown issue on it.
+
+## 2026-12-12 — Tree stays when the issue read fails
+- **Choice:** With a failed issue read the sheet shows the Dependencies section under the Blocked by fact; the shown node has the link's title and no type or state.
+- **Why:** G9 says a failed issue read never blanks the dependencies, and the fact alone drops the blocked issues.
+- **Refuted alternative:** The Blocked by fact alone, as #300 left it.
+
+## 2026-12-12 — State word sits beside the node's link
+- **Choice:** A node's state word is outside its link, placed at the top right by CSS.
+- **Why:** A link to another repository is named by the full reference and title (G12), which would hide a state word inside it from screen readers.
+- **Refuted alternative:** The state word inside the link, as in the mockup's button.
+
+## 2026-12-12 — The list repeats blocker names
+- **Choice:** `Show as a list` also states what blocks each open blocker.
+- **Why:** G22 asks for the same relations as the tree.
+- **Refuted alternative:** Direct relations only, as the mockup's list.

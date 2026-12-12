@@ -17,6 +17,7 @@ import { WorkItemIcon, issueKind, type WorkItemKind } from "./workitemicon.tsx";
 import { loadRelations, parentState, type ParentState, type RelationsRead } from "./relations.ts";
 import { ParentLine, stateText } from "./issuestrip.tsx";
 import { BlockedByValue, IssueFacts, blockedByFact, sprintAnswer, type BlockedByFact, type SprintAnswer } from "./issuefacts.tsx";
+import { IssueDeps, type ShownNode } from "./issuedeps.tsx";
 import { IssueTrail, popTrail, pushTrail, type TrailEntry } from "./issuetrail.tsx";
 import { IssueTabPanel, IssueTabs, planningTabCount, subIssueCount, subIssueProgress, type SubIssueProgress, type TabCount, type TabId } from "./issuetabs.tsx";
 
@@ -481,6 +482,13 @@ function IssueSheet({ shown, gateway, onClose, onBack, column, width, onWidth, s
         planning: planningTabCount(dependencies && { blockedBy: dependencies.blockedByTotal, blocking: dependencies.blockingTotal, openBlockers: dependencies.openBlockers }),
     };
     const progress: SubIssueProgress | null = load.status === "done" && kids.status === "done" ? subIssueProgress(kids.children.map((c) => c.state), load.subIssues) : null;
+    const unknownDependencies: string = blocked.status === "failed" ? `The dependencies could not be loaded. ${blockedReason}` : "Loading the dependencies.";
+    const self: ShownNode = {
+        repo: target.repo,
+        num: target.num,
+        title,
+        ...(load.status === "done" ? { kind: load.read.kind, state: { open: load.read.state !== "closed", text: stateText(load.read.state, load.read.reason) } } : {}),
+    };
     const github: VNode = (
         <p class="rd-issue-sheet__github rd-text-small">
             <a href={target.href} target="_blank" rel="noopener noreferrer">
@@ -550,14 +558,17 @@ function IssueSheet({ shown, gateway, onClose, onBack, column, width, onWidth, s
                 {load.status !== "done" && github}
                 {/* With no issue read there are no tabs, but blockers that were read stay (epic #296, G9). */}
                 {load.status === "failed" && dependencies && (
-                    <dl class="rd-issue-facts">
-                        <div class="rd-issue-facts__row">
-                            <dt>Blocked by</dt>
-                            <dd>
-                                <BlockedByValue fact={blocked} reason={blockedReason} />
-                            </dd>
-                        </div>
-                    </dl>
+                    <>
+                        <dl class="rd-issue-facts">
+                            <div class="rd-issue-facts__row">
+                                <dt>Blocked by</dt>
+                                <dd>
+                                    <BlockedByValue fact={blocked} reason={blockedReason} />
+                                </dd>
+                            </div>
+                        </dl>
+                        <IssueDeps dependencies={dependencies} unknown={unknownDependencies} shown={self} />
+                    </>
                 )}
                 {load.status === "done" && (
                     <>
@@ -617,6 +628,7 @@ function IssueSheet({ shown, gateway, onClose, onBack, column, width, onWidth, s
                                 blocked={blocked}
                                 blockedReason={blockedReason}
                             />
+                            <IssueDeps dependencies={dependencies} unknown={unknownDependencies} shown={self} />
                         </IssueTabPanel>
                     </>
                 )}
