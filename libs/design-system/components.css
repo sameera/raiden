@@ -471,6 +471,57 @@ a.rd-ref:hover .rd-ref__title { color: var(--rd-accent); text-decoration: underl
     color: var(--rd-fg-muted);
 }
 
+/* ---------- Mention menu ---------- */
+/* A list of people and teams that opens under a text field when the person types @ and keeps
+   focus in the field. */
+.rd-mention { position: relative; flex: 1; min-width: 0; display: flex; }
+.rd-mention > .rd-input { flex: 1; min-width: 0; }
+.rd-mention__menu {
+    position: absolute;
+    top: 100%;
+    left: 0;
+    z-index: 10;
+    width: var(--rd-search-menu-width);
+    max-width: 100%;
+    margin-top: var(--rd-space-1);
+    padding: var(--rd-space-1);
+    border-radius: var(--rd-radius-lg);
+    background: var(--rd-overlay);
+    box-shadow: var(--rd-shadow-overlay);
+}
+.rd-mention__list {
+    max-height: var(--rd-search-menu-height);
+    margin: 0;
+    padding: 0;
+    overflow-y: auto;
+    list-style: none;
+}
+.rd-mention__option {
+    display: flex;
+    gap: var(--rd-space-2);
+    padding: var(--rd-space-1) var(--rd-space-2);
+    border-radius: var(--rd-radius-md);
+    color: var(--rd-fg);
+    font-family: var(--font-sans);
+    overflow: hidden;
+    white-space: nowrap;
+    cursor: pointer;
+}
+.rd-mention__option:hover { background: var(--rd-canvas-subtle); }
+.rd-mention__option--active {
+    background: var(--rd-canvas-inset);
+    box-shadow: inset 2px 0 0 var(--rd-accent);
+}
+.rd-mention__handle { font-weight: 600; }
+.rd-mention__name { color: var(--rd-fg-muted); overflow: hidden; text-overflow: ellipsis; }
+.rd-mention__status,
+.rd-mention__footer {
+    margin: 0;
+    padding: var(--rd-space-1) var(--rd-space-2);
+    color: var(--rd-fg-muted);
+}
+.rd-mention__footer { border-top: 1px solid var(--rd-border-muted); margin-top: var(--rd-space-1); }
+
 /* ---------- Banner ---------- */
 .rd-frame { display: flex; flex-direction: column; }
 .rd-banner {
