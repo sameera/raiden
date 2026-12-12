@@ -652,3 +652,14 @@ span.rd-banner__avatar { cursor: default; }
 .rd-issue-sheet__children .rd-ref { flex: 1 1 auto; }
 .rd-issue-sheet__children .rd-pill { flex: none; }
 .rd-issue-sheet__empty { margin: 0; padding: var(--rd-space-4); border: 1px dashed var(--rd-border-control); border-radius: var(--rd-radius-md); color: var(--rd-fg-muted); font-size: 12px; line-height: 18px; text-align: center; }
+
+/* ---------- Issue sheet planning facts ---------- */
+/* Label and value rows. They state facts and hold no controls. */
+.rd-issue-facts { margin: 0; font-size: 12px; line-height: 18px; }
+.rd-issue-facts__row { display: grid; grid-template-columns: 6rem minmax(0, 1fr); gap: var(--rd-space-2); align-items: baseline; padding: var(--rd-space-2) 0; border-top: 1px solid var(--rd-border-muted); }
+.rd-issue-facts__row:first-child { border-top: 0; }
+.rd-issue-facts dt { color: var(--rd-fg-muted); }
+.rd-issue-facts dd { margin: 0; min-width: 0; color: var(--rd-fg); }
+.rd-issue-facts dd .rd-ref { min-width: 0; max-width: 100%; }
+.rd-issue-facts__value--danger { color: var(--rd-danger); font-weight: 600; }
+.rd-issue-facts__value--success { color: var(--rd-success); }

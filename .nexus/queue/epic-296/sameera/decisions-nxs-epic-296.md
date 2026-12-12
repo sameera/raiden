@@ -32,3 +32,18 @@
 - **Choice:** Only the Back button moves; the reference beside it is plain text, as in the mockup.
 - **Why:** D6 lists the related issues that are links, and Back is not among them.
 - **Refuted alternative:** An issue link there, which would add to the trail instead of popping it.
+
+## 2026-12-12 — Unlisted blockers with none open
+- **Choice:** When GitHub counts a blocker it does not list and no open one is known, Blocked by reads `N more not shown` instead of `None open`.
+- **Why:** G13 forbids reading as unblocked while a counted blocker cannot be listed, although D7 allows `None open` from the totals alone.
+- **Refuted alternative:** `None open` whenever GitHub's open count is zero.
+
+## 2026-12-12 — Blockers stay when the issue read fails
+- **Choice:** With a failed issue read the sheet shows the Blocked by fact alone, beside the parent; no other fact and no tabs.
+- **Why:** G9 says a failed issue read never blanks the parent and dependencies, and the parent is already kept this way.
+- **Refuted alternative:** Show the Planning tab on a failed read, against Mechanism 6.
+
+## 2026-12-12 — Sub-issues fact without a full list
+- **Choice:** The fact shows the total with `done count not known` when the list is partial or unread.
+- **Why:** It must agree with the panel head, which counts done only over a full list.
+- **Refuted alternative:** GitHub's `sub_issues_summary.completed`, which could disagree with the head.

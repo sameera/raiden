@@ -41,6 +41,8 @@ let all: GitHubRequest[];
 let issueAnswers: Record<string, () => GitHubResult | Promise<GitHubResult>>;
 let childAnswers: Record<string, () => GitHubResult | Promise<GitHubResult>>;
 let totals: Record<string, number | undefined>;
+// Holds back the read of the issue's dependencies, so their number stays unknown.
+let holdRelations: boolean;
 
 function node(repo: string, num: number, title: string, extra: Partial<Node> = {}): void {
     tree[`${repo}#${num}`] = { repo, num, title, state: "open", body: `<p>Body of ${title}</p>`, children: [], ...extra };
@@ -98,6 +100,9 @@ async function mount(issues: FakeIssue[] = ISSUES, move?: (request: GitHubReques
         async request(request: GitHubRequest): Promise<GitHubResult> {
             all.push(request);
             const m: RegExpMatchArray | null = request.to === "backend" ? null : request.path.match(/^\/repos\/([^/]+\/[^/]+)\/issues\/(\d+)(\/sub_issues)?$/);
+            if (holdRelations && request.path === "/graphql" && (request.body as { query: string }).query.startsWith("query IssueRelations")) {
+                return new Promise<GitHubResult>(() => {});
+            }
             if (!m) {
                 return github.request(request);
             }
@@ -136,6 +141,7 @@ beforeEach(async () => {
     issueAnswers = {};
     childAnswers = {};
     totals = {};
+    holdRelations = false;
     tree = {};
     node("acme/widgets", 4, "Loose", { children: ["acme/widgets#31", "acme/planning#7", "acme/widgets#12"] });
     node("acme/widgets", 31, "Closed child", { state: "closed", type: "Bug" });
@@ -400,6 +406,7 @@ describe("the tabs of the Issue View sheet (story #298)", () => {
     });
 
     it("shows no Planning count while the dependencies are not known, so none reads as red (296:G16)", async () => {
+        holdRelations = true;
         await openSheet();
         expect(count("Planning")).toBeNull();
         expect($(".rd-issue-tab__count--danger")).toBeNull();

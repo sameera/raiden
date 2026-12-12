@@ -16,6 +16,7 @@ import { createLimiter, type Limiter } from "./subtree.ts";
 import { WorkItemIcon, issueKind, type WorkItemKind } from "./workitemicon.tsx";
 import { loadRelations, parentState, type ParentState, type RelationsRead } from "./relations.ts";
 import { ParentLine, stateText } from "./issuestrip.tsx";
+import { BlockedByValue, IssueFacts, blockedByFact, sprintAnswer, type BlockedByFact, type SprintAnswer } from "./issuefacts.tsx";
 import { IssueTrail, popTrail, pushTrail, type TrailEntry } from "./issuetrail.tsx";
 import { IssueTabPanel, IssueTabs, planningTabCount, subIssueCount, subIssueProgress, type SubIssueProgress, type TabCount, type TabId } from "./issuetabs.tsx";
 
@@ -275,7 +276,8 @@ function IssueSheet({ shown, gateway, onClose, onBack, column, width, onWidth, s
     // Kept with the request it answers, so no render can show another issue's parent.
     const [relations, setRelations] = useState<{ of: Shown; read: RelationsRead } | null>(null);
     const [extraBands, setExtraBands] = useState<Map<string, string | null> | null>(null);
-    const [extraParent, setExtraParent] = useState<{ id: string; band: string | null } | null>(null);
+    // No band means the read of the values failed.
+    const [extraParent, setExtraParent] = useState<{ id: string; band: string | null | undefined } | null>(null);
     const [savedBands, setSavedBands] = useState<Map<string, string>>(new Map());
     const [savingChildren, setSavingChildren] = useState(false);
     const [moveError, setMoveError] = useState<string | null>(null);
@@ -355,8 +357,9 @@ function IssueSheet({ shown, gateway, onClose, onBack, column, width, onWidth, s
     }, [shown, gateway]);
     const parent: LiveIssue | undefined = sprintData?.issues.find((i) => i.repo.toLowerCase() === target.repo.toLowerCase() && i.number === target.num);
     const parentId = parent?.id ?? (load.status === "done" ? load.read.id : null);
+    const placed: boolean = parentId !== null && sprintData?.assigned.has(parentId) === true;
     useEffect(() => {
-        if (!sprintData || !parentId || sprintData.assigned.has(parentId)) return;
+        if (!sprintData || !parentId || placed) return;
         if (!sprintData.sync.source) {
             setExtraParent({ id: parentId, band: sprintData.sync.assignments.get(parentId) ?? null });
             return;
@@ -364,13 +367,18 @@ function IssueSheet({ shown, gateway, onClose, onBack, column, width, onWidth, s
         let live = true;
         const issue: LiveIssue = { id: parentId, number: target.num, title: target.title, state: "OPEN", repo: target.repo, parentId: null, inQuery: true };
         void loadSprintValues(gateway, [issue], sprintData.sync.source).then((read) => {
-            if (!live || !read.ok) return;
+            if (!live) return;
+            if (!read.ok) {
+                setExtraParent({ id: parentId, band: undefined });
+                return;
+            }
             const github = assignBands(read.issues, sprintData.sync.sprints, sprintData.sync.source);
             setExtraParent({ id: parentId, band: shownBands(github, sprintData.sync.sprints, sprintData.sync.assignments, true).get(parentId) ?? null });
         });
         return () => { live = false; };
-    }, [parentId, sprintData?.sync, gateway]);
-    const parentBand = parentId && sprintData?.assigned.has(parentId) ? sprintData.assigned.get(parentId) : extraParent?.id === parentId ? extraParent.band : null;
+    }, [shown, parentId, placed, sprintData?.sync, gateway]);
+    const extraRead: boolean = parentId !== null && extraParent?.id === parentId;
+    const parentBand: string | null | undefined = placed ? sprintData!.assigned.get(parentId!) : extraRead ? extraParent!.band : undefined;
     const parentSprint: Sprint | undefined = sprintData?.sync.sprints.find((s) => s.id === parentBand);
     const childId = (child: Child): string | null => child.id ?? sprintData?.issues.find((i) => i.repo.toLowerCase() === child.repo.toLowerCase() && i.number === child.num)?.id ?? null;
     // Children outside the backlog still have an iteration. Read those values by GitHub identity.
@@ -459,10 +467,18 @@ function IssueSheet({ shown, gateway, onClose, onBack, column, width, onWidth, s
     const subTotal: number | undefined = load.status === "done" ? subIssueCount(load.subIssues, listed) : undefined;
     const above: ParentState = parentState(relations?.of === shown ? relations.read : null, load.status === "done" && load.read.parentNamed);
     const aboveReason: string = above.status === "failed" ? (above.kind === "other" ? "GitHub did not return it." : REASONS[above.kind]) : "";
+    const blocked: BlockedByFact = blockedByFact(relations?.of === shown ? relations.read : null);
+    const blockedReason: string = blocked.status === "failed" ? CHILD_REASONS[blocked.kind] : "";
+    const sprint: SprintAnswer = sprintAnswer({
+        sprints: sprintData?.sync.sprints,
+        band: parentBand,
+        own: !current || target.repo.toLowerCase() === `${current.owner}/${current.name}`.toLowerCase(),
+        pending: parentId === null ? load.status === "loading" : !!sprintData && !placed && !extraRead,
+    });
+    const dependencies = relations?.of === shown && relations.read.status === "done" ? relations.read.dependencies : undefined;
     const counts: Partial<Record<TabId, TabCount>> = {
         subissues: subTotal === undefined ? undefined : { count: subTotal },
-        // The sheet does not read dependencies yet, so their number is not known.
-        planning: planningTabCount(undefined),
+        planning: planningTabCount(dependencies && { blockedBy: dependencies.blockedByTotal, blocking: dependencies.blockingTotal, openBlockers: dependencies.openBlockers }),
     };
     const progress: SubIssueProgress | null = load.status === "done" && kids.status === "done" ? subIssueProgress(kids.children.map((c) => c.state), load.subIssues) : null;
     const github: VNode = (
@@ -532,6 +548,17 @@ function IssueSheet({ shown, gateway, onClose, onBack, column, width, onWidth, s
                     </p>
                 )}
                 {load.status !== "done" && github}
+                {/* With no issue read there are no tabs, but blockers that were read stay (epic #296, G9). */}
+                {load.status === "failed" && dependencies && (
+                    <dl class="rd-issue-facts">
+                        <div class="rd-issue-facts__row">
+                            <dt>Blocked by</dt>
+                            <dd>
+                                <BlockedByValue fact={blocked} reason={blockedReason} />
+                            </dd>
+                        </div>
+                    </dl>
+                )}
                 {load.status === "done" && (
                     <>
                         <IssueTabPanel id="overview" selected={tab}>
@@ -578,7 +605,19 @@ function IssueSheet({ shown, gateway, onClose, onBack, column, width, onWidth, s
                                 </section>
                             )}
                         </IssueTabPanel>
-                        <IssueTabPanel id="planning" selected={tab} />
+                        <IssueTabPanel id="planning" selected={tab}>
+                            <IssueFacts
+                                parent={above}
+                                parentReason={aboveReason}
+                                sprint={sprint}
+                                subTotal={subTotal}
+                                progress={progress}
+                                listLoading={kids.status === "loading"}
+                                noSubIssues={kids.status === "none"}
+                                blocked={blocked}
+                                blockedReason={blockedReason}
+                            />
+                        </IssueTabPanel>
                     </>
                 )}
             </div>
