@@ -12,3 +12,13 @@
 - **Choice:** `planningTabCount` holds the count and red rule now and the sheet passes it no totals.
 - **Why:** The dependency read belongs to #297 and #300, so the tab shows no number until then.
 - **Refuted alternative:** none
+
+## 2026-12-12 — Parent stays when the issue read fails
+- **Choice:** With a failed issue read the sheet shows the parent link alone, with no state chip and no tabs; it shows nothing when no parent came back.
+- **Why:** G9 says a failed issue read never blanks the parent, while Mechanism 6 says a failed read has no strip and no tabs; without the issue read "Top level" and "not visible" cannot be told apart.
+- **Refuted alternative:** Show nothing under the failure message, as Mechanism 6 reads on its own.
+
+## 2026-12-12 — How a parent the lead cannot read is told apart
+- **Choice:** "Not visible" when GitHub refuses the parent (FORBIDDEN or NOT_FOUND at the parent), or answers no parent while the issue read carries `parent_issue_url`.
+- **Why:** GitHub has answered an unreadable parent with null and no error before, so null alone does not mean top level.
+- **Refuted alternative:** none

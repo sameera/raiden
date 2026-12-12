@@ -317,6 +317,15 @@ export function fakeGitHub(o: FakeOptions): FakeGitHub {
                     },
                 };
             }
+            // The issue sheet's read of one issue's parent. It is not kept in `requests`, which holds
+            // the backlog's reads.
+            const asked = request.body as { query: string; variables: Record<string, unknown> };
+            if (asked.query.startsWith("query IssueRelations")) {
+                const issue = byId.get(idOf(`${asked.variables.owner}/${asked.variables.name}`, asked.variables.number as number));
+                const pid: string | null = issue && !issue.hiddenParent ? parentId(issue) : null;
+                const parent = pid !== null && byId.has(pid) ? node(byId.get(pid)!, 0, []) : null;
+                return { ok: true, status: 200, body: { data: { repository: { issue: { parent } } } } };
+            }
             const index: number = gateway.requests.length;
             gateway.requests.push(request);
             const forced = await o.override?.(index, request);

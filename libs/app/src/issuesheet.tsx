@@ -13,7 +13,9 @@ import { loadSprintValues } from "./sprintvalues.ts";
 import { saveMove, MOVE_CAUSE_TEXT, SAVE_LIMIT } from "./moves.ts";
 import { assignBands, shownBands } from "./bandrows.tsx";
 import { createLimiter, type Limiter } from "./subtree.ts";
-import { WorkItemIcon, workItemKind, type WorkItemKind } from "./workitemicon.tsx";
+import { WorkItemIcon, issueKind, type WorkItemKind } from "./workitemicon.tsx";
+import { loadRelations, parentState, type ParentState, type RelationsRead } from "./relations.ts";
+import { ParentLine, stateText } from "./issuestrip.tsx";
 import { IssueTabPanel, IssueTabs, planningTabCount, subIssueCount, subIssueProgress, type SubIssueProgress, type TabCount, type TabId } from "./issuetabs.tsx";
 
 export interface IssueSprintData {
@@ -108,13 +110,16 @@ interface IssueRead {
     state: string;
     reason: string | null;
     html: string;
+    kind: WorkItemKind | null;
+    // The issue read names a parent, whether or not the lead can read it.
+    parentNamed: boolean;
 }
 
 function readIssue(result: GitHubResult): IssueRead | null {
     if (!result.ok || typeof result.body !== "object" || result.body === null) {
         return null;
     }
-    const b = result.body as { node_id?: unknown; title?: unknown; state?: unknown; state_reason?: unknown; body_html?: unknown };
+    const b = result.body as { node_id?: unknown; title?: unknown; state?: unknown; state_reason?: unknown; body_html?: unknown; type?: unknown; labels?: unknown; parent_issue_url?: unknown };
     if (typeof b.title !== "string" || typeof b.state !== "string") {
         return null;
     }
@@ -124,6 +129,8 @@ function readIssue(result: GitHubResult): IssueRead | null {
         state: b.state,
         reason: typeof b.state_reason === "string" ? b.state_reason : null,
         html: typeof b.body_html === "string" ? b.body_html : "",
+        kind: issueKind(b.type, b.labels),
+        parentNamed: typeof b.parent_issue_url === "string",
     };
 }
 
@@ -143,15 +150,6 @@ interface Child {
     state: string;
     href: string;
     kind: WorkItemKind | null;
-}
-
-// The kind a backlog row would show: from GitHub's issue type, then from the labels.
-function childKind(type: unknown, labels: unknown): WorkItemKind | null {
-    const typeName: unknown = (type as { name?: unknown } | null | undefined)?.name;
-    const names: string[] = (Array.isArray(labels) ? (labels as unknown[]) : [])
-        .map((label) => (label as { name?: unknown } | null)?.name)
-        .filter((name): name is string => typeof name === "string");
-    return workItemKind(typeof typeName === "string" ? typeName : null, names);
 }
 
 // The sub-issue count GitHub gives inside the issue read, or null when it gave none (D1).
@@ -176,19 +174,12 @@ function readChildren(result: GitHubResult): Child[] | null {
         if (!fromUrl || !REPO_NAME.test(fromUrl[1]!)) {
             return null;
         }
-        out.push({ id: typeof c.node_id === "string" ? c.node_id : null, repo: fromUrl[1]!, num: c.number, title: c.title, state: c.state, href: c.html_url, kind: childKind(c.type, c.labels) });
+        out.push({ id: typeof c.node_id === "string" ? c.node_id : null, repo: fromUrl[1]!, num: c.number, title: c.title, state: c.state, href: c.html_url, kind: issueKind(c.type, c.labels) });
     }
     return out;
 }
 
 type ChildLoad = { status: "none" } | { status: "loading" } | { status: "failed"; message: string } | { status: "done"; children: Child[] };
-
-function stateText(read: IssueRead): string {
-    if (read.state !== "closed") {
-        return "Open";
-    }
-    return read.reason === "not_planned" ? "Closed as not planned" : read.reason === "duplicate" ? "Closed as duplicate" : "Closed";
-}
 
 type Load = { status: "loading" } | { status: "failed"; message: string } | { status: "done"; read: IssueRead; subIssues: number | null };
 
@@ -275,6 +266,8 @@ function IssueSheet({ shown, gateway, onClose, column, width, onWidth, sprintDat
     const current = useRepo();
     const [load, setLoad] = useState<Load>({ status: "loading" });
     const [kids, setKids] = useState<ChildLoad>({ status: "none" });
+    // Kept with the request it answers, so no render can show another issue's parent.
+    const [relations, setRelations] = useState<{ of: Shown; read: RelationsRead } | null>(null);
     const [extraBands, setExtraBands] = useState<Map<string, string | null> | null>(null);
     const [extraParent, setExtraParent] = useState<{ id: string; band: string | null } | null>(null);
     const [savedBands, setSavedBands] = useState<Map<string, string>>(new Map());
@@ -298,6 +291,7 @@ function IssueSheet({ shown, gateway, onClose, column, width, onWidth, sprintDat
         let live: boolean = true;
         setLoad({ status: "loading" });
         setKids({ status: "none" });
+        setRelations(null);
         setExtraBands(null);
         setExtraParent(null);
         setSavedBands(new Map());
@@ -307,6 +301,11 @@ function IssueSheet({ shown, gateway, onClose, column, width, onWidth, sprintDat
             setLoad({ status: "failed", message: REASONS.other });
             return;
         }
+        void loadRelations(gateway, target.repo, target.num).then((read: RelationsRead) => {
+            if (live) {
+                setRelations({ of: shown, read });
+            }
+        });
         gateway.request({ path: `/repos/${target.repo}/issues/${target.num}`, accept: "html" }).then(
             (result: GitHubResult) => {
                 if (!live) {
@@ -441,6 +440,8 @@ function IssueSheet({ shown, gateway, onClose, column, width, onWidth, sprintDat
     const title: string = load.status === "done" ? load.read.title : target.title;
     const listed: number | null = kids.status === "done" ? kids.children.length : kids.status === "none" ? 0 : null;
     const subTotal: number | undefined = load.status === "done" ? subIssueCount(load.subIssues, listed) : undefined;
+    const above: ParentState = parentState(relations?.of === shown ? relations.read : null, load.status === "done" && load.read.parentNamed);
+    const aboveReason: string = above.status === "failed" ? (above.kind === "other" ? "GitHub did not return it." : REASONS[above.kind]) : "";
     const counts: Partial<Record<TabId, TabCount>> = {
         subissues: subTotal === undefined ? undefined : { count: subTotal },
         // The sheet does not read dependencies yet, so their number is not known.
@@ -476,18 +477,30 @@ function IssueSheet({ shown, gateway, onClose, column, width, onWidth, sprintDat
             <header class="rd-issue-sheet__head">
                 <h2 class="rd-issue-sheet__heading">
                     <ExternalLink class="rd-ref rd-issue-sheet__link" href={target.href} label={`${head.fullRef} ${title}`}>
+                        {load.status === "done" && <span class="rd-ref__icon" data-kind={load.read.kind ?? "unknown"} role="img" aria-label={load.read.kind ?? "Issue"}><WorkItemIcon kind={load.read.kind} /></span>}
                         <span class="rd-ref__num rd-issue-sheet__num">{head.num}</span>
                         <span class="rd-ref__title rd-issue-sheet__title">{title}</span>
                         <RefRepo parts={head} repo={target.repo} />
                     </ExternalLink>
                 </h2>
-                {load.status === "done" && <span class="rd-pill rd-issue-sheet__state">{stateText(load.read)}</span>}
                 <button type="button" class="rd-btn rd-btn--sm rd-btn--ghost rd-issue-sheet__close" aria-label="Close issue" onClick={onClose}>
                     <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true">
                         <path d="M4 4l8 8M12 4l-8 8" />
                     </svg>
                 </button>
             </header>
+            {load.status === "done" && (
+                <div class="rd-issue-sheet__meta">
+                    <span class={`rd-pill ${load.read.state === "closed" ? "rd-pill--done" : "rd-pill--success"} rd-issue-sheet__state`}>{stateText(load.read.state, load.read.reason)}</span>
+                    <ParentLine state={above} reason={aboveReason} />
+                </div>
+            )}
+            {/* With no issue read there is no strip, but a parent that was read stays (epic #296, G9). */}
+            {load.status === "failed" && above.status === "link" && (
+                <div class="rd-issue-sheet__meta">
+                    <ParentLine state={above} reason={aboveReason} />
+                </div>
+            )}
             {load.status === "done" && <IssueTabs selected={tab} counts={counts} onSelect={onTab} />}
             <div class="rd-issue-sheet__content">
                 {load.status === "loading" && (

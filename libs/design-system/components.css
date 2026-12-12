@@ -608,6 +608,18 @@ span.rd-banner__avatar { cursor: default; }
 .rd-select:hover { border-color: var(--rd-border); }
 .rd-select:focus-visible { outline: 2px solid var(--rd-accent); outline-offset: -1px; border-color: var(--rd-accent); }
 
+/* ---------- Issue sheet type glyph and strip ---------- */
+/* The glyph stays beside the first line of a title that wraps. */
+.rd-issue-sheet__link .rd-ref__icon { align-self: flex-start; }
+/* The strip over the tabs: the state chip first, the parent after it. */
+.rd-issue-sheet__meta { display: flex; align-items: center; gap: var(--rd-space-2); padding: var(--rd-space-2) var(--rd-space-4); border-bottom: 1px solid var(--rd-border); background: var(--rd-canvas); }
+.rd-issue-sheet__meta .rd-pill { flex: none; }
+.rd-issue-sheet__parent { display: flex; align-items: center; gap: var(--rd-space-2); min-width: 0; font-size: 12px; line-height: 18px; color: var(--rd-fg-muted); }
+.rd-issue-sheet__parent-label { flex: none; }
+.rd-issue-sheet__parent .rd-ref { min-width: 0; }
+.rd-issue-sheet__parent .rd-ref__title { font-weight: 500; }
+.rd-issue-sheet__parent--none { color: var(--rd-fg-subtle); }
+
 /* ---------- Issue sheet tabs and sub-issue list ---------- */
 .rd-issue-tabs { display: flex; align-items: stretch; gap: var(--rd-space-1); padding: 0 var(--rd-space-4); border-bottom: 1px solid var(--rd-border); background: var(--rd-canvas); }
 .rd-issue-tab {
