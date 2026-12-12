@@ -17,8 +17,12 @@ register the App.
    Raiden needs write on Issues only because GitHub has no milestone-only permission: GitHub offers no narrower
    permission for milestones. Raiden uses it only to create milestones. The same access would also let a lead's
    sign-in edit, close, label and comment on issues that the lead can already change in GitHub.
-3. Set this one **Organization permissions** entry, and nothing else:
+3. Set these two **Organization permissions** entries, and nothing else:
+   - **Members:** Read-only
    - **Projects:** Read and write
+
+   Members read-only lets the owner menu list the teams of a repository's organization. Raiden reads the teams in
+   the lead's browser with the lead's own sign-in, and never writes them. Without it the menu lists people only.
 
    Grooming reads sprints from the iterations of a repository's linked project. The repository-level Projects
    permission does not reach a project that an organization owns, so without this one no organization repository
@@ -34,7 +38,7 @@ register the App.
    4. create a milestone
    5. add an iteration to the linked project
 4. Grant no other write permission. Read and write on repository Issues and on organization Projects are the only
-   write permissions Raiden asks for; it needs no other write permission.
+   write permissions Raiden asks for; it needs no other write permission. Organization members is read-only.
 5. Keep **Expire user authorization tokens** turned **on**. Raiden renews tokens itself. A token that never expires is
    worth more to anyone who steals it (R3).
 6. Under **Callback URL**, add the web view's return address, for example `https://raiden.your-team.example/`. The
@@ -72,6 +76,13 @@ A user token reaches only repositories where the App is **installed**. On any ot
 
 When you add a permission to an App that is already installed, GitHub asks each
 organization's owner to approve the new permission. It does not apply to an organization until its owner approves.
+
+**Upgrading a deployment set up before the owner menu.** Add the organization **Members** entry, set to Read-only. Each
+organization's owner must approve the new permission. After that, every lead must sign out and sign in again, so
+their token carries it. Nothing else in the deployment changes, and no write permission is added. Until then, the
+owner menu lists people only, and its last line says that teams are not available yet. Raiden checks again each time
+the menu opens, so teams appear soon after the owner approves and the lead signs in again. A repository owned by a
+personal account lists people only, and needs no approval.
 
 **Upgrading a deployment set up before moves were written to GitHub.** Change the organization **Projects** entry from
 Read-only to **Read and write**. Each organization's owner must then approve the new permission. After that, every lead

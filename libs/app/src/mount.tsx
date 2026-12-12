@@ -6,6 +6,7 @@ import { createRepoStore, repoFromUrl, type RepoStore } from "./repo.tsx";
 import { appStarted } from "./timing.ts";
 import { readBandFilters, type BandFilters } from "./bands.tsx";
 import type { SavedCopyStore } from "./savedcopy.ts";
+import { PeopleStoreContext, type PeopleStore } from "./peoplecopy.ts";
 
 // A small key-value store for UI preferences that last across reloads. The host supplies it, so
 // this library holds no extension-only code.
@@ -20,6 +21,8 @@ export interface AppOptions {
     prefs?: PreferenceStore;
     // Where the last fresh Grooming answers are kept between visits (epic #253). The web view supplies it.
     saved?: SavedCopyStore;
+    // Where the copy of the repository's people and teams is kept (epic #265). The web view supplies it.
+    people?: PeopleStore;
     // The repository context (D1). The host keeps it current: the extension from the github.com page,
     // the web view from its drop-down. Without it, the context starts from repoUrl.
     repo?: RepoStore;
@@ -80,6 +83,7 @@ export async function mountApp(root: ShadowRoot | HTMLElement, options: AppOptio
     }
     root.append(style, container);
     render(
+        <PeopleStoreContext.Provider value={options.people}>
         <App
             repo={options.repo ?? createRepoStore(repoFromUrl(options.repoUrl))}
             banner={options.banner}
@@ -98,7 +102,8 @@ export async function mountApp(root: ShadowRoot | HTMLElement, options: AppOptio
             onIssueWidth={(value: number) => void options.prefs?.set(ISSUE_WIDTH, value)}
             bandFilters={bandFilters}
             onBandFilters={(value: BandFilters) => void options.prefs?.set(BAND_FILTERS, value)}
-        />,
+        />
+        </PeopleStoreContext.Provider>,
         container,
     );
     return () => {

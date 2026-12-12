@@ -72,7 +72,7 @@ Runs sprints on GitHub Projects iterations.
 
 | Area | Requirement | Applies When |
 | ---- | ----------- | ------------ |
-| GitHub App permissions | Minimal scopes; read and write on repository Issues (used only to create milestones, as GitHub has no milestone-only permission) and on organization Projects, and no other write | Always |
+| GitHub App permissions | Minimal scopes; read and write on repository Issues (used only to create milestones, as GitHub has no milestone-only permission) and on organization Projects, read-only on organization members (to list a repository's teams), and no other write | Always |
 | Chrome Web Store | Privacy disclosure; host permissions limited to `github.com` and the team's Raiden host | Publishing to the store |
 | Data residency | Raiden data stays in the team's own AWS account | Self-hosting; regulated teams apply their own policies |
 

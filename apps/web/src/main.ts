@@ -3,7 +3,7 @@ import appCss from "@raiden/app/app.css";
 import componentsCss from "@raiden/design-system/components.css";
 import tokensCss from "@raiden/design-system/tokens.css";
 import { boot } from "./boot.ts";
-import { webSavedCopies } from "./savedcopy.ts";
+import { webPeopleCopies, webSavedCopies } from "./savedcopy.ts";
 import { webPreferences } from "./prefs.ts";
 import { webGateway } from "./gateway.ts";
 import { isFramed } from "./frame.ts";
@@ -22,6 +22,7 @@ const saved: SavedCopyStore = webSavedCopies(
     undefined,
     { records: webRecordStore(window.localStorage) },
 );
+const people: SavedCopyStore = webPeopleCopies(undefined, { records: webRecordStore(window.localStorage) });
 const deps: WebSignInDeps = {
     settings: team,
     returnUrl: team.returnUrl || new URL("./", window.location.href).toString(),
@@ -31,6 +32,7 @@ const deps: WebSignInDeps = {
     fetch: (input, init) => fetch(input, init),
     keepFragment: framed,
     saved,
+    people,
 };
 
 // A return from GitHub is finished before the shell mounts, so the pages open already signed in
@@ -49,6 +51,7 @@ async function start(): Promise<void> {
         css: `${tokensCss}\n${componentsCss}\n${appCss}`,
         prefs: webPreferences(),
         saved,
+        people,
         gateway,
         framed,
         signIn: createSignInController(port, { notice, signedOut: wasSignedOut(deps.session) }),
