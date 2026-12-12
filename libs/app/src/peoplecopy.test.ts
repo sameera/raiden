@@ -332,7 +332,8 @@ describe("a failed, refused or incomplete read never replaces or deletes a usabl
         const got = await loadPeople(deps(r, store), "ada", ORG);
         if (!got.ok) throw new Error("the old copy answers");
         expect(await got.background).toBeNull();
-        expect(store.data.get(peopleKey("ada", ORG))).toEqual(before);
+        // The answer marks the copy as used now (D8); its read time and entries stay as they were.
+        expect(store.data.get(peopleKey("ada", ORG))).toEqual({ ...(before as PeopleCopy), usedAt: NOW });
     });
 
     it.each(cases)("keeps the old copy and reports the failure when %s, on Refresh now", async (_name, over) => {
@@ -419,5 +420,24 @@ describe("only the five most recently used repositories keep a copy (story #281)
         }
         expect(store.data.size).toBe(5);
         expect(store.data.has(peopleKey("ada", { owner: "acme", name: "r0", url: "https://github.com/acme/r0" }))).toBe(false);
+    });
+
+    it("counts a copy as used when it answers the list, so a copy read long ago but used now is kept (D8)", async () => {
+        const store = memory();
+        const at = (i: number): Repo => ({ owner: "acme", name: `r${i}`, url: `https://github.com/acme/r${i}` });
+        for (let i = 0; i < 5; i++) {
+            await refreshPeople(deps(rig(world({ ownerType: "User" })), store, NOW + i), "ada", at(i));
+        }
+        // r0 is the oldest read; answering the list from it marks it as used now, with no request to GitHub.
+        const r = rig(world({ ownerType: "User" }));
+        const got = await loadPeople(deps(r, store, NOW + 10), "ada", at(0));
+        expect(got.ok && got.background).toBeFalsy();
+        expect(r.requests).toHaveLength(0);
+        expect(storedCopy(store, at(0)).usedAt).toBe(NOW + 10);
+        expect(storedCopy(store, at(0)).readAt).toBe(NOW);
+        await refreshPeople(deps(rig(world({ ownerType: "User" })), store, NOW + 20), "ada", at(5));
+        expect(store.data.size).toBe(5);
+        expect(store.data.has(peopleKey("ada", at(0)))).toBe(true);
+        expect(store.data.has(peopleKey("ada", at(1)))).toBe(false);
     });
 });

@@ -369,16 +369,25 @@ export async function loadPeople(deps: PeopleDeps, login: string, repo: Repo): P
         const age: Freshness = freshness(now - copy.readAt);
         if (age === "expired") {
             await deps.store.delete(key).catch(() => undefined);
-        } else if (age === "fresh" && !copy.teamsMissing) {
+            return settled(await singleRead(deps, login, repo));
+        }
+        // A copy that answers counts as used, so the five kept are the five most recently used (D8),
+        // as the Grooming copy's opened time is updated on use. A read already running saves its own
+        // copy, so this older copy must not overwrite it.
+        if (!reads.get(deps.store)?.has(key)) {
+            await deps.store.put(key, { ...copy, usedAt: now }).catch(() => undefined);
+        }
+        if (age === "fresh" && !copy.teamsMissing) {
             return { ok: true, copy };
         } else {
             const background: Promise<PeopleCopy | null> = singleRead(deps, login, repo).then((r) => (r.ok ? r.copy : null));
             return { ok: true, copy, background };
         }
     }
-    const read: ReadOutcome = await singleRead(deps, login, repo);
-    return read.ok ? { ok: true, copy: read.copy } : read;
+    return settled(await singleRead(deps, login, repo));
 }
+
+const settled = (read: ReadOutcome): PeopleLoad => (read.ok ? { ok: true, copy: read.copy } : read);
 
 // Refresh now: a read whatever the copy's age. The copy is replaced only by a complete answer.
 export async function refreshPeople(deps: PeopleDeps, login: string, repo: Repo): Promise<PeopleRefresh> {
