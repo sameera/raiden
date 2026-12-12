@@ -438,3 +438,66 @@ describe("cards, keyboard and links (264:G22, 264:G24, 264:G25, 264:G26)", () =>
         expect([...root.querySelectorAll("[data-stop]")].map((e) => e.getAttribute("data-stop"))).toEqual(["m:MI_2", "s:F#s1", "s:F#s2", "s:F#s3", "s:F#s4"]);
     });
 });
+
+describe("the delivered milestones switch (264:G11, 264:G12, 264:G17)", () => {
+    const sync = () => withSync({ sprints: SPRINTS, milestones: [mile(5, "2026-11-10", { state: "CLOSED", closed: "2026-11-09T12:00:00Z" }), mile(6, "2026-12-20")] });
+    const sprintBlocks = (): string[] => [...root.querySelectorAll(".rd-tl-sprint")].map((e) => e.getAttribute("data-sprint")!);
+    const milestoneTitles = (): string[] => [...root.querySelectorAll(".rd-tl-milestone__title")].map((e) => e.textContent!);
+    const switchEl = (): HTMLInputElement => [...root.querySelectorAll<HTMLInputElement>("input.rd-switch__input")].find((i) => i.parentElement!.textContent!.includes("Show delivered milestones"))!;
+
+    it("hides closed milestones and the sprint blocks under them while the switch is off, and keeps every column (264:G11)", async () => {
+        await openTimeline(sync());
+        expect(switchEl().checked).toBe(false);
+        expect(milestoneTitles()).toEqual(["Milestone 6"]);
+        expect(sprintBlocks()).toEqual(["F#s2", "F#s3", "F#s4"]);
+        expect(root.querySelectorAll(".rd-tl-column")).toHaveLength(4);
+    });
+
+    it("shows a closed milestone as Delivered with its close date and the days before its due date when on (264:G17)", async () => {
+        await openTimeline(sync());
+        await act(() => void switchEl().click());
+        await flush();
+        expect(milestoneTitles()).toEqual(["Milestone 5", "Milestone 6"]);
+        expect(sprintBlocks()).toEqual(["F#s1", "F#s2", "F#s3", "F#s4"]);
+        const delivered = root.querySelector("[data-milestone='5']")!;
+        expect(delivered.textContent).toContain("Delivered");
+        expect(delivered.textContent).toContain("1 day before its due date");
+        expect(root.querySelectorAll(".rd-tl-column")).toHaveLength(4);
+    });
+
+    it("moves no sprint when the switch changes (264:G11)", async () => {
+        await openTimeline(sync());
+        const span = (n: number): string => (root.querySelector(`[data-milestone='${n}']`) as HTMLElement).style.gridColumn;
+        const before = span(6);
+        await act(() => void switchEl().click());
+        await flush();
+        expect(span(6)).toBe(before);
+        expect(span(5)).toBe("1 / 2");
+        await act(() => void switchEl().click());
+        await flush();
+        expect(span(6)).toBe(before);
+    });
+
+    it("is off each time the Timeline opens and stores nothing (264:G12)", async () => {
+        const g = sync();
+        await openTimeline(g);
+        await act(() => void switchEl().click());
+        await flush();
+        expect(switchEl().checked).toBe(true);
+        await click("Grooming");
+        await flush();
+        await click("Timeline");
+        for (let i = 0; i < 6; i++) {
+            await flush();
+        }
+        expect(switchEl().checked).toBe(false);
+        expect(milestoneTitles()).toEqual(["Milestone 6"]);
+        expect(g.backend.filter((r) => r.path !== SYNC_PATH && r.method !== "GET")).toEqual([]);
+    });
+
+    it("does not let a closed milestone keep the empty state away (264:G20)", async () => {
+        await openTimeline(withSync({ sprints: SPRINTS, milestones: [mile(5, "2026-11-10", { state: "CLOSED", closed: "2026-11-09T12:00:00Z" })] }));
+        expect(root.querySelector(".rd-tl__axis")).toBeNull();
+        expect(text()).toContain("Open Grooming");
+    });
+});

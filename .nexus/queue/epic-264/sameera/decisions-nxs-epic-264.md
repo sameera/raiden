@@ -12,3 +12,13 @@
 - **Choice:** The milestone block is a native `<a>` to `milestones/<n>` (new tab, `noopener noreferrer`), and all blocks sit in one grid with explicit rows, so DOM order can follow Tab order (each milestone before its sprints).
 - **Why:** `ExternalLink` takes no style or data attributes, and the three lanes put every milestone ahead of every sprint in the DOM.
 - **Refuted alternative:** Positive `tabindex` values on the existing lanes; they break the page's natural focus order.
+
+## 2026-12-11 — Close date is stored as GitHub's moment, and the page reads it as a local day
+- **Choice:** The synced milestone record keeps GitHub's `closedAt` moment in a `closed` attribute ("" when open); the page turns it into a local calendar day for the cutoff and for Delivered.
+- **Why:** The record says the page shows the close date as a local day, and a stored day could not be converted back.
+- **Refuted alternative:** Store only the UTC day; it can differ from the local day the lead sees.
+
+## 2026-12-11 — Placement takes a `withClosed` flag; the switch is a layout argument only
+- **Choice:** `placement(..., withClosed)` adds closed candidates for the Timeline, and `layout(..., showDelivered)` only hides blocks.
+- **Why:** Grooming keeps calling `placement` with the default, so its candidates stay open-only, and the switch can never move a sprint.
+- **Refuted alternative:** Run placement again when the switch changes; it would move sprints.

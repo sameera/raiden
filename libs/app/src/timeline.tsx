@@ -45,7 +45,7 @@ function MilestoneLine({ milestone, due, status }: { milestone: Milestone; due: 
     return (
         <li class="rd-tl-list__item" data-milestone={milestone.number}>
             <span class="rd-tl-list__title">{milestone.title}</span>
-            {status && <span class="rd-tl-status rd-text-small">{statusText(status)}</span>}
+            {status && <span class="rd-tl-status rd-text-small">{statusText(status, formatDate)}</span>}
             <span class="rd-tl-due rd-text-small">{`Due ${formatDate(due)}`}</span>
         </li>
     );
@@ -93,7 +93,7 @@ function CardBody({ open, lay, place, status, goals, objectives }: { open: strin
                 <strong class="rd-tl-card__title">{b.milestone.title}</strong>
                 {b.milestone.description !== "" && <span class="rd-tl-card__text">{b.milestone.description}</span>}
                 <span class="rd-text-small">{`Due ${formatDate(b.due)}`}</span>
-                {st && <span class="rd-text-small">{statusText(st)}</span>}
+                {st && <span class="rd-text-small">{statusText(st, formatDate)}</span>}
                 <span class="rd-text-small">{`${c.count} ${c.count === 1 ? "sprint" : "sprints"}`}</span>
                 <ul class="rd-tl-card__list rd-text-small">
                     {c.sprints.map((s) => (
@@ -126,7 +126,7 @@ function CardBody({ open, lay, place, status, goals, objectives }: { open: strin
     );
 }
 
-function Axis({ lay, place, today, current, goals, objectives }: { lay: Layout; place: Placement; today: string; current: ReturnType<typeof currentSprint>; goals: Record<string, string>; objectives: Record<string, Objective[]> }): VNode {
+function Axis({ lay, place, today, current, goals, objectives, showDelivered, onShowDelivered }: { showDelivered: boolean; onShowDelivered: (on: boolean) => void; lay: Layout; place: Placement; today: string; current: ReturnType<typeof currentSprint>; goals: Record<string, string>; objectives: Record<string, Objective[]> }): VNode {
     const repo: Repo | null = useRepo();
     const line = useRef<HTMLDivElement>(null);
     const box = useRef<HTMLDivElement>(null);
@@ -179,7 +179,7 @@ function Axis({ lay, place, today, current, goals, objectives }: { lay: Layout; 
         const inner: VNode = (
             <>
                 <span class="rd-tl-milestone__title">{b.milestone.title}</span>
-                {st && <span class="rd-tl-status rd-text-small">{statusText(st)}</span>}
+                {st && <span class="rd-tl-status rd-text-small">{statusText(st, formatDate)}</span>}
                 <span class="rd-tl-due rd-text-small">{`Due ${formatDate(b.due)}`}</span>
                 {b.milestone.description !== "" && <span class="rd-tl-milestone__desc rd-text-small">{b.milestone.description}</span>}
             </>
@@ -210,6 +210,10 @@ function Axis({ lay, place, today, current, goals, objectives }: { lay: Layout; 
                 <button type="button" class="rd-btn rd-btn--sm rd-tl__today" onClick={toToday}>
                     Today
                 </button>
+                <label class="rd-switch rd-tl__delivered">
+                    <input type="checkbox" role="switch" class="rd-switch__input" checked={showDelivered} onChange={(e) => onShowDelivered((e.currentTarget as HTMLInputElement).checked)} />
+                    Show delivered milestones
+                </label>
             </div>
             <div class="rd-tl__scroll" onScroll={() => setOpen(null)}>
                 <div class="rd-tl__axis" style={{ "--rd-tl-columns": String(columns) }}>
@@ -258,15 +262,18 @@ function Axis({ lay, place, today, current, goals, objectives }: { lay: Layout; 
 export function TimelinePage({ live, onOpenGrooming, today: fixedToday }: TimelineProps): VNode {
     const repo: Repo | null = useRepo();
     const [attempt, setAttempt] = useState<number>(0);
+    // Off each time the page opens, and kept nowhere (G12).
+    const [showDelivered, setShowDelivered] = useState<boolean>(false);
     const load: SyncLoad | null = useTimelineLoad(live, repo, attempt);
     const state: LoadState = load === null ? null : load.ok ? { ok: true, issues: [], hidden: 0 } : { ok: false, cause: load.cause };
     const today: string = fixedToday ?? localToday();
     let body: VNode | null = null;
     if (load?.ok) {
         const current = currentSprint(load.sprints, today);
-        const lay: Layout = layout(load.sprints, load.milestones, today, current);
-        const place: Placement = placement(load.sprints, load.milestones);
-        const empty: boolean = lay.range.length === 0 || place.dated.length === 0;
+        const lay: Layout = layout(load.sprints, load.milestones, today, current, showDelivered);
+        const place: Placement = placement(load.sprints, load.milestones, true);
+        // A closed milestone never keeps the empty state away (D7, G20).
+        const empty: boolean = lay.range.length === 0 || !place.dated.some((d) => d.closed === null);
         body = (
             <>
                 {empty ? (
@@ -277,7 +284,7 @@ export function TimelinePage({ live, onOpenGrooming, today: fixedToday }: Timeli
                         </button>
                     </div>
                 ) : (
-                    <Axis lay={lay} place={place} today={today} current={current} goals={load.goals} objectives={load.objectives} />
+                    <Axis showDelivered={showDelivered} onShowDelivered={setShowDelivered} lay={lay} place={place} today={today} current={current} goals={load.goals} objectives={load.objectives} />
                 )}
                 {lay.undated.length > 0 && (
                     <section class="rd-tl-undated" aria-label="Milestones without a due date">

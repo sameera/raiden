@@ -403,7 +403,7 @@ ol.rd-band__objectives:not(.rd-band__objectives-edit *) { list-style: decimal in
 /* The Timeline page (epic 264, story 273): one equal-width column per sprint, a milestone lane
    above the sprint columns, and a line at today. */
 .rd-timeline { display: flex; flex-direction: column; gap: var(--rd-space-3); }
-.rd-tl__bar { display: flex; justify-content: flex-end; margin-bottom: var(--rd-space-2); }
+.rd-tl__bar { display: flex; justify-content: flex-end; align-items: center; gap: var(--rd-space-4); margin-bottom: var(--rd-space-2); }
 .rd-tl__scroll { overflow-x: auto; }
 .rd-tl__axis { position: relative; display: grid; grid-template-columns: repeat(var(--rd-tl-columns), minmax(160px, 1fr)); row-gap: var(--rd-space-2); min-width: min-content; }
 .rd-tl__line { position: absolute; top: 0; bottom: 0; width: 2px; background: var(--rd-accent); z-index: 1; pointer-events: none; }

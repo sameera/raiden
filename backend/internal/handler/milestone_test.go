@@ -89,21 +89,27 @@ func TestMilestoneWithoutDueDateOrDescription(t *testing.T) {
 	}
 }
 
-// D7, G9: the record written is the one the next sync would write, so that sync changes nothing.
+// D7, G9; epic #264 D3 (264:G7): the record written is the one the next sync would write, so that
+// sync changes nothing, and a created milestone carries no close date.
 func TestMilestoneRecordIsWhatTheSyncWrites(t *testing.T) {
-	g := admin()
-	s := newMemStore()
-	h := syncHandler(t, g, s)
-	_, a := runMilestone(t, h, milestoneBody("Release 2", "2026-12-31", ""))
-	rec, ok := s.parts["repo#7"][milestonePrefix+a.ID]
-	if !ok || rec.Attrs["origin"] != originGitHub {
-		t.Fatalf("record %v %v", rec, ok)
-	}
-	created := snapshot(s)
-	_, sync := runSync(t, h, syncReq(webOrigin, secretToken, widgets))
-	if len(sync.Milestones) != 1 || !reflect.DeepEqual(created, snapshot(s)) {
-		t.Fatalf("sync changed the record: %v -> %v", created, snapshot(s))
-	}
+	t.Run("a created milestone has no close date and the next sync changes nothing (264:G7)", func(t *testing.T) {
+		g := admin()
+		s := newMemStore()
+		h := syncHandler(t, g, s)
+		_, a := runMilestone(t, h, milestoneBody("Release 2", "2026-12-31", ""))
+		rec, ok := s.parts["repo#7"][milestonePrefix+a.ID]
+		if !ok || rec.Attrs["origin"] != originGitHub {
+			t.Fatalf("record %v %v", rec, ok)
+		}
+		if closed, has := rec.Attrs["closed"]; !has || closed != "" {
+			t.Fatalf("created milestone close date %q %v", closed, has)
+		}
+		created := snapshot(s)
+		_, sync := runSync(t, h, syncReq(webOrigin, secretToken, widgets))
+		if len(sync.Milestones) != 1 || !reflect.DeepEqual(created, snapshot(s)) {
+			t.Fatalf("sync changed the record: %v -> %v", created, snapshot(s))
+		}
+	})
 }
 
 // G14, D7: once GitHub accepted, a failed record write still answers success.

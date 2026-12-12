@@ -2,7 +2,7 @@
 import { describe, expect, it } from "vitest";
 import type { Milestone, Sprint } from "./groomingsync.ts";
 import { placeSprints } from "./bands.tsx";
-import { axisRange, dayNumber, focusOrder, layout, milestoneCard, sprintCard, placement, sprintBlock, statuses, todayColumn, type Status } from "./timelinelogic.ts";
+import { axisRange, dayNumber, focusOrder, layout, milestoneCard, sprintCard, placement, sprintBlock, statuses, statusText, todayColumn, type Status } from "./timelinelogic.ts";
 import { currentSprint } from "./progress.ts";
 
 const day = (n: number): string => new Date((dayNumber("2026-01-01") + n) * 86_400_000).toISOString().slice(0, 10);
@@ -286,5 +286,181 @@ describe("card content (264:G24)", () => {
         const c = milestoneCard([sprint(1, 0), sprint(2, 14), sprint(3, 28)], { S1: "Goal one", S2: "" }, { S1: objs("x"), S2: objs("First", "Second") });
         expect(c.count).toBe(3);
         expect(c.sprints.map((s) => s.summary)).toEqual(["Goal one", "First", ""]);
+    });
+});
+
+// Story #276 (epic #264): delivered milestones. A closed milestone closed on local day `closed`.
+const closedMilestone = (n: number, due: number | null, closed: number | null): Milestone => ({
+    ...milestone(n, due, "CLOSED"),
+    ...(closed === null ? {} : { closed: new Date(2026, 0, 1 + closed, 12).toISOString() }),
+});
+function deliveredWorld(seed: number): { sprints: Sprint[]; milestones: Milestone[]; today: string } {
+    const r = rng(seed * 7919);
+    const sprints = Array.from({ length: Math.floor(r() * 12) }, (_, i) => sprint(i, Math.floor(r() * 200) - 20, 1 + Math.floor(r() * 20)));
+    const milestones = Array.from({ length: Math.floor(r() * 8) }, (_, i) => {
+        const due = r() < 0.15 ? null : Math.floor(r() * 220) - 20;
+        return r() < 0.5 ? milestone(i + 1, due) : closedMilestone(i + 1, due, r() < 0.1 ? null : Math.floor(r() * 220) - 20);
+    });
+    return { sprints, milestones, today: day(Math.floor(r() * 220) - 20) };
+}
+
+describe("a closed milestone takes sprints by the close-date cutoff (264:G9, 264:G10)", () => {
+    it("takes a sprint that starts on or before both its due date and its close day (264:G9)", () => {
+        const sprints = [sprint(1, 0), sprint(2, 14), sprint(3, 28)];
+        // Closed early, on day 14, though due on day 60: it takes the sprints starting by day 14.
+        const p = placement(sprints, [closedMilestone(1, 60, 14), milestone(2, 90)], true);
+        expect(p.under.get("M1")!.map((s) => s.id)).toEqual(["S1", "S2"]);
+        expect(p.under.get("M2")!.map((s) => s.id)).toEqual(["S3"]);
+    });
+
+    it("does not take a sprint that starts after its due date, even when it closed later (264:G9)", () => {
+        const p = placement([sprint(1, 30)], [closedMilestone(1, 10, 50), milestone(2, 90)], true);
+        expect(p.under.get("M1")).toEqual([]);
+        expect(p.under.get("M2")!.map((s) => s.id)).toEqual(["S1"]);
+    });
+
+    it("never shows a closed milestone with no due date, and takes it no sprint (264:G9)", () => {
+        const p = placement([sprint(1, 0)], [closedMilestone(1, null, 5), milestone(2, 90)], true);
+        expect(p.dated.map((d) => d.milestone.id)).toEqual(["M2"]);
+        const lay = layout([sprint(1, 0)], [closedMilestone(1, null, 5), milestone(2, 90)], day(1), sprint(1, 0), true);
+        expect(lay.blocks.map((b) => b.milestone.id)).toEqual(["M2"]);
+    });
+
+    it("keeps each sprint under at most one milestone and each milestone's sprints adjacent, for any sprints and milestones (264:G9, 264:G10)", () => {
+        for (const seed of SEEDS) {
+            const { sprints, milestones } = deliveredWorld(seed);
+            const p = placement(sprints, milestones, true);
+            const seen = new Map<string, string>();
+            for (const [id, own] of p.under) {
+                own.forEach((s) => {
+                    expect(seen.has(s.id), `seed ${seed}`).toBe(false);
+                    seen.set(s.id, id);
+                });
+            }
+            const order = [...sprints].sort((a, b) => a.start.localeCompare(b.start) || a.end.localeCompare(b.end) || a.id.localeCompare(b.id));
+            const owners = order.map((s) => seen.get(s.id) ?? null);
+            for (const id of p.under.keys()) {
+                const at = owners.flatMap((o, i) => (o === id ? [i] : []));
+                if (at.length > 0) {
+                    expect(at[at.length - 1]! - at[0]! + 1, `seed ${seed} ${id}`).toBe(at.length);
+                }
+            }
+            // A closed milestone takes a sprint only by the cutoff.
+            for (const { milestone: m, due, closed } of p.dated) {
+                for (const s of p.under.get(m.id)!) {
+                    expect(s.start <= due && (closed === null || s.start <= closed), `seed ${seed}`).toBe(true);
+                }
+            }
+        }
+    });
+});
+
+describe("the switch only hides (264:G8, 264:G11, 264:G23)", () => {
+    it("hides closed milestones and the sprint blocks under them, and keeps every column (264:G11)", () => {
+        const sprints = [sprint(1, 0), sprint(2, 14), sprint(3, 28)];
+        const ms = [closedMilestone(1, 20, 20), milestone(2, 60)];
+        const off = layout(sprints, ms, day(30), sprints[2]!, false);
+        const on = layout(sprints, ms, day(30), sprints[2]!, true);
+        expect(off.blocks.map((b) => b.milestone.id)).toEqual(["M2"]);
+        expect(on.blocks.map((b) => b.milestone.id)).toEqual(["M1", "M2"]);
+        expect(off.range.map((s) => s.id)).toEqual(on.range.map((s) => s.id));
+        expect([...off.hidden]).toEqual(["S1", "S2"]);
+        expect(on.hidden.size).toBe(0);
+        expect(focusOrder(off).filter((f) => f.kind === "sprint").map((f) => f.id)).toEqual(["S3"]);
+        expect(focusOrder(on).filter((f) => f.kind === "sprint").map((f) => f.id)).toEqual(["S1", "S2", "S3"]);
+    });
+
+    it("moves no sprint to another milestone, for any sprints and milestones (264:G11)", () => {
+        for (const seed of SEEDS) {
+            const { sprints, milestones, today } = deliveredWorld(seed);
+            const cur = currentSprint(sprints, today);
+            const off = layout(sprints, milestones, today, cur, false);
+            const on = layout(sprints, milestones, today, cur, true);
+            expect(on.range.map((s) => s.id), `seed ${seed}`).toEqual(off.range.map((s) => s.id));
+            expect(on.noMilestone, `seed ${seed}`).toEqual(off.noMilestone);
+            expect(on.offAxis.map((o) => o.milestone.id), `seed ${seed}`).toEqual(off.offAxis.map((o) => o.milestone.id));
+            // Every block the switch-off page shows is exactly the same block with the switch on.
+            for (const b of off.blocks) {
+                expect(on.blocks.find((x) => x.milestone.id === b.milestone.id), `seed ${seed}`).toEqual(b);
+            }
+            expect(on.blocks.length - off.blocks.length, `seed ${seed}`).toBe(on.blocks.filter((b) => b.milestone.state === "CLOSED").length);
+        }
+    });
+
+    it("puts every sprint it shows under the milestone Grooming puts it under while the switch is off, for any sprints and milestones (264:G8)", () => {
+        for (const seed of SEEDS) {
+            const { sprints, milestones } = deliveredWorld(seed);
+            const grooming = new Map<string, string | null>();
+            for (const e of placeSprints(sprints, milestones)) {
+                if (e.kind === "sprint") {
+                    grooming.set(e.sprint.id, e.milestone?.id ?? null);
+                }
+            }
+            const p = placement(sprints, milestones, true);
+            const shown = new Map<string, string | null>();
+            for (const s of sprints) {
+                shown.set(s.id, null);
+            }
+            for (const { milestone: m, closed } of p.dated) {
+                for (const s of p.under.get(m.id)!) {
+                    if (closed === null) {
+                        shown.set(s.id, m.id);
+                    } else {
+                        shown.delete(s.id);
+                    }
+                }
+            }
+            for (const [id, owner] of shown) {
+                expect(owner, `seed ${seed} ${id}`).toBe(grooming.get(id));
+            }
+        }
+    });
+
+    it("covers exactly the in-range sprints that start after every candidate's due date with No milestone (264:G23)", () => {
+        const sprints = [sprint(1, 0), sprint(2, 14), sprint(3, 28), sprint(4, 42)];
+        const ms = [closedMilestone(1, 20, 20), milestone(2, 30)];
+        for (const show of [false, true]) {
+            const lay = layout(sprints, ms, day(1), sprints[0]!, show);
+            expect(lay.noMilestone).toEqual({ first: 3, last: 3 });
+        }
+        for (const seed of SEEDS) {
+            const { sprints: ss, milestones, today } = deliveredWorld(seed);
+            const cur = currentSprint(ss, today);
+            const lay = layout(ss, milestones, today, cur, seed % 2 === 0);
+            const p = placement(ss, milestones, true);
+            const loose = new Set(p.loose.map((s) => s.id));
+            const cols = lay.range.flatMap((s, i) => (loose.has(s.id) ? [i] : []));
+            expect(lay.noMilestone, `seed ${seed}`).toEqual(cols.length === 0 ? null : { first: cols[0], last: cols[cols.length - 1] });
+        }
+    });
+});
+
+describe("Delivered status (264:G17)", () => {
+    it("reads Delivered with the close date and the days before or after the due date (264:G17)", () => {
+        const sprints = [sprint(1, 0)];
+        const early = statuses(placement(sprints, [closedMilestone(1, 20, 15)], true), day(30), null).get("M1")!;
+        expect(early).toEqual({ kind: "delivered", closed: day(15), days: -5 });
+        expect(statusText(early)).toBe(`Delivered ${day(15)}, 5 days before its due date`);
+        const late = statuses(placement(sprints, [closedMilestone(1, 10, 11)], true), day(30), null).get("M1")!;
+        expect(statusText(late)).toBe(`Delivered ${day(11)}, 1 day after its due date`);
+        const exact = statuses(placement(sprints, [closedMilestone(1, 10, 10)], true), day(30), null).get("M1")!;
+        expect(statusText(exact)).toBe(`Delivered ${day(10)}, on its due date`);
+    });
+
+    it("gives every closed dated milestone with a close date Delivered and no open one Delivered, for any world (264:G17)", () => {
+        for (const seed of SEEDS) {
+            const { sprints, milestones, today } = deliveredWorld(seed);
+            const cur = currentSprint(sprints, today);
+            const place = placement(sprints, milestones, true);
+            const st = statuses(place, today, cur);
+            for (const { milestone: m, due, closed } of place.dated) {
+                const s = st.get(m.id)!;
+                if (closed === null) {
+                    expect(s.kind, `seed ${seed}`).not.toBe("delivered");
+                } else {
+                    expect(s, `seed ${seed}`).toEqual({ kind: "delivered", closed, days: dayNumber(closed) - dayNumber(due) });
+                }
+            }
+        }
     });
 });

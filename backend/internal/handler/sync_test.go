@@ -107,8 +107,8 @@ type fakeProject struct {
 }
 
 type fakeMilestone struct {
-	ID, Title, Due, Description, State string
-	Number                             int
+	ID, Title, Due, Description, State, Closed string
+	Number                                     int
 }
 
 // graphGitHub plays GitHub's GraphQL endpoint for the sync.
@@ -252,8 +252,12 @@ func (g *graphGitHub) server(t *testing.T) *httptest.Server {
 				if m.Due != "" {
 					due = m.Due
 				}
+				var closed any
+				if m.Closed != "" {
+					closed = m.Closed
+				}
 				nodes = append(nodes, map[string]any{"id": m.ID, "number": m.Number, "title": m.Title, "dueOn": due,
-					"description": m.Description, "state": m.State})
+					"description": m.Description, "state": m.State, "closedAt": closed})
 			}
 			write(map[string]any{"data": map[string]any{"repository": map[string]any{"milestones": map[string]any{
 				"pageInfo": map[string]any{"hasNextPage": next != nil, "endCursor": next}, "nodes": nodes,
@@ -459,6 +463,7 @@ type syncAnswer struct {
 		Due         string `json:"due"`
 		Description string `json:"description"`
 		State       string `json:"state"`
+		Closed      string `json:"closed"`
 		Origin      string `json:"origin"`
 	} `json:"milestones"`
 	Goals []struct {
@@ -816,6 +821,38 @@ func TestSyncHoldsOneMilestonePerGitHubMilestone(t *testing.T) {
 	if strings.Join(got, "|") != strings.Join(want, "|") {
 		t.Fatalf("milestones\n got %v\nwant %v", got, want)
 	}
+}
+
+// Epic #264 D3, R1 (264:G6): after a load every closed milestone's record carries the moment GitHub
+// reports it closed, and an open milestone's carries none, even when GitHub reports a stale one. A
+// record written before the field existed is filled by the next load.
+func TestSyncKeepsTheCloseDateOfClosedMilestones(t *testing.T) {
+	t.Run("every closed milestone carries its close date and an open one none (264:G6)", func(t *testing.T) {
+		g := &graphGitHub{databaseID: 7, milestones: []fakeMilestone{
+			{ID: "M_1", Number: 1, Title: "Alpha", Due: "2026-10-01T00:00:00Z", State: "CLOSED", Closed: "2026-09-28T10:00:00Z"},
+			{ID: "M_2", Number: 2, Title: "Beta", Due: "2026-12-31T00:00:00Z", State: "OPEN", Closed: "2026-01-01T00:00:00Z"},
+		}}
+		s := newMemStore()
+		h := syncHandler(t, g, s)
+		_, a := runSync(t, h, syncReq(webOrigin, secretToken, widgets))
+		if len(a.Milestones) != 2 || a.Milestones[0].Closed != "2026-09-28T10:00:00Z" || a.Milestones[1].Closed != "" {
+			t.Fatalf("milestones %+v", a.Milestones)
+		}
+		// A record from before the field existed has no "closed" attribute; the next load fills it.
+		old := s.parts["repo#7"][milestonePrefix+"M_1"]
+		delete(old.Attrs, "closed")
+		s.parts["repo#7"][milestonePrefix+"M_1"] = old
+		_, a = runSync(t, h, syncReq(webOrigin, secretToken, widgets))
+		if a.Milestones[0].Closed != "2026-09-28T10:00:00Z" || s.parts["repo#7"][milestonePrefix+"M_1"].Attrs["closed"] != "2026-09-28T10:00:00Z" {
+			t.Fatalf("close date not filled: %+v", a.Milestones[0])
+		}
+		// Reopened: the record carries none.
+		g.milestones[0].State, g.milestones[0].Closed = "OPEN", ""
+		_, a = runSync(t, h, syncReq(webOrigin, secretToken, widgets))
+		if a.Milestones[0].Closed != "" || s.parts["repo#7"][milestonePrefix+"M_1"].Attrs["closed"] != "" {
+			t.Fatalf("reopened milestone kept a close date: %+v", a.Milestones[0])
+		}
+	})
 }
 
 // Story #86 AC2, G9, G10, G12: added, edited and deleted milestones are matched after the next
