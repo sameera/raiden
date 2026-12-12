@@ -6,6 +6,7 @@ import { act } from "preact/test-utils";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import type { GitHubRequest, GitHubResult } from "@raiden/shared";
 import { mountApp, type PreferenceStore } from "./mount.tsx";
+import type { OwnerRecord } from "./ownermenu.ts";
 import { peopleKey, type PeopleCopy, type PeopleEntry } from "./peoplecopy.ts";
 import { showAllBands } from "./testing/prefs.ts";
 import { createRepoStore, type Repo, type RepoStore } from "./repo.tsx";
@@ -154,7 +155,7 @@ async function typeAt(field: HTMLInputElement, text: string): Promise<void> {
     await settle();
 }
 const bodyOf = (g: FakeGitHub, i = 0): Record<string, unknown> => writes(g)[i]!.body as Record<string, unknown>;
-const GITHUB_OWNER_ADA = { kind: "person", id: 11, handle: "ada" };
+const GITHUB_OWNER_ADA: OwnerRecord = { kind: "person", id: 11, handle: "ada" };
 
 describe("the @ menu opens at the start of a word and lists teams first (265:G15, 265:G20)", () => {
     it("opens for an @ at the start of a word, lists teams before people and ends with the copy's age (265:G15, 265:G20)", async () => {
