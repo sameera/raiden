@@ -206,6 +206,9 @@ function Axis({ lay, place, today, current, goals, objectives, showDelivered, on
     const repo: Repo | null = useRepo();
     const line = useRef<HTMLDivElement>(null);
     const box = useRef<HTMLDivElement>(null);
+    // The card is found through a ref: both hosts mount the app in a shadow root, which a
+    // document lookup by id cannot see into (G24).
+    const cardEl = useRef<HTMLDivElement>(null);
     const [open, setOpen] = useState<OpenCard | null>(null);
     const status: Map<string, Status> = statuses(place, today, current);
     const columns: number = lay.range.length;
@@ -235,7 +238,7 @@ function Axis({ lay, place, today, current, goals, objectives, showDelivered, on
     };
     const hide = (key: string, e?: { relatedTarget: EventTarget | null }): void => {
         const to: Node | null = (e?.relatedTarget ?? null) as Node | null;
-        if (to !== null && document.getElementById(CARD_ID)?.contains(to)) {
+        if (to !== null && cardEl.current?.contains(to)) {
             return;
         }
         setOpen((cur) => (cur?.key === key ? null : cur));
@@ -251,7 +254,7 @@ function Axis({ lay, place, today, current, goals, objectives, showDelivered, on
     const blockOf: Map<string, LaneBlock> = new Map(lay.blocks.map((b) => [b.milestone.id, b]));
     const milestoneBlock = (b: LaneBlock): VNode => {
         const st: Status | undefined = status.get(b.milestone.id);
-        const href: string | null = repoPage(repo?.url, `milestones/${b.milestone.number}`);
+        const href: string | null = repoPage(repo?.url, `milestone/${b.milestone.number}`);
         const inner: VNode = (
             <>
                 <span class="rd-tl-milestone__title">{b.milestone.title}</span>
@@ -266,7 +269,8 @@ function Axis({ lay, place, today, current, goals, objectives, showDelivered, on
                 {inner}
             </div>
         ) : (
-            <a href={href} target="_blank" rel="noopener noreferrer" draggable={false} {...props}>
+            // The click stays inside Raiden, as ExternalLink keeps it (G26).
+            <a href={href} target="_blank" rel="noopener noreferrer" draggable={false} onClick={(e: MouseEvent) => e.stopPropagation()} {...props}>
                 {inner}
             </a>
         );
@@ -312,6 +316,7 @@ function Axis({ lay, place, today, current, goals, objectives, showDelivered, on
                 <div
                     class="rd-tl-card"
                     id={CARD_ID}
+                    ref={cardEl}
                     role="tooltip"
                     style={{ left: `${open.left}px`, top: `${open.top}px` }}
                     onMouseLeave={(e: MouseEvent) => {
@@ -365,7 +370,8 @@ export function TimelinePage({ live, onOpenGrooming, today: fixedToday }: Timeli
                 ) : (
                     <Axis showDelivered={showDelivered} onShowDelivered={setShowDelivered} lay={lay} place={place} today={today} current={current} goals={load.goals} objectives={load.objectives} />
                 )}
-                {!narrow && lay.undated.length > 0 && (
+                {/* The narrow list holds its own undated group; beside the empty state it shows here (G19). */}
+                {(!narrow || empty) && lay.undated.length > 0 && (
                     <section class="rd-tl-undated" aria-label="Milestones without a due date">
                         <p class="rd-text-small">Set a due date in GitHub to place these milestones on the axis.</p>
                         <ul class="rd-tl-list">

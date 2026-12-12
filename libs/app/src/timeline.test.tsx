@@ -420,9 +420,42 @@ describe("cards, keyboard and links (264:G22, 264:G24, 264:G25, 264:G26)", () =>
     it("links a milestone block to its GitHub page in a new tab, as Grooming's links do (264:G26)", async () => {
         await openTimeline(WORLD());
         const a = milestoneEl(2).closest("a") ?? milestoneEl(2);
-        expect(a.getAttribute("href")).toBe("https://github.com/acme/widgets/milestones/2");
+        expect(a.getAttribute("href")).toBe("https://github.com/acme/widgets/milestone/2");
         expect(a.getAttribute("target")).toBe("_blank");
         expect(a.getAttribute("rel")).toBe("noopener noreferrer");
+    });
+
+    it("keeps a milestone block's click inside Raiden, as Grooming's ExternalLink does (264:G26)", async () => {
+        await openTimeline(WORLD());
+        const a = milestoneEl(2).closest("a")!;
+        const seen = vi.fn();
+        root.addEventListener("click", seen);
+        await act(() => void a.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true })));
+        root.removeEventListener("click", seen);
+        expect(seen).not.toHaveBeenCalled();
+    });
+
+    it("stays open while the pointer moves from the block onto the card when the app is mounted in a shadow root (264:G24)", async () => {
+        const host = document.createElement("div");
+        document.body.appendChild(host);
+        const inner = document.createElement("div");
+        host.attachShadow({ mode: "open" }).appendChild(inner);
+        const outer = root;
+        root = inner;
+        try {
+            await openTimeline(WORLD());
+            await fire(sprintBlockEl(2), "mouseenter");
+            expect(card()).not.toBeNull();
+            await fire(sprintBlockEl(2), "mouseleave", { relatedTarget: card() });
+            expect(card()).not.toBeNull();
+            await fire(card()!, "mouseleave", { relatedTarget: document.body });
+            expect(card()).toBeNull();
+        } finally {
+            unmount?.();
+            unmount = undefined;
+            root = outer;
+            host.remove();
+        }
     });
 
     it("puts every milestone block and every shown sprint block in Tab order, each milestone before its sprints (264:G25)", async () => {
@@ -517,6 +550,15 @@ describe("the narrow-window list (story #277, 264:G22, 264:G27, 264:G28, 264:G29
         goals: { "F#s2": "Ship <b>it</b>" },
         objectives: { "F#s2": objs("One", "Two", "Three", "Four", "Five") },
     };
+
+    it("lists open milestones without a due date with the note beside the empty state in a narrow window too (264:G19, 264:G20)", async () => {
+        setWidth(700);
+        await openTimeline(withSync({ sprints: SPRINTS, milestones: [mile(3, null, { title: "Someday" })] }));
+        expect(root.querySelector(".rd-tl-empty")).not.toBeNull();
+        const undated = root.querySelector(".rd-tl-undated")!;
+        expect(undated.textContent).toContain("Someday");
+        expect(undated.textContent).toContain("Set a due date in GitHub");
+    });
 
     it("shows a list in place of the axis below 760 pixels, and the axis from 760 up (264:G27)", async () => {
         setWidth(759);
