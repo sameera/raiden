@@ -41,6 +41,8 @@ export interface WebSignInDeps {
     keepFragment?: boolean;
     // The saved Grooming copies, emptied with the sign-in (epic #253, D8).
     saved?: SavedCopyStore;
+    // The copies of people and teams, in their own database, emptied with the sign-in (epic #265, D10).
+    people?: SavedCopyStore;
 }
 
 function safely<T>(run: () => T, fallback: T): T {
@@ -53,7 +55,7 @@ function safely<T>(run: () => T, fallback: T): T {
 
 // Whenever the stored sign-in is removed, every saved Grooming copy goes with it, before the call
 // returns (epic #253, D8, G15, G16). A failed clearing is left to the sweep at the next start.
-export function webRecordStore(local: Storage, saved?: SavedCopyStore): RecordStore {
+export function webRecordStore(local: Storage, saved?: SavedCopyStore, people?: SavedCopyStore): RecordStore {
     return {
         async get(): Promise<SignInRecord | null> {
             return safely(() => {
@@ -65,7 +67,7 @@ export function webRecordStore(local: Storage, saved?: SavedCopyStore): RecordSt
         async set(record: SignInRecord | null): Promise<void> {
             safely(() => (record ? local.setItem(RECORD_KEY, JSON.stringify(record)) : local.removeItem(RECORD_KEY)), undefined);
             if (record === null) {
-                await saved?.clear().catch(() => undefined);
+                await Promise.all([saved?.clear().catch(() => undefined), people?.clear().catch(() => undefined)]);
             }
         },
     };
@@ -139,7 +141,7 @@ async function signOut(deps: WebSignInDeps): Promise<void> {
     const locks: LockManagerLike | null | undefined =
         deps.locks === undefined ? (globalThis.navigator?.locks as LockManagerLike | undefined) : deps.locks;
     const clear = async (): Promise<void> => {
-        await webRecordStore(deps.local, deps.saved).set(null);
+        await webRecordStore(deps.local, deps.saved, deps.people).set(null);
         safely(() => deps.session.removeItem(PENDING_KEY), undefined);
         for (const key of PERSONAL_KEYS) {
             safely(() => deps.local.removeItem(key), undefined);
@@ -157,14 +159,15 @@ async function signOut(deps: WebSignInDeps): Promise<void> {
 // whose clearing failed (epic #253, D8, G17). It runs under the sign-in lock.
 export async function sweepSavedCopies(deps: WebSignInDeps): Promise<void> {
     const saved: SavedCopyStore | undefined = deps.saved;
-    if (saved === undefined) {
+    const people: SavedCopyStore | undefined = deps.people;
+    if (saved === undefined && people === undefined) {
         return;
     }
     const locks: LockManagerLike | null | undefined =
         deps.locks === undefined ? (globalThis.navigator?.locks as LockManagerLike | undefined) : deps.locks;
     const sweep = async (): Promise<void> => {
         if ((await webRecordStore(deps.local).get()) === null) {
-            await saved.clear();
+            await Promise.all([saved?.clear().catch(() => undefined), people?.clear().catch(() => undefined)]);
         }
     };
     try {
@@ -177,7 +180,7 @@ export async function sweepSavedCopies(deps: WebSignInDeps): Promise<void> {
 export function webSignInPort(
     deps: WebSignInDeps,
     client: Pick<GitHubClient, "status"> = createGitHubClient({
-        settings: deps.settings, records: webRecordStore(deps.local, deps.saved), fetch: deps.fetch,
+        settings: deps.settings, records: webRecordStore(deps.local, deps.saved, deps.people), fetch: deps.fetch,
     }),
 ): SignInPort {
     return {

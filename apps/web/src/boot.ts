@@ -6,6 +6,7 @@ export interface WebOptions {
     css: string;
     prefs: PreferenceStore;
     saved?: SavedCopyStore;
+    people?: SavedCopyStore;
     signIn?: SignInController;
     gateway?: GitHubGateway;
     // True when the web view runs inside a frame (D1). It then follows the repository and the theme
@@ -49,6 +50,7 @@ export async function boot(doc: Document, win: Window, options: WebOptions): Pro
         css: options.css,
         prefs: options.prefs,
         saved: options.saved,
+        people: options.people,
         signIn: options.signIn,
         gateway: options.gateway,
         repo,

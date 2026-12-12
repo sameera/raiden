@@ -3,7 +3,8 @@
 import type { GitHubResult } from "@raiden/shared";
 import type { GitHubGateway } from "./gateway.ts";
 import type { Repo } from "./repo.tsx";
-import type { Objective } from "./groomingsync.ts";
+import { readObjective, type Objective } from "./groomingsync.ts";
+import { sameOwner, type OwnerRecord } from "./ownermenu.ts";
 import { CAUSE_TEXT, GOAL_CAP, normalizeGoal, type GoalCause } from "./goals.ts";
 
 export const OBJECTIVE_PATH: string = "/grooming/objective";
@@ -18,12 +19,14 @@ export const normalizeObjective: (text: string) => string = normalizeGoal;
 // One change to a sprint's list. A move names the objective it now sits directly below, or "top" (D3, D9).
 export const MOVE_TOP: string = "top";
 export type ObjectiveChange =
-    | { change: "add"; id: string; text: string }
-    | { change: "text"; id: string; text: string }
+    | { change: "add"; id: string; text: string; owner?: OwnerRecord }
+    // An edit names new text, a new owner or no owner (null), or both; the backend leaves what it
+    // does not name as saved (epic #265, D3).
+    | { change: "edit"; id: string; text?: string; owner?: OwnerRecord | null }
     | { change: "remove"; id: string }
     | { change: "move"; id: string; after: string };
 
-export type ObjectiveCause = GoalCause | "limit" | "gone" | "busy";
+export type ObjectiveCause = GoalCause | "limit" | "gone" | "busy" | "owner-lost";
 export type ObjectiveSave = { ok: true; items: Objective[] } | { ok: false; cause: ObjectiveCause };
 
 export const OBJECTIVE_CAUSE_TEXT: Record<ObjectiveCause, string> = {
@@ -31,6 +34,7 @@ export const OBJECTIVE_CAUSE_TEXT: Record<ObjectiveCause, string> = {
     limit: "The sprint already holds the most objectives the repository allows.",
     gone: "A teammate removed this objective or sprint. Add it again.",
     busy: "A teammate saved at the same moment. Try again.",
+    "owner-lost": "Raiden's backend did not keep the owner. Update the backend before the web view, then try again.",
 };
 
 function causeOf(result: GitHubResult & { ok: false }): ObjectiveCause {
@@ -65,9 +69,31 @@ function readItems(body: unknown): Objective[] | null {
         if (typeof o?.id !== "string" || typeof o?.text !== "string") {
             return null;
         }
-        out.push({ id: o.id, text: o.text });
+        out.push(readObjective(o));
     }
     return out;
+}
+
+// The request body. The repository's "owner" is already a field, so the objective's owner goes under
+// its own name; null clears it, and a missing field leaves it as saved (D3).
+function wireBody(repo: Repo, sprint: string, change: ObjectiveChange): Record<string, unknown> {
+    const { owner, ...rest } = change as ObjectiveChange & { owner?: OwnerRecord | null };
+    const body: Record<string, unknown> = { owner: repo.owner, name: repo.name, sprint, ...rest };
+    if (owner !== undefined) {
+        body.objectiveOwner = owner;
+    }
+    return body;
+}
+
+// Whether the saved list in an answer carries the owner the change sent (D4, G14).
+export function keptOwner(change: ObjectiveChange, items: Objective[]): boolean {
+    const sent: OwnerRecord | null | undefined = (change as { owner?: OwnerRecord | null }).owner;
+    if (sent === undefined || sent === null || (change.change !== "add" && change.change !== "edit")) {
+        return true;
+    }
+    const row: Objective | undefined = items.find((o: Objective) => o.id === change.id);
+    // A row a teammate removed since is not an owner lost.
+    return row === undefined || sameOwner(row.owner, sent);
 }
 
 // Sends one change. The repository and sprint are fixed when it starts, so it lands where it was typed.
@@ -78,7 +104,7 @@ export async function saveObjective(gateway: GitHubGateway, repo: Repo, sprint: 
             to: "backend",
             path: OBJECTIVE_PATH,
             method: "POST",
-            body: { owner: repo.owner, name: repo.name, sprint, ...change },
+            body: wireBody(repo, sprint, change),
         });
     } catch {
         return { ok: false, cause: "backend-unavailable" };
@@ -87,7 +113,10 @@ export async function saveObjective(gateway: GitHubGateway, repo: Repo, sprint: 
         return { ok: false, cause: causeOf(result) };
     }
     const items: Objective[] | null = readItems(result.body);
-    return items === null ? { ok: false, cause: "other" } : { ok: true, items };
+    if (items === null) {
+        return { ok: false, cause: "other" };
+    }
+    return keptOwner(change, items) ? { ok: true, items } : { ok: false, cause: "owner-lost" };
 }
 
 // Saves the repository's objective limit (D11).
@@ -108,7 +137,7 @@ export async function saveObjectiveLimit(gateway: GitHubGateway, repo: Repo, lim
 // A row with typed text that is not saved yet keeps that text (G25).
 export function shownRows(saved: Objective[], drafts: Record<string, string>, adds: Objective[]): Objective[] {
     const ids: Set<string> = new Set(saved.map((o: Objective) => o.id));
-    return [...saved.map((o: Objective) => ({ id: o.id, text: drafts[o.id] ?? o.text })), ...adds.filter((a: Objective) => !ids.has(a.id)).map((a: Objective) => ({ id: a.id, text: drafts[a.id] ?? a.text }))];
+    return [...saved.map((o: Objective) => ({ ...o, text: drafts[o.id] ?? o.text })), ...adds.filter((a: Objective) => !ids.has(a.id)).map((a: Objective) => ({ ...a, text: drafts[a.id] ?? a.text }))];
 }
 
 // Whether the card still offers an empty row: only below the repository's limit (G36).
