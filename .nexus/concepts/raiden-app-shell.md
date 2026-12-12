@@ -1,8 +1,8 @@
 ---
 title: Raiden App Shell
 aliases: [raiden app, raiden pages frame]
-touches: [raiden-banner, raiden-page-host, grooming-backlog-view, raiden-web-view, raiden-sidebar, github-sign-in, github-client, repository-context, web-view-sign-out, live-backlog, grooming-sprint-bands, framed-web-view, grooming-issue-sheet]
-last_updated_by: "#229"
+touches: [raiden-banner, raiden-page-host, grooming-backlog-view, raiden-web-view, raiden-sidebar, github-sign-in, github-client, repository-context, web-view-sign-out, live-backlog, grooming-sprint-bands, framed-web-view, grooming-issue-sheet, roadmap-timeline]
+last_updated_by: "#264"
 status: active
 verification: verified
 ---
@@ -47,6 +47,7 @@ Reusable controls go into the design system, each with its own guideline page: s
 - [grooming-sprint-bands](grooming-sprint-bands.md) — Grooming is the first page the shell shows on every load: the band view, or a sign-in note without a live connection.
 - [framed-web-view](framed-web-view.md) — the framed web view mounts the shell with no banner and supplies a sign-out step, so the sidebar shows Sign out.
 - [grooming-issue-sheet](grooming-issue-sheet.md) — the shell holds the Issue View sheet's width and stores it with the other Grooming widths.
+- [roadmap-timeline](roadmap-timeline.md) — the shell shows the Timeline page when its sidebar item is selected and a person is signed in, and gives it the gateway for its requests.
 
 ## Decision Log
 
@@ -87,3 +88,6 @@ The Raiden tab now shows the framed web view, and the framed web view mounts the
 
 ### 2026-12-06 — #229 — Reciprocal link from grooming-issue-sheet
 The new grooming-issue-sheet page names this page as a neighbour, so this page names it back.
+
+### 2026-12-11 — #264 — Reciprocal link from roadmap-timeline
+The shell now shows the Timeline page in place of its placeholder, which roadmap-timeline records. The page keeps this page's rules: it is styled through design-system tokens only, and it reaches the network only through the gateway the host supplies.

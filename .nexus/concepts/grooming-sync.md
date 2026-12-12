@@ -1,21 +1,21 @@
 ---
 title: Grooming Sync
 aliases: [sprint sync, milestone sync, raiden records, repository partition, origin marker]
-touches: [grooming-sprint-bands, github-client, github-sign-in, sprint-goals, grooming-sprint-assignments, raiden-sprints, grooming-sync-source, grooming-band-order, backlog-project, grooming-milestone-create, project-iteration-create, sprint-objectives, objective-limit]
-last_updated_by: "#263"
+touches: [grooming-sprint-bands, github-client, github-sign-in, sprint-goals, grooming-sprint-assignments, raiden-sprints, grooming-sync-source, grooming-band-order, backlog-project, grooming-milestone-create, project-iteration-create, sprint-objectives, objective-limit, roadmap-timeline, milestone-sprint-placement]
+last_updated_by: "#264"
 status: active
 verification: verified
 ---
 
 # Grooming Sync
 
-When Grooming opens, Raiden's backend reads the repository's milestones and sprints from GitHub as the signed-in lead, updates Raiden's own records of them, and returns every record for the repository. Raiden owns these records. The sync writes nothing to GitHub. A milestone or sprint created from Grooming is recorded in the same synced form the sync would write.
+When Grooming or the Timeline opens, Raiden's backend reads the repository's milestones and sprints from GitHub as the signed-in lead, updates Raiden's own records of them, and returns every record for the repository. Raiden owns these records. The sync writes nothing to GitHub. A milestone or sprint created from Grooming is recorded in the same synced form the sync would write.
 
 ## How It Works
 
 The browser sends the lead's token and the repository's owner and name to the backend. The backend refuses an unknown origin or a request with no token before it reads anything. It reads GitHub with the token, so it sees only what the lead can see, and it drops the token when the request ends.
 
-Records are held in one partition per repository, keyed by GitHub's permanent identity for the repository. Each milestone and sprint record is marked as synced from GitHub or as Raiden-owned. Milestones are every milestone, open and closed. Synced sprints are every active and completed iteration of one iteration field on one linked project. Sprints a lead makes in Raiden are kept beside them, marked Raiden-owned, and a sync never changes them.
+Records are held in one partition per repository, keyed by GitHub's permanent identity for the repository. Each milestone and sprint record is marked as synced from GitHub or as Raiden-owned. Milestones are every milestone, open and closed. A closed milestone's record keeps the moment GitHub closed it, and an open or reopened milestone's record keeps none. Synced sprints are every active and completed iteration of one iteration field on one linked project. Sprints a lead makes in Raiden are kept beside them, marked Raiden-owned, and a sync never changes them.
 
 That project and field are the sync source, which grooming-sync-source picks and keeps.
 
@@ -44,6 +44,8 @@ A sync updates renamed or re-dated items in place and deletes items GitHub no lo
 - [project-iteration-create](project-iteration-create.md) — a created iteration is written as the same synced sprint record, so the next sync finds nothing to change.
 - [sprint-objectives](sprint-objectives.md) — the answer carries every sprint's objective list in rank order, and a sync never changes one.
 - [objective-limit](objective-limit.md) — the answer carries the repository's objective limit, or 3 when none is saved, and a sync never changes it.
+- [roadmap-timeline](roadmap-timeline.md) — the Timeline runs this same sync each time it opens and shows the milestones, sprints, goals and objectives from its answer.
+- [milestone-sprint-placement](milestone-sprint-placement.md) — the answer carries each closed milestone's close moment, which the placement rule reads as the close day.
 
 ## Decision Log
 
@@ -73,3 +75,6 @@ Epic #214 lets a lead create a GitHub milestone and a project iteration from Gro
 
 ### 2026-12-11 — #263 — The answer carries the objectives and the objective limit
 Grooming needs every sprint's objectives and the repository's limit when it opens. They ride on the sync answer, so there is no extra request and no extra failure path, which is the reasoning recorded for goals in #82. A sync never creates, changes or deletes an objective list or the limit. Trade-off: the answer grows with every sprint's objectives, past sprints included.
+
+### 2026-12-11 — #264 — The sync reads each milestone's close moment, and the Timeline runs the same sync
+The Timeline shows when a delivered milestone closed, and nothing read that before. The sync already reads every closed milestone, so the close moment adds a field, not a request. It is kept on the synced record and compared on each sync like the title and due date, so the first sync after deployment fills every closed record, and a created milestone is written with none. The record keeps the moment, not a day, because the page shows the close date as a local day and a stored day could not be converted back. The Timeline runs this sync when it opens, so the summary no longer names only Grooming. The new roadmap-timeline and milestone-sprint-placement pages are neighbours. Trade-off: the first sync after deployment rewrites every closed milestone record once. Refuted alternative: the Timeline reads close dates from GitHub itself. It needs no backend change, but it adds a second read and a failure path on load with no benefit.

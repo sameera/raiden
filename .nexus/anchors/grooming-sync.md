@@ -1,6 +1,6 @@
 ---
 concept: grooming-sync
-source_sha: e5aed1258f146a53791481dbbb3b07b4671f5504
+source_sha: dab9c77f9baedb08c0c8623ed3a6ca4be2b46b53
 generated: 2026-12-11
 ---
 
@@ -9,7 +9,7 @@ generated: 2026-12-11
 
 # Code Anchors: Grooming Sync
 
-- `backend/internal/handler/sync_test.go` — sync tests: refusals, source pick and keep, synced-only writes, rename and removal, the sprint field's name
+- `backend/internal/handler/sync_test.go` — sync tests: refusals, source pick and keep, synced-only writes, rename and removal, the sprint field's name, the close moment filled, cleared on reopen and compared
 - `backend/internal/store/store.go` — repository partition reads, writes, guarded writes and deletes in the single table
 - `backend/internal/handler/handler.go` — routes the sync request when sign-in and the store are configured
 - `backend/cmd/lambda/main.go` — gives the handler the table store
@@ -20,8 +20,10 @@ generated: 2026-12-11
 - `docs/system/stack.md` — the database holds Raiden's records
 - `backend/internal/docs/rules_test.go` — checks the written data rule
 - `backend/internal/handler/order.go` — the band orders the sync answer carries
-- `backend/internal/handler/sync.go` — the Grooming sync: origin and token checks, GitHub reads as the caller, source pick, synced-record reconcile, partition answer with goals, objectives, the objective limit, the may-edit flag, the sprint field's name and the backlog project; the synced milestone and sprint record forms a create also writes
-- `libs/app/src/groomingsync.ts` — sends the sync through the gateway and reads the answer into sprints, milestones, goals, objectives, the objective limit, the may-edit flag, the sprint field's name, the backlog project and a named cause
-- `backend/internal/handler/milestone.go` — the milestone create writes the same synced milestone record
+- `backend/internal/handler/sync.go` — the Grooming sync: origin and token checks, GitHub reads as the caller including each milestone's close moment, source pick, synced-record reconcile, partition answer with goals, objectives, the objective limit, the may-edit flag, the sprint field's name and the backlog project; the synced milestone and sprint record forms a create also writes
+- `libs/app/src/groomingsync.ts` — sends the sync through the gateway and reads the answer into sprints, milestones with their close moment, goals, objectives, the objective limit, the may-edit flag, the sprint field's name, the backlog project and a named cause
+- `backend/internal/handler/milestone.go` — the milestone create writes the same synced milestone record, with no close moment
 - `backend/internal/handler/iterationcreate.go` — the iteration create writes the same synced sprint record
 - `backend/internal/handler/objectives.go` — the objective lists and the objective limit the sync answer carries
+- `backend/internal/handler/milestone_test.go` — a created milestone is recorded with no close moment, so the next sync changes nothing
+- `libs/app/src/timeline.tsx` — the Timeline runs the same sync on open

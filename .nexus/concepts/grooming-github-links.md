@@ -1,8 +1,8 @@
 ---
 title: Grooming GitHub Links
 aliases: [issue links, issue reference link, new initiative link, open issue on github]
-touches: [raiden-page-host, repository-context, live-backlog-rows, grooming-milestone-headers, issue-reference-display]
-last_updated_by: "#248"
+touches: [raiden-page-host, repository-context, live-backlog-rows, grooming-milestone-headers, issue-reference-display, timeline-cards]
+last_updated_by: "#264"
 status: active
 verification: verified
 ---
@@ -34,6 +34,7 @@ Each link opens in a new tab and gives that tab no handle back to Raiden. A clic
 - [live-backlog-rows](live-backlog-rows.md) — each live backlog row links to its issue, and a parent in another repository links to that repository's issue page.
 - [grooming-milestone-headers](grooming-milestone-headers.md) — each milestone header links to the milestone's edit page in GitHub, in a new tab under the same link rules.
 - [issue-reference-display](issue-reference-display.md) — the issue link wraps the reference and its repository name, and a link to another repository carries the full reference as its name.
+- [timeline-cards](timeline-cards.md) — a Timeline milestone block is a link to the milestone's GitHub page, opened in a new tab under these link rules.
 
 ## Decision Log
 
@@ -60,3 +61,6 @@ A linked project can hold issues from several repositories, and each such backlo
 
 ### 2026-12-07 — #248 — Reciprocal link from issue-reference-display
 The new issue-reference-display page names this page as a neighbour, so this page names it back.
+
+### 2026-12-11 — #264 — Reciprocal link from timeline-cards
+A milestone block on the Timeline now opens the milestone's GitHub page, which timeline-cards records. It follows this page's rules: a new tab with no handle back, a click that stays inside Raiden, and no drag.

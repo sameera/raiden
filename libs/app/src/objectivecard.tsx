@@ -121,6 +121,8 @@ function ObjectiveEditor({ gateway, repo, sprint, sprintName, saved, limit, logi
     // Moves not yet confirmed. The card shows them applied, and returns to the saved order when one fails (D9, G17).
     const [moves, setMoves] = useState<{ id: string; after: string }[]>([]);
     const [announce, setAnnounce] = useState<string>("");
+    // The objective whose removal awaits a yes or no.
+    const [removing, setRemoving] = useState<string | null>(null);
     const dragging = useRef<string | null>(null);
     const refocus = useRef<string | null>(null);
     const listEl = useRef<HTMLOListElement>(null);
@@ -302,6 +304,12 @@ function ObjectiveEditor({ gateway, repo, sprint, sprintName, saved, limit, logi
         return { change: "add", id, text: value, ...(owner ? { owner } : {}) };
     };
 
+    const confirmRemove = (id: string): void => {
+        setRemoving(null);
+        setAnnounce("Objective removed");
+        enqueue({ change: "remove", id });
+    };
+
     const retry = (): void => {
         setFailed(null);
         queue.resume();
@@ -380,6 +388,38 @@ function ObjectiveEditor({ gateway, repo, sprint, sprintName, saved, limit, logi
                             }}
                             onCommit={(value: string, picked: PeopleEntry | null) => commitRow(o, value, picked)}
                         />
+                        {removing === o.id ? (
+                            <span class="rd-band__objective-confirm rd-text-small" role="group" aria-label={`Remove objective ${i + 1}?`}>
+                                <span>Remove this objective?</span>
+                                <button type="button" class="rd-btn rd-btn--sm" data-objective-confirm={o.id} onClick={() => confirmRemove(o.id)}>
+                                    Remove
+                                </button>
+                                <button
+                                    type="button"
+                                    class="rd-btn rd-btn--sm"
+                                    autoFocus
+                                    onClick={() => setRemoving(null)}
+                                    onKeyDown={(e: KeyboardEvent) => e.key === "Escape" && setRemoving(null)}
+                                >
+                                    Keep
+                                </button>
+                            </span>
+                        ) : (
+                            list.some((x: Objective) => x.id === o.id) && (
+                                <button
+                                    type="button"
+                                    class="rd-icon-btn rd-band__objective-remove"
+                                    data-objective-remove={o.id}
+                                    aria-label={`Remove objective ${i + 1} for ${sprintName}`}
+                                    title="Remove objective"
+                                    onClick={() => setRemoving(o.id)}
+                                >
+                                    <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                        <path d="M2.5 4h11M6 4V2.5h4V4M4 4l.7 9.5h6.6L12 4M6.5 7v4M9.5 7v4" />
+                                    </svg>
+                                </button>
+                            )
+                        )}
                     </li>
                 ))}
                 {!atLimit && (
