@@ -4,9 +4,10 @@ import type { VNode } from "preact";
 import { useEffect, useRef, useState } from "preact/hooks";
 import type { GitHubGateway } from "./gateway.ts";
 import type { Repo } from "./repo.tsx";
+import type { CardQueue } from "./cardqueue.ts";
 import { CAUSE_TEXT, GOAL_CAP, normalizeGoal, saveGoal, type GoalCause } from "./goals.ts";
 
-interface SprintGoalProps {
+export interface SprintGoalProps {
     gateway: GitHubGateway;
     repo: Repo;
     sprint: string;
@@ -14,6 +15,8 @@ interface SprintGoalProps {
     // The goal the Grooming sync returned, or "" when the sprint has none.
     saved: string;
     mayEdit: boolean;
+    // The card's one queue of saves, shared with its objectives (D6, G24).
+    queue: CardQueue;
     // Hears each goal the store confirmed, also after the card went away.
     onSaved?: (text: string) => void;
 }
@@ -28,11 +31,11 @@ export function SprintGoal(props: SprintGoalProps): VNode | null {
     return <GoalField {...props} />;
 }
 
-function GoalField({ gateway, repo, sprint, sprintName, saved, onSaved }: SprintGoalProps): VNode {
+function GoalField({ gateway, repo, sprint, sprintName, saved, queue, onSaved }: SprintGoalProps): VNode {
     const [text, setText] = useState<string>(saved);
     const [state, setState] = useState<SaveState>({ kind: "idle" });
-    // The last goal the store holds, the text waiting for the write in flight, and whether a
-    // write is in flight: at most one per card (D5).
+    // The last goal the store holds, the text waiting in the card's queue, and whether a goal save
+    // is in flight. The queue holds at most one goal save, the latest text (D6, G24).
     const stored = useRef<string>(saved);
     const queued = useRef<string | null>(null);
     const inFlight = useRef<boolean>(false);
@@ -52,52 +55,48 @@ function GoalField({ gateway, repo, sprint, sprintName, saved, onSaved }: Sprint
         }
     }, [saved]);
 
-    // A write keeps going after the card goes away, so it lands on its own repository and sprint,
-    // but its result is never shown on another page (G12).
-    const send = (value: string): void => {
-        inFlight.current = true;
-        setState({ kind: "saving" });
-        void saveGoal(gateway, repo, sprint, value).then((result) => {
-            inFlight.current = false;
-            if (result.ok) {
-                stored.current = value;
-                onSaved?.(value);
-            }
-            if (!mounted.current) {
-                return;
-            }
-            const next: string | null = queued.current;
-            queued.current = null;
-            if (next !== null && (next !== stored.current || !result.ok)) {
-                send(next);
-            } else if (result.ok || next !== null) {
-                setState({ kind: "idle" });
-            } else {
-                setState({ kind: "failed", cause: result.cause });
-            }
+    // A save keeps going after the card goes away, so it lands on its own repository and sprint,
+    // but its result is never shown on another page (G12, G31).
+    const enqueue = (value: string): void => {
+        queued.current = value;
+        queue.push({
+            key: "goal",
+            run: async () => {
+                inFlight.current = true;
+                if (queued.current === value) {
+                    queued.current = null;
+                }
+                if (mounted.current) {
+                    setState({ kind: "saving" });
+                }
+                const result = await saveGoal(gateway, repo, sprint, value);
+                inFlight.current = false;
+                if (result.ok) {
+                    stored.current = value;
+                    onSaved?.(value);
+                }
+                if (mounted.current) {
+                    setState(result.ok ? { kind: "idle" } : { kind: "failed", cause: result.cause });
+                }
+                return result.ok;
+            },
         });
     };
 
     const commit = (raw: string): void => {
         const value: string = normalizeGoal(raw);
         setText(value);
-        if (inFlight.current) {
-            queued.current = value;
-            return;
-        }
-        if (value === stored.current) {
+        // After a failed save the queue still holds the old text, so the new text replaces it. While a
+        // goal save is in flight the store may soon hold other text, so the text left here goes after it.
+        if (value === stored.current && queued.current === null && !inFlight.current && state.kind !== "failed") {
             setState({ kind: "idle" });
             return;
         }
-        send(value);
+        enqueue(value);
     };
 
     const retry = (): void => {
-        if (inFlight.current) {
-            queued.current = text;
-            return;
-        }
-        send(text);
+        queue.resume();
     };
 
     return (

@@ -24,6 +24,7 @@ export type GitHubFailureKind = "sign-in-needed" | "network" | "rate-limit" | "p
 // because a linked project now supplies the repository's sprints (story #122). "title-taken" and
 // "milestone-write-refused" are a refused milestone create (story #216). "iterations-changed" is
 // an iteration create after which an earlier iteration was missing or changed (story #217).
+// "objective-limit", "unknown-objective" and "objectives-changed" are a refused objective change (epic #263).
 export const BACKEND_REASONS = [
     "project-unreadable",
     "unknown-sprint",
@@ -32,6 +33,9 @@ export const BACKEND_REASONS = [
     "title-taken",
     "milestone-write-refused",
     "iterations-changed",
+    "objective-limit",
+    "unknown-objective",
+    "objectives-changed",
 ] as const;
 export type BackendReason = (typeof BACKEND_REASONS)[number];
 

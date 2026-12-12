@@ -387,3 +387,15 @@
 .rd-issue-sheet__body blockquote { margin-inline: 0; padding-inline: var(--rd-space-3); border-left: 3px solid var(--rd-border); color: var(--rd-fg-muted); }
 .rd-issue-sheet__body li:has(> input[type="checkbox"]) { list-style: none; margin-inline-start: calc(-1 * var(--rd-space-4)); }
 .rd-tooltip-wrap.rd-lb-waiting { display: block; flex: 1 1 auto; min-width: 0; width: auto; }
+.rd-band__objectives-edit { margin: var(--rd-space-2) 0 0; display: flex; flex-direction: column; gap: var(--rd-space-1); }
+.rd-band__objectives-title { margin: 0; color: var(--rd-fg-muted); }
+.rd-band__objectives { margin: var(--rd-space-2) 0 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: var(--rd-space-1); }
+.rd-band__objectives-edit .rd-band__objectives { margin: 0; }
+.rd-band__objective { display: flex; align-items: baseline; gap: var(--rd-space-2); overflow-wrap: anywhere; }
+ol.rd-band__objectives:not(.rd-band__objectives-edit *) { list-style: decimal inside; display: block; }
+.rd-band__rank { color: var(--rd-fg-muted); min-width: 2ch; }
+.rd-band__objective-field { flex: 1; min-width: 0; font: inherit; }
+.rd-settings-repo { margin: var(--rd-space-4) 0; }
+.rd-settings-repo__row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--rd-space-2); }
+.rd-band__handle { cursor: grab; color: var(--rd-fg-muted); user-select: none; }
+.rd-band__objectives-edit .rd-sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }

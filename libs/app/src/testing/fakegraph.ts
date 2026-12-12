@@ -64,6 +64,9 @@ export interface FakeOptions {
     // What Raiden's backend answers to a band order write, when it returns a result. Otherwise the
     // order is saved in `orders`, which every later sync answer returns (epic #149).
     order?: (request: GitHubRequest) => GitHubResult | undefined | Promise<GitHubResult | undefined>;
+    // What Raiden's backend answers to an objective change or a limit write, when it returns a
+    // result. Otherwise the change is applied to `objectives` or `limit` (epic #263).
+    objective?: (request: GitHubRequest) => GitHubResult | undefined | Promise<GitHubResult | undefined>;
 }
 
 export interface FakeSync {
@@ -78,6 +81,9 @@ export interface FakeSync {
     assignments?: Record<string, string | null>;
     // Saved band orders; a null band is the no-sprint band (epic #149).
     orders?: { band: string | null; issues: string[] }[];
+    // Saved objectives by sprint id, in rank order, and the repository's objective limit (epic #263).
+    objectives?: Record<string, { id: string; text: string }[]>;
+    objectiveLimit?: number;
     mayEdit?: boolean;
 }
 
@@ -96,6 +102,9 @@ export interface FakeGitHub extends GitHubGateway {
     milestones: Record<string, unknown>[];
     // The band orders the fake backend holds, by band key ("" for no sprint).
     orders: Map<string, string[]>;
+    // The objectives and the limit the fake backend holds.
+    objectives: Record<string, { id: string; text: string }[]>;
+    limit: number;
 }
 
 // How many ancestor levels the query asks for in full: one less than its `parent {` selections,
@@ -178,6 +187,8 @@ export function fakeGitHub(o: FakeOptions): FakeGitHub {
         assignments: typeof o.sync === "object" ? { ...(o.sync.assignments ?? {}) } : {},
         sprints: [],
         milestones: [],
+        objectives: typeof o.sync === "object" ? structuredClone(o.sync.objectives ?? {}) : {},
+        limit: typeof o.sync === "object" ? (o.sync.objectiveLimit ?? 3) : 3,
         orders: new Map((typeof o.sync === "object" ? (o.sync.orders ?? []) : []).map((x) => [x.band ?? "", x.issues])),
         async request(request: GitHubRequest): Promise<GitHubResult> {
             if (request.to === "backend") {
@@ -194,6 +205,34 @@ export function fakeGitHub(o: FakeOptions): FakeGitHub {
                         gateway.goals[b.sprint] = b.text;
                     }
                     return { ok: true, status: 200, body: { sprint: b.sprint, text: b.text } };
+                }
+                if (request.path === "/grooming/objective" || request.path === "/grooming/limit") {
+                    const forced = await o.objective?.(request);
+                    if (forced) {
+                        return forced;
+                    }
+                    if (request.path === "/grooming/limit") {
+                        gateway.limit = (request.body as { limit: number }).limit;
+                        return { ok: true, status: 200, body: { limit: gateway.limit } };
+                    }
+                    const b = request.body as { sprint: string; change: string; id: string; text: string; after?: string };
+                    let list = [...(gateway.objectives[b.sprint] ?? [])];
+                    if (b.change === "add" && !list.some((x) => x.id === b.id)) {
+                        list.push({ id: b.id, text: b.text });
+                    } else if (b.change === "text") {
+                        list = list.map((x) => (x.id === b.id ? { id: x.id, text: b.text } : x));
+                    } else if (b.change === "remove") {
+                        list = list.filter((x) => x.id !== b.id);
+                    } else if (b.change === "move") {
+                        const moved = list.find((x) => x.id === b.id);
+                        if (moved) {
+                            const rest = list.filter((x) => x.id !== b.id);
+                            const place = b.after === "top" ? 0 : rest.findIndex((x) => x.id === b.after) + 1;
+                            list = [...rest.slice(0, place), moved, ...rest.slice(place)];
+                        }
+                    }
+                    gateway.objectives[b.sprint] = list;
+                    return { ok: true, status: 200, body: { sprint: b.sprint, objectives: list } };
                 }
                 if (request.path === "/grooming/move") {
                     const forced = await o.move?.(request);
@@ -263,6 +302,8 @@ export function fakeGitHub(o: FakeOptions): FakeGitHub {
                         sprints: [...(sync.sprints ?? []), ...gateway.sprints],
                         milestones: [...(sync.milestones ?? []), ...gateway.milestones],
                         goals: Object.entries(gateway.goals).map(([sprint, text]) => ({ sprint, text })),
+                        objectives: Object.entries(gateway.objectives).map(([sprint, items]) => ({ sprint, items })),
+                        objectiveLimit: gateway.limit,
                         assignments: Object.entries(gateway.assignments).map(([issue, sprint]) => ({ issue, sprint })),
                         orders: [...gateway.orders].map(([band, issues]) => ({ band: band === "" ? null : band, issues })),
                         mayEdit: sync.mayEdit ?? false,

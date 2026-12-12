@@ -50,7 +50,7 @@ function valid(value: unknown, key: string, build: string): value is SavedEntry 
     const sync: unknown = value.sync;
     const state: unknown = value.state;
     return (
-        isObject(sync) && sync.ok === true && Array.isArray(sync.sprints) && Array.isArray(sync.milestones) && isObject(sync.goals) && sync.orders instanceof Map &&
+        isObject(sync) && sync.ok === true && Array.isArray(sync.sprints) && Array.isArray(sync.milestones) && isObject(sync.goals) && isObject(sync.objectives) && typeof sync.objectiveLimit === "number" && sync.orders instanceof Map &&
         isObject(state) && state.ok === true && Array.isArray(state.issues) && typeof state.hidden === "number"
     );
 }

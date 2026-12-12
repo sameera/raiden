@@ -4,6 +4,7 @@ package store
 
 import (
 	"context"
+	"errors"
 	"log/slog"
 	"os"
 
@@ -12,6 +13,13 @@ import (
 	"github.com/aws/aws-sdk-go-v2/service/dynamodb"
 	"github.com/aws/aws-sdk-go-v2/service/dynamodb/types"
 )
+
+// ErrConflict says a guarded save found the record changed since it was read (epic #263, R1).
+var ErrConflict = errors.New("record changed since it was read")
+
+// RevAttr is the attribute a guarded record keeps its revision in. The store never sets it: the
+// caller puts the next revision in the item it saves.
+const RevAttr = "rev"
 
 // TableName returns the table name from RAIDEN_TABLE, default "raiden".
 func TableName() string {
@@ -45,6 +53,9 @@ type Records interface {
 	Query(ctx context.Context, pk string) ([]Item, error)
 	Put(ctx context.Context, pk string, item Item) error
 	Delete(ctx context.Context, pk, sk string) error
+	// PutGuarded saves the item only when the stored record's RevAttr is still `was`, where an
+	// empty `was` means no record is stored. Otherwise it saves nothing and returns ErrConflict.
+	PutGuarded(ctx context.Context, pk string, item Item, was string) error
 }
 
 // Dynamo stores records in the single table, with the partition in "pk" and the record in "sk".
@@ -90,6 +101,18 @@ func (d Dynamo) Query(ctx context.Context, pk string) ([]Item, error) {
 }
 
 func (d Dynamo) Put(ctx context.Context, pk string, item Item) error {
+	return d.put(ctx, pk, item, nil, nil, nil)
+}
+
+func (d Dynamo) PutGuarded(ctx context.Context, pk string, item Item, was string) error {
+	if was == "" {
+		return d.put(ctx, pk, item, aws.String("attribute_not_exists(sk)"), nil, nil)
+	}
+	return d.put(ctx, pk, item, aws.String("#r = :r"), map[string]string{"#r": RevAttr},
+		map[string]types.AttributeValue{":r": &types.AttributeValueMemberS{Value: was}})
+}
+
+func (d Dynamo) put(ctx context.Context, pk string, item Item, cond *string, names map[string]string, values map[string]types.AttributeValue) error {
 	raw := map[string]types.AttributeValue{
 		"pk": &types.AttributeValueMemberS{Value: pk},
 		"sk": &types.AttributeValueMemberS{Value: item.SK},
@@ -99,7 +122,14 @@ func (d Dynamo) Put(ctx context.Context, pk string, item Item) error {
 			raw[k] = &types.AttributeValueMemberS{Value: v}
 		}
 	}
-	_, err := d.Client.PutItem(ctx, &dynamodb.PutItemInput{TableName: aws.String(TableName()), Item: raw})
+	_, err := d.Client.PutItem(ctx, &dynamodb.PutItemInput{
+		TableName: aws.String(TableName()), Item: raw, ConditionExpression: cond,
+		ExpressionAttributeNames: names, ExpressionAttributeValues: values,
+	})
+	var failed *types.ConditionalCheckFailedException
+	if errors.As(err, &failed) {
+		return ErrConflict
+	}
 	return err
 }
 

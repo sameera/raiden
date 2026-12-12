@@ -229,8 +229,9 @@ describe("framed sign-in result (G2, G4, G5, G7)", () => {
         await vi.advanceTimersByTimeAsync(50);
         expect(controller.get().busy).toBe(true);
         r.popup.closed = true;
-        await vi.advanceTimersByTimeAsync(1000);
-        expect(controller.get()).toMatchObject({ busy: false, login: null, notice: true });
+        // The attempt's SHA-256 digest settles on real time, outside the fake clock. Under load it can
+        // land after a fixed advance, so wait for the result and keep the fake clock moving.
+        await vi.waitFor(() => expect(controller.get()).toMatchObject({ busy: false, login: null, notice: true }), { timeout: 10_000, interval: 100 });
         // The next attempt replaces the unused one.
         r.popup.closed = false;
         controller.start();
