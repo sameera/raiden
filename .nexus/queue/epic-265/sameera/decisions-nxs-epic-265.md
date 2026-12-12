@@ -17,3 +17,13 @@
 - **Choice:** A saved field with an @name waits for the people copy (read if none is held yet) before it decides whether the @name is an exact match.
 - **Why:** The exact-match rule needs the list, and a fast typist may leave the field before the menu ever loaded it.
 - **Refuted alternative:** Skip the exact-match rule when no copy is loaded, which would turn a typed owner into plain text by timing.
+
+## 2026-12-11 — Showing an owner reads the people copy through a store-only peek
+- **Choice:** The display reads the browser's copy with a new `peekPeople` that only reads the store, and matches by kind and GitHub number.
+- **Why:** `loadPeople` may ask GitHub and may delete a copy, and showing an owner must do neither (G4).
+- **Refuted alternative:** Call `loadPeople` from each card, which would send GitHub reads when the roadmap only shows text.
+
+## 2026-12-11 — A goal editor's row compares owners by kind and number, not handle
+- **Choice:** The field shows the copy's current handle, and a row counts as changed only when the owner's kind or number differs.
+- **Why:** Leaving an untouched row after a rename must not send a save that rewrites the saved handle.
+- **Refuted alternative:** Compare the handle too, which would write on every blur after a rename and race the revision guard.

@@ -7,8 +7,9 @@ import type { CardQueue } from "./cardqueue.ts";
 import type { GitHubGateway } from "./gateway.ts";
 import type { Repo } from "./repo.tsx";
 import type { Objective } from "./groomingsync.ts";
+import { OwnerTag, shownOwner, usePeopleCopy } from "./ownerdisplay.tsx";
 import { OwnerField, type PeopleSource } from "./ownerfield.tsx";
-import { atNames, resolveField, sameOwner, withToken, type OwnerRecord } from "./ownermenu.ts";
+import { atNames, resolveField, withToken, type OwnerRecord } from "./ownermenu.ts";
 import { loadPeople, usePeopleStore, type PeopleCopy, type PeopleEntry } from "./peoplecopy.ts";
 import {
     OBJECTIVE_CAP,
@@ -48,6 +49,8 @@ export const RANK_HINT: string = "Alt+Up and Alt+Down move the focused objective
 export const LIMIT_NOTE: string = "This sprint holds the most objectives the repository allows. Settings changes the limit.";
 
 export function SprintObjectives(props: SprintObjectivesProps): VNode | null {
+    // The browser's copy gives the owner's current handle; showing asks GitHub nothing (epic #265, D2, G4).
+    const copy = usePeopleCopy(props.login, props.repo);
     // Text is rendered as text only, so markup in an objective is never read as markup (G18).
     if (!props.mayEdit) {
         return props.saved.length === 0 ? null : (
@@ -55,6 +58,7 @@ export function SprintObjectives(props: SprintObjectivesProps): VNode | null {
                 {props.saved.map((o: Objective) => (
                     <li key={o.id} class="rd-band__objective">
                         {o.text}
+                        <OwnerTag owner={o.owner} copy={copy} />
                     </li>
                 ))}
             </ol>
@@ -69,6 +73,7 @@ function ObjectiveEditor({ gateway, repo, sprint, sprintName, saved, limit, logi
     // The list of people and teams for the @ menu: read from the browser's copy, with GitHub asked
     // in the background when the copy is old (epic #265, D9, D11).
     const peopleStore = usePeopleStore();
+    const stillCopy = usePeopleCopy(login, repo);
     const [copy, setCopy] = useState<PeopleCopy | null>(null);
     const [peopleState, setPeopleState] = useState<"idle" | "loading" | "failed">("idle");
     const [needsText, setNeedsText] = useState<boolean>(false);
@@ -99,6 +104,8 @@ function ObjectiveEditor({ gateway, repo, sprint, sprintName, saved, limit, logi
         reading.current = read;
         return read;
     };
+    // The owner as the field shows it: the copy's current handle when it holds the owner (D2, G3).
+    const shown = (o: OwnerRecord | undefined): OwnerRecord | undefined => (o ? shownOwner(o, copy ?? stillCopy) : undefined);
     const source: PeopleSource | undefined =
         peopleStore && login
             ? { copy, state: peopleState, open: () => void readPeople(), ensure: () => (copy ? Promise.resolve(copy.entries) : (reading.current ?? readPeople())) }
@@ -225,7 +232,7 @@ function ObjectiveEditor({ gateway, repo, sprint, sprintName, saved, limit, logi
         if (was === undefined) {
             return;
         }
-        const got = resolveField(raw, picked, was.owner, entries);
+        const got = resolveField(raw, picked, shown(was.owner), entries);
         const value: string = normalizeObjective(got.text);
         if (value === "" && got.owner === null) {
             setNeedsText(false);
@@ -241,7 +248,8 @@ function ObjectiveEditor({ gateway, repo, sprint, sprintName, saved, limit, logi
         }
         setNeedsText(false);
         const textChanged: boolean = value !== was.text;
-        const ownerChanged: boolean = !sameOwner(got.owner, was.owner);
+        // The same GitHub number is the same owner, whatever handle the field showed (D2).
+        const ownerChanged: boolean = !(got.owner === null || was.owner === undefined ? got.owner === null && was.owner === undefined : got.owner.kind === was.owner.kind && got.owner.id === was.owner.id);
         if (!textChanged && !ownerChanged) {
             setDrafts((d) => {
                 const { [o.id]: _gone, ...rest } = d;
@@ -333,8 +341,8 @@ function ObjectiveEditor({ gateway, repo, sprint, sprintName, saved, limit, logi
                             data-objective={o.id}
                             maxLength={OBJECTIVE_CAP}
                             aria-label={`Objective ${i + 1} for ${sprintName}`}
-                            value={drafts[o.id] !== undefined ? o.text : withToken(o.text, o.owner)}
-                            previous={o.owner?.handle}
+                            value={drafts[o.id] !== undefined ? o.text : withToken(o.text, shown(o.owner))}
+                            previous={shown(o.owner)?.handle}
                             source={source}
                             onValue={(value: string) => {
                                 setNeedsText(false);

@@ -385,3 +385,14 @@ export async function refreshPeople(deps: PeopleDeps, login: string, repo: Repo)
     const read: ReadOutcome = await singleRead(deps, login, repo);
     return read.ok ? { ok: true, copy: read.copy } : read;
 }
+
+// The saved copy for this person and repository, or null. It reads the browser's store only: no
+// request to GitHub or to Raiden's backend, and nothing is written or deleted (epic #265, D2, G4).
+export async function peekPeople(store: PeopleStore, login: string, repo: Repo): Promise<PeopleCopy | null> {
+    try {
+        const raw: unknown = await store.get(peopleKey(login, repo));
+        return usable(raw, peopleKey(login, repo)) ? raw : null;
+    } catch {
+        return null;
+    }
+}
