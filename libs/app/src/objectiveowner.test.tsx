@@ -278,6 +278,38 @@ describe("an owner is saved with its objective as one change (265:G11, 265:G18, 
         expect(gateway.backend.every((r) => ["/grooming/objective", "/grooming/sync"].includes(r.path))).toBe(true);
     });
 
+    it("keeps the order of the card's changes when an @name row is left before the people list was read (265:G8, 265:G18)", async () => {
+        // No copy in the browser: the @name is matched only once GitHub answers the people read.
+        people.clear();
+        let release: () => void = () => undefined;
+        const held: Promise<void> = new Promise<void>((r) => (release = r));
+        const collaborators = { pageInfo: { hasNextPage: false, endCursor: null }, nodes: [{ databaseId: 11, login: "ada", name: "Ada Lovelace" }] };
+        const gateway = await openLive({
+            objectives: { a: [obj("1", "One"), obj("2", "Two")] },
+            override: async (_i: number, r: GitHubRequest) => {
+                if (!String((r.body as { query?: string } | undefined)?.query ?? "").startsWith("query People")) {
+                    return undefined;
+                }
+                await held;
+                return { ok: true, status: 200, body: { data: { repository: { owner: { __typename: "User" }, collaborators } } } } as GitHubResult;
+            },
+        });
+        const [one, two] = rowFields("a") as [HTMLInputElement, HTMLInputElement];
+        await typeAt(one, "@ada One");
+        await leave(one);
+        await typeAt(two, "Two more");
+        await leave(two);
+        // The later edit waits behind the first, which waits for the people list.
+        expect(writes(gateway)).toHaveLength(0);
+        await act(async () => release());
+        await settle();
+        expect(writes(gateway).map((w) => (w.body as { id: string }).id)).toEqual(["1", "2"]);
+        expect(bodyOf(gateway, 0)).toMatchObject({ change: "edit", id: "1", objectiveOwner: GITHUB_OWNER_ADA });
+        expect("text" in bodyOf(gateway, 0)).toBe(false);
+        expect(bodyOf(gateway, 1)).toMatchObject({ change: "edit", id: "2", text: "Two more" });
+        expect(gateway.objectives.a).toEqual([{ id: "1", text: "One", owner: GITHUB_OWNER_ADA }, obj("2", "Two more")]);
+    });
+
     it("saves an exact @name typed without a pick as the owner and takes it out of the text (265:G18)", async () => {
         const gateway = await openLive();
         const add = addRow("a")!;

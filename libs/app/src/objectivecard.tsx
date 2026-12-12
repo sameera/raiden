@@ -145,15 +145,26 @@ function ObjectiveEditor({ gateway, repo, sprint, sprintName, saved, limit, logi
         }
     }, [saved]);
 
-    const enqueue = (next: ObjectiveChange, raw?: string): void => {
+    // A change is given its place in the queue when it is made. `next` may be a plan that finds the
+    // change only when its turn comes, for an @name that waits for the people list (D11): the
+    // card's later changes still go out after it, in the order they were made.
+    const enqueue = (next: ObjectiveChange | (() => Promise<ObjectiveChange | null>), raw?: string): void => {
         pending.current += 1;
+        let planned: Promise<ObjectiveChange | null> | undefined;
         queue.push({
             run: async () => {
+                // A save sent again after Try again reuses the change it found the first time.
+                planned ??= typeof next === "function" ? next() : Promise.resolve(next);
+                const change: ObjectiveChange | null = await planned;
+                if (change === null) {
+                    pending.current -= 1;
+                    return true;
+                }
                 if (mounted.current) {
                     setSaving(true);
                     setFailed(null);
                 }
-                const result = await saveObjective(gateway, repo, sprint, next);
+                const result = await saveObjective(gateway, repo, sprint, change);
                 if (!result.ok) {
                     if (mounted.current) {
                         setSaving(false);
@@ -162,7 +173,7 @@ function ObjectiveEditor({ gateway, repo, sprint, sprintName, saved, limit, logi
                     return false;
                 }
                 pending.current -= 1;
-                if (next.change === "move" && mounted.current) {
+                if (change.change === "move" && mounted.current) {
                     setMoves((m) => m.slice(1));
                 }
                 confirmed.current = result.items;
@@ -177,7 +188,7 @@ function ObjectiveEditor({ gateway, repo, sprint, sprintName, saved, limit, logi
                         const kept: Record<string, string> = {};
                         for (const o of result.items) {
                             // A draft stays when it differs from what was saved and from what this save sent.
-                            const sent: boolean = raw !== undefined && next.change !== "move" && next.change !== "remove" && next.id === o.id && d[o.id] === raw;
+                            const sent: boolean = raw !== undefined && change.change !== "move" && change.change !== "remove" && change.id === o.id && d[o.id] === raw;
                             if (d[o.id] !== undefined && d[o.id] !== o.text && d[o.id] !== withToken(o.text, o.owner) && !sent) {
                                 kept[o.id] = d[o.id]!;
                             }
@@ -193,6 +204,9 @@ function ObjectiveEditor({ gateway, repo, sprint, sprintName, saved, limit, logi
     const base: Objective[] = shownRows(list, drafts, adds);
     // While a write has failed the card shows the saved order; Try again shows the moves again.
     const rows: Objective[] = failed === null ? moves.reduce((acc: Objective[], m) => applyMove(acc, m.id, m.after), base) : base;
+    // The card as last shown, for a commit whose change is found after the people list arrives.
+    const latest = useRef({ list, adds, rows });
+    latest.current = { list, adds, rows };
 
     useEffect(() => {
         if (refocus.current !== null) {
@@ -214,37 +228,42 @@ function ObjectiveEditor({ gateway, repo, sprint, sprintName, saved, limit, logi
         enqueue({ change: "move", id, after });
     };
 
-    // Runs a commit with the list of people and teams. A saved @name is matched against it, so when no
-    // copy has been read yet the list is read first (D11).
-    const withEntries = (raw: string, run: (entries: PeopleEntry[]) => void): void => {
+    // Commits a field with the list of people and teams. A saved @name is matched against it. When no
+    // copy has been read yet, the commit takes its place in the queue now and finds its change once
+    // the list is read (D11, sprint-card-save-queue invariant 2).
+    const commitWith = (raw: string, plan: (entries: PeopleEntry[]) => ObjectiveChange | null): void => {
         if (copy !== null || source === undefined || atNames(raw).length === 0) {
-            run(copy?.entries ?? []);
+            const change: ObjectiveChange | null = plan(copy?.entries ?? []);
+            if (change !== null) {
+                enqueue(change, raw);
+            }
         } else {
-            void source.ensure().then(run);
+            const waiting: PeopleSource = source;
+            enqueue(() => waiting.ensure().then(plan), raw);
         }
     };
 
     // What a field names when it is saved: the text without the @owner, and the owner (D11).
-    const commitRow = (o: Objective, raw: string, picked: PeopleEntry | null): void => withEntries(raw, (entries) => commitRowWith(o, raw, picked, entries));
-    const commitRowWith = (o: Objective, raw: string, picked: PeopleEntry | null, entries: PeopleEntry[]): void => {
+    const commitRow = (o: Objective, raw: string, picked: PeopleEntry | null): void => commitWith(raw, (entries) => planRow(o, raw, picked, entries));
+    const planRow = (o: Objective, raw: string, picked: PeopleEntry | null, entries: PeopleEntry[]): ObjectiveChange | null => {
+        const { list, adds } = latest.current;
         const isAdd: boolean = adds.some((a: Objective) => a.id === o.id) && !list.some((x: Objective) => x.id === o.id);
         const was: Objective | undefined = list.find((x: Objective) => x.id === o.id) ?? (isAdd ? adds.find((a: Objective) => a.id === o.id) : undefined);
         if (was === undefined) {
-            return;
+            return null;
         }
         const got = resolveField(raw, picked, shown(was.owner), entries);
         const value: string = normalizeObjective(got.text);
         if (value === "" && got.owner === null) {
             setNeedsText(false);
             setDrafts((d) => ({ ...d, [o.id]: "" }));
-            enqueue({ change: "remove", id: o.id });
-            return;
+            return { change: "remove", id: o.id };
         }
         if (value === "") {
             // Text that is empty without the owner is not saved; the row asks for it and keeps what was typed.
             setNeedsText(true);
             setDrafts((d) => ({ ...d, [o.id]: raw }));
-            return;
+            return null;
         }
         setNeedsText(false);
         const textChanged: boolean = value !== was.text;
@@ -255,31 +274,32 @@ function ObjectiveEditor({ gateway, repo, sprint, sprintName, saved, limit, logi
                 const { [o.id]: _gone, ...rest } = d;
                 return rest;
             });
-            return;
+            return null;
         }
         setDrafts((d) => ({ ...d, [o.id]: raw }));
         // One change carries the text and the owner together; it names only what changed (D3, G10, G11).
-        enqueue({ change: "edit", id: o.id, ...(textChanged ? { text: value } : {}), ...(ownerChanged ? { owner: got.owner } : {}) }, raw);
+        return { change: "edit", id: o.id, ...(textChanged ? { text: value } : {}), ...(ownerChanged ? { owner: got.owner } : {}) };
     };
 
-    const commitAdd = (raw: string, picked: PeopleEntry | null): void => withEntries(raw, (entries) => commitAddWith(raw, picked, entries));
-    const commitAddWith = (raw: string, picked: PeopleEntry | null, entries: PeopleEntry[]): void => {
+    const commitAdd = (raw: string, picked: PeopleEntry | null): void => commitWith(raw, (entries) => planAdd(raw, picked, entries));
+    const planAdd = (raw: string, picked: PeopleEntry | null, entries: PeopleEntry[]): ObjectiveChange | null => {
+        const { rows } = latest.current;
         const got = resolveField(raw, picked, undefined, entries);
         const value: string = normalizeObjective(got.text);
         if (value === "" && got.owner !== null && offersAddRow(rows.length, limit)) {
             setNeedsText(true);
             setFresh(raw);
-            return;
+            return null;
         }
         setNeedsText(false);
         setFresh("");
         if (value === "" || !offersAddRow(rows.length, limit)) {
-            return;
+            return null;
         }
         const id: string = newObjectiveId();
         const owner: OwnerRecord | undefined = got.owner ?? undefined;
         setAdds((a) => [...a, { id, text: value, ...(owner ? { owner } : {}) }]);
-        enqueue({ change: "add", id, text: value, ...(owner ? { owner } : {}) });
+        return { change: "add", id, text: value, ...(owner ? { owner } : {}) };
     };
 
     const retry = (): void => {
