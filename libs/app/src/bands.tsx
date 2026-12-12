@@ -1292,6 +1292,7 @@ export function BandPage({ live, backlogWidth, onBacklogWidth, sheetWidth, onShe
                                                         saved: sync.objectives[entry.sprint.id] ?? NO_OBJECTIVES,
                                                         limit: sync.objectiveLimit,
                                                         mayEdit,
+                                                        login: live.login,
                                                         onSaved: (items) => edit({ kind: "objectives", sprint: entry.sprint.id, items }),
                                                     }}
                                                 />

@@ -151,6 +151,27 @@ describe("objectives on the card", () => {
         expect(writes(gateway)).toHaveLength(before);
     });
 
+    it("removes an objective only after the person confirms, and Keep leaves it", async () => {
+        const gateway = live({ objectives: { a: [obj("1", "One"), obj("2", "Two")] }, limit: 5 });
+        await open(gateway);
+        const press = async (sel: string): Promise<void> => {
+            await act(async () => void (card("a").querySelector(sel) as HTMLElement).click());
+            await settle();
+        };
+        const keep = (): HTMLElement => Array.from(card("a").querySelectorAll("button")).find((b) => b.textContent === "Keep") as HTMLElement;
+        await press("[data-objective-remove='1']");
+        expect(card("a").textContent).toContain("Remove this objective?");
+        expect(writes(gateway)).toHaveLength(0);
+        await act(async () => void keep().click());
+        expect(writes(gateway)).toHaveLength(0);
+        expect(rowFields("a").map((f) => f.value)).toEqual(["One", "Two", ""]);
+        await press("[data-objective-remove='1']");
+        await press("[data-objective-confirm='1']");
+        expect(writes(gateway)).toHaveLength(1);
+        expect(gateway.objectives.a!.map((o) => o.text)).toEqual(["Two"]);
+        expect(rowFields("a").map((f) => f.value)).toEqual(["Two", ""]);
+    });
+
     it("keeps typed text with Not saved, the cause and Try again, and leaves the saved list alone (263:G23, 263:G9)", async () => {
         let fail = true;
         const gateway = live({ objectives: { a: [obj("1", "One")] }, objective: () => (fail ? { ok: false, kind: "network" } : undefined) });
@@ -378,5 +399,69 @@ describe("objective text rules and the goal's existing rules", () => {
     it("still offers an editor New sprint and the other edit controls (263:G30)", async () => {
         await open(live());
         expect(root.textContent).toMatch(/New sprint/);
+    });
+});
+
+describe("existing behaviour kept with owners (epic #265, story #284)", () => {
+    const owned = (id: string, text: string, handle: string): Objective => ({ id, text, owner: { kind: "person", id: 5, handle } } as Objective);
+
+    it("shows every objective on every card in rank order, and a reload shows the last saved order (265:G38)", async () => {
+        const objectives = { a: [owned("1", "First", "ada"), obj("2", "Second"), owned("3", "Third", "bob")], b: [obj("4", "Fourth")] };
+        const gateway = live({ objectives });
+        await open(gateway);
+        const texts = (id: string): string[] => Array.from(card(id).querySelectorAll("ol.rd-band__objectives input, ol.rd-band__objectives textarea")).map((f) => (f as HTMLInputElement).value);
+        expect(texts("a").filter((t) => t !== "")).toEqual(["@ada First", "Second", "@bob Third"]);
+        expect(texts("b").filter((t) => t !== "")).toEqual(["Fourth"]);
+        gateway.objectives.a = [gateway.objectives.a![2]!, gateway.objectives.a![0]!, gateway.objectives.a![1]!];
+        await open(gateway);
+        expect(texts("a").filter((t) => t !== "")).toEqual(["@bob Third", "@ada First", "Second"]);
+    });
+
+    it("lands a save on its own sprint, and one card's stopped queue never holds back another (265:G39)", async () => {
+        let failA = true;
+        const gateway = live({
+            objectives: {},
+            limit: 5,
+            objective: (request: GitHubRequest) => (failA && (request.body as { sprint: string }).sprint === "a" ? { ok: false, kind: "network" } : undefined),
+        });
+        await open(gateway);
+        const addA = addRow("a")!;
+        await type(addA, "For A");
+        await enter(addA);
+        expect(card("a").textContent).toContain("Not saved");
+        const addB = addRow("b")!;
+        await type(addB, "For B");
+        await enter(addB);
+        expect(gateway.objectives.b!.map((o) => o.text)).toEqual(["For B"]);
+        expect(writes(gateway).map((w) => (w.body as { sprint: string; owner: string; name: string }))).toEqual([
+            expect.objectContaining({ sprint: "a", owner: "acme", name: "widgets" }),
+            expect.objectContaining({ sprint: "b", owner: "acme", name: "widgets" }),
+        ]);
+        failA = false;
+        expect(gateway.objectives.a ?? []).toEqual([]);
+    });
+
+    it("keeps the Grooming saved copy's five-copy limit, release rule and clearing when a copy of people exists (265:G41)", async () => {
+        const data = new Map<string, unknown>();
+        const memoryStore = (build: string): SavedCopyStore => ({
+            build,
+            get: async (k) => (data.has(k) ? structuredClone(data.get(k)) : undefined),
+            put: async (k, v) => void data.set(k, structuredClone(v)),
+            delete: async (k) => void data.delete(k),
+            keys: async () => [...data.keys()],
+            clear: async () => data.clear(),
+        });
+        const fresh = { sync: { ok: true, sprints: [], milestones: [], goals: {}, objectives: {}, objectiveLimit: 5, orders: new Map(), mayEdit: true, current: null } as unknown as SyncOk, state: { ok: true as const, issues: [], hidden: 0 } };
+        const store = memoryStore("build-1");
+        for (let i = 0; i < 8; i++) {
+            await writeSaved(store, "ada", { owner: "acme", name: `r${i}`, url: `https://github.com/acme/r${i}` }, fresh, i + 1);
+        }
+        expect(data.size).toBe(5);
+        const kept = { owner: "acme", name: "r7", url: "https://github.com/acme/r7" };
+        expect(await readSaved(store, "ada", kept, 99)).not.toBeNull();
+        expect(await readSaved(memoryStore("build-2"), "ada", kept, 100)).toBeNull();
+        expect(data.size).toBe(4);
+        await store.clear();
+        expect(data.size).toBe(0);
     });
 });

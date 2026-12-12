@@ -150,6 +150,11 @@ If the client ID changed, run `pnpm aws:update-web` afterwards, so the web view 
 
 ## Update the backend
 
+When a release adds objective owners, update the backend before the web view: run `pnpm aws:update-backend`, then
+`pnpm aws:update-web`. A newer web view in front of an older backend cannot save owners, because the older backend
+ignores a field it does not know. The page checks every answer, and the row shows "Not saved" until the backend is
+updated. An older web view in front of a newer backend keeps every saved owner.
+
 Run `pnpm aws:update-backend` after the backend code changes.
 The command requires `.env.backend.prod` in the repo root.
 

@@ -5,6 +5,7 @@ import type { GitHubResult } from "@raiden/shared";
 import type { GitHubGateway } from "./gateway.ts";
 import type { Repo } from "./repo.tsx";
 import { isRecord } from "./backlogload.ts";
+import { readOwner, type OwnerRecord } from "./ownermenu.ts";
 
 export const SYNC_PATH: string = "/grooming/sync";
 const NAME_PART: RegExp = /^[A-Za-z0-9_.-]+$/;
@@ -27,6 +28,14 @@ export interface Sprint {
 export interface Objective {
     id: string;
     text: string;
+    // The objective's one owner, as saved when it was assigned (epic #265, D1). Missing when it has none.
+    owner?: OwnerRecord;
+}
+
+// One objective of an answer, with its owner when it carries a well-formed one.
+export function readObjective(i: { id: string; text: string; owner?: unknown }): Objective {
+    const owner: OwnerRecord | undefined = readOwner(i.owner);
+    return owner ? { id: i.id, text: i.text, owner } : { id: i.id, text: i.text };
 }
 
 // What a repository allows when it has saved no objective limit (epic #263, D5).
@@ -189,7 +198,7 @@ export async function syncGrooming(gateway: GitHubGateway, repo: Repo): Promise<
             if (!isRecord(o) || !str(o.sprint) || !Array.isArray(o.items) || !o.items.every((i) => isRecord(i) && str(i.id) && str(i.text))) {
                 return { ok: false, cause: "other" };
             }
-            objectives[o.sprint] = (o.items as Objective[]).map((i: Objective) => ({ id: i.id, text: i.text }));
+            objectives[o.sprint] = (o.items as Objective[]).map(readObjective);
         }
     }
     let objectiveLimit: number = DEFAULT_OBJECTIVE_LIMIT;

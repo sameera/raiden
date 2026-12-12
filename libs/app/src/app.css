@@ -394,6 +394,10 @@
 .rd-band__objective { display: flex; align-items: baseline; gap: var(--rd-space-2); overflow-wrap: anywhere; }
 ol.rd-band__objectives:not(.rd-band__objectives-edit *) { list-style: decimal inside; display: block; }
 .rd-band__rank { color: var(--rd-fg-muted); min-width: 2ch; }
+.rd-band__objective-remove { opacity: 0; }
+.rd-band__objective:hover .rd-band__objective-remove, .rd-band__objective:focus-within .rd-band__objective-remove { opacity: 1; }
+@media (hover: none) { .rd-band__objective-remove { opacity: 1; } }
+.rd-band__objective-confirm { display: inline-flex; align-items: baseline; gap: var(--rd-space-1); white-space: nowrap; }
 .rd-band__objective-field { flex: 1; min-width: 0; font: inherit; }
 .rd-settings-repo { margin: var(--rd-space-4) 0; }
 .rd-settings-repo__row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--rd-space-2); }
@@ -436,3 +440,4 @@ a.rd-tl-milestone { color: inherit; text-decoration: none; }
 .rd-tl-card { position: absolute; z-index: 2; display: flex; flex-direction: column; gap: var(--rd-space-1); width: max-content; max-width: min(360px, 100%); padding: var(--rd-space-3); border: 1px solid var(--rd-border); border-radius: var(--rd-radius-md); background: var(--rd-canvas); box-shadow: var(--rd-shadow-overlay); overflow-wrap: anywhere; }
 .rd-tl-card__text { white-space: pre-wrap; }
 .rd-tl-card__list { margin: 0; padding-left: var(--rd-space-4); }
+.rd-owner { margin-left: var(--rd-space-2); color: var(--rd-fg-muted); white-space: nowrap; overflow-wrap: normal; }

@@ -82,7 +82,7 @@ export interface FakeSync {
     // Saved band orders; a null band is the no-sprint band (epic #149).
     orders?: { band: string | null; issues: string[] }[];
     // Saved objectives by sprint id, in rank order, and the repository's objective limit (epic #263).
-    objectives?: Record<string, { id: string; text: string }[]>;
+    objectives?: Record<string, { id: string; text: string; owner?: unknown }[]>;
     objectiveLimit?: number;
     mayEdit?: boolean;
 }
@@ -103,7 +103,7 @@ export interface FakeGitHub extends GitHubGateway {
     // The band orders the fake backend holds, by band key ("" for no sprint).
     orders: Map<string, string[]>;
     // The objectives and the limit the fake backend holds.
-    objectives: Record<string, { id: string; text: string }[]>;
+    objectives: Record<string, { id: string; text: string; owner?: unknown }[]>;
     limit: number;
 }
 
@@ -215,12 +215,19 @@ export function fakeGitHub(o: FakeOptions): FakeGitHub {
                         gateway.limit = (request.body as { limit: number }).limit;
                         return { ok: true, status: 200, body: { limit: gateway.limit } };
                     }
-                    const b = request.body as { sprint: string; change: string; id: string; text: string; after?: string };
+                    const b = request.body as { sprint: string; change: string; id: string; text?: string; after?: string; objectiveOwner?: unknown };
                     let list = [...(gateway.objectives[b.sprint] ?? [])];
                     if (b.change === "add" && !list.some((x) => x.id === b.id)) {
-                        list.push({ id: b.id, text: b.text });
-                    } else if (b.change === "text") {
-                        list = list.map((x) => (x.id === b.id ? { id: x.id, text: b.text } : x));
+                        list.push({ id: b.id, text: b.text ?? "", ...(b.objectiveOwner ? { owner: b.objectiveOwner } : {}) });
+                    } else if (b.change === "text" || b.change === "edit") {
+                        list = list.map((x) => {
+                            if (x.id !== b.id) {
+                                return x;
+                            }
+                            const { owner: was, ...base } = x;
+                            const owner = "objectiveOwner" in b ? b.objectiveOwner : was;
+                            return { ...base, text: b.text ?? x.text, ...(owner ? { owner } : {}) };
+                        });
                     } else if (b.change === "remove") {
                         list = list.filter((x) => x.id !== b.id);
                     } else if (b.change === "move") {

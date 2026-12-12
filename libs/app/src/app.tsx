@@ -12,6 +12,7 @@ import type { BandFilters } from "./bands.tsx";
 import { PlaceholderPage } from "./pages.tsx";
 import { TimelinePage } from "./timeline.tsx";
 import { RepoSettings } from "./reposettings.tsx";
+import { CacheSettings } from "./cachesettings.tsx";
 import { RepoContext, useRepo, useRepoStore, type RepoStore } from "./repo.tsx";
 import { useRepoList } from "./repolist.ts";
 import { pickRepository, REMEMBERED, useRemembered } from "./remember.ts";
@@ -144,6 +145,7 @@ function Shell({
                     <section class="rd-page" aria-labelledby="rd-page-settings">
                         <h1 class="rd-text-view-title" id="rd-page-settings">Settings</h1>
                         {current && protectedGateway && <RepoSettings gateway={protectedGateway} login={auth.login} repo={current} />}
+                        <CacheSettings gateway={protectedGateway} login={auth.login} repo={current ?? undefined} />
                         <p id="rd-settings-sign-out">You’ll stay signed in to GitHub.</p>
                         <button
                             type="button"
@@ -161,6 +163,7 @@ function Shell({
                     <section class="rd-page" aria-labelledby="rd-page-settings">
                         <h1 class="rd-text-view-title" id="rd-page-settings">Settings</h1>
                         <RepoSettings gateway={live.gateway} login={live.login} repo={current} />
+                        <CacheSettings gateway={live.gateway} login={live.login} repo={current} />
                     </section>
                 ) : page === "grooming" ? (
                     <GroomingPage

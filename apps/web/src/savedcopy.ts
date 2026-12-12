@@ -2,6 +2,9 @@ import type { SavedCopyStore } from "@raiden/app";
 import type { RecordStore } from "@raiden/shared";
 
 const DATABASE: string = "raiden-grooming";
+// The copy of people and teams has a database of its own (epic #265, D8): a second table here would
+// need a version upgrade that any tab still open on an older release would block.
+const PEOPLE_DATABASE: string = "raiden-people";
 const TABLE: string = "copies";
 
 // The web view's saved Grooming copies live in its own browser database, beside the stored
@@ -23,6 +26,16 @@ export interface SignInGuard {
 }
 
 export function webSavedCopies(build: string, factory?: IDBFactory, guard?: SignInGuard): SavedCopyStore {
+    return webStore(DATABASE, build, factory, guard);
+}
+
+// The people and teams copy of each signed-in person and repository (epic #265, D8). It carries no
+// build stamp, because a new release keeps a valid copy. Sign-out clears it with the Grooming copies.
+export function webPeopleCopies(factory?: IDBFactory, guard?: SignInGuard): SavedCopyStore {
+    return webStore(PEOPLE_DATABASE, "", factory, guard);
+}
+
+function webStore(database: string, build: string, factory?: IDBFactory, guard?: SignInGuard): SavedCopyStore {
     let opened: Promise<IDBDatabase> | undefined;
     const open = (): Promise<IDBDatabase> => {
         opened ??= new Promise<IDBDatabase>((resolve, reject) => {
@@ -31,7 +44,7 @@ export function webSavedCopies(build: string, factory?: IDBFactory, guard?: Sign
                 reject(new Error("no browser database"));
                 return;
             }
-            const request: IDBOpenDBRequest = idb.open(DATABASE, 1);
+            const request: IDBOpenDBRequest = idb.open(database, 1);
             request.onupgradeneeded = (): void => {
                 request.result.createObjectStore(TABLE);
             };

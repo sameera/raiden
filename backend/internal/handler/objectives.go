@@ -42,23 +42,61 @@ var (
 	objectiveID         = regexp.MustCompile(`^[A-Za-z0-9_-]{1,64}$`)
 )
 
-// Objective is one entry of a sprint's list.
+// Owner is the record of an objective's owner (epic #265, D1): the kind, GitHub's number for the
+// person or team, and the handle at the time it was assigned. It holds no name, email or picture.
+type Owner struct {
+	Kind   string `json:"kind"` // "person" or "team"
+	ID     int64  `json:"id"`
+	Handle string `json:"handle"`
+}
+
+// Objective is one entry of a sprint's list. Owner is missing when the objective has none.
 type Objective struct {
-	ID   string `json:"id"`
-	Text string `json:"text"`
+	ID    string `json:"id"`
+	Text  string `json:"text"`
+	Owner *Owner `json:"owner,omitempty"`
 }
 
 // objectiveChange is one change to a list.
 type objectiveChange struct {
-	Kind  string // "add", "text", "remove" or "move"
+	Kind  string // "add", "edit", "remove" or "move"; an older page's "text" is read as an edit
 	ID    string
 	Text  string
 	After string // for a move: "top", or the objective it now sits directly below
+	// HasText and HasOwner say what an edit names; it leaves the rest as saved (D3). A named
+	// owner of nil clears the owner.
+	HasText  bool
+	HasOwner bool
+	Owner    *Owner
+}
+
+const maxHandle = 140
+
+var (
+	personHandle = regexp.MustCompile(`^[A-Za-z0-9](?:[A-Za-z0-9-]{0,38})$`)
+	teamHandle   = regexp.MustCompile(`^[A-Za-z0-9](?:[A-Za-z0-9-]{0,38})/[A-Za-z0-9_.-]{1,100}$`)
+)
+
+// validOwner checks an owner record's shape only. It asks GitHub nothing (D5, G12, G13).
+func validOwner(o *Owner) bool {
+	if o == nil || o.ID <= 0 || len(o.Handle) > maxHandle {
+		return false
+	}
+	switch o.Kind {
+	case "person":
+		return personHandle.MatchString(o.Handle)
+	case "team":
+		return teamHandle.MatchString(o.Handle)
+	}
+	return false
 }
 
 // applyObjective applies one change to a list and returns the new list. It never changes the list
 // it is given. changed is false when the change leaves the list as it was (D3, D4).
 func applyObjective(list []Objective, c objectiveChange, limit int) (out []Objective, changed bool, err *syncError) {
+	if c.Kind == "text" { // an older page's text change is an edit that names only text
+		c.Kind, c.HasText = "edit", true
+	}
 	at := -1
 	for i, o := range list {
 		if o.ID == c.ID {
@@ -74,15 +112,22 @@ func applyObjective(list []Objective, c objectiveChange, limit int) (out []Objec
 		if len(list) >= limit {
 			return nil, false, errObjectiveLimit
 		}
-		return append(out, Objective{ID: c.ID, Text: c.Text}), true, nil
-	case "text":
+		return append(out, Objective{ID: c.ID, Text: c.Text, Owner: c.Owner}), true, nil
+	case "edit":
 		if at < 0 {
 			return nil, false, errUnknownObjective
 		}
-		if out[at].Text == c.Text {
+		next := out[at]
+		if c.HasText {
+			next.Text = c.Text
+		}
+		if c.HasOwner {
+			next.Owner = c.Owner
+		}
+		if next.Text == out[at].Text && sameOwner(next.Owner, out[at].Owner) {
 			return out, false, nil
 		}
-		out[at].Text = c.Text
+		out[at] = next
 		return out, true, nil
 	case "move":
 		after := -1
@@ -111,6 +156,13 @@ func applyObjective(list []Objective, c objectiveChange, limit int) (out []Objec
 		}
 		return append(out[:at], out[at+1:]...), true, nil
 	}
+}
+
+func sameOwner(a, b *Owner) bool {
+	if a == nil || b == nil {
+		return a == b
+	}
+	return *a == *b
 }
 
 // dataRequest runs the checks every data write makes before it reads any record or calls GitHub:
@@ -155,19 +207,48 @@ func (h *Handler) groomingObjective(ctx context.Context, req events.APIGatewayV2
 		ID     string `json:"id"`
 		Text   string `json:"text"`
 		After  string `json:"after"`
+		// The objective's owner, apart from the repository's "owner" above. Missing is not
+		// named; null clears the owner (D3).
+		Assign json.RawMessage `json:"objectiveOwner"`
 	}
 	if err := json.Unmarshal([]byte(req.Body), &in); err != nil || !namePart.MatchString(in.Owner) || !namePart.MatchString(in.Name) ||
 		in.Name == ".." || in.Owner == ".." || in.Sprint == "" || in.ID == moveTop || !objectiveID.MatchString(in.ID) {
 		return failWith(errBadRequest, cors)
 	}
 	c := objectiveChange{Kind: in.Change, ID: in.ID}
+	if in.Change == "text" {
+		c.Kind = "edit"
+	}
+	if in.Assign != nil {
+		c.HasOwner = true
+		if string(in.Assign) != "null" {
+			var o Owner
+			dec := json.NewDecoder(strings.NewReader(string(in.Assign)))
+			dec.DisallowUnknownFields()
+			if dec.Decode(&o) != nil || !validOwner(&o) {
+				return failWith(errBadRequest, cors)
+			}
+			c.Owner = &o
+		}
+	}
 	switch in.Change {
-	case "add", "text":
+	case "add":
 		text, ok := objectiveText(in.Text)
 		if !ok {
 			return failWith(errBadRequest, cors)
 		}
-		c.Text = text
+		c.Text, c.HasText = text, true
+	case "text", "edit":
+		if in.Text != "" || (in.Change == "text" && !c.HasOwner) {
+			text, ok := objectiveText(in.Text)
+			if !ok {
+				return failWith(errBadRequest, cors)
+			}
+			c.Text, c.HasText = text, true
+		}
+		if !c.HasText && !c.HasOwner {
+			return failWith(errBadRequest, cors)
+		}
 	case "remove":
 	case "move":
 		if in.After == "" || in.After == in.ID || (in.After != moveTop && !objectiveID.MatchString(in.After)) {

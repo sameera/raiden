@@ -47,3 +47,6 @@ One line of goal text cannot say which of a sprint's several commitments matters
 
 ### 2026-12-11 — #264 — Reciprocal link from roadmap-timeline
 The Timeline now shows each sprint's ranked objectives, which roadmap-timeline records. It reads them from the sync answer and offers no edit, so objectives still change only in Grooming.
+
+### 2026-12-12 — #288 — A remove button that asks before it removes
+Before this change, a goal editor could remove an objective only by emptying its row and leaving it. That way was hard to find, and it removed the objective with no warning. Each saved objective row now has a remove button. The button asks "Remove this objective?" with Remove and Keep, and Keep or Escape cancels. Remove sends one remove change through the card's save queue. The button makes removal easy to find, and the question guards against removing an objective by accident.
