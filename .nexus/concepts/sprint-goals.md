@@ -1,8 +1,8 @@
 ---
 title: Sprint Goals
 aliases: [sprint goal, goal field, goal editor, goal save, may-edit flag, goal cap, not saved]
-touches: [grooming-sprint-bands, grooming-sync, github-client, grooming-sprint-assignments, raiden-sprints]
-last_updated_by: "#136"
+touches: [grooming-sprint-bands, grooming-sync, github-client, grooming-sprint-assignments, raiden-sprints, sprint-objectives, sprint-card-save-queue]
+last_updated_by: "#263"
 status: active
 verification: verified
 ---
@@ -15,7 +15,7 @@ Each sprint card in Grooming carries at most one sprint goal: one line of plain 
 
 Goals arrive with the Grooming sync's answer, with a may-edit flag that says whether the caller is a goal editor. An open page shows a teammate's new goal only after a reload. Past, current and future sprint cards each show one goal. Goals follow band order and carry no rank.
 
-A goal editor's card holds a goal field. The goal saves when the lead leaves the field, by Enter or by moving focus. Line breaks become spaces, and the field stops at 200 characters. Unchanged text sends nothing, and empty text deletes the goal. Each card sends one write at a time, and a newer edit waits for it. A write lands on the repository and sprint it was typed for. A failed write leaves the text in the card with "Not saved", a cause and Try again. Unsaved text lives only in the open page.
+A goal editor's card holds a "Sprint goal" field above the objectives. The goal saves when the lead leaves the field, by Enter or by moving focus. Line breaks become spaces, and the field stops at 200 characters. Unchanged text sends nothing, and empty text deletes the goal. The save joins the card's one save queue, shared with the objectives. A write lands on the repository and sprint it was typed for. A failed write leaves the text in the card with "Not saved", a cause and Try again. Unsaved text lives only in the open page.
 
 On each write the backend asks GitHub for the caller's role, with the caller's token. It refuses a role below maintain, an unknown sprint and text over the cap. The last save wins.
 
@@ -36,6 +36,8 @@ On each write the backend asks GitHub for the caller's role, with the caller's t
 - [github-client](github-client.md) — the goal write goes through the shared client to the team's backend, with the same token renewal and failure kinds.
 - [grooming-sprint-assignments](grooming-sprint-assignments.md) — the may-edit flag that gives goal fields also gives row drags and Alt+Shift moves.
 - [raiden-sprints](raiden-sprints.md) — a sprint made in Raiden can take a goal, and the same may-edit flag gives New sprint and the edit action.
+- [sprint-objectives](sprint-objectives.md) — the goal field sits above the sprint's objectives, which are a separate record that a goal save never changes.
+- [sprint-card-save-queue](sprint-card-save-queue.md) — a goal save joins the card's one queue with the objective changes, and a newer goal text replaces one that has not started.
 
 ## Decision Log
 
@@ -50,3 +52,6 @@ A sprint a lead makes in Raiden is a sprint record like a synced one, so it can 
 
 ### 2026-11-28 — #136 — The side sheet carries no goal
 The no-sprint band is gone, and its issues show in a side sheet. Invariant 1 is struck and rewritten to name the side sheet, which is not a sprint and has no goal. Refuted alternative: none.
+
+### 2026-12-11 — #263 — The goal stays its own record and joins the card's save queue
+Sprints now hold ranked objectives beside the goal. The goal stays the record it was, with the same write and rules, so a goal save cannot touch the objectives and a goal saved earlier shows as the sprint goal with nothing to move. The card labels the field "Sprint goal" and puts it above the objectives. The rule of one write at a time per card now covers the goal and the objectives together, through one queue that sprint-card-save-queue describes. Trade-off: a goal save waits behind pending objective changes. Refuted alternative: one sprint plan record that holds the goal and the objectives. It gives one record per sprint, but a goal save from a stale page would overwrite the objectives, and existing goals would need a move.

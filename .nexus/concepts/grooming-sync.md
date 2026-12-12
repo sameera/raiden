@@ -1,8 +1,8 @@
 ---
 title: Grooming Sync
 aliases: [sprint sync, milestone sync, raiden records, repository partition, origin marker]
-touches: [grooming-sprint-bands, github-client, github-sign-in, sprint-goals, grooming-sprint-assignments, raiden-sprints, grooming-sync-source, grooming-band-order, backlog-project, grooming-milestone-create, project-iteration-create]
-last_updated_by: "#214"
+touches: [grooming-sprint-bands, github-client, github-sign-in, sprint-goals, grooming-sprint-assignments, raiden-sprints, grooming-sync-source, grooming-band-order, backlog-project, grooming-milestone-create, project-iteration-create, sprint-objectives, objective-limit]
+last_updated_by: "#263"
 status: active
 verification: verified
 ---
@@ -19,7 +19,7 @@ Records are held in one partition per repository, keyed by GitHub's permanent id
 
 That project and field are the sync source, which grooming-sync-source picks and keeps.
 
-A sync updates renamed or re-dated items in place and deletes items GitHub no longer has. It answers only after every write succeeded. The answer also carries every sprint goal record, every saved band order, the caller's may-edit flag and the backlog project.
+A sync updates renamed or re-dated items in place and deletes items GitHub no longer has. It answers only after every write succeeded. The answer also carries every sprint goal record, every sprint's ranked objectives, the repository's objective limit, every saved band order, the caller's may-edit flag and the backlog project.
 
 ## Key Invariants
 
@@ -42,6 +42,8 @@ A sync updates renamed or re-dated items in place and deletes items GitHub no lo
 - [backlog-project](backlog-project.md) — the answer names the project the backlog lists, picked in the same pass from the linked projects the sync already reads.
 - [grooming-milestone-create](grooming-milestone-create.md) — a created milestone is written in the same synced form, so the next sync finds nothing to change.
 - [project-iteration-create](project-iteration-create.md) — a created iteration is written as the same synced sprint record, so the next sync finds nothing to change.
+- [sprint-objectives](sprint-objectives.md) — the answer carries every sprint's objective list in rank order, and a sync never changes one.
+- [objective-limit](objective-limit.md) — the answer carries the repository's objective limit, or 3 when none is saved, and a sync never changes it.
 
 ## Decision Log
 
@@ -68,3 +70,6 @@ The sync already reads the linked projects and the recorded sprint project, so t
 
 ### 2026-12-06 — #214 — A create writes the same synced record the sync would write
 Epic #214 lets a lead create a GitHub milestone and a project iteration from Grooming. After GitHub accepts, the backend writes the new item as a synced record in exactly the form this sync writes. A move into a new sprint needs a sprint record Raiden holds, and an identical record means the next sync finds nothing to change, so Raiden keeps no copy that differs from GitHub. The sync itself still writes nothing to GitHub. The grooming-milestone-create and project-iteration-create pages are neighbours. Refuted alternative: run a full sync inside each create. It keeps the sync as the only writer of synced records, but adds every sync read to each create.
+
+### 2026-12-11 — #263 — The answer carries the objectives and the objective limit
+Grooming needs every sprint's objectives and the repository's limit when it opens. They ride on the sync answer, so there is no extra request and no extra failure path, which is the reasoning recorded for goals in #82. A sync never creates, changes or deletes an objective list or the limit. Trade-off: the answer grows with every sprint's objectives, past sprints included.

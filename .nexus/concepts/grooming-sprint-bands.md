@@ -1,8 +1,8 @@
 ---
 title: Grooming Sprint Bands
 aliases: [band view, sprint bands, sprint card, goal column, backlog column, hide empty iterations]
-touches: [live-backlog, grooming-backlog-view, grooming-sync, live-backlog-rows, sprint-goals, raiden-app-shell, grooming-sprint-assignments, raiden-sprints, grooming-side-sheet, grooming-milestone-headers, grooming-sprint-progress, grooming-parent-drops, grooming-band-order, grooming-issue-sheet]
-last_updated_by: "#132"
+touches: [live-backlog, grooming-backlog-view, grooming-sync, live-backlog-rows, sprint-goals, raiden-app-shell, grooming-sprint-assignments, raiden-sprints, grooming-side-sheet, grooming-milestone-headers, grooming-sprint-progress, grooming-parent-drops, grooming-band-order, grooming-issue-sheet, sprint-objectives, grooming-band-stacking]
+last_updated_by: "#263"
 status: active
 verification: verified
 ---
@@ -17,9 +17,7 @@ A Grooming load runs the Grooming sync and the backlog load together, and bands 
 
 Each issue goes in the band of its sprint, as grooming-sprint-assignments decides. An issue with no sprint goes in the side sheet, and no band holds issues with no sprint. Bands sort by date, under the milestone headers that grooming-milestone-headers places. With "Hide empty iterations" on, an empty sprint hides only once it has ended.
 
-A sprint card shows the sprint's name, dates and goal. Only the current sprint's band carries the glow around its card and issue rows; its card carries the progress bar that grooming-sprint-progress describes.
-
-From 760 pixels of window width up, each band stacks its card above its rows when the width beside the side sheet is under 760 pixels. Below 760 pixels, the bands stack at full width and the divider hides, and the side sheet becomes a drawer below them.
+A sprint card shows the sprint's name, dates, optional sprint goal and ranked objectives. Only the current sprint's band carries the glow around its card and issue rows; its card carries the progress bar that grooming-sprint-progress describes. How a band stacks by width is in grooming-band-stacking.
 
 ## Key Invariants
 
@@ -28,7 +26,7 @@ From 760 pixels of window width up, each band stacks its card above its rows whe
 3. When GitHub reports that an issue's project values were not all returned, the load fails, so no issue lands in the wrong band.
 4. At most one band carries the glow: the current sprint's band.
 5. The backlog column holds no sprint name, dates or progress bar.
-6. At every width, each band's card comes before its rows in focus and reading order.
+6. ~~At every width, each band's card comes before its rows in focus and reading order.~~ Moved to grooming-band-stacking.
 7. ~~No card shows a goal field, a sample goal, a met or missed pill, or an invitation to drag.~~ Retired: cards carry the goal.
 
 ## Integration Points
@@ -47,6 +45,8 @@ From 760 pixels of window width up, each band stacks its card above its rows whe
 - [grooming-parent-drops](grooming-parent-drops.md) — every sprint band and the side sheet take a parent drop under the same rules.
 - [grooming-band-order](grooming-band-order.md) — each Raiden sprint band and the side sheet start from their saved row order.
 - [grooming-issue-sheet](grooming-issue-sheet.md) — as a column the Issue View sheet takes width from the bands, which always keep at least 800 pixels.
+- [sprint-objectives](sprint-objectives.md) — each sprint card lists its sprint's ranked objectives under the goal, as fields for a goal editor and as text for everyone else.
+- [grooming-band-stacking](grooming-band-stacking.md) — the stacking page says when a band shows its card beside its rows and when above them.
 
 ## Decision Log
 
@@ -82,3 +82,6 @@ The Issue View column now leaves the bands at least 800 pixels, not 1200, which 
 
 ### 2026-12-07 — #132 — Completed and empty sprint bands hide by default
 Past sprints cluttered the planning page and were useful only for cross-referencing. Empty sprints, usually future ones, took space without helping the plan. So Grooming hides both by default, behind two toolbar switches: "Hide completed iterations" and "Hide empty iterations". A completed sprint is one that ended before today, and it hides even when it holds rows. An empty sprint holds no rows, whatever the text filter shows. The current sprint never counts as empty, so it stays a drop target. A milestone header hides when every sprint under it hides. Raiden remembers the lead's choice in the browser, and the same choice applies to every repository. The #136 entry above later narrowed the empty switch to sprints that have ended. Refuted alternative: none.
+
+### 2026-12-11 — #263 — Sprint cards show the ranked objectives
+A sprint card now shows the sprint's ranked objectives under its optional sprint goal. The card shows every objective, because the team needs all of a sprint's commitments in view. Trade-off: a card with many objectives makes its band taller and pushes later bands down. Refuted alternative: objectives behind a disclosure that shows only a count. It keeps bands short, but it hides the objectives from readers. Split: this page was over its word cap, so the rules for stacking a band by window width, and invariant 6 with them, moved to the new grooming-band-stacking page. Nothing was dropped.
