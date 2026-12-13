@@ -34,6 +34,9 @@ export interface Finished {
     state: StateOk;
     progress: CurrentProgress | null;
     edits: Edit[];
+    // Read from the saved copy, which holds no Raiden Project choice: onRaiden and ownerUser are
+    // placeholders until the page's choice read or a fresh sync answers (epic #291, D8, G23).
+    fromSaved?: true;
 }
 
 const NO_EDITS: Edit[] = [];

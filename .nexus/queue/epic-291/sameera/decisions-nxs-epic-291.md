@@ -37,3 +37,8 @@
 - **Choice:** `fakeGitHub` records `/grooming/choice` in `choiceReads`, not `backend`.
 - **Why:** Many existing tests assert the exact backend requests of a page opening; every page now adds one read, and the fake's own comment already keeps such requests apart.
 - **Refuted alternative:** Edit each of a dozen existing assertions to skip the path.
+
+## 2026-12-13 — A saved Grooming copy takes the choice from the page-memory read
+- **Choice:** The saved copy stores neither `onRaiden` nor `ownerUser`. Grooming takes the choice from the shell's choice read; while it is loading or failed, a `choiceUnknown` flag hides the banner, the GitHub comparison marks and the progress bar until the fresh sync answers.
+- **Why:** G23 bars the choice from browser storage, and showing "not on" by default would flash the G9 banner and G18 marks on a Raiden Project.
+- **Refuted alternative:** Revise G23 to let the saved copy keep `onRaiden`; it breaks web-repository-picker invariant 4 and needs a record revision.

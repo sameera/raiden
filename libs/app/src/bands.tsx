@@ -496,6 +496,9 @@ interface GroomingLoad {
     refresh: { status: "running" } | { status: "failed"; cause: LoadCause } | null;
     // True when this visit began with remembered bands, also after the refresh replaced them.
     cached: boolean;
+    // True while the shown sync is a saved copy and the page does not yet know whether the
+    // repository is on a Raiden Project: no banner, no GitHub comparison, no progress (D8, G23).
+    choiceUnknown: boolean;
     // Each issue's band as the lead moved it, and its GitHub sprint after a confirmed GitHub write.
     moved: Map<string, string | null>;
     written: Map<string, string | null>;
@@ -534,7 +537,7 @@ function useGroomingLoad(live: LiveSource, repo: Repo | null, attempt: number): 
             if (!active || copy === null || first.current.key !== viewKey || first.current.entry !== null) {
                 return;
             }
-            const entry: Finished | undefined = seedFinished(live.login, repo, { sync: copy.sync, state: copy.state, progress: null });
+            const entry: Finished | undefined = seedFinished(live.login, repo, { sync: copy.sync, state: copy.state, progress: null, fromSaved: true });
             if (entry !== undefined) {
                 first.current = { key: viewKey, entry };
                 setVersion((v: number) => v + 1);
@@ -582,7 +585,19 @@ function useGroomingLoad(live: LiveSource, repo: Repo | null, attempt: number): 
     const progress = useSprintProgress(live, repo, forProgress, () => edit({ kind: "raiden" }));
     const moved: Map<string, string | null> = useMemo(() => movedBands(edits), [edits]);
     const written: Map<string, string | null> = useMemo(() => writtenSprints(edits), [edits]);
-    const shownCache: SyncWithCurrent | null = useMemo(() => (cached ? applyEdits(cached.sync, edits) : null), [cached, edits]);
+    // A saved copy holds no choice (G23): it is taken from the shell's page-memory read. A switch made on this
+    // page is known too, from its edit.
+    const choice = useContext(ChoiceContext);
+    const choiceOn: boolean | null = choice?.status === "on" ? true : choice?.status === "off" ? false : null;
+    const switched: boolean = edits.some((edit: Edit) => edit.kind === "raiden");
+    const choiceUnknown: boolean = cached?.fromSaved === true && choiceOn === null && !switched;
+    const shownCache: SyncWithCurrent | null = useMemo(() => {
+        if (!cached) {
+            return null;
+        }
+        const sync: SyncWithCurrent = cached.fromSaved && choiceOn === true && !switched ? applyEdits(cached.sync, [{ kind: "raiden", at: 0 }, ...edits]) : applyEdits(cached.sync, edits);
+        return sync;
+    }, [cached, edits, choiceOn]);
     // Remember this load once it finished, for the next visit.
     const readyProgress: { sprint: string; progress: SprintProgress } | null = progress?.progress.status === "ready" ? progress : null;
     useEffect(() => {
@@ -621,14 +636,16 @@ function useGroomingLoad(live: LiveSource, repo: Repo | null, attempt: number): 
         }
     }, [refused, viewKey]);
     if (fresh?.ok && sync?.ok) {
-        return { state: fresh, sync, progress, refresh: null, cached: cached !== null, ...shown };
+        return { state: fresh, sync, progress, refresh: null, cached: cached !== null, choiceUnknown: false, ...shown };
     }
     // A refused access or a sign-out drops the last-seen lists; only a passing cause keeps them (D6, G13).
     if (cached !== null && shownCache !== null && !refused) {
         const refresh: GroomingLoad["refresh"] = fresh === null ? { status: "running" } : { status: "failed", cause: (fresh as { ok: false; cause: LoadCause }).cause };
-        return { state: cached.state, sync: shownCache, progress: shownCache.onRaiden && cached.progress ? { sprint: cached.progress.sprint, progress: { status: "none" } } : cached.progress, refresh, cached: true, ...shown };
+        const none: { sprint: string; progress: SprintProgress } | null = choiceUnknown && shownCache.current ? { sprint: shownCache.current.id, progress: { status: "none" } } : null;
+        const progress: GroomingLoad["progress"] = none ?? (shownCache.onRaiden && cached.progress ? { sprint: cached.progress.sprint, progress: { status: "none" } } : cached.progress);
+        return { state: cached.state, sync: shownCache, progress, refresh, cached: true, choiceUnknown, ...shown };
     }
-    return { state: fresh, sync: null, progress: null, refresh: null, cached: false, ...shown };
+    return { state: fresh, sync: null, progress: null, refresh: null, cached: false, choiceUnknown: false, ...shown };
 }
 
 interface BandPageProps {
@@ -733,7 +750,7 @@ export function BandPage({ live, backlogWidth, onBacklogWidth, sheetWidth, onShe
         setFilters(value);
         onBandFilters?.(value);
     };
-    const { state, sync, progress, refresh, cached, moved, written: editedGitHub, edit, addSprint, addMilestone } = useGroomingLoad(live, repo, attempt);
+    const { state, sync, progress, refresh, cached, choiceUnknown, moved, written: editedGitHub, edit, addSprint, addMilestone } = useGroomingLoad(live, repo, attempt);
     // A fresh sync's answer is also an answer to the shell's choice read (D8). A remembered copy is not.
     const choice = useContext(ChoiceContext);
     useEffect(() => {
@@ -901,7 +918,7 @@ export function BandPage({ live, backlogWidth, onBacklogWidth, sheetWidth, onShe
         const out: Map<string, string> = new Map();
         // Story #293, D7, G18: on a Raiden Project Raiden reads no GitHub sprint, so no row carries
         // a mark that compares its sprint with GitHub.
-        if (sync?.ok && sync.onRaiden) {
+        if (sync?.ok && (sync.onRaiden || choiceUnknown)) {
             return out;
         }
         const confirmed: Map<string, string | null> = new Map([...editedGitHub, ...(written.key === orderKey ? written.github : [])]);
@@ -912,7 +929,7 @@ export function BandPage({ live, backlogWidth, onBacklogWidth, sheetWidth, onShe
             }
         }
         return out;
-    }, [assigned, github, sync, written, editedGitHub, orderKey]);
+    }, [assigned, github, sync, written, editedGitHub, orderKey, choiceUnknown]);
     // A band's shown name, for a crumb naming the band its issue sits in (epic #143, D11).
     const bandName = useMemo(() => {
         const names: Map<string, string> = new Map((sync?.ok ? sync.sprints : []).map((s: Sprint) => [s.id, s.name]));
@@ -1166,7 +1183,7 @@ export function BandPage({ live, backlogWidth, onBacklogWidth, sheetWidth, onShe
     const moveError = state?.ok && !saving ? notice : null;
     const toolbarNotice = (saving ? notice : null) ?? orderSaves.notice;
     const warning: "none" | "warning" | "offer" =
-        state?.ok && sync?.ok
+        state?.ok && sync?.ok && !choiceUnknown
             ? warningKind({
                   source: sync.source,
                   ownerUser: sync.ownerUser,

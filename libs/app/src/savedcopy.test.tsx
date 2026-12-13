@@ -8,7 +8,7 @@ import { mountApp, type PreferenceStore } from "./mount.tsx";
 import { showAllBands } from "./testing/prefs.ts";
 import { createRepoStore, type Repo } from "./repo.tsx";
 import { createSignInController } from "./signin.ts";
-import { fakeGitHub, type FakeGitHub, type FakeIssue } from "./testing/fakegraph.ts";
+import { fakeGitHub, idOf, type FakeGitHub, type FakeIssue } from "./testing/fakegraph.ts";
 import type { GitHubGateway } from "./gateway.ts";
 import { SYNC_PATH } from "./groomingsync.ts";
 import { MOVE_PATH } from "./moves.ts";
@@ -120,6 +120,32 @@ describe("the saved copy store policy", () => {
         expect(((entry.sync as SyncOk).current)).toBeNull();
         const read = await readSaved(store, "ada", WIDGETS, 2);
         expect(read!.sync.orders.get("a")).toEqual(["x"]);
+    });
+
+    it("stores neither onRaiden nor ownerUser, and returns neither as a fact (291:G23)", async () => {
+        const store = memory();
+        const fresh: SyncOk = { ...sync(), onRaiden: true, ownerUser: true } as SyncOk;
+        await writeSaved(store, "ada", WIDGETS, { sync: fresh, state: state() }, 1);
+        const entry = store.data.get(savedKey("ada", WIDGETS)) as { sync: Record<string, unknown> };
+        expect("onRaiden" in entry.sync).toBe(false);
+        expect("ownerUser" in entry.sync).toBe(false);
+        expect(JSON.stringify([...store.data.values()])).not.toMatch(/onRaiden|ownerUser/);
+        const read = await readSaved(store, "ada", WIDGETS, 2);
+        expect(read!.sync.onRaiden).toBe(false);
+        expect(read!.sync.ownerUser).toBe(false);
+    });
+
+    it("drops the choice from an older stored entry when it is read, and writes it back without (291:G23)", async () => {
+        const store = memory();
+        await writeSaved(store, "ada", WIDGETS, { sync: sync(), state: state() }, 1);
+        const key: string = savedKey("ada", WIDGETS);
+        const old = store.data.get(key) as { sync: Record<string, unknown> };
+        old.sync.onRaiden = true;
+        old.sync.ownerUser = true;
+        const read = await readSaved(store, "ada", WIDGETS, 2);
+        expect(read!.sync.onRaiden).toBe(false);
+        expect(read!.sync.ownerUser).toBe(false);
+        expect(JSON.stringify(store.data.get(key))).not.toMatch(/onRaiden|ownerUser/);
     });
 
     it("never draws a current sprint or progress value from a copy, whatever the saved sprints (253:G3)", async () => {
@@ -468,5 +494,104 @@ describe("the page with a saved copy", () => {
         await visit(spy, memory());
         await visit(spy, memory(), {});
         expect(sent.join("")).not.toContain("Private title");
+    });
+});
+
+// The saved copy holds no Raiden Project choice (epic #291, D8, G23): the page takes it from the
+// shell's choice read, and shows nothing that depends on it until that read answers.
+describe("the saved copy and the Raiden Project choice", () => {
+    const RAIDEN_SPRINT = { id: "raiden:r", field: "", iteration: "", name: "Old", start: "2026-10-01", end: "2026-10-14", origin: "raiden" };
+    const project = (extra: Record<string, unknown> = {}): FakeGitHub =>
+        fakeGitHub({
+            issues: [{ n: 1, title: "One" }, { n: 3, title: "Loose" }],
+            sync: { source: null, sprints: [RAIDEN_SPRINT], milestones: [], mayEdit: true, ownerUser: false, ...extra } as never,
+        });
+    // Holds the sync, and the choice read too when asked, so only the saved copy is on the page.
+    function held(backing: FakeGitHub, holdChoice: boolean, failChoice: boolean = false): GitHubGateway {
+        const never: Promise<void> = new Promise<void>(() => undefined);
+        return {
+            async request(request: GitHubRequest): Promise<GitHubResult> {
+                if (request.to === "backend" && request.path === SYNC_PATH) {
+                    await never;
+                }
+                if (request.to === "backend" && request.path === "/grooming/choice") {
+                    if (holdChoice) {
+                        await never;
+                    }
+                    if (failChoice) {
+                        return { ok: false, kind: "network" } as GitHubResult;
+                    }
+                }
+                return backing.request(request);
+            },
+        };
+    }
+    const warning = (): HTMLElement | null => root.querySelector<HTMLElement>(".rd-bands__sync-warning");
+    const marks = (): string[] => $$<HTMLElement>(".rd-lb-flag").map((e) => e.textContent ?? "");
+    const progressBars = (): number => $$(".rd-band__progress").length;
+    const GITHUB = { source: { project: "P", field: "F" }, sprints: [sprint("a"), RAIDEN_SPRINT], assignments: { [idOf("acme/widgets", 1)]: "raiden:r" } };
+    const withGitHub = (): FakeGitHub =>
+        fakeGitHub({
+            issues: [{ n: 1, title: "One" }, { n: 3, title: "Loose" }],
+            sync: { ...GITHUB, milestones: [], mayEdit: true, ownerUser: false } as never,
+        });
+
+    beforeEach(() => {
+        vi.useFakeTimers({ toFake: ["Date"] });
+        vi.setSystemTime(new Date(2026, 9, 7, 12, 0, 0));
+    });
+    afterEach(() => {
+        vi.useRealTimers();
+    });
+
+    it("shows no banner while the choice is unknown, and the banner once it reads off (291:G23)", async () => {
+        const saved = memory();
+        await visit(remote(project()).gateway, saved);
+        expect(warning()).not.toBeNull();
+        expect(JSON.stringify([...saved.data.values()])).not.toMatch(/onRaiden|ownerUser/);
+
+        await visit(held(project(), true), saved);
+        expect(titles()).toContain("One");
+        expect(warning()).toBeNull();
+
+        await visit(held(project(), true, true), saved);
+        expect(warning()).toBeNull();
+
+        await visit(held(project(), false), saved);
+        expect(titles()).toContain("One");
+        expect(warning()?.textContent).toContain("GitHub iteration updates are unavailable.");
+    });
+
+    it("shows no banner from the saved copy when the choice reads on (291:G23)", async () => {
+        const saved = memory();
+        await visit(remote(project()).gateway, saved);
+        expect(warning()).not.toBeNull();
+        await visit(held(project({ onRaiden: true }), false), saved);
+        expect(titles()).toContain("One");
+        expect(warning()).toBeNull();
+    });
+
+    it("shows no GitHub comparison mark and no progress while the choice is unknown, and the marks once it reads off (291:G23)", async () => {
+        const saved = memory();
+        await visit(remote(withGitHub()).gateway, saved);
+        expect(marks()).toEqual(["In GitHub: no sprint"]);
+
+        await visit(held(withGitHub(), true), saved);
+        expect(titles()).toContain("One");
+        expect(marks()).toEqual([]);
+        expect(progressBars()).toBe(0);
+
+        await visit(held(withGitHub(), false), saved);
+        expect(marks()).toEqual(["In GitHub: no sprint"]);
+    });
+
+    it("shows no comparison mark from the saved copy when the choice reads on (291:G23)", async () => {
+        const saved = memory();
+        await visit(remote(withGitHub()).gateway, saved);
+        const on: FakeGitHub = withGitHub();
+        on.onRaiden = true;
+        await visit(held(on, false), saved);
+        expect(titles()).toContain("One");
+        expect(marks()).toEqual([]);
     });
 });
