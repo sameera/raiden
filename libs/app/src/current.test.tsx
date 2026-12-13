@@ -151,19 +151,22 @@ describe("the progress read never holds back the bands", () => {
         expect(root.querySelector(".rd-progress")!.getAttribute("aria-label")).toBe("3 of 12 issues closed, 25%");
     });
 
-    it("a failed read names its cause on the card, and Try again rereads progress only", async () => {
+    it("a failed read names its cause on the card, and Try again repeats the choice read, then rereads progress only (291:G14)", async () => {
         let broken = true;
         const gateway = await openHeld(sprintB(), async () => (broken ? { ok: false, kind: "rate-limit" } : undefined));
         const card = (): HTMLElement => root.querySelector<HTMLElement>('.rd-band[data-sprint="F#b"] .rd-band__card')!;
         expect(card().querySelector('[role="alert"]')!.textContent).toContain("rate limit");
         expect(root.querySelector(".rd-progress")).toBeNull();
         const syncs: number = gateway.backend.length;
+        const choices: number = gateway.choiceReads.length;
         broken = false;
         await act(async () => card().querySelector<HTMLButtonElement>("button")!.click());
         for (let i = 0; i < 5; i++) {
             await flush();
         }
         expect(root.querySelector(".rd-progress")!.getAttribute("aria-label")).toBe("3 of 12 issues closed, 25%");
+        // Epic #291, D4, 291:G14: Try again first repeats the choice read, which says whether the repository is on a Raiden Project.
+        expect(gateway.choiceReads.length).toBe(choices + 1);
         expect(gateway.backend.length).toBe(syncs);
     });
 });

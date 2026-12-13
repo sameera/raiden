@@ -137,7 +137,10 @@ func saveMove(ctx context.Context, gh *graphClient, records store.Records, owner
 	}
 	// The sync source the Grooming sync recorded: the only project and field a move may write (D2).
 	var source *syncSource
-	if rec, ok := byKey[sourceKey]; ok && rec.Attrs["project"] != "" && rec.Attrs["field"] != "" {
+	// Story #293, D4: on a Raiden Project the planning choice decides first. A recorded source is
+	// ignored, so no project step runs and the move is saved in Raiden only.
+	_, onRaiden := byKey[planningKey]
+	if rec, ok := byKey[sourceKey]; ok && !onRaiden && rec.Attrs["project"] != "" && rec.Attrs["field"] != "" {
 		source = &syncSource{Project: rec.Attrs["project"], Field: rec.Attrs["field"]}
 	}
 	if foreign {

@@ -91,30 +91,32 @@ afterEach(async () => {
 const ISSUES = [{ n: 1, title: "One" }, { n: 2, title: "Two" }];
 
 describe("starting the backlog read from the remembered sync", () => {
-    it("starts the read of the remembered project before the sync answers, and uses it when the sync agrees", async () => {
+    // Story #293, D4, G12: the browser reads a project only when the server names one, so a remembered
+    // project starts nothing before the sync answers.
+    it("starts no read of the remembered project before the sync answers, and reads it when the sync names it", async () => {
         stored[REMEMBERED_SYNC] = remembered(WIDGETS, "P", null);
         const held = heldSync();
         const gateway = fakeGitHub({ issues: ISSUES, projectItems: { P: [1, 2] }, sync: held.sync });
         await open(gateway);
         expect(held.calls()).toBe(1);
-        expect(projectReads(gateway).map((v) => v.project)).toEqual(["P"]);
+        expect(projectReads(gateway)).toHaveLength(0);
         expect(rows()).toHaveLength(0);
         await held.release(answer("P", null));
         expect(refs()).toEqual(["#1", "#2"]);
         expect(projectReads(gateway)).toHaveLength(1);
     });
 
-    it("drops the early read and reads again when the sync names another project", async () => {
+    it("reads the project the sync names, not the remembered one", async () => {
         stored[REMEMBERED_SYNC] = remembered(WIDGETS, "P", null);
         const held = heldSync();
         const gateway = fakeGitHub({ issues: ISSUES, projectItems: { P: [1], Q: [2] }, sync: held.sync });
         await open(gateway);
         await held.release(answer("Q", null));
-        expect(projectReads(gateway).map((v) => v.project)).toEqual(["P", "Q"]);
+        expect(projectReads(gateway).map((v) => v.project)).toEqual(["Q"]);
         expect(refs()).toEqual(["#2"]);
     });
 
-    it("drops the early read and reads the repository when the sync names no project", async () => {
+    it("reads the repository when the sync names no project, though a project is remembered", async () => {
         stored[REMEMBERED_SYNC] = remembered(WIDGETS, "P", null);
         const held = heldSync();
         const gateway = fakeGitHub({ issues: ISSUES, projectItems: { P: [1] }, sync: held.sync });
@@ -135,13 +137,14 @@ describe("starting the backlog read from the remembered sync", () => {
         expect(searches()).toBe(1);
     });
 
-    it("shows the sync's failure and never the early read", async () => {
+    it("shows the sync's failure and reads no project", async () => {
         stored[REMEMBERED_SYNC] = remembered(WIDGETS, "P", null);
         const held = heldSync();
         const gateway = fakeGitHub({ issues: ISSUES, projectItems: { P: [1, 2] }, sync: held.sync });
         await open(gateway);
-        expect(projectReads(gateway)).toHaveLength(1);
+        expect(projectReads(gateway)).toHaveLength(0);
         await held.release({ ok: false, kind: "network" });
+        expect(projectReads(gateway)).toHaveLength(0);
         expect(rows()).toHaveLength(0);
         expect(root.querySelector(".rd-lb-failed")!.textContent).toContain("backend is not available");
     });
@@ -168,36 +171,37 @@ describe("starting the backlog read from the remembered sync", () => {
         expect(readRememberedSync(stored[REMEMBERED_SYNC], "ada", WIDGETS)).toBeNull();
     });
 
-    it("skips the separate sprint values step for an equal source, though it is another object", async () => {
+    it("skips the separate sprint values step when the project pages carry the values for an equal source", async () => {
         stored[REMEMBERED_SYNC] = remembered(WIDGETS, "P", SPRINT);
         const held = heldSync();
         const gateway = fakeGitHub({ issues: ISSUES, projectItems: { P: [1, 2] }, sync: held.sync });
         await open(gateway);
-        expect(projectReads(gateway)).toEqual([{ project: "P", field: "Sprint", filter: "is:open is:issue", cursor: null }]);
+        expect(projectReads(gateway)).toEqual([]);
         await held.release(answer("P", { ...SPRINT }));
+        expect(projectReads(gateway)).toEqual([{ project: "P", field: "Sprint", filter: "is:open is:issue", cursor: null }]);
         expect(refs()).toEqual(["#1", "#2"]);
         expect(queryNames(gateway, "SprintValues")).toHaveLength(0);
     });
 
-    it("does not let the early read skip the sprint values step for a source that differs", async () => {
+    it("does not let the project pages skip the sprint values step for a source that differs", async () => {
         stored[REMEMBERED_SYNC] = remembered(WIDGETS, "P", SPRINT);
         const held = heldSync();
         const gateway = fakeGitHub({ issues: ISSUES, projectItems: { P: [1, 2] }, sync: held.sync });
         await open(gateway);
         // The sync's source is on another project, so the project pages cannot carry its values.
         await held.release(answer("P", { project: "Q", field: "F", fieldName: "Sprint" }));
-        expect(projectReads(gateway).map((v) => v.field)).toEqual(["Sprint", undefined]);
+        expect(projectReads(gateway).map((v) => v.field)).toEqual([undefined]);
         expect(queryNames(gateway, "SprintValues")).toHaveLength(1);
         expect(refs()).toEqual(["#1", "#2"]);
     });
 
-    it("reads again, with the new field, when only the field name differs", async () => {
+    it("reads with the sync's field when only the field name differs from the remembered one", async () => {
         stored[REMEMBERED_SYNC] = remembered(WIDGETS, "P", SPRINT);
         const held = heldSync();
         const gateway = fakeGitHub({ issues: ISSUES, projectItems: { P: [1, 2] }, sync: held.sync });
         await open(gateway);
         await held.release(answer("P", { ...SPRINT, fieldName: "Other" }));
-        expect(projectReads(gateway).map((v) => v.field)).toEqual(["Sprint", "Other"]);
+        expect(projectReads(gateway).map((v) => v.field)).toEqual(["Other"]);
         expect(queryNames(gateway, "SprintValues")).toHaveLength(0);
         expect(refs()).toEqual(["#1", "#2"]);
     });
@@ -217,17 +221,17 @@ describe("starting the backlog read from the remembered sync", () => {
         const held = heldSync();
         const gateway = fakeGitHub({ issues: ISSUES, projectItems: { P: [1] }, sync: held.sync });
         const repo = await open(gateway);
-        expect(projectReads(gateway)).toHaveLength(1);
+        expect(projectReads(gateway)).toHaveLength(0);
         await act(() => repo.set(GADGETS));
         await settle();
         expect(held.calls()).toBe(2);
         // The widgets answer arrives late. It must not show for gadgets.
         await held.release(answer("P", null), 0);
         expect(rows()).toHaveLength(0);
-        expect(projectReads(gateway)).toHaveLength(1);
+        expect(projectReads(gateway)).toHaveLength(0);
         await held.release(answer("P", null), 1);
         expect(refs()).toEqual(["↗1"]);
-        expect(projectReads(gateway)).toHaveLength(2);
+        expect(projectReads(gateway)).toHaveLength(1);
     });
 
     it("reads again on try again, without extra reloads", async () => {
@@ -241,10 +245,10 @@ describe("starting the backlog read from the remembered sync", () => {
         await act(() => retry.click());
         await settle();
         expect(held.calls()).toBe(2);
-        expect(projectReads(gateway)).toHaveLength(2);
+        expect(projectReads(gateway)).toHaveLength(0);
         await held.release(answer("P", null), 1);
         expect(refs()).toEqual(["#1", "#2"]);
         expect(held.calls()).toBe(2);
-        expect(projectReads(gateway)).toHaveLength(2);
+        expect(projectReads(gateway)).toHaveLength(1);
     });
 });

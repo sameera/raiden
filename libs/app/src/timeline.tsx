@@ -2,6 +2,7 @@
 // request, each time it opens, on Try again and when the repository changes. It keeps no copy and
 // writes nothing (D1, D2). It shows milestones and sprints on one sprint axis.
 import type { VNode } from "preact";
+import { Eyebrow } from "./eyebrow.tsx";
 import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import { repoPage } from "./links.tsx";
 import { syncGrooming, type Milestone, type Objective, type Sprint, type SyncLoad } from "./groomingsync.ts";
@@ -674,7 +675,7 @@ export function TimelinePage({ live, onOpenGrooming, today: fixedToday }: Timeli
         <section class="rd-page rd-timeline" aria-labelledby="rd-timeline-title">
             <header class="rd-groom__header">
                 <div>
-                    <span class="rd-text-axis rd-groom__eyebrow">Roadmap</span>
+                    <Eyebrow name="Roadmap" />
                     <h1 class="rd-text-view-title" id="rd-timeline-title">
                         Timeline
                     </h1>

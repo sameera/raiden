@@ -25,9 +25,18 @@ export interface SavedEntry {
     build: string;
     openedAt: number;
     mayEdit: boolean;
-    sync: SyncOk;
+    sync: SavedSync;
     state: StateOk;
 }
+
+// The sync as stored. Whether the repository is on a Raiden Project, and whether a user owns it, are
+// never written to browser storage (epic #291, D8, G23).
+export type SavedSync = Omit<SyncOk, "onRaiden" | "ownerUser">;
+
+const withoutChoice = (sync: SavedSync): SavedSync => {
+    const { onRaiden: _onRaiden, ownerUser: _ownerUser, ...rest } = sync as SavedSync & { onRaiden?: unknown; ownerUser?: unknown };
+    return rest;
+};
 
 export const MAX_COPIES: number = 5;
 
@@ -79,12 +88,14 @@ export async function readSaved(
         if (removedCount(store, key) !== removed) {
             return null;
         }
-        await store.put(key, { ...raw, openedAt: now }).catch(() => undefined);
+        const clean: SavedEntry = { ...raw, sync: withoutChoice(raw.sync), openedAt: now };
+        await store.put(key, clean).catch(() => undefined);
         if (removedCount(store, key) !== removed) {
             await store.delete(key).catch(() => undefined);
             return null;
         }
-        return { sync: { ...raw.sync, current: currentSprint(raw.sync.sprints, localToday()) }, state: raw.state, mayEdit: raw.mayEdit };
+        // The choice fields are placeholders: the page takes the choice from its page-memory read (G23).
+        return { sync: { ...clean.sync, onRaiden: false, ownerUser: false, current: currentSprint(clean.sync.sprints, localToday()) }, state: raw.state, mayEdit: raw.mayEdit };
     } catch {
         await store.delete(key).catch(() => undefined);
         return null;
@@ -108,7 +119,7 @@ export async function writeSaved(
             build: store.build,
             openedAt: now,
             mayEdit: fresh.sync.mayEdit,
-            sync: { ...fresh.sync, current: null },
+            sync: { ...withoutChoice(fresh.sync), current: null },
             state: { ok: true, issues: fresh.state.issues, hidden: fresh.state.hidden, ...(fresh.state.unreadable === undefined ? {} : { unreadable: fresh.state.unreadable }) },
         };
         await store.put(key, entry);

@@ -69,6 +69,8 @@ describe("Grooming sync (story #85)", () => {
             assignments: new Map(),
             orders: new Map(),
             mayEdit: false,
+            ownerUser: false,
+            onRaiden: false,
             source: { project: "P", field: "F" },
             backlogProject: null,
             sprints: [
@@ -118,6 +120,8 @@ describe("Grooming sync: milestones (story #86)", () => {
             assignments: new Map(),
             orders: new Map(),
             mayEdit: false,
+            ownerUser: false,
+            onRaiden: false,
             source: null,
             backlogProject: null,
             sprints: [],

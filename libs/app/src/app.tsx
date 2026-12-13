@@ -20,6 +20,7 @@ import type { PreferenceStore } from "./mount.tsx";
 import { dropPerson } from "./groomingcache.ts";
 import type { SavedCopyStore } from "./savedcopy.ts";
 import { Sidebar, type PageId } from "./sidebar.tsx";
+import { ChoiceContext, Eyebrow, useProjectChoice } from "./eyebrow.tsx";
 
 export interface AppProps {
     // The repository context. The host writes it; every page reads it (D1).
@@ -37,6 +38,8 @@ export interface AppProps {
     // When set, the shell draws the banner above the sidebar and the page. The extension never sets it.
     banner?: { icon: string };
     signInLogo?: string;
+    // The Raiden R icon the indicator shows. The host supplies it, so this library imports nothing from an app.
+    projectIcon?: string;
     signIn?: SignInController;
     gateway?: GitHubGateway;
     prefs?: PreferenceStore;
@@ -58,6 +61,7 @@ function Shell({
     onBandFilters,
     banner,
     signInLogo,
+    projectIcon,
     signIn,
     gateway,
     prefs,
@@ -117,6 +121,8 @@ function Shell({
         () => (protectedGateway && signIn && auth?.login ? { gateway: protectedGateway, login: auth.login, prefs, saved } : undefined),
         [protectedGateway, signIn, auth?.login, prefs, saved],
     );
+    // Each page opening asks the server whether the repository is on a Raiden Project (D8).
+    const choice = useProjectChoice(auth?.login ? protectedGateway : undefined, auth?.login ?? undefined, current, page, projectIcon ?? banner?.icon);
     const account = signIn && auth ? <Account signIn={signIn} state={auth} showUser={!banner} /> : undefined;
     if (signIn && !auth?.login) {
         return (
@@ -143,6 +149,7 @@ function Shell({
             <main class="rd-main">
                 {page === "settings" && !banner && signIn?.signOut && auth?.login ? (
                     <section class="rd-page" aria-labelledby="rd-page-settings">
+                        <Eyebrow name="Settings" />
                         <h1 class="rd-text-view-title" id="rd-page-settings">Settings</h1>
                         {current && protectedGateway && <RepoSettings gateway={protectedGateway} login={auth.login} repo={current} />}
                         <CacheSettings gateway={protectedGateway} login={auth.login} repo={current ?? undefined} />
@@ -161,6 +168,7 @@ function Shell({
                     <PickPrompt />
                 ) : page === "settings" && live ? (
                     <section class="rd-page" aria-labelledby="rd-page-settings">
+                        <Eyebrow name="Settings" />
                         <h1 class="rd-text-view-title" id="rd-page-settings">Settings</h1>
                         <RepoSettings gateway={live.gateway} login={live.login} repo={current} />
                         <CacheSettings gateway={live.gateway} login={live.login} repo={current} />
@@ -232,6 +240,7 @@ function Shell({
     );
     return (
         <GatewayContext.Provider value={protectedGateway}>
+            <ChoiceContext.Provider value={choice}>
             <IssueSheetProvider
                 width={issueWidth}
                 onWidth={(value: number, final: boolean) => {
@@ -243,6 +252,7 @@ function Shell({
             >
                 {framed}
             </IssueSheetProvider>
+            </ChoiceContext.Provider>
         </GatewayContext.Provider>
     );
 }

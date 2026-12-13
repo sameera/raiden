@@ -56,6 +56,8 @@ export async function boot(doc: Document, win: Window, options: WebOptions): Pro
         repo,
         banner: framed ? undefined : { icon: "raiden-128x.png" },
         signInLogo: "./raiden.png",
+        // The indicator needs the icon in the frame too, where no banner shows.
+        projectIcon: "raiden-128x.png",
     });
     return () => {
         unmount();

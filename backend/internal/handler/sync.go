@@ -187,15 +187,68 @@ func onlyNotFoundAt(errs []graphError, field string) bool {
 	return true
 }
 
-const repoQuery = `query Repo($owner: String!, $name: String!) {
+// The identity read and the linked-projects read are separate requests (D4), so GitHub's refusal
+// of the project list never hides the identity, the owner type or the role.
+const identityQuery = `query Identity($owner: String!, $name: String!) {
+  repository(owner: $owner, name: $name) { databaseId viewerPermission owner { __typename } }
+}`
+
+const projectsQuery = `query Projects($owner: String!, $name: String!) {
   repository(owner: $owner, name: $name) {
-    databaseId
-    viewerPermission
     projectsV2(first: 100) {
       nodes { id createdAt fields(first: 100) { nodes { ... on ProjectV2IterationField { id createdAt } } } }
     }
   }
 }`
+
+// refusedAtProjects says every error is GitHub refusing the caller the linked-projects list: a
+// forbidden, not-found or missing-permission answer (R1).
+func refusedAtProjects(errs []graphError) bool {
+	for _, e := range errs {
+		switch e.Type {
+		case "FORBIDDEN", "NOT_FOUND", "INSUFFICIENT_SCOPES":
+		default:
+			return false
+		}
+	}
+	return true
+}
+
+// readProjects reads the repository's linked projects. For a personal repository, GitHub's refusal
+// of the list, or no list at all, is no linked project. Any other error still fails the load, and
+// an organization repository fails on every error as it did before (R1).
+func readProjects(ctx context.Context, gh *graphClient, owner, name string, personal bool) ([]linkedProject, *syncError) {
+	var data struct {
+		Repository *struct {
+			ProjectsV2 struct {
+				Nodes []linkedProject `json:"nodes"`
+			} `json:"projectsV2"`
+		} `json:"repository"`
+	}
+	errs, fail := gh.query(ctx, projectsQuery, map[string]any{"owner": owner, "name": name}, &data)
+	if fail != nil {
+		if personal && fail == errCannotRead {
+			return nil, nil
+		}
+		return nil, fail
+	}
+	if data.Repository == nil {
+		if personal && refusedAtProjects(errs) {
+			return nil, nil
+		}
+		if onlyNotFoundAt(errs, "repository") {
+			return nil, errCannotRead
+		}
+		return nil, errGitHub
+	}
+	if len(errs) > 0 {
+		if personal && refusedAtProjects(errs) {
+			return nil, nil
+		}
+		return nil, errGitHub
+	}
+	return data.Repository.ProjectsV2.Nodes, nil
+}
 
 const sourceQuery = `query Source($id: ID!) { node(id: $id) { ... on ProjectV2 { id } } }`
 
@@ -515,17 +568,47 @@ func (p *syncPlan) reconcile(existing map[string]store.Item, prefix string, desi
 	}
 }
 
+// pickRecordedSource keeps a recorded sync source when it is still linked or readable, and picks
+// again otherwise (D3). A caller who cannot read it changes nothing (G14). A caller who can read it
+// and finds it unlinked, or without the field, clears the pick and picks again.
+func pickRecordedSource(ctx context.Context, gh *graphClient, existing map[string]store.Item, projects []linkedProject) (*syncSource, *syncError) {
+	rec, ok := existing[sourceKey]
+	if !ok || rec.Attrs["project"] == "" || rec.Attrs["field"] == "" {
+		return pickSource(projects), nil
+	}
+	recorded := &syncSource{Project: rec.Attrs["project"], Field: rec.Attrs["field"]}
+	if recorded.stillLinked(projects) {
+		return recorded, nil
+	}
+	var node struct {
+		Node *struct {
+			ID string `json:"id"`
+		} `json:"node"`
+	}
+	errs, fail := gh.query(ctx, sourceQuery, map[string]any{"id": recorded.Project}, &node)
+	if fail != nil {
+		return nil, fail
+	}
+	if node.Node == nil || node.Node.ID != recorded.Project {
+		if onlyNotFoundAt(errs, "node") {
+			return nil, errProjectHidden
+		}
+		return nil, errGitHub
+	}
+	return pickSource(projects), nil
+}
+
 func runGroomingSync(ctx context.Context, gh *graphClient, records store.Records, owner, name string) (map[string]any, *syncError) {
 	var repo struct {
 		Repository *struct {
 			DatabaseID       int64  `json:"databaseId"`
 			ViewerPermission string `json:"viewerPermission"`
-			ProjectsV2       struct {
-				Nodes []linkedProject `json:"nodes"`
-			} `json:"projectsV2"`
+			Owner            struct {
+				Typename string `json:"__typename"`
+			} `json:"owner"`
 		} `json:"repository"`
 	}
-	errs, fail := gh.query(ctx, repoQuery, map[string]any{"owner": owner, "name": name}, &repo)
+	errs, fail := gh.query(ctx, identityQuery, map[string]any{"owner": owner, "name": name}, &repo)
 	if fail != nil {
 		return nil, fail
 	}
@@ -539,7 +622,7 @@ func runGroomingSync(ctx context.Context, gh *graphClient, records store.Records
 	if len(errs) > 0 || repo.Repository.DatabaseID <= 0 {
 		return nil, errGitHub
 	}
-	projects := repo.Repository.ProjectsV2.Nodes
+	ownerUser := ownerIsUser(repo.Repository.Owner.Typename)
 	pk := "repo#" + strconv.FormatInt(repo.Repository.DatabaseID, 10)
 
 	items, err := records.Query(ctx, pk)
@@ -552,39 +635,27 @@ func runGroomingSync(ctx context.Context, gh *graphClient, records store.Records
 		existing[it.SK] = it
 	}
 
-	// D3: a recorded source is kept. A caller who cannot read it changes nothing (G14). A caller who
-	// can read it and finds it unlinked, or without the field, clears the pick and picks again.
+	_, onRaiden := existing[planningKey]
+
+	// Story #293, D4, D5: on a Raiden Project no project step runs. The saved choice is read before
+	// any project request, a recorded sync source is ignored, and no sprint or source record is
+	// added, changed or deleted.
+	var projects []linkedProject
 	var source *syncSource
-	if rec, ok := existing[sourceKey]; ok && rec.Attrs["project"] != "" && rec.Attrs["field"] != "" {
-		recorded := &syncSource{Project: rec.Attrs["project"], Field: rec.Attrs["field"]}
-		if recorded.stillLinked(projects) {
-			source = recorded
-		} else {
-			var node struct {
-				Node *struct {
-					ID string `json:"id"`
-				} `json:"node"`
-			}
-			errs, fail := gh.query(ctx, sourceQuery, map[string]any{"id": recorded.Project}, &node)
-			if fail != nil {
+	var sprints []store.Item
+	if !onRaiden {
+		projects, fail = readProjects(ctx, gh, owner, name, ownerUser)
+		if fail != nil {
+			return nil, fail
+		}
+		source, fail = pickRecordedSource(ctx, gh, existing, projects)
+		if fail != nil {
+			return nil, fail
+		}
+		if source != nil {
+			if sprints, fail = readSprints(ctx, gh, source); fail != nil {
 				return nil, fail
 			}
-			if node.Node == nil || node.Node.ID != recorded.Project {
-				if onlyNotFoundAt(errs, "node") {
-					return nil, errProjectHidden
-				}
-				return nil, errGitHub
-			}
-			source = pickSource(projects)
-		}
-	} else {
-		source = pickSource(projects)
-	}
-
-	var sprints []store.Item
-	if source != nil {
-		if sprints, fail = readSprints(ctx, gh, source); fail != nil {
-			return nil, fail
 		}
 	}
 
@@ -594,16 +665,18 @@ func runGroomingSync(ctx context.Context, gh *graphClient, records store.Records
 	}
 
 	plan := &syncPlan{}
-	if source == nil {
-		if _, ok := existing[sourceKey]; ok {
-			plan.deletes = append(plan.deletes, sourceKey)
+	if !onRaiden {
+		if source == nil {
+			if _, ok := existing[sourceKey]; ok {
+				plan.deletes = append(plan.deletes, sourceKey)
+			}
+		} else {
+			plan.reconcile(existing, sourceKey, []store.Item{{SK: sourceKey, Attrs: map[string]string{
+				"origin": originGitHub, "project": source.Project, "field": source.Field,
+			}}})
 		}
-	} else {
-		plan.reconcile(existing, sourceKey, []store.Item{{SK: sourceKey, Attrs: map[string]string{
-			"origin": originGitHub, "project": source.Project, "field": source.Field,
-		}}})
+		plan.reconcile(existing, sprintPrefix, sprints)
 	}
-	plan.reconcile(existing, sprintPrefix, sprints)
 	plan.reconcile(existing, milestonePrefix, milestones)
 
 	// Answer only after every write succeeded.
@@ -622,7 +695,7 @@ func runGroomingSync(ctx context.Context, gh *graphClient, records store.Records
 		delete(existing, sk)
 	}
 	slog.DebugContext(ctx, "grooming sync done", "writes", len(plan.puts), "deletes", len(plan.deletes))
-	answer := partitionAnswer(repo.Repository.DatabaseID, source, existing)
+	answer := partitionAnswer(repo.Repository.DatabaseID, source, existing, onRaiden)
 	// D1: the backlog's project is named here, by the one rule, and nowhere else (G4).
 	answer["backlogProject"] = nil
 	if id := pickBacklogProject(source, projects); id != "" {
@@ -630,6 +703,10 @@ func runGroomingSync(ctx context.Context, gh *graphClient, records store.Records
 	}
 	// D3: the may-edit flag comes from the repository read the sync already made.
 	answer["mayEdit"] = isGoalEditor(repo.Repository.ViewerPermission)
+	// Story #292, D3: who owns the repository and whether it is on a Raiden Project decide whether
+	// the page shows the red banner and its button.
+	answer["ownerUser"] = ownerUser
+	answer["onRaiden"] = onRaiden
 	return answer, nil
 }
 
@@ -643,16 +720,21 @@ func origin(attrs map[string]string) string {
 // partitionAnswer is the whole partition the page needs: the sync source, every sprint and
 // milestone record, synced or Raiden-owned, every sprint goal (D2), and every sprint assignment
 // (story #114, D3).
-func partitionAnswer(repoID int64, source *syncSource, items map[string]store.Item) map[string]any {
+func partitionAnswer(repoID int64, source *syncSource, items map[string]store.Item, onRaiden bool) map[string]any {
 	keys := make([]string, 0, len(items))
 	for sk := range items {
 		keys = append(keys, sk)
 	}
 	sort.Strings(keys)
+	// Story #293, D4, D5: on a Raiden Project a leftover synced sprint stays stored but is not
+	// shown, and neither is its goal.
+	hidden := func(sprintSK string) bool {
+		return onRaiden && items[sprintSK].Attrs["origin"] == originGitHub
+	}
 	sprints := []map[string]string{}
 	for _, sk := range keys {
 		it := items[sk]
-		if strings.HasPrefix(sk, sprintPrefix) {
+		if strings.HasPrefix(sk, sprintPrefix) && !hidden(sk) {
 			sprints = append(sprints, sprintAnswerOf(it))
 		}
 	}
@@ -665,7 +747,7 @@ func partitionAnswer(repoID int64, source *syncSource, items map[string]store.It
 	}
 	goals := []map[string]string{}
 	for _, sk := range keys {
-		if strings.HasPrefix(sk, goalPrefix+sprintPrefix) {
+		if strings.HasPrefix(sk, goalPrefix+sprintPrefix) && !hidden(strings.TrimPrefix(sk, goalPrefix)) {
 			goals = append(goals, map[string]string{"sprint": strings.TrimPrefix(sk, goalPrefix+sprintPrefix), "text": items[sk].Attrs["text"]})
 		}
 	}

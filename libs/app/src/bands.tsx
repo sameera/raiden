@@ -4,12 +4,15 @@
 // Grooming sync and the backlog load both succeeded (D5).
 import { Fragment, type VNode } from "preact";
 import { createPortal } from "preact/compat";
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "preact/hooks";
+import { useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from "preact/hooks";
+import { ChoiceContext, Eyebrow } from "./eyebrow.tsx";
 import { ExternalLink, repoPage } from "./links.tsx";
 import { useRepo, type Repo } from "./repo.tsx";
 import { LoadStatus, MESSAGES, useBacklogLoad, type BacklogSync, type LiveSource, type LoadCause, type LoadState } from "./livebacklog.tsx";
 import { applyEdits, dropFinished, finishedFor, movedBands, recordEdit, seedFinished, storeFinished, writtenSprints, type Edit, type EditInput, type Finished } from "./groomingcache.ts";
 import { dueDate, placement } from "./timelinelogic.ts";
+import { SWITCH_CAUSE_TEXT, switchToRaiden, warningKind, type SwitchCause } from "./raidenproject.ts";
+import { readChoice } from "./projectchoice.ts";
 import { syncGrooming, type Milestone, type Objective, type Sprint, type SyncLoad } from "./groomingsync.ts";
 import { DEFAULT_BACKLOG_WIDTH, Divider, fit, limits } from "./grooming.tsx";
 import { columnMax, fitIssueWidth, isColumn, useIssueLayout, type IssueSprintData } from "./issuesheet.tsx";
@@ -148,6 +151,7 @@ function MilestoneHeader({ entry, repo }: { entry: BandEntry & { kind: "mileston
 // The current sprint's progress read. It runs after the sync and never holds back the bands: the
 // card shows the read running, its bar, or its failure with a Try again of its own.
 export type SprintProgress =
+    | { status: "none" }
     | { status: "loading" }
     | { status: "ready"; progress: Progress }
     | { status: "failed"; cause: BacklogCause; retry: () => void };
@@ -192,7 +196,7 @@ const PROGRESS_FAILED: Record<BacklogCause, string> = {
     other: "Something went wrong reading it.",
 };
 
-function ProgressState({ progress }: { progress: SprintProgress }): VNode {
+function ProgressState({ progress }: { progress: Exclude<SprintProgress, { status: "none" }> }): VNode {
     if (progress.status === "ready") {
         return <ProgressBar progress={progress.progress} />;
     }
@@ -231,7 +235,7 @@ function SprintCard({ name, detail, progress, goal, onEdit, form }: CardProps): 
                 </div>
             )}
             {goal}
-            {progress && <ProgressState progress={progress} />}
+            {progress && progress.status !== "none" && <ProgressState progress={progress} />}
         </div>
     );
 }
@@ -392,23 +396,44 @@ function useGroomingSync(live: LiveSource, repo: Repo | null, attempt: number): 
 // The current sprint's progress, read once the sync has named the sprint. A sprint that is not from
 // the sync source counts nothing. The answer is kept with the sync answer and retry it was read
 // for, so a later load never shows an earlier sprint's bar (G20).
-function useSprintProgress(live: LiveSource, repo: Repo | null, sync: SyncWithCurrent | null): { sprint: string; progress: SprintProgress } | null {
+// On a Raiden Project the current sprint keeps its glow and shows no bar, and nothing is read
+// (story #293, D7, G18). "Try again" is the one read that does not follow a fresh sync, so it
+// repeats the choice read first and reads a project only when the server answers "not on a Raiden
+// Project" (D4, G14).
+function useSprintProgress(live: LiveSource, repo: Repo | null, sync: SyncWithCurrent | null, onSwitched: () => void): { sprint: string; progress: SprintProgress } | null {
     const [retries, setRetries] = useState<number>(0);
     const [state, setState] = useState<{ for: SyncWithCurrent; retries: number; progress: SprintProgress } | null>(null);
     const current: Sprint | null = sync?.ok ? sync.current : null;
-    const counted: boolean = current !== null && sync?.ok === true && current.synced && sync.source !== null && current.field === sync.source.field;
+    const counted: boolean = current !== null && sync?.ok === true && !sync.onRaiden && current.synced && sync.source !== null && current.field === sync.source.field;
     useEffect(() => {
         if (!repo || !sync?.ok || !current || !counted || !sync.source) {
             return;
         }
         let active = true;
         const reading: () => number = span("progress");
-        void loadProgress(live.gateway, repo, sync.source, current).then((read) => {
-            logTiming(read.ok ? "progress" : "progress failed", { progressMs: reading() });
-            if (active) {
-                const retry = (): void => setRetries((n: number) => n + 1);
-                setState({ for: sync, retries, progress: read.ok ? { status: "ready", progress: read.progress } : { status: "failed", cause: read.cause, retry } });
+        const retry = (): void => setRetries((n: number) => n + 1);
+        const read = async (): Promise<Awaited<ReturnType<typeof loadProgress>> | "switched"> => {
+            if (retries > 0) {
+                const choice: "on" | "off" | "failed" = await readChoice(live.gateway, repo);
+                if (choice === "on") {
+                    return "switched";
+                }
+                if (choice === "failed") {
+                    return { ok: false, cause: "other" };
+                }
             }
+            return loadProgress(live.gateway, repo, sync.source!, current);
+        };
+        void read().then((result) => {
+            if (!active) {
+                return;
+            }
+            if (result === "switched") {
+                onSwitched();
+                return;
+            }
+            logTiming(result.ok ? "progress" : "progress failed", { progressMs: reading() });
+            setState({ for: sync, retries, progress: result.ok ? { status: "ready", progress: result.progress } : { status: "failed", cause: result.cause, retry } });
         });
         return () => {
             active = false;
@@ -416,6 +441,9 @@ function useSprintProgress(live: LiveSource, repo: Repo | null, sync: SyncWithCu
     }, [sync, retries]);
     if (!current) {
         return null;
+    }
+    if (sync?.ok && sync.onRaiden) {
+        return { sprint: current.id, progress: { status: "none" } };
     }
     if (!counted) {
         return { sprint: current.id, progress: { status: "ready", progress: { sprint: current.id, closed: 0, total: 0 } } };
@@ -468,6 +496,12 @@ interface GroomingLoad {
     refresh: { status: "running" } | { status: "failed"; cause: LoadCause } | null;
     // True when this visit began with remembered bands, also after the refresh replaced them.
     cached: boolean;
+    // True while the shown sync is a saved copy and the page does not yet know whether the
+    // repository is on a Raiden Project: no banner, no GitHub comparison, no progress (D8, G23).
+    choiceUnknown: boolean;
+    // True while the shown sync is a saved copy. It holds no ownerUser, so the red banner waits for
+    // the fresh sync rather than show without its button (story #292, D8, G23).
+    fromSaved: boolean;
     // Each issue's band as the lead moved it, and its GitHub sprint after a confirmed GitHub write.
     moved: Map<string, string | null>;
     written: Map<string, string | null>;
@@ -483,7 +517,7 @@ interface GroomingLoad {
 }
 
 const NO_EDITS: Edit[] = [];
-const isSprintEdit = (edit: Edit): boolean => edit.kind === "sprint" || edit.kind === "milestone";
+const isSprintEdit = (edit: Edit): boolean => edit.kind === "sprint" || edit.kind === "milestone" || edit.kind === "raiden";
 
 function useGroomingLoad(live: LiveSource, repo: Repo | null, attempt: number): GroomingLoad {
     const loaded: SyncWithCurrent | null = useGroomingSync(live, repo, attempt);
@@ -506,7 +540,7 @@ function useGroomingLoad(live: LiveSource, repo: Repo | null, attempt: number): 
             if (!active || copy === null || first.current.key !== viewKey || first.current.entry !== null) {
                 return;
             }
-            const entry: Finished | undefined = seedFinished(live.login, repo, { sync: copy.sync, state: copy.state, progress: null });
+            const entry: Finished | undefined = seedFinished(live.login, repo, { sync: copy.sync, state: copy.state, progress: null, fromSaved: true });
             if (entry !== undefined) {
                 first.current = { key: viewKey, entry };
                 setVersion((v: number) => v + 1);
@@ -551,10 +585,22 @@ function useGroomingLoad(live: LiveSource, repo: Repo | null, attempt: number): 
     }, [loaded]);
     const valued: BacklogLoad | null = useSprintValues(live, backlog, loaded);
     // Starts as soon as the sync answers, while the backlog may still be loading.
-    const progress = useSprintProgress(live, repo, forProgress);
+    const progress = useSprintProgress(live, repo, forProgress, () => edit({ kind: "raiden" }));
     const moved: Map<string, string | null> = useMemo(() => movedBands(edits), [edits]);
     const written: Map<string, string | null> = useMemo(() => writtenSprints(edits), [edits]);
-    const shownCache: SyncWithCurrent | null = useMemo(() => (cached ? applyEdits(cached.sync, edits) : null), [cached, edits]);
+    // A saved copy holds no choice (G23): it is taken from the shell's page-memory read. A switch made on this
+    // page is known too, from its edit.
+    const choice = useContext(ChoiceContext);
+    const choiceOn: boolean | null = choice?.status === "on" ? true : choice?.status === "off" ? false : null;
+    const switched: boolean = edits.some((edit: Edit) => edit.kind === "raiden");
+    const choiceUnknown: boolean = cached?.fromSaved === true && choiceOn === null && !switched;
+    const shownCache: SyncWithCurrent | null = useMemo(() => {
+        if (!cached) {
+            return null;
+        }
+        const sync: SyncWithCurrent = cached.fromSaved && choiceOn === true && !switched ? applyEdits(cached.sync, [{ kind: "raiden", at: 0 }, ...edits]) : applyEdits(cached.sync, edits);
+        return sync;
+    }, [cached, edits, choiceOn]);
     // Remember this load once it finished, for the next visit.
     const readyProgress: { sprint: string; progress: SprintProgress } | null = progress?.progress.status === "ready" ? progress : null;
     useEffect(() => {
@@ -593,14 +639,16 @@ function useGroomingLoad(live: LiveSource, repo: Repo | null, attempt: number): 
         }
     }, [refused, viewKey]);
     if (fresh?.ok && sync?.ok) {
-        return { state: fresh, sync, progress, refresh: null, cached: cached !== null, ...shown };
+        return { state: fresh, sync, progress, refresh: null, cached: cached !== null, choiceUnknown: false, fromSaved: false, ...shown };
     }
     // A refused access or a sign-out drops the last-seen lists; only a passing cause keeps them (D6, G13).
     if (cached !== null && shownCache !== null && !refused) {
         const refresh: GroomingLoad["refresh"] = fresh === null ? { status: "running" } : { status: "failed", cause: (fresh as { ok: false; cause: LoadCause }).cause };
-        return { state: cached.state, sync: shownCache, progress: cached.progress, refresh, cached: true, ...shown };
+        const none: { sprint: string; progress: SprintProgress } | null = choiceUnknown && shownCache.current ? { sprint: shownCache.current.id, progress: { status: "none" } } : null;
+        const progress: GroomingLoad["progress"] = none ?? (shownCache.onRaiden && cached.progress ? { sprint: cached.progress.sprint, progress: { status: "none" } } : cached.progress);
+        return { state: cached.state, sync: shownCache, progress, refresh, cached: true, choiceUnknown, fromSaved: cached.fromSaved === true, ...shown };
     }
-    return { state: fresh, sync: null, progress: null, refresh: null, cached: false, ...shown };
+    return { state: fresh, sync: null, progress: null, refresh: null, cached: false, choiceUnknown: false, fromSaved: false, ...shown };
 }
 
 interface BandPageProps {
@@ -698,13 +746,21 @@ function BandFilterMenu({ filters, onChange }: { filters: BandFilters; onChange:
 export function BandPage({ live, backlogWidth, onBacklogWidth, sheetWidth, onSheetWidth, bandFilters: initialFilters, onBandFilters, alertSlot }: BandPageProps): VNode {
     const repo: Repo | null = useRepo();
     const [attempt, setAttempt] = useState<number>(0);
+    const [switching, setSwitching] = useState<{ status: "idle" } | { status: "saving" } | { status: "failed"; cause: SwitchCause }>({ status: "idle" });
     const [filter, setFilter] = useState<string>("");
     const [bandFilters, setFilters] = useState<BandFilters>(initialFilters ?? DEFAULT_BAND_FILTERS);
     const setBandFilters = (value: BandFilters): void => {
         setFilters(value);
         onBandFilters?.(value);
     };
-    const { state, sync, progress, refresh, cached, moved, written: editedGitHub, edit, addSprint, addMilestone } = useGroomingLoad(live, repo, attempt);
+    const { state, sync, progress, refresh, cached, choiceUnknown, fromSaved, moved, written: editedGitHub, edit, addSprint, addMilestone } = useGroomingLoad(live, repo, attempt);
+    // A fresh sync's answer is also an answer to the shell's choice read (D8). A remembered copy is not.
+    const choice = useContext(ChoiceContext);
+    useEffect(() => {
+        if (repo && sync?.ok && refresh === null) {
+            choice?.report(repo, sync.onRaiden);
+        }
+    }, [sync?.ok === true && sync.onRaiden, refresh === null, repo?.owner, repo?.name]);
     // The sprint form for a new sprint, open or closed (story #122).
     const [creating, setCreating] = useState<boolean>(false);
     // The milestone form, open or closed (story #216).
@@ -842,9 +898,11 @@ export function BandPage({ live, backlogWidth, onBacklogWidth, sheetWidth, onShe
     });
     const sheetEdit = useRef(edit);
     sheetEdit.current = edit;
-    const sheetSprintData: IssueSprintData | null = useMemo(() => sync?.ok
+    // Only a fresh sync gives the sheet sprint data: a remembered answer may name a project the
+    // repository no longer uses, and the sheet reads values from the source it is given (D4, G12).
+    const sheetSprintData: IssueSprintData | null = useMemo(() => sync?.ok && refresh === null
         ? { issues, assigned, sync, mayEdit, onMoved: (id: string, sprint: string, github?: string | null) => sheetEdit.current({ kind: "move", id, band: sprint, github }) }
-        : null, [issues, assigned, sync, mayEdit]);
+        : null, [issues, assigned, sync, mayEdit, refresh === null]);
     useEffect(() => {
         issue?.sprintData(sheetSprintData);
         return () => issue?.sprintData(null);
@@ -861,6 +919,11 @@ export function BandPage({ live, backlogWidth, onBacklogWidth, sheetWidth, onShe
     const flags: Map<string, string> = useMemo(() => {
         const names: Map<string, string> = new Map((sync?.ok ? sync.sprints : []).map((s: Sprint) => [s.id, s.name]));
         const out: Map<string, string> = new Map();
+        // Story #293, D7, G18: on a Raiden Project Raiden reads no GitHub sprint, so no row carries
+        // a mark that compares its sprint with GitHub.
+        if (sync?.ok && (sync.onRaiden || choiceUnknown)) {
+            return out;
+        }
         const confirmed: Map<string, string | null> = new Map([...editedGitHub, ...(written.key === orderKey ? written.github : [])]);
         for (const [id, band] of assigned) {
             const theirs: string | null = confirmed.has(id) ? confirmed.get(id)! : (github.get(id) ?? null);
@@ -869,7 +932,7 @@ export function BandPage({ live, backlogWidth, onBacklogWidth, sheetWidth, onShe
             }
         }
         return out;
-    }, [assigned, github, sync, written, editedGitHub, orderKey]);
+    }, [assigned, github, sync, written, editedGitHub, orderKey, choiceUnknown]);
     // A band's shown name, for a crumb naming the band its issue sits in (epic #143, D11).
     const bandName = useMemo(() => {
         const names: Map<string, string> = new Map((sync?.ok ? sync.sprints : []).map((s: Sprint) => [s.id, s.name]));
@@ -1122,7 +1185,32 @@ export function BandPage({ live, backlogWidth, onBacklogWidth, sheetWidth, onShe
         ) : null;
     const moveError = state?.ok && !saving ? notice : null;
     const toolbarNotice = (saving ? notice : null) ?? orderSaves.notice;
-    const iterationUnavailable = state?.ok && sync?.ok && sync.source === null && sync.sprints.some((sprint) => !sprint.synced);
+    const warning: "none" | "warning" | "offer" =
+        state?.ok && sync?.ok && !fromSaved
+            ? warningKind({
+                  source: sync.source,
+                  ownerUser: sync.ownerUser,
+                  onRaiden: sync.onRaiden,
+                  mayEdit: sync.mayEdit,
+                  hasRaidenSprint: sync.sprints.some((sprint) => !sprint.synced),
+              })
+            : "none";
+    const switchRepo = (): void => {
+        if (!repo || switching.status === "saving") {
+            return;
+        }
+        setSwitching({ status: "saving" });
+        void switchToRaiden(live.gateway, repo).then((result) => {
+            if (result.ok) {
+                setSwitching({ status: "idle" });
+                edit({ kind: "raiden" });
+                // The indicator appears now, with no reload and no new read (G20).
+                choice?.report(repo, true);
+            } else {
+                setSwitching({ status: "failed", cause: result.cause });
+            }
+        });
+    };
     const alert = moveError !== null ? (
         <p class="rd-move-alert rd-bands__notice rd-text-small" role="alert">
             <span>{moveError}</span>
@@ -1132,17 +1220,27 @@ export function BandPage({ live, backlogWidth, onBacklogWidth, sheetWidth, onShe
                 </svg>
             </button>
         </p>
-    ) : iterationUnavailable ? (
+    ) : warning !== "none" ? (
         <p class="rd-move-alert rd-bands__sync-warning rd-text-small" role="status">
             GitHub iteration updates are unavailable. Sprint moves are saved in Raiden only. Raiden’s GitHub App requires a readable
             organization-owned project linked to this repository and cannot access personal projects.
+            {warning === "offer" && (
+                <>
+                    {" "}
+                    Manage the project in Raiden instead: sprint changes will not be sent to GitHub, and Raiden offers no way back.{" "}
+                    <button type="button" class="rd-btn rd-btn--ghost rd-btn--sm" disabled={switching.status === "saving"} onClick={switchRepo}>
+                        Manage the project in Raiden
+                    </button>
+                    {switching.status === "failed" && <span class="rd-bands__sync-failure"> {SWITCH_CAUSE_TEXT[switching.cause]} Try again.</span>}
+                </>
+            )}
         </p>
     ) : null;
     return (
         <section class="rd-groom rd-groom--bands" aria-labelledby="rd-groom-title" ref={pageRef}>
             <header class="rd-groom__header">
                 <div>
-                    <div class="rd-text-axis rd-groom__eyebrow">{repo ? `Grooming · ${repo.owner}/${repo.name}` : "Grooming"}</div>
+                    <Eyebrow name="Grooming" />
                     <h1 class="rd-text-view-title" id="rd-groom-title">
                         Backlog grooming
                     </h1>

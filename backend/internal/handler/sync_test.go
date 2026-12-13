@@ -117,7 +117,14 @@ type graphGitHub struct {
 	databaseID int
 	// The caller's role on the repository, as GraphQL's viewerPermission names it.
 	permission  string
-	missingRepo bool
+	// The owner's GraphQL type: "User" or "Organization". Empty means an organization.
+	ownerType string
+	// Story #292, R1: how GitHub refuses the linked-projects read. A status refuses the whole
+	// request, projectsErrors adds GraphQL errors, and projectsNull answers a null list.
+	projectsStatus int
+	projectsErrors []any
+	projectsNull   bool
+	missingRepo    bool
 	reject      bool
 	rateLimited bool
 	projects    []fakeProject
@@ -213,10 +220,32 @@ func (g *graphGitHub) server(t *testing.T) *httptest.Server {
 			}
 			write(map[string]any{"data": map[string]any{"repository": repo,
 				"node": map[string]any{"repository": map[string]any{"databaseId": owner}}}})
-		case strings.HasPrefix(in.Query, "query Repo"):
+		case strings.HasPrefix(in.Query, "query SwitchRepo"), strings.HasPrefix(in.Query, "query Identity"):
 			if g.missingRepo {
 				write(map[string]any{"data": map[string]any{"repository": nil},
 					"errors": []any{map[string]any{"type": "NOT_FOUND", "path": []any{"repository"}}}})
+				return
+			}
+			ownerType := g.ownerType
+			if ownerType == "" {
+				ownerType = "Organization"
+			}
+			write(map[string]any{"data": map[string]any{"repository": map[string]any{
+				"databaseId":       g.databaseID,
+				"viewerPermission": g.permission,
+				"owner":            map[string]any{"__typename": ownerType},
+			}}})
+		case strings.HasPrefix(in.Query, "query Projects"):
+			if g.projectsStatus != 0 {
+				w.WriteHeader(g.projectsStatus)
+				return
+			}
+			if g.projectsNull || len(g.projectsErrors) > 0 {
+				var repo any
+				if !g.projectsNull {
+					repo = map[string]any{"projectsV2": nil}
+				}
+				write(map[string]any{"data": map[string]any{"repository": repo}, "errors": g.projectsErrors})
 				return
 			}
 			projects := []any{}
@@ -230,9 +259,7 @@ func (g *graphGitHub) server(t *testing.T) *httptest.Server {
 				projects = append(projects, map[string]any{"id": p.ID, "createdAt": p.Created, "fields": map[string]any{"nodes": fields}})
 			}
 			write(map[string]any{"data": map[string]any{"repository": map[string]any{
-				"databaseId":       g.databaseID,
-				"viewerPermission": g.permission,
-				"projectsV2":       map[string]any{"nodes": projects},
+				"projectsV2": map[string]any{"nodes": projects},
 			}}})
 		case strings.HasPrefix(in.Query, "query Milestones"):
 			nodes := []any{}
@@ -479,6 +506,9 @@ type syncAnswer struct {
 	// Epic #149: every saved band order; a nil band is the no-sprint band.
 	Orders  []orderAnswer `json:"orders"`
 	MayEdit bool          `json:"mayEdit"`
+	// Story #292: whether a user account owns the repository, and whether it is on a Raiden Project.
+	OwnerUser bool `json:"ownerUser"`
+	OnRaiden  bool `json:"onRaiden"`
 	Error   string        `json:"error"`
 }
 
