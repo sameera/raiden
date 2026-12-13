@@ -317,14 +317,16 @@ describe("opening an issue in the side sheet (story #220)", () => {
     it("reads again on every open and sends only reads to GitHub and nothing to Raiden's backend (219:G7, 219:G14)", async () => {
         await open({ mayEdit: true });
         const backendBefore: number = github.backend.length;
-        const writesBefore: number = reads.all.filter((r) => r.method === "POST").length;
+        // A GraphQL query is sent as a POST but writes nothing; every other POST counts.
+        const writes = (): number => reads.all.filter((r) => r.method === "POST" && !(r.path === "/graphql" && (r.body as { query: string }).query.startsWith("query "))).length;
+        const writesBefore: number = writes();
         await click(ref(4));
         await key("Escape");
         await click(ref(4));
         await click($<HTMLElement>(".rd-issue-sheet__close")!);
         expect(reads.paths).toEqual(["/repos/acme/widgets/issues/4", "/repos/acme/widgets/issues/4"]);
         expect(github.backend.length).toBe(backendBefore);
-        expect(reads.all.filter((r) => r.method === "POST").length).toBe(writesBefore);
+        expect(writes()).toBe(writesBefore);
         expect(reads.requests.every((r) => r.to !== "backend" && (r.method ?? "GET") === "GET" && r.body === undefined)).toBe(true);
     });
 

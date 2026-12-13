@@ -38,6 +38,15 @@ export function workItemKind(issueType: string | null, labels: string[]): WorkIt
     return null;
 }
 
+// The same kind from the `type` and `labels` of one issue as GitHub's reads shape them.
+export function issueKind(type: unknown, labels: unknown): WorkItemKind | null {
+    const typeName: unknown = (type as { name?: unknown } | null | undefined)?.name;
+    const names: string[] = (Array.isArray(labels) ? (labels as unknown[]) : [])
+        .map((label) => (label as { name?: unknown } | null)?.name)
+        .filter((name): name is string => typeof name === "string");
+    return workItemKind(typeof typeName === "string" ? typeName : null, names);
+}
+
 export function WorkItemIcon({ kind }: { kind: WorkItemKind | null }): VNode {
     const paths = kind === "milestone" ? PHOSPHOR_PATHS.FlagPennant
         : kind === "initiative" ? PHOSPHOR_PATHS.Compass
