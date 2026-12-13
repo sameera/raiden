@@ -1,8 +1,8 @@
 ---
 title: Grooming Issue View Sheet
 aliases: [issue view, issue sheet, issue view sheet, fourth column, issue width, read an issue]
-touches: [grooming-side-sheet, grooming-sprint-bands, raiden-app-shell, issue-sheet-child-issues, issue-reference-display]
-last_updated_by: "#248"
+touches: [grooming-side-sheet, grooming-sprint-bands, raiden-app-shell, issue-sheet-child-issues, issue-reference-display, issue-sheet-tabs, issue-sheet-back-trail]
+last_updated_by: "#296"
 status: active
 verification: verified
 ---
@@ -22,7 +22,7 @@ The sheet's left edge is a handle. Dragging it sets the width, and the arrow key
 1. The sheet is a column exactly when the Grooming width, minus the side sheet's shown width, its divider and 520 pixels, is at least 800 pixels. The lead's width never decides the layout.
 2. As a column, the sheet covers no part of the side sheet, the bands or the backlog.
 3. Closing the column returns its width to the bands.
-4. Crossing the layout point keeps the sheet open with the same issue, body and scroll.
+4. ~~Crossing the layout point keeps the sheet open with the same issue, body and scroll.~~ Crossing the layout point keeps the sheet open with the same issue, body, selected tab, Back trail and scroll.
 5. The shown width stays between 360 pixels and the room the layout has: the width that leaves the bands 800 pixels as a column, the window's width as an overlay.
 6. The handle is a focusable separator. Left widens the sheet and Right narrows it.
 7. The sheet reopens at the lead's stored width after closing and after a reload, in the web view and the extension.
@@ -32,8 +32,10 @@ The sheet's left edge is a handle. Dragging it sets the width, and the arrow key
 - [grooming-side-sheet](grooming-side-sheet.md) — the sheet sits right of the side sheet as a column, covers it as an overlay, and its layout point moves with the side sheet's width.
 - [grooming-sprint-bands](grooming-sprint-bands.md) — as a column the sheet takes width from the bands, which always keep at least 800 pixels.
 - [raiden-app-shell](raiden-app-shell.md) — the shell holds the sheet's width and stores it with the other Grooming widths.
-- [issue-sheet-child-issues](issue-sheet-child-issues.md) — the sheet shows the child-issues list below the body, and a child click replaces the shown issue in this sheet.
-- [issue-reference-display](issue-reference-display.md) — the sheet header keeps the full reference of an issue in another repository.
+- [issue-sheet-child-issues](issue-sheet-child-issues.md) — the sheet shows the child-issues list in its Sub-issues tab, and a child click replaces the shown issue in this sheet.
+- [issue-reference-display](issue-reference-display.md) — the sheet header shows its reference by that rule, and its link's screen-reader name keeps the full reference.
+- [issue-sheet-tabs](issue-sheet-tabs.md) — the sheet's contents sit in three tabs, and a layout change keeps the selected tab.
+- [issue-sheet-back-trail](issue-sheet-back-trail.md) — the open sheet holds the Back trail, so a layout change keeps it.
 
 ## Decision Log
 
@@ -48,3 +50,6 @@ The sheet now lists an issue's child issues and opens a child in place. That beh
 
 ### 2026-12-07 — #248 — Reciprocal link from issue-reference-display
 The new issue-reference-display page names this page as a neighbour, so this page names it back.
+
+### 2026-12-12 — #296 — A layout change also keeps the selected tab and the Back trail
+The sheet now has tabs and a Back trail. Both are held where the open sheet is held, because a layout change rebuilds the sheet's contents. Invariant 4 is struck and rewritten to name them. The tabs and the trail have their own pages, so this page keeps the sheet's layout, width and handle. The bullet on the child list now names the Sub-issues tab. The bullet on the header reference now matches the header as it shows today. Refuted alternative: keep the tab and the trail inside the sheet's own view. It is simpler, but a layout change would lose both.

@@ -1,8 +1,8 @@
 ---
 title: Grooming Sprint Bands
 aliases: [band view, sprint bands, sprint card, goal column, backlog column, hide empty iterations]
-touches: [live-backlog, grooming-backlog-view, grooming-sync, live-backlog-rows, sprint-goals, raiden-app-shell, grooming-sprint-assignments, raiden-sprints, grooming-side-sheet, grooming-milestone-headers, grooming-sprint-progress, grooming-parent-drops, grooming-band-order, grooming-issue-sheet, sprint-objectives, grooming-band-stacking]
-last_updated_by: "#263"
+touches: [live-backlog, grooming-backlog-view, grooming-sync, live-backlog-rows, sprint-goals, raiden-app-shell, grooming-sprint-assignments, raiden-sprints, grooming-side-sheet, grooming-milestone-headers, grooming-sprint-progress, grooming-parent-drops, grooming-band-order, grooming-issue-sheet, sprint-objectives, grooming-band-stacking, issue-sheet-relations]
+last_updated_by: "#296"
 status: active
 verification: verified
 ---
@@ -47,6 +47,7 @@ A sprint card shows the sprint's name, dates, optional sprint goal and ranked ob
 - [grooming-issue-sheet](grooming-issue-sheet.md) — as a column the Issue View sheet takes width from the bands, which always keep at least 800 pixels.
 - [sprint-objectives](sprint-objectives.md) — each sprint card lists its sprint's ranked objectives under the goal, as fields for a goal editor and as text for everyone else.
 - [grooming-band-stacking](grooming-band-stacking.md) — the stacking page says when a band shows its card beside its rows and when above them.
+- [issue-sheet-relations](issue-sheet-relations.md) — the sheet's Sprint fact names the sprint whose band holds the issue.
 
 ## Decision Log
 
@@ -85,3 +86,6 @@ Past sprints cluttered the planning page and were useful only for cross-referenc
 
 ### 2026-12-11 — #263 — Sprint cards show the ranked objectives
 A sprint card now shows the sprint's ranked objectives under its optional sprint goal. The card shows every objective, because the team needs all of a sprint's commitments in view. Trade-off: a card with many objectives makes its band taller and pushes later bands down. Refuted alternative: objectives behind a disclosure that shows only a count. It keeps bands short, but it hides the objectives from readers. Split: this page was over its word cap, so the rules for stacking a band by window width, and invariant 6 with them, moved to the new grooming-band-stacking page. Nothing was dropped.
+
+### 2026-12-12 — #296 — Reciprocal link from issue-sheet-relations
+The new issue-sheet-relations page names this page as a neighbour, so this page names it back.

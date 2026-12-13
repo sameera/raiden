@@ -1,8 +1,8 @@
 ---
 title: Live Backlog Rows
 aliases: [live backlog rows, open issues hierarchy, backlog row order]
-touches: [live-backlog, grooming-sprint-bands, grooming-github-links, grooming-sprint-assignments, grooming-side-sheet, grooming-parent-drops, live-backlog-crumbs, grooming-band-order, issue-reference-display]
-last_updated_by: "#248"
+touches: [live-backlog, grooming-sprint-bands, grooming-github-links, grooming-sprint-assignments, grooming-side-sheet, grooming-parent-drops, live-backlog-crumbs, grooming-band-order, issue-reference-display, issue-sheet-tabs]
+last_updated_by: "#296"
 status: active
 verification: verified
 ---
@@ -35,6 +35,7 @@ For an editor, Alt+Up and Alt+Down move a row one place inside its band or the s
 - [live-backlog-crumbs](live-backlog-crumbs.md) — each row shows under the crumb of its parents outside the band, and rows sharing a nearest such parent share one crumb.
 - [grooming-band-order](grooming-band-order.md) — an editor's Alt+Up and Alt+Down moves inside a Raiden sprint band or the side sheet save that place's order.
 - [issue-reference-display](issue-reference-display.md) — each row shows its issue's reference by that rule, with a short marked number for an issue in another repository.
+- [issue-sheet-tabs](issue-sheet-tabs.md) — the Issue View sheet shows the same type glyph as the issue's row.
 
 ## Decision Log
 
@@ -58,3 +59,6 @@ Epic #149 saves the order of every place that is not a project sprint, so a reor
 
 ### 2026-12-07 — #248 — Reciprocal link from issue-reference-display
 The new issue-reference-display page names this page as a neighbour, so this page names it back.
+
+### 2026-12-12 — #296 — Reciprocal link from issue-sheet-tabs
+The new issue-sheet-tabs page names this page as a neighbour, so this page names it back.

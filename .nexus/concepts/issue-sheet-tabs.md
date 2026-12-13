@@ -1,0 +1,45 @@
+---
+title: Issue View Sheet Tabs
+aliases: [sheet tabs, overview tab, sub-issues tab, planning tab, tab count, type glyph, issue strip, state chip]
+touches: [grooming-issue-sheet, issue-sheet-child-issues, issue-sheet-relations, issue-sheet-back-trail, live-backlog-rows]
+last_updated_by: "#296"
+status: active
+verification: verified
+---
+
+# Issue View Sheet Tabs
+
+The Issue View sheet shows an issue's type glyph and title, a strip with its state and parent, and three tabs: Overview, Sub-issues and Planning. Each read behind the sheet can load or fail without blanking the others.
+
+## How It Works
+
+The type glyph is the one backlog rows show. It has no closed variant, so the state chip in the strip carries the closed state, with its reason. The parent follows the chip, as issue-sheet-relations describes.
+
+Overview holds the description and the GitHub link. Sub-issues holds the child list and the button that adds all sub-issues to the issue's sprint. Planning holds the facts and the dependency tree.
+
+Left and Right on the tabs move the selection and wrap at both ends. The Sub-issues count is GitHub's sub-issue total. The Planning count is the number of issues that block this one plus the number it blocks.
+
+Three reads fill the sheet: the issue, its sub-issues, and its parent with its dependencies. When the issue read fails, the sheet shows why, with no state chip and no tabs. It still shows a parent and dependencies that were read.
+
+## Key Invariants
+
+1. The strip of a loaded issue starts with its state chip, whose text starts with "Open" or "Closed".
+2. Exactly one tab panel shows at a time, and focus follows the arrow keys.
+3. A tab shows a count only when the count is known, and shows 0 for a known zero.
+4. The Planning count is red exactly while at least one blocker is known to be open.
+5. A failure of one read never blanks what another read returned.
+6. An answer for an issue no longer shown is discarded.
+7. The button that adds all sub-issues to the sprint is the sheet's only write.
+
+## Integration Points
+
+- [grooming-issue-sheet](grooming-issue-sheet.md) — the tabs fill this sheet, and the selected tab survives a layout change.
+- [issue-sheet-child-issues](issue-sheet-child-issues.md) — the Sub-issues tab holds the child list and says why it failed.
+- [issue-sheet-relations](issue-sheet-relations.md) — the strip shows the parent, and the Planning tab shows the facts and takes its count from the dependencies.
+- [issue-sheet-back-trail](issue-sheet-back-trail.md) — every move and every Back selects Overview.
+- [live-backlog-rows](live-backlog-rows.md) — the sheet shows the same type glyph as the issue's backlog row.
+
+## Decision Log
+
+### 2026-12-12 — #296 — The sheet is split into three tabs under a state and parent strip
+A lead had to open GitHub to learn an issue's type, parent or blockers. Tabs let the lead read one kind of information at a time. The glyph is the backlog's, because it covers seven kinds and the sheet would otherwise disagree with the row the lead clicked. A count of zero shows, because a missing count means the number is not known. The child list leaves the first view, so an epic's stories are one tab away. The reads stay separate, so one failure never blanks the rest. Refuted alternative: hide a count of zero. It is quieter, but a hidden count would mean both none and not known yet.

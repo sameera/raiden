@@ -1,0 +1,44 @@
+---
+title: Issue View Sheet Parent and Planning Facts
+aliases: [issue parent, top level, planning facts, blocked by fact, relations read, issue dependencies, not visible parent, sprint fact]
+touches: [issue-sheet-tabs, issue-dependency-tree, issue-sheet-child-issues, grooming-sprint-bands, issue-reference-display]
+last_updated_by: "#296"
+status: active
+verification: verified
+---
+
+# Issue View Sheet Parent and Planning Facts
+
+The Issue View sheet names the shown issue's parent, and its Planning tab states four facts: Parent, Sprint, Sub-issues and Blocked by. The sheet never states an absence it does not know. Until an answer is known, it says it is loading, why it failed, or what cannot be shown.
+
+## How It Works
+
+One query asks GitHub for the parent and the dependencies, at the same time as the issue read. Dependencies are GitHub's blocked-by links, not issue numbers in a body. The query lists up to 50 issues on each side, and the sheet says how many more GitHub counts.
+
+GitHub can refuse a parent, or answer none while the issue itself names one. Both read as a parent that is not visible. A refused dependency counts as not shown, and the rest stays.
+
+Sprint shows the sprint whose band holds the issue. An issue of another repository that no sprint holds reads "Not in this repository's sprints", because it may be planned there.
+
+Sub-issues shows how many are done, or the total alone when the list is not complete. Blocked by shows the number of open blockers in red, "None open" in green, or "Nothing".
+
+## Key Invariants
+
+1. The sheet says an issue has no parent only after GitHub has answered that it has none.
+2. Blocked by reads "Nothing" only when GitHub's total is zero, and "None open" only when every counted blocker is listed and closed.
+3. Sprint reads "Unplanned" only when sprint data has loaded and places an issue of this repository in no sprint.
+4. The done count shows only when the list holds every sub-issue GitHub counts. A closed sub-issue is done.
+5. No fact can be edited.
+6. The query runs as the signed-in lead, needs no added permission, and sends nothing to Raiden's backend.
+
+## Integration Points
+
+- [issue-sheet-tabs](issue-sheet-tabs.md) — the strip shows the parent, and the Planning tab shows the facts and the dependency count.
+- [issue-dependency-tree](issue-dependency-tree.md) — the tree draws the dependencies this query returns.
+- [issue-sheet-child-issues](issue-sheet-child-issues.md) — the Sub-issues fact and the child list's heading use the same done count.
+- [grooming-sprint-bands](grooming-sprint-bands.md) — the Sprint fact names the sprint whose band holds the issue.
+- [issue-reference-display](issue-reference-display.md) — the parent shows its reference by that rule.
+
+## Decision Log
+
+### 2026-12-12 — #296 — Parent and dependencies come from one query and never claim an unknown absence
+Saying an issue is top level or unblocked while the answer is unknown would mislead a lead about its place and readiness. One query returns the parent, the dependencies and each blocker's own blockers, so a failure hides all of them together. An unlisted sub-issue's state is unknown, so a done count over the total could be too low. What GitHub answers for a relation the lead cannot read was not checked with a real account that lacks access. Refuted alternative: a separate request for the parent, each side and each blocker's blockers. Each would fail on its own, but every issue shown would cost three requests plus one per blocker.
