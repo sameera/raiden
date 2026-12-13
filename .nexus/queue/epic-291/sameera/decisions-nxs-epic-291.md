@@ -42,3 +42,8 @@
 - **Choice:** The saved copy stores neither `onRaiden` nor `ownerUser`. Grooming takes the choice from the shell's choice read; while it is loading or failed, a `choiceUnknown` flag hides the banner, the GitHub comparison marks and the progress bar until the fresh sync answers.
 - **Why:** G23 bars the choice from browser storage, and showing "not on" by default would flash the G9 banner and G18 marks on a Raiden Project.
 - **Refuted alternative:** Revise G23 to let the saved copy keep `onRaiden`; it breaks web-repository-picker invariant 4 and needs a record revision.
+
+## 2026-12-13 — The red banner waits for the fresh sync on a saved copy
+- **Choice:** A Grooming view shown from the saved copy shows no red banner, whatever the page-memory choice read says; the banner comes with the fresh sync.
+- **Why:** The saved copy holds no ownerUser, so a banner from it could show for a personal repository without its switch button (#292 AC1).
+- **Refuted alternative:** Keep ownerUser in the saved copy; it is not the choice, but the DV2 finding asked for both fields out of storage.

@@ -499,6 +499,9 @@ interface GroomingLoad {
     // True while the shown sync is a saved copy and the page does not yet know whether the
     // repository is on a Raiden Project: no banner, no GitHub comparison, no progress (D8, G23).
     choiceUnknown: boolean;
+    // True while the shown sync is a saved copy. It holds no ownerUser, so the red banner waits for
+    // the fresh sync rather than show without its button (story #292, D8, G23).
+    fromSaved: boolean;
     // Each issue's band as the lead moved it, and its GitHub sprint after a confirmed GitHub write.
     moved: Map<string, string | null>;
     written: Map<string, string | null>;
@@ -636,16 +639,16 @@ function useGroomingLoad(live: LiveSource, repo: Repo | null, attempt: number): 
         }
     }, [refused, viewKey]);
     if (fresh?.ok && sync?.ok) {
-        return { state: fresh, sync, progress, refresh: null, cached: cached !== null, choiceUnknown: false, ...shown };
+        return { state: fresh, sync, progress, refresh: null, cached: cached !== null, choiceUnknown: false, fromSaved: false, ...shown };
     }
     // A refused access or a sign-out drops the last-seen lists; only a passing cause keeps them (D6, G13).
     if (cached !== null && shownCache !== null && !refused) {
         const refresh: GroomingLoad["refresh"] = fresh === null ? { status: "running" } : { status: "failed", cause: (fresh as { ok: false; cause: LoadCause }).cause };
         const none: { sprint: string; progress: SprintProgress } | null = choiceUnknown && shownCache.current ? { sprint: shownCache.current.id, progress: { status: "none" } } : null;
         const progress: GroomingLoad["progress"] = none ?? (shownCache.onRaiden && cached.progress ? { sprint: cached.progress.sprint, progress: { status: "none" } } : cached.progress);
-        return { state: cached.state, sync: shownCache, progress, refresh, cached: true, choiceUnknown, ...shown };
+        return { state: cached.state, sync: shownCache, progress, refresh, cached: true, choiceUnknown, fromSaved: cached.fromSaved === true, ...shown };
     }
-    return { state: fresh, sync: null, progress: null, refresh: null, cached: false, choiceUnknown: false, ...shown };
+    return { state: fresh, sync: null, progress: null, refresh: null, cached: false, choiceUnknown: false, fromSaved: false, ...shown };
 }
 
 interface BandPageProps {
@@ -750,7 +753,7 @@ export function BandPage({ live, backlogWidth, onBacklogWidth, sheetWidth, onShe
         setFilters(value);
         onBandFilters?.(value);
     };
-    const { state, sync, progress, refresh, cached, choiceUnknown, moved, written: editedGitHub, edit, addSprint, addMilestone } = useGroomingLoad(live, repo, attempt);
+    const { state, sync, progress, refresh, cached, choiceUnknown, fromSaved, moved, written: editedGitHub, edit, addSprint, addMilestone } = useGroomingLoad(live, repo, attempt);
     // A fresh sync's answer is also an answer to the shell's choice read (D8). A remembered copy is not.
     const choice = useContext(ChoiceContext);
     useEffect(() => {
@@ -1183,7 +1186,7 @@ export function BandPage({ live, backlogWidth, onBacklogWidth, sheetWidth, onShe
     const moveError = state?.ok && !saving ? notice : null;
     const toolbarNotice = (saving ? notice : null) ?? orderSaves.notice;
     const warning: "none" | "warning" | "offer" =
-        state?.ok && sync?.ok && !choiceUnknown
+        state?.ok && sync?.ok && !fromSaved
             ? warningKind({
                   source: sync.source,
                   ownerUser: sync.ownerUser,

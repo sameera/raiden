@@ -544,7 +544,7 @@ describe("the saved copy and the Raiden Project choice", () => {
         vi.useRealTimers();
     });
 
-    it("shows no banner while the choice is unknown, and the banner once it reads off (291:G23)", async () => {
+    it("shows no banner from the saved copy, whatever the choice read says, until the fresh sync answers (291:G23)", async () => {
         const saved = memory();
         await visit(remote(project()).gateway, saved);
         expect(warning()).not.toBeNull();
@@ -559,7 +559,20 @@ describe("the saved copy and the Raiden Project choice", () => {
 
         await visit(held(project(), false), saved);
         expect(titles()).toContain("One");
+        expect(warning()).toBeNull();
+
+        await visit(remote(project()).gateway, saved);
         expect(warning()?.textContent).toContain("GitHub iteration updates are unavailable.");
+    });
+
+    it("never shows a personal repository's banner without its button from the saved copy (291:G23)", async () => {
+        const saved = memory();
+        await visit(remote(project({ ownerUser: true })).gateway, saved);
+        expect(warning()?.querySelector("button")).not.toBeNull();
+
+        await visit(held(project({ ownerUser: true }), false), saved);
+        expect(titles()).toContain("One");
+        expect(warning()).toBeNull();
     });
 
     it("shows no banner from the saved copy when the choice reads on (291:G23)", async () => {
