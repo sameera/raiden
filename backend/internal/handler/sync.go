@@ -187,15 +187,68 @@ func onlyNotFoundAt(errs []graphError, field string) bool {
 	return true
 }
 
-const repoQuery = `query Repo($owner: String!, $name: String!) {
+// The identity read and the linked-projects read are separate requests (D4), so GitHub's refusal
+// of the project list never hides the identity, the owner type or the role.
+const identityQuery = `query Identity($owner: String!, $name: String!) {
+  repository(owner: $owner, name: $name) { databaseId viewerPermission owner { __typename } }
+}`
+
+const projectsQuery = `query Projects($owner: String!, $name: String!) {
   repository(owner: $owner, name: $name) {
-    databaseId
-    viewerPermission
     projectsV2(first: 100) {
       nodes { id createdAt fields(first: 100) { nodes { ... on ProjectV2IterationField { id createdAt } } } }
     }
   }
 }`
+
+// refusedAtProjects says every error is GitHub refusing the caller the linked-projects list: a
+// forbidden, not-found or missing-permission answer (R1).
+func refusedAtProjects(errs []graphError) bool {
+	for _, e := range errs {
+		switch e.Type {
+		case "FORBIDDEN", "NOT_FOUND", "INSUFFICIENT_SCOPES":
+		default:
+			return false
+		}
+	}
+	return true
+}
+
+// readProjects reads the repository's linked projects. For a personal repository, GitHub's refusal
+// of the list, or no list at all, is no linked project. Any other error still fails the load, and
+// an organization repository fails on every error as it did before (R1).
+func readProjects(ctx context.Context, gh *graphClient, owner, name string, personal bool) ([]linkedProject, *syncError) {
+	var data struct {
+		Repository *struct {
+			ProjectsV2 struct {
+				Nodes []linkedProject `json:"nodes"`
+			} `json:"projectsV2"`
+		} `json:"repository"`
+	}
+	errs, fail := gh.query(ctx, projectsQuery, map[string]any{"owner": owner, "name": name}, &data)
+	if fail != nil {
+		if personal && fail == errCannotRead {
+			return nil, nil
+		}
+		return nil, fail
+	}
+	if data.Repository == nil {
+		if personal && refusedAtProjects(errs) {
+			return nil, nil
+		}
+		if onlyNotFoundAt(errs, "repository") {
+			return nil, errCannotRead
+		}
+		return nil, errGitHub
+	}
+	if len(errs) > 0 {
+		if personal && refusedAtProjects(errs) {
+			return nil, nil
+		}
+		return nil, errGitHub
+	}
+	return data.Repository.ProjectsV2.Nodes, nil
+}
 
 const sourceQuery = `query Source($id: ID!) { node(id: $id) { ... on ProjectV2 { id } } }`
 
@@ -520,12 +573,12 @@ func runGroomingSync(ctx context.Context, gh *graphClient, records store.Records
 		Repository *struct {
 			DatabaseID       int64  `json:"databaseId"`
 			ViewerPermission string `json:"viewerPermission"`
-			ProjectsV2       struct {
-				Nodes []linkedProject `json:"nodes"`
-			} `json:"projectsV2"`
+			Owner            struct {
+				Typename string `json:"__typename"`
+			} `json:"owner"`
 		} `json:"repository"`
 	}
-	errs, fail := gh.query(ctx, repoQuery, map[string]any{"owner": owner, "name": name}, &repo)
+	errs, fail := gh.query(ctx, identityQuery, map[string]any{"owner": owner, "name": name}, &repo)
 	if fail != nil {
 		return nil, fail
 	}
@@ -539,7 +592,7 @@ func runGroomingSync(ctx context.Context, gh *graphClient, records store.Records
 	if len(errs) > 0 || repo.Repository.DatabaseID <= 0 {
 		return nil, errGitHub
 	}
-	projects := repo.Repository.ProjectsV2.Nodes
+	ownerUser := ownerIsUser(repo.Repository.Owner.Typename)
 	pk := "repo#" + strconv.FormatInt(repo.Repository.DatabaseID, 10)
 
 	items, err := records.Query(ctx, pk)
@@ -550,6 +603,13 @@ func runGroomingSync(ctx context.Context, gh *graphClient, records store.Records
 	existing := map[string]store.Item{}
 	for _, it := range items {
 		existing[it.SK] = it
+	}
+
+	_, onRaiden := existing[planningKey]
+
+	projects, fail := readProjects(ctx, gh, owner, name, ownerUser)
+	if fail != nil {
+		return nil, fail
 	}
 
 	// D3: a recorded source is kept. A caller who cannot read it changes nothing (G14). A caller who
@@ -630,6 +690,10 @@ func runGroomingSync(ctx context.Context, gh *graphClient, records store.Records
 	}
 	// D3: the may-edit flag comes from the repository read the sync already made.
 	answer["mayEdit"] = isGoalEditor(repo.Repository.ViewerPermission)
+	// Story #292, D3: who owns the repository and whether it is on a Raiden Project decide whether
+	// the page shows the red banner and its button.
+	answer["ownerUser"] = ownerUser
+	answer["onRaiden"] = onRaiden
 	return answer, nil
 }
 

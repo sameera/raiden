@@ -75,6 +75,9 @@ export type SyncLoad =
           // Saved sprint goals by sprint id, and whether the caller may edit them (story #103, D2, D3).
           goals: Record<string, string>;
           mayEdit: boolean;
+          // A user account owns the repository, and it is on a Raiden Project (epic #291, story #292).
+          ownerUser: boolean;
+          onRaiden: boolean;
           // Every sprint's saved objectives in rank order, by sprint id, and the repository's
           // objective limit (epic #263, D10).
           objectives: Record<string, Objective[]>;
@@ -244,5 +247,7 @@ export async function syncGrooming(gateway: GitHubGateway, repo: Repo): Promise<
         objectives,
         objectiveLimit,
         mayEdit: body.mayEdit === true,
+        ownerUser: body.ownerUser === true,
+        onRaiden: body.onRaiden === true,
     };
 }

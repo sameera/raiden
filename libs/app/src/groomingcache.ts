@@ -20,6 +20,8 @@ export type Edit =
     // The list the store confirmed after an objective change, and the limit a goal editor saved (epic #263, D10).
     | { kind: "objectives"; at: number; sprint: string; items: Objective[] }
     | { kind: "limit"; at: number; limit: number }
+    // The repository was switched to a Raiden Project (epic #291, story #292).
+    | { kind: "raiden"; at: number }
     | { kind: "order"; at: number; band: string; ids: string[] }
     // The band Raiden confirmed for an issue, and its GitHub sprint when GitHub was written too.
     | { kind: "move"; at: number; id: string; band: string | null; github?: string | null };
@@ -106,6 +108,7 @@ export function applyEdits(sync: SyncOk, edits: Edit[]): SyncOk {
     let orders: Map<string, string[]> = sync.orders;
     let objectives: Record<string, Objective[]> = sync.objectives;
     let objectiveLimit: number = sync.objectiveLimit;
+    let onRaiden: boolean = sync.onRaiden;
     let changed: boolean = false;
     for (const edit of edits) {
         if (edit.kind === "sprint") {
@@ -118,6 +121,8 @@ export function applyEdits(sync: SyncOk, edits: Edit[]): SyncOk {
             objectives = { ...objectives, [edit.sprint]: edit.items };
         } else if (edit.kind === "limit") {
             objectiveLimit = edit.limit;
+        } else if (edit.kind === "raiden") {
+            onRaiden = true;
         } else if (edit.kind === "order") {
             orders = new Map(orders).set(edit.band, edit.ids);
         } else {
@@ -125,7 +130,7 @@ export function applyEdits(sync: SyncOk, edits: Edit[]): SyncOk {
         }
         changed = true;
     }
-    return changed ? { ...sync, sprints, milestones, goals, objectives, objectiveLimit, orders, current: currentSprint(sprints, localToday()) } : sync;
+    return changed ? { ...sync, sprints, milestones, goals, objectives, objectiveLimit, orders, onRaiden, current: currentSprint(sprints, localToday()) } : sync;
 }
 
 // The confirmed band of each moved issue, the last move winning.

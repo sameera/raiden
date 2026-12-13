@@ -10,6 +10,7 @@ import { useRepo, type Repo } from "./repo.tsx";
 import { LoadStatus, MESSAGES, useBacklogLoad, type BacklogSync, type LiveSource, type LoadCause, type LoadState } from "./livebacklog.tsx";
 import { applyEdits, dropFinished, finishedFor, movedBands, recordEdit, seedFinished, storeFinished, writtenSprints, type Edit, type EditInput, type Finished } from "./groomingcache.ts";
 import { dueDate, placement } from "./timelinelogic.ts";
+import { SWITCH_CAUSE_TEXT, switchToRaiden, warningKind, type SwitchCause } from "./raidenproject.ts";
 import { syncGrooming, type Milestone, type Objective, type Sprint, type SyncLoad } from "./groomingsync.ts";
 import { DEFAULT_BACKLOG_WIDTH, Divider, fit, limits } from "./grooming.tsx";
 import { columnMax, fitIssueWidth, isColumn, useIssueLayout, type IssueSprintData } from "./issuesheet.tsx";
@@ -698,6 +699,7 @@ function BandFilterMenu({ filters, onChange }: { filters: BandFilters; onChange:
 export function BandPage({ live, backlogWidth, onBacklogWidth, sheetWidth, onSheetWidth, bandFilters: initialFilters, onBandFilters, alertSlot }: BandPageProps): VNode {
     const repo: Repo | null = useRepo();
     const [attempt, setAttempt] = useState<number>(0);
+    const [switching, setSwitching] = useState<{ status: "idle" } | { status: "saving" } | { status: "failed"; cause: SwitchCause }>({ status: "idle" });
     const [filter, setFilter] = useState<string>("");
     const [bandFilters, setFilters] = useState<BandFilters>(initialFilters ?? DEFAULT_BAND_FILTERS);
     const setBandFilters = (value: BandFilters): void => {
@@ -1122,7 +1124,30 @@ export function BandPage({ live, backlogWidth, onBacklogWidth, sheetWidth, onShe
         ) : null;
     const moveError = state?.ok && !saving ? notice : null;
     const toolbarNotice = (saving ? notice : null) ?? orderSaves.notice;
-    const iterationUnavailable = state?.ok && sync?.ok && sync.source === null && sync.sprints.some((sprint) => !sprint.synced);
+    const warning: "none" | "warning" | "offer" =
+        state?.ok && sync?.ok
+            ? warningKind({
+                  source: sync.source,
+                  ownerUser: sync.ownerUser,
+                  onRaiden: sync.onRaiden,
+                  mayEdit: sync.mayEdit,
+                  hasRaidenSprint: sync.sprints.some((sprint) => !sprint.synced),
+              })
+            : "none";
+    const switchRepo = (): void => {
+        if (!repo || switching.status === "saving") {
+            return;
+        }
+        setSwitching({ status: "saving" });
+        void switchToRaiden(live.gateway, repo).then((result) => {
+            if (result.ok) {
+                setSwitching({ status: "idle" });
+                edit({ kind: "raiden" });
+            } else {
+                setSwitching({ status: "failed", cause: result.cause });
+            }
+        });
+    };
     const alert = moveError !== null ? (
         <p class="rd-move-alert rd-bands__notice rd-text-small" role="alert">
             <span>{moveError}</span>
@@ -1132,10 +1157,20 @@ export function BandPage({ live, backlogWidth, onBacklogWidth, sheetWidth, onShe
                 </svg>
             </button>
         </p>
-    ) : iterationUnavailable ? (
+    ) : warning !== "none" ? (
         <p class="rd-move-alert rd-bands__sync-warning rd-text-small" role="status">
             GitHub iteration updates are unavailable. Sprint moves are saved in Raiden only. Raiden’s GitHub App requires a readable
             organization-owned project linked to this repository and cannot access personal projects.
+            {warning === "offer" && (
+                <>
+                    {" "}
+                    Manage the project in Raiden instead: sprint changes will not be sent to GitHub, and Raiden offers no way back.{" "}
+                    <button type="button" class="rd-btn rd-btn--ghost rd-btn--sm" disabled={switching.status === "saving"} onClick={switchRepo}>
+                        Manage the project in Raiden
+                    </button>
+                    {switching.status === "failed" && <span class="rd-bands__sync-failure"> {SWITCH_CAUSE_TEXT[switching.cause]} Try again.</span>}
+                </>
+            )}
         </p>
     ) : null;
     return (

@@ -131,6 +131,11 @@ When a lead saves a sprint goal, Grooming sends `POST /grooming/goal`. The backe
 the repository and saves the goal only for the maintain or admin role. It writes the goal to Raiden's table only, never
 to GitHub.
 
+When a lead of a personal repository clicks the red banner's button, Grooming sends `POST /grooming/switch`. The backend
+asks GitHub, as the user, who owns the repository and what role the user has, and saves the choice to manage the
+project in Raiden only for a user-account owner and the maintain or admin role. It writes one record to Raiden's table
+and nothing to GitHub.
+
 When a lead moves an issue to another sprint, Grooming sends `POST /grooming/move` with the issue's identity and the
 target sprint. The backend asks GitHub for the user's role on the repository and for the issue's repository, and saves
 the move only for the maintain or admin role and an issue of that repository. In a repository with a linked
@@ -169,7 +174,7 @@ records share one partition, keyed by GitHub's permanent identity for the reposi
 | `dynamodb:DeleteItem` | Deletes a sprint or milestone that GitHub no longer has, or a cleared sprint goal |
 
 **The request header.** The browser sends the signed-in user's GitHub token on the data request, in the
-`authorization` header. The backend answers the cross-origin preflight for `/grooming/sync`, `/grooming/goal`, `/grooming/move`, `/grooming/order`, `/grooming/sprint` and `/grooming/milestone` itself, and allows the
+`authorization` header. The backend answers the cross-origin preflight for `/grooming/sync`, `/grooming/switch`, `/grooming/goal`, `/grooming/move`, `/grooming/order`, `/grooming/sprint` and `/grooming/milestone` itself, and allows the
 `content-type` and `authorization` headers for the origins in `RAIDEN_ALLOWED_ORIGINS` only. If API Gateway handles
 CORS for you instead, allow the `authorization` header there too. The backend never stores, logs or returns the token.
 

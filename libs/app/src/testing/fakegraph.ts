@@ -67,6 +67,9 @@ export interface FakeOptions {
     // What Raiden's backend answers to an objective change or a limit write, when it returns a
     // result. Otherwise the change is applied to `objectives` or `limit` (epic #263).
     objective?: (request: GitHubRequest) => GitHubResult | undefined | Promise<GitHubResult | undefined>;
+    // What Raiden's backend answers to a switch to a Raiden Project, when it returns a result.
+    // Otherwise the choice is saved and every later sync answer of this fake says so (story #292).
+    switch?: (request: GitHubRequest) => GitHubResult | undefined | Promise<GitHubResult | undefined>;
 }
 
 export interface FakeSync {
@@ -85,6 +88,9 @@ export interface FakeSync {
     objectives?: Record<string, { id: string; text: string; owner?: unknown }[]>;
     objectiveLimit?: number;
     mayEdit?: boolean;
+    // Whether a user account owns the repository, and whether it is already on a Raiden Project (story #292).
+    ownerUser?: boolean;
+    onRaiden?: boolean;
 }
 
 export interface FakeGitHub extends GitHubGateway {
@@ -105,6 +111,8 @@ export interface FakeGitHub extends GitHubGateway {
     // The objectives and the limit the fake backend holds.
     objectives: Record<string, { id: string; text: string; owner?: unknown }[]>;
     limit: number;
+    // Whether the fake backend holds the planning choice (story #292).
+    onRaiden: boolean;
 }
 
 // How many ancestor levels the query asks for in full: one less than its `parent {` selections,
@@ -189,10 +197,19 @@ export function fakeGitHub(o: FakeOptions): FakeGitHub {
         milestones: [],
         objectives: typeof o.sync === "object" ? structuredClone(o.sync.objectives ?? {}) : {},
         limit: typeof o.sync === "object" ? (o.sync.objectiveLimit ?? 3) : 3,
+        onRaiden: typeof o.sync === "object" ? (o.sync.onRaiden ?? false) : false,
         orders: new Map((typeof o.sync === "object" ? (o.sync.orders ?? []) : []).map((x) => [x.band ?? "", x.issues])),
         async request(request: GitHubRequest): Promise<GitHubResult> {
             if (request.to === "backend") {
                 gateway.backend.push(request);
+                if (request.path === "/grooming/switch") {
+                    const forced = await o.switch?.(request);
+                    if (forced) {
+                        return forced;
+                    }
+                    gateway.onRaiden = true;
+                    return { ok: true, status: 200, body: { onRaiden: true } };
+                }
                 if (request.path === "/grooming/goal") {
                     const forced = await o.goal?.(request);
                     if (forced) {
@@ -314,6 +331,8 @@ export function fakeGitHub(o: FakeOptions): FakeGitHub {
                         assignments: Object.entries(gateway.assignments).map(([issue, sprint]) => ({ issue, sprint })),
                         orders: [...gateway.orders].map(([band, issues]) => ({ band: band === "" ? null : band, issues })),
                         mayEdit: sync.mayEdit ?? false,
+                        ownerUser: sync.ownerUser ?? false,
+                        onRaiden: gateway.onRaiden,
                     },
                 };
             }
