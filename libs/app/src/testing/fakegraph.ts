@@ -226,7 +226,10 @@ export function fakeGitHub(o: FakeOptions): FakeGitHub {
                     if (forced) {
                         return forced;
                     }
-                    const b = request.body as { sprint: string; text: string };
+                    const b = request.body as { sprint: string; text: string; ifEmpty?: boolean };
+                    if (b.ifEmpty && gateway.goals[b.sprint]) {
+                        return { ok: true, status: 200, body: { sprint: b.sprint, text: gateway.goals[b.sprint] } };
+                    }
                     if (b.text === "") {
                         delete gateway.goals[b.sprint];
                     } else {

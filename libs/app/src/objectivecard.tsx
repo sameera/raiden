@@ -40,6 +40,8 @@ export interface SprintObjectivesProps {
     queue: CardQueue;
     // Hears each list the store confirmed, also after the card went away.
     onSaved?: (items: Objective[]) => void;
+    // Hears the list after each add the store confirmed.
+    onAdded?: (items: Objective[]) => void;
 }
 
 // The private data an objective drag carries. A drop accepts only this, and only from its own card (D9, G16).
@@ -69,7 +71,7 @@ export function SprintObjectives(props: SprintObjectivesProps): VNode | null {
 
 export const NEEDS_TEXT: string = "Type the objective's text.";
 
-function ObjectiveEditor({ gateway, repo, sprint, sprintName, saved, limit, login, queue, onSaved }: SprintObjectivesProps): VNode {
+function ObjectiveEditor({ gateway, repo, sprint, sprintName, saved, limit, login, queue, onSaved, onAdded }: SprintObjectivesProps): VNode {
     // The list of people and teams for the @ menu: read from the browser's copy, with GitHub asked
     // in the background when the copy is old (epic #265, D9, D11).
     const peopleStore = usePeopleStore();
@@ -180,6 +182,9 @@ function ObjectiveEditor({ gateway, repo, sprint, sprintName, saved, limit, logi
                 }
                 confirmed.current = result.items;
                 onSaved?.(result.items);
+                if (change.change === "add") {
+                    onAdded?.(result.items);
+                }
                 if (mounted.current) {
                     setSaving(false);
                     const ids: Set<string> = new Set(result.items.map((o: Objective) => o.id));

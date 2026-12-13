@@ -5,7 +5,7 @@ import { useEffect, useRef, useState } from "preact/hooks";
 import type { GitHubGateway } from "./gateway.ts";
 import type { Repo } from "./repo.tsx";
 import type { CardQueue } from "./cardqueue.ts";
-import { CAUSE_TEXT, GOAL_CAP, normalizeGoal, saveGoal, type GoalCause } from "./goals.ts";
+import { CAUSE_TEXT, GOAL_CAP, MULTIPLE_OBJECTIVES_GOAL, normalizeGoal, saveGoal, type GoalCause } from "./goals.ts";
 
 export interface SprintGoalProps {
     gateway: GitHubGateway;
@@ -19,6 +19,8 @@ export interface SprintGoalProps {
     queue: CardQueue;
     // Hears each goal the store confirmed, also after the card went away.
     onSaved?: (text: string) => void;
+    // Set to a function that saves the "(Multiple objectives)" goal when the sprint has no goal.
+    fillEmpty?: { current: (() => void) | null };
 }
 
 type SaveState = { kind: "idle" } | { kind: "saving" } | { kind: "failed"; cause: GoalCause };
@@ -31,7 +33,7 @@ export function SprintGoal(props: SprintGoalProps): VNode | null {
     return <GoalField {...props} />;
 }
 
-function GoalField({ gateway, repo, sprint, sprintName, saved, queue, onSaved }: SprintGoalProps): VNode {
+function GoalField({ gateway, repo, sprint, sprintName, saved, queue, onSaved, fillEmpty }: SprintGoalProps): VNode {
     const [text, setText] = useState<string>(saved);
     const [state, setState] = useState<SaveState>({ kind: "idle" });
     // The last goal the store holds, the text waiting in the card's queue, and whether a goal save
@@ -39,6 +41,8 @@ function GoalField({ gateway, repo, sprint, sprintName, saved, queue, onSaved }:
     const stored = useRef<string>(saved);
     const queued = useRef<string | null>(null);
     const inFlight = useRef<boolean>(false);
+    // Whether the goal save waiting or in flight is the automatic one.
+    const filling = useRef<boolean>(false);
     const mounted = useRef<boolean>(true);
     useEffect(
         () => () => {
@@ -57,8 +61,9 @@ function GoalField({ gateway, repo, sprint, sprintName, saved, queue, onSaved }:
 
     // A save keeps going after the card goes away, so it lands on its own repository and sprint,
     // but its result is never shown on another page (G12, G31).
-    const enqueue = (value: string): void => {
+    const enqueue = (value: string, ifEmpty: boolean = false): void => {
         queued.current = value;
+        filling.current = ifEmpty;
         queue.push({
             key: "goal",
             run: async () => {
@@ -69,11 +74,18 @@ function GoalField({ gateway, repo, sprint, sprintName, saved, queue, onSaved }:
                 if (mounted.current) {
                     setState({ kind: "saving" });
                 }
-                const result = await saveGoal(gateway, repo, sprint, value);
+                const result = await saveGoal(gateway, repo, sprint, value, ifEmpty);
                 inFlight.current = false;
                 if (result.ok) {
-                    stored.current = value;
-                    onSaved?.(value);
+                    stored.current = result.text;
+                    onSaved?.(result.text);
+                    // Text the lead typed, or a goal save made since, wins over the automatic goal.
+                    if (ifEmpty && queued.current === null) {
+                        filling.current = false;
+                        if (mounted.current) {
+                            setText((t: string) => (t === "" ? result.text : t));
+                        }
+                    }
                 }
                 if (mounted.current) {
                     setState(result.ok ? { kind: "idle" } : { kind: "failed", cause: result.cause });
@@ -86,6 +98,10 @@ function GoalField({ gateway, repo, sprint, sprintName, saved, queue, onSaved }:
     const commit = (raw: string): void => {
         const value: string = normalizeGoal(raw);
         setText(value);
+        // Passing through the empty field does not cancel the automatic goal.
+        if (value === "" && filling.current) {
+            return;
+        }
         // After a failed save the queue still holds the old text, so the new text replaces it. While a
         // goal save is in flight the store may soon hold other text, so the text left here goes after it.
         if (value === stored.current && queued.current === null && !inFlight.current && state.kind !== "failed") {
@@ -94,6 +110,14 @@ function GoalField({ gateway, repo, sprint, sprintName, saved, queue, onSaved }:
         }
         enqueue(value);
     };
+
+    if (fillEmpty) {
+        fillEmpty.current = () => {
+            if (text === "" && stored.current === "" && queued.current === null && !inFlight.current && !filling.current) {
+                enqueue(MULTIPLE_OBJECTIVES_GOAL, true);
+            }
+        };
+    }
 
     const retry = (): void => {
         queue.resume();

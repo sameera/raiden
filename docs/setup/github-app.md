@@ -131,6 +131,9 @@ When a lead saves a sprint goal, Grooming sends `POST /grooming/goal`. The backe
 the repository and saves the goal only for the maintain or admin role. It writes the goal to Raiden's table only, never
 to GitHub.
 
+When a lead adds an objective, the sprint then holds more than one, and it has no goal, Grooming sends the same request
+with the goal "(Multiple objectives)" and `ifEmpty`. The backend then keeps any goal the sprint already has.
+
 When a lead of a personal repository clicks the red banner's button, Grooming sends `POST /grooming/switch`. The backend
 asks GitHub, as the user, who owns the repository and what role the user has, and saves the choice to manage the
 project in Raiden only for a user-account owner and the maintain or admin role. It writes one record to Raiden's table

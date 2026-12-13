@@ -271,6 +271,81 @@ describe("the sprint goal above the objectives", () => {
     });
 });
 
+describe("the automatic goal for several objectives", () => {
+    const AUTO = "(Multiple objectives)";
+    const add = async (text: string): Promise<void> => {
+        await type(addRow("a"), text);
+        await enter(addRow("a"));
+    };
+
+    it("sets the goal when a second objective is added, and not at the first", async () => {
+        const gateway = live();
+        await open(gateway);
+        await add("One");
+        expect(goalWrites(gateway)).toHaveLength(0);
+        await add("Two");
+        expect(gateway.goals.a).toBe(AUTO);
+        expect(goalField("a").value).toBe(AUTO);
+        await add("Three");
+        expect(goalWrites(gateway)).toHaveLength(1);
+    });
+
+    it("leaves a saved goal alone", async () => {
+        const gateway = live({ goals: { a: "Ship search" }, objectives: { a: [obj("1", "One")] } });
+        await open(gateway);
+        await add("Two");
+        expect(goalWrites(gateway)).toHaveLength(0);
+        expect(goalField("a").value).toBe("Ship search");
+    });
+
+    it("leaves goal text that is typed and not yet saved alone", async () => {
+        const gateway = live({ objectives: { a: [obj("1", "One")] } });
+        await open(gateway);
+        await type(goalField("a"), "Draft");
+        await add("Two");
+        expect(goalField("a").value).toBe("Draft");
+        expect(goalWrites(gateway).every((r) => (r.body as { text: string }).text === "Draft")).toBe(true);
+    });
+
+    it("shows a teammate's goal saved since the sync instead of replacing it", async () => {
+        const gateway = live({ objectives: { a: [obj("1", "One")] } });
+        await open(gateway);
+        gateway.goals.a = "Teammate goal";
+        await add("Two");
+        expect(gateway.goals.a).toBe("Teammate goal");
+        expect(goalField("a").value).toBe("Teammate goal");
+    });
+
+    it("lets a goal typed while the automatic one is being saved win", async () => {
+        const d = deferred();
+        const gateway = live({ goal: d.hold, objectives: { a: [obj("1", "One")] } });
+        await open(gateway);
+        await add("Two");
+        await type(goalField("a"), "Mine");
+        await leave(goalField("a"));
+        await d.answer(undefined);
+        await d.answer(undefined);
+        expect(gateway.goals.a).toBe("Mine");
+        expect(goalField("a").value).toBe("Mine");
+    });
+
+    it("keeps the automatic goal when the lead passes through the empty field, and lets the lead clear it later", async () => {
+        const d = deferred();
+        const gateway = live({ goal: d.hold, objectives: { a: [obj("1", "One")] } });
+        await open(gateway);
+        await add("Two");
+        await type(goalField("a"), "");
+        await leave(goalField("a"));
+        await d.answer(undefined);
+        expect(d.pending()).toBe(0);
+        expect(goalField("a").value).toBe(AUTO);
+        await type(goalField("a"), "");
+        await leave(goalField("a"));
+        await d.answer(undefined);
+        expect(gateway.goals.a).toBeUndefined();
+    });
+});
+
 describe("the card queue", () => {
     // A seeded generator, so a failure repeats.
     const rng = (seed: number) => () => (seed = (seed * 1664525 + 1013904223) % 4294967296) / 4294967296;

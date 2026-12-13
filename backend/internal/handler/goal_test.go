@@ -299,3 +299,42 @@ func TestSyncLeavesGoalsAlone(t *testing.T) {
 		t.Fatalf("goal record %v %v", it, ok)
 	}
 }
+
+func goalIfEmptyBody(sprint, text string) string {
+	b, _ := json.Marshal(map[string]any{"owner": "acme", "name": "widgets", "sprint": sprint, "text": text, "ifEmpty": true})
+	return string(b)
+}
+
+// A write that asks for an empty goal saves the text, and leaves a goal already saved alone, also one
+// saved between the read and the write. The answer is the goal as saved.
+func TestGoalIfEmptyKeepsASavedGoal(t *testing.T) {
+	h, s, _ := editorHandler(t)
+	delete(s.parts["repo#7"], goalKey("F#a1"))
+	save := func(text string) (int, string) {
+		res, _ := runSync(t, h, goalReq(webOrigin, secretToken, goalIfEmptyBody("F#a1", text)))
+		var out struct {
+			Text string `json:"text"`
+		}
+		_ = json.Unmarshal([]byte(res.Body), &out)
+		return res.StatusCode, out.Text
+	}
+	if st, text := save("Filled"); st != 200 || text != "Filled" {
+		t.Fatalf("empty goal: %d %q", st, text)
+	}
+	if st, text := save("Other"); st != 200 || text != "Filled" {
+		t.Fatalf("saved goal: %d %q", st, text)
+	}
+	delete(s.parts["repo#7"], goalKey("F#a1"))
+	s.beforeGuarded = func() {
+		s.parts["repo#7"][goalKey("F#a1")] = store.Item{SK: goalKey("F#a1"), Attrs: map[string]string{"text": "Teammate"}}
+	}
+	if st, text := save("Filled"); st != 200 || text != "Teammate" {
+		t.Fatalf("raced goal: %d %q", st, text)
+	}
+	if got, _ := goalOf(s, "F#a1"); got != "Teammate" {
+		t.Fatalf("stored %q", got)
+	}
+	if st, _ := save(""); st != 400 {
+		t.Fatalf("empty text: %d", st)
+	}
+}
