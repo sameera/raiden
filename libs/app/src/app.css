@@ -293,7 +293,8 @@
 .rd-lb-flag { flex: none; white-space: nowrap; }
 
 /* Bound Grooming to the viewport so each pane can scroll independently. */
-.rd-app:has(.rd-groom--bands) { min-height: 0; height: 100dvh; overflow: clip; }
+/* Keep absolutely positioned descendants inside the clipped viewport as the form shifts the panes. */
+.rd-app:has(.rd-groom--bands) { position: relative; min-height: 0; height: 100dvh; overflow: clip; }
 .rd-app--framed:has(.rd-groom--bands) { height: calc(100dvh - var(--rd-header-height)); }
 .rd-main:has(> .rd-groom--bands) { padding-bottom: 0; }
 .rd-groom--bands { display: flex; flex-direction: column; height: 100%; }
@@ -349,6 +350,7 @@
 .rd-sprint-form__label { color: var(--rd-fg-muted); }
 .rd-sprint-form__field .rd-input[aria-invalid="true"] { border-color: var(--rd-danger); }
 .rd-sprint-form__error { margin: 0; color: var(--rd-danger); }
+.rd-groom--bands > .rd-milestone-form { max-height: 60%; overflow-y: auto; overscroll-behavior: contain; }
 .rd-milestone-form__description { flex-basis: 100%; }
 .rd-sprint-form__actions { display: flex; gap: var(--rd-space-2); }
 .rd-band__edit { margin-left: auto; }

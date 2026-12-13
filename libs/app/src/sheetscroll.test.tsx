@@ -119,7 +119,8 @@ describe("the side sheet scrolls on its own (story #139, D4)", () => {
 
     it("bounds Grooming to the viewport and keeps the scroll panes separate", async () => {
         await open();
-        expect(CSS_TEXT).toMatch(/\.rd-app:has\(\.rd-groom--bands\)\s*\{[^}]*height:\s*100dvh[^}]*overflow:\s*clip/);
+        expect(CSS_TEXT).toMatch(/\.rd-app:has\(\.rd-groom--bands\)\s*\{[^}]*position:\s*relative[^}]*height:\s*100dvh[^}]*overflow:\s*clip/);
+        expect(CSS_TEXT).toMatch(/\.rd-groom--bands > \.rd-milestone-form\s*\{[^}]*max-height:\s*60%[^}]*overflow-y:\s*auto[^}]*overscroll-behavior:\s*contain/);
         expect(panel().contains(row(1))).toBe(true);
         expect(panel().contains(pane())).toBe(false);
         expect(panel().querySelector(".rd-bands")?.firstElementChild?.className).toBe("rd-bands__head");
