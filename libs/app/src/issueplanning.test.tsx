@@ -42,6 +42,8 @@ let issueAnswers: Record<string, () => GitHubResult | Promise<GitHubResult>>;
 let childAnswers: Record<string, () => GitHubResult | Promise<GitHubResult>>;
 let relationAnswers: Record<string, () => GitHubResult | Promise<GitHubResult>>;
 let valuesAnswer: (() => GitHubResult | Promise<GitHubResult>) | undefined;
+// When set, Raiden's answer to the Grooming sync waits for this promise.
+let syncHeld: Promise<void> | undefined;
 
 function node(repo: string, num: number, title: string, extra: Partial<Node> = {}): void {
     tree[`${repo}#${num}`] = { repo, num, title, state: "open", children: [], blockedBy: [], blocking: [], ...extra };
@@ -129,14 +131,19 @@ async function settle(): Promise<void> {
     }
 }
 
-async function mount(issues: FakeIssue[] = ISSUES): Promise<void> {
+async function mount(issues: FakeIssue[] = ISSUES, keep: boolean = false): Promise<void> {
     unmount?.();
     root.replaceChildren();
-    clearGroomingCache();
-    github = fakeGitHub({ issues, sync: { source: { project: "P", field: "F" }, sprints: SPRINTS, milestones: [], mayEdit: true } });
+    if (!keep) {
+        clearGroomingCache();
+        github = fakeGitHub({ issues, sync: { source: { project: "P", field: "F" }, sprints: SPRINTS, milestones: [], mayEdit: true } });
+    }
     const gateway = {
         async request(request: GitHubRequest): Promise<GitHubResult> {
             all.push(request);
+            if (request.to === "backend" && request.path === "/grooming/sync" && syncHeld) {
+                await syncHeld;
+            }
             if (request.to !== "backend" && queryOf(request).startsWith("query IssueRelations")) {
                 const v = (request.body as { variables: { owner: string; name: string; number: number } }).variables;
                 const key: string = `${v.owner}/${v.name}#${v.number}`;
@@ -178,6 +185,7 @@ beforeEach(async () => {
     childAnswers = {};
     relationAnswers = {};
     valuesAnswer = undefined;
+    syncHeld = undefined;
     tree = {};
     node("acme/widgets", 4, "Loose", { parent: "acme/widgets#2", children: ["acme/widgets#31", "acme/widgets#12"], blockedBy: ["acme/widgets#8", "acme/widgets#9"], blocking: ["acme/widgets#10"] });
     node("acme/widgets", 2, "The epic", { type: "Epic" });
@@ -334,6 +342,22 @@ describe("the Sprint fact (story #300)", () => {
         valuesAnswer = () => ({ ok: false, kind: "network" });
         await openChild("acme/widgets#31");
         expect(text("Sprint")).toBe("Not known");
+    });
+
+    it("reads no project values while the remembered bands wait for the fresh sync, also after a switch made elsewhere (291:G12)", async () => {
+        await mount([...ISSUES, { n: 31, inQuery: false, sprints: [["P", "F", "a"]] }]);
+        // Another tab switches the repository; this tab's remembered answer still names the project.
+        github.onRaiden = true;
+        let release: () => void = () => {};
+        syncHeld = new Promise<void>((r) => (release = r));
+        await mount([...ISSUES, { n: 31, inQuery: false, sprints: [["P", "F", "a"]] }], true);
+        all = [];
+        await openChild("acme/widgets#31");
+        expect(all.filter((r) => queryOf(r).startsWith("query SprintValues"))).toEqual([]);
+        expect(text("Sprint")).not.toBe("Unplanned");
+        release();
+        await settle();
+        expect(all.filter((r) => queryOf(r).startsWith("query SprintValues"))).toEqual([]);
     });
 
     it("keeps its answer when the same issue is opened again from outside (296:G15)", async () => {

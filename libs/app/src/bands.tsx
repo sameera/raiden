@@ -877,9 +877,11 @@ export function BandPage({ live, backlogWidth, onBacklogWidth, sheetWidth, onShe
     });
     const sheetEdit = useRef(edit);
     sheetEdit.current = edit;
-    const sheetSprintData: IssueSprintData | null = useMemo(() => sync?.ok
+    // Only a fresh sync gives the sheet sprint data: a remembered answer may name a project the
+    // repository no longer uses, and the sheet reads values from the source it is given (D4, G12).
+    const sheetSprintData: IssueSprintData | null = useMemo(() => sync?.ok && refresh === null
         ? { issues, assigned, sync, mayEdit, onMoved: (id: string, sprint: string, github?: string | null) => sheetEdit.current({ kind: "move", id, band: sprint, github }) }
-        : null, [issues, assigned, sync, mayEdit]);
+        : null, [issues, assigned, sync, mayEdit, refresh === null]);
     useEffect(() => {
         issue?.sprintData(sheetSprintData);
         return () => issue?.sprintData(null);
