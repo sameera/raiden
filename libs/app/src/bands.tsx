@@ -4,7 +4,8 @@
 // Grooming sync and the backlog load both succeeded (D5).
 import { Fragment, type VNode } from "preact";
 import { createPortal } from "preact/compat";
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "preact/hooks";
+import { useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from "preact/hooks";
+import { ChoiceContext, Eyebrow } from "./eyebrow.tsx";
 import { ExternalLink, repoPage } from "./links.tsx";
 import { useRepo, type Repo } from "./repo.tsx";
 import { LoadStatus, MESSAGES, useBacklogLoad, type BacklogSync, type LiveSource, type LoadCause, type LoadState } from "./livebacklog.tsx";
@@ -732,6 +733,13 @@ export function BandPage({ live, backlogWidth, onBacklogWidth, sheetWidth, onShe
         onBandFilters?.(value);
     };
     const { state, sync, progress, refresh, cached, moved, written: editedGitHub, edit, addSprint, addMilestone } = useGroomingLoad(live, repo, attempt);
+    // A fresh sync's answer is also an answer to the shell's choice read (D8). A remembered copy is not.
+    const choice = useContext(ChoiceContext);
+    useEffect(() => {
+        if (repo && sync?.ok && refresh === null) {
+            choice?.report(repo, sync.onRaiden);
+        }
+    }, [sync?.ok === true && sync.onRaiden, refresh === null, repo?.owner, repo?.name]);
     // The sprint form for a new sprint, open or closed (story #122).
     const [creating, setCreating] = useState<boolean>(false);
     // The milestone form, open or closed (story #216).
@@ -1173,6 +1181,8 @@ export function BandPage({ live, backlogWidth, onBacklogWidth, sheetWidth, onShe
             if (result.ok) {
                 setSwitching({ status: "idle" });
                 edit({ kind: "raiden" });
+                // The indicator appears now, with no reload and no new read (G20).
+                choice?.report(repo, true);
             } else {
                 setSwitching({ status: "failed", cause: result.cause });
             }
@@ -1207,7 +1217,7 @@ export function BandPage({ live, backlogWidth, onBacklogWidth, sheetWidth, onShe
         <section class="rd-groom rd-groom--bands" aria-labelledby="rd-groom-title" ref={pageRef}>
             <header class="rd-groom__header">
                 <div>
-                    <div class="rd-text-axis rd-groom__eyebrow">{repo ? `Grooming · ${repo.owner}/${repo.name}` : "Grooming"}</div>
+                    <Eyebrow name="Grooming" />
                     <h1 class="rd-text-view-title" id="rd-groom-title">
                         Backlog grooming
                     </h1>

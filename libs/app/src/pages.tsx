@@ -1,5 +1,6 @@
 import type { VNode } from "preact";
 import type { PageId } from "./sidebar.tsx";
+import { Eyebrow } from "./eyebrow.tsx";
 
 interface Placeholder {
     title: string;
@@ -17,6 +18,7 @@ export function PlaceholderPage({ page }: { page: PageId }): VNode {
     const { title, text } = PLACEHOLDERS[page];
     return (
         <section class="rd-page" aria-labelledby={`rd-page-${page}`}>
+            <Eyebrow name={title} />
             <h1 class="rd-text-view-title" id={`rd-page-${page}`}>
                 {title}
             </h1>

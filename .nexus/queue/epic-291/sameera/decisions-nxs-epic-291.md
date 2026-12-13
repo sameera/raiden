@@ -17,3 +17,23 @@
 - **Choice:** Retry calls the existing sync and reads a project only when it answers a successful "not on"; no new backend route.
 - **Why:** The sync already answers onRaiden, and a separate choice-read route belongs to #294's indicator.
 - **Refuted alternative:** Add a small choice-read route here; it would collide with #294's own route.
+
+## 2026-12-13 — Choice read is its own route that reads identity only
+- **Choice:** New `POST /grooming/choice` reuses the identity query, then reads the repository's records and answers only `onRaiden`; a records failure is a 503, never "not on".
+- **Why:** The record's "choice read" must confirm read access first and must not run the sync's project steps.
+- **Refuted alternative:** Reuse `/grooming/sync` for the indicator; it does far more work on every page opening and starts project reads for other repositories.
+
+## 2026-12-13 — Answers kept in a map keyed by person and repository, "on" sticky
+- **Choice:** The shell keeps `{ "login|owner/name": value }` in page memory; an "on" is never replaced, and a failed read never replaces an "on" or "off".
+- **Why:** Keying makes a late answer for another repository or person harmless without cancelling requests, and gives D8's "late not-on cannot remove" for free.
+- **Refuted alternative:** One current-answer slot cancelled on change; a late answer racing a repository change could still land on the wrong repository.
+
+## 2026-12-13 — Only a fresh Grooming sync feeds the shell's answer
+- **Choice:** Grooming reports its sync's `onRaiden` to the shell only when no refresh is pending (fresh, not a remembered copy); the switch reports "on" at once.
+- **Why:** G21 forbids showing the indicator from a copy that may predate the person's current state; the switch's own success is a fresh fact.
+- **Refuted alternative:** Report the remembered copy too; it would show the indicator before the server has answered.
+
+## 2026-12-13 — The test fake keeps choice reads apart from backend requests
+- **Choice:** `fakeGitHub` records `/grooming/choice` in `choiceReads`, not `backend`.
+- **Why:** Many existing tests assert the exact backend requests of a page opening; every page now adds one read, and the fake's own comment already keeps such requests apart.
+- **Refuted alternative:** Edit each of a dozen existing assertions to skip the path.

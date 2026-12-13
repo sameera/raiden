@@ -1,6 +1,8 @@
 // @vitest-environment jsdom
 import { act } from "preact/test-utils";
 import { createSignInController, type GitHubGateway } from "@raiden/app";
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { boot, HOST_ID } from "./boot.ts";
 import { webPreferences } from "./prefs.ts";
@@ -133,5 +135,42 @@ describe("web view outside a frame ignores the fragment (G15)", () => {
         expect(host().getAttribute("data-theme")).toBe("light");
         expect(requests.join("\n")).not.toContain("gadgets");
         expect(shadow().querySelector(".rd-banner")).not.toBeNull();
+    });
+});
+
+describe("the Raiden Project indicator's icon (epic #291, story #294)", () => {
+    const onRaiden: GitHubGateway = {
+        async request(request) {
+            requests.push(JSON.stringify(request));
+            return { ok: true, status: 200, body: { onRaiden: true } };
+        },
+    };
+    async function openOn(framed: boolean): Promise<void> {
+        window.location.hash = "#repo=acme/widgets";
+        await act(async () => {
+            unmount = await boot(document, window, { css: ".x{}", prefs: webPreferences(), signIn: signedIn(), gateway: onRaiden, framed });
+        });
+        await act(async () => await new Promise((resolve) => setTimeout(resolve, 0)));
+        await act(async () => await new Promise((resolve) => setTimeout(resolve, 0)));
+    }
+
+    it("supplies the Raiden icon inside a frame, where no banner shows (291:G19)", async () => {
+        await openOn(true);
+        const img = shadow().querySelector<HTMLImageElement>(".rd-eyebrow__mark img");
+        expect(img?.getAttribute("src")).toBe("raiden-128x.png");
+        expect(img?.getAttribute("alt")).toBe("Raiden Project");
+        expect(shadow().querySelector(".rd-banner")).toBeNull();
+    });
+
+    it("supplies the same icon whether or not the view is framed (291:G19)", () => {
+        const source: string = readFileSync(resolve(__dirname, "boot.ts"), "utf8");
+        expect(source).toMatch(/projectIcon:\s*"raiden-128x\.png"/);
+        expect(source).not.toMatch(/projectIcon:\s*framed/);
+    });
+
+    it("sends the choice read through the gateway to the backend and asks nothing of GitHub's own address (291:G27)", async () => {
+        await openOn(true);
+        const sent = requests.map((r) => JSON.parse(r) as { to: string; path: string });
+        expect(sent.some((r) => r.to === "backend" && r.path === "/grooming/choice")).toBe(true);
     });
 });

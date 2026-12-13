@@ -33,7 +33,6 @@
 
 /* ---------- Grooming ---------- */
 .rd-groom__header { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: var(--rd-space-4); margin-bottom: var(--rd-space-4); }
-.rd-groom__eyebrow { color: var(--rd-brand-fg); }
 .rd-groom__header h1 { margin: var(--rd-space-1) 0; }
 .rd-panel { min-width: 0; }
 .rd-panel__sub { color: var(--rd-fg-muted); font-size: 12px; }

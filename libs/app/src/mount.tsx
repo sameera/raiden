@@ -33,6 +33,8 @@ export interface AppOptions {
     // Set by a host with no page around Raiden. Carries the icon the banner shows. The extension leaves it off.
     banner?: { icon: string };
     signInLogo?: string;
+    // The Raiden R icon the Raiden Project indicator shows beside the repository name. Every host supplies it.
+    projectIcon?: string;
     // The host's sign-in. Without it the shell shows no sign-in control.
     signIn?: SignInController;
     // The host's GitHub gateway. Every GitHub request a page makes goes through it.
@@ -88,6 +90,7 @@ export async function mountApp(root: ShadowRoot | HTMLElement, options: AppOptio
             repo={options.repo ?? createRepoStore(repoFromUrl(options.repoUrl))}
             banner={options.banner}
             signInLogo={options.signInLogo}
+            projectIcon={options.projectIcon}
             signIn={options.signIn}
             gateway={options.gateway}
             prefs={options.prefs}

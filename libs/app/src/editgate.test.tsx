@@ -57,7 +57,8 @@ function remote(backing: FakeGitHub) {
                     body: [{ node_id: idOf("acme/widgets", 31), number: 31, title: "Child 31", state: "open", html_url: "https://github.com/acme/widgets/issues/31", repository_url: "https://api.github.com/repos/acme/widgets" }],
                 };
             }
-            if (request.to === "backend" && request.path !== SYNC_PATH) {
+            // The choice read (story #294) only asks; it is no write.
+            if (request.to === "backend" && request.path !== SYNC_PATH && request.path !== "/grooming/choice") {
                 flags.writes.push(request);
                 return backing.request(request);
             }

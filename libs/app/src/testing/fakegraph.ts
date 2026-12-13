@@ -70,6 +70,9 @@ export interface FakeOptions {
     // What Raiden's backend answers to a switch to a Raiden Project, when it returns a result.
     // Otherwise the choice is saved and every later sync answer of this fake says so (story #292).
     switch?: (request: GitHubRequest) => GitHubResult | undefined | Promise<GitHubResult | undefined>;
+    // What Raiden's backend answers to a choice read, when it returns a result. Otherwise it answers
+    // whether the fake holds the planning choice (story #294).
+    choice?: (request: GitHubRequest) => GitHubResult | undefined | Promise<GitHubResult | undefined>;
 }
 
 export interface FakeSync {
@@ -98,6 +101,8 @@ export interface FakeGitHub extends GitHubGateway {
     requests: GitHubRequest[];
     // Requests to Raiden's backend, kept apart so GitHub request indexes stay as they were.
     backend: GitHubRequest[];
+    // Choice reads sent to Raiden's backend, kept apart from `backend` for the same reason (story #294).
+    choiceReads: GitHubRequest[];
     // The goals the fake backend holds, by sprint id.
     goals: Record<string, string>;
     // The sprint assignments the fake backend holds, by issue identity.
@@ -191,6 +196,7 @@ export function fakeGitHub(o: FakeOptions): FakeGitHub {
     const gateway: FakeGitHub = {
         requests: [],
         backend: [],
+        choiceReads: [],
         goals: typeof o.sync === "object" ? { ...(o.sync.goals ?? {}) } : {},
         assignments: typeof o.sync === "object" ? { ...(o.sync.assignments ?? {}) } : {},
         sprints: [],
@@ -201,7 +207,8 @@ export function fakeGitHub(o: FakeOptions): FakeGitHub {
         orders: new Map((typeof o.sync === "object" ? (o.sync.orders ?? []) : []).map((x) => [x.band ?? "", x.issues])),
         async request(request: GitHubRequest): Promise<GitHubResult> {
             if (request.to === "backend") {
-                gateway.backend.push(request);
+                // Choice reads are kept apart too: every page opening sends one (story #294).
+                (request.path === "/grooming/choice" ? gateway.choiceReads : gateway.backend).push(request);
                 if (request.path === "/grooming/switch") {
                     const forced = await o.switch?.(request);
                     if (forced) {
@@ -209,6 +216,10 @@ export function fakeGitHub(o: FakeOptions): FakeGitHub {
                     }
                     gateway.onRaiden = true;
                     return { ok: true, status: 200, body: { onRaiden: true } };
+                }
+                if (request.path === "/grooming/choice") {
+                    const forced = await o.choice?.(request);
+                    return forced ?? { ok: true, status: 200, body: { onRaiden: gateway.onRaiden } };
                 }
                 if (request.path === "/grooming/goal") {
                     const forced = await o.goal?.(request);
