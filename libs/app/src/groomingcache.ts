@@ -165,3 +165,14 @@ export function writtenSprints(edits: Edit[]): Map<string, string | null> {
     }
     return out;
 }
+
+// The sync answer the host's saved copy keeps. With no GitHub project supplying sprints, Raiden's own
+// records hold the whole plan, so the lead's changes are put on top and a reload shows the plan as
+// the lead left it. With one, GitHub decides each issue's sprint and the copy keeps the fresh answer.
+export function syncToSave(entry: Finished): SyncOk {
+    const sync: SyncOk = applyEdits(entry.sync, entry.edits);
+    if (sync.source !== null) {
+        return entry.sync;
+    }
+    return { ...sync, assignments: new Map([...(sync.assignments ?? []), ...movedBands(entry.edits)]) };
+}

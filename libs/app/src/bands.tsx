@@ -9,7 +9,7 @@ import { ChoiceContext, Eyebrow } from "./eyebrow.tsx";
 import { ExternalLink, repoPage } from "./links.tsx";
 import { useRepo, type Repo } from "./repo.tsx";
 import { LoadStatus, MESSAGES, useBacklogLoad, type BacklogSync, type LiveSource, type LoadCause, type LoadState } from "./livebacklog.tsx";
-import { applyEdits, dropFinished, finishedFor, movedBands, recordEdit, seedFinished, storeFinished, writtenSprints, type Edit, type EditInput, type Finished } from "./groomingcache.ts";
+import { applyEdits, dropFinished, finishedFor, movedBands, recordEdit, seedFinished, storeFinished, syncToSave, writtenSprints, type Edit, type EditInput, type Finished } from "./groomingcache.ts";
 import { dueDate, placement } from "./timelinelogic.ts";
 import { SWITCH_CAUSE_TEXT, switchToRaiden, warningKind, type SwitchCause } from "./raidenproject.ts";
 import { readChoice } from "./projectchoice.ts";
@@ -559,9 +559,22 @@ function useGroomingLoad(live: LiveSource, repo: Repo | null, attempt: number): 
     }
     // The changes made since the remembered or finished load was read, also by an earlier visit.
     const edits: Edit[] = (repo ? finishedFor(live.login, repo)?.edits : undefined) ?? NO_EDITS;
+    // Writes the last finished load to the host's saved copy. A load that itself came from the copy is
+    // not written back.
+    const save = (): void => {
+        const entry: Finished | undefined = repo ? finishedFor(live.login, repo) : undefined;
+        if (repo && saved && entry !== undefined && !entry.fromSaved) {
+            void writeSaved(saved, live.login, repo, { sync: syncToSave(entry), state: entry.state }, Date.now());
+        }
+    };
     const edit = (change: EditInput): void => {
         if (repo) {
             recordEdit(live.login, repo, { ...change, at: now() } as Edit);
+            // With a linked GitHub project the copy changes only with fresh answers (epic #253, D10).
+            const entry: Finished | undefined = finishedFor(live.login, repo);
+            if (entry !== undefined && syncToSave(entry) !== entry.sync) {
+                save();
+            }
             setVersion((v: number) => v + 1);
         }
     };
@@ -611,12 +624,13 @@ function useGroomingLoad(live: LiveSource, repo: Repo | null, attempt: number): 
             }
         }
     }, [valued, loaded, readyProgress?.sprint]);
-    // Save the complete fresh set once, never the page's own edits and never the progress value (D4, D10, G3, G6).
+    // Save the complete fresh set once, and never the progress value (D4, G3, G6). It runs after the
+    // effect above, so the finished load is this one.
     const savedSet = useRef<unknown>(null);
     useEffect(() => {
         if (repo && saved && loaded?.ok && valued?.ok && savedSet.current !== valued) {
             savedSet.current = valued;
-            void writeSaved(saved, live.login, repo, { sync: loaded, state: valued }, Date.now());
+            save();
         }
     }, [valued, loaded]);
     const shown = { moved, written, edit, addSprint, addMilestone };

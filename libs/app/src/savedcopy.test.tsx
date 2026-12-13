@@ -409,7 +409,7 @@ describe("the page with a saved copy", () => {
         expect(titles()).toContain("Plain title");
     });
 
-    it("saves only a complete fresh set, once, and not after a move (253:G6)", async () => {
+    it("saves only a complete fresh set, once, and not after a move when a GitHub project supplies sprints (253:G6)", async () => {
         const server = remote(backend("Old title"));
         const saved = memory();
         server.flags.failSync = true;
@@ -430,6 +430,64 @@ describe("the page with a saved copy", () => {
         await dragOnto(loose, bandA, settle);
         expect(saved.puts).toBe(1);
         expect(JSON.stringify([...saved.data.entries()])).toBe(before);
+    });
+
+    describe("when Raiden's own records hold the sprints", () => {
+        const own = (): ReturnType<typeof remote> =>
+            remote(
+                fakeGitHub({
+                    issues: [{ n: 1, title: "One" }, { n: 3, title: "Loose" }],
+                    sync: {
+                        source: null, onRaiden: true, ownerUser: true, mayEdit: true, milestones: [],
+                        sprints: ["r", "s"].map((x) => ({ id: `raiden:${x}`, field: "", iteration: "", name: x, start: "2026-10-05", end: "2026-10-18", origin: "raiden" })),
+                        assignments: { [idOf("acme/widgets", 1)]: "raiden:r" },
+                    } as never,
+                }),
+            );
+        const rowsOf = (id: string): (string | undefined)[] => $$<HTMLElement>(`.rd-band[data-sprint="${id}"] .rd-lb-row`).map((e) => e.dataset.num);
+        const drop = async (num: number, id: string): Promise<void> => {
+            await dragOnto(root.querySelector<HTMLElement>(`.rd-lb-row[data-num="${num}"]`)!, root.querySelector<HTMLElement>(`.rd-band[data-sprint="${id}"]`)!, settle);
+        };
+
+        it("shows moved issues in their sprints at once after a reload, before and after the refresh", async () => {
+            const server = own();
+            const saved = memory();
+            await visit(server.gateway, saved);
+            await drop(3, "raiden:s");
+            await drop(1, "raiden:s");
+            server.hold();
+            await visit(server.gateway, saved);
+            expect(notes()).toContain("Refreshing");
+            expect(rowsOf("raiden:r")).toEqual([]);
+            expect(rowsOf("raiden:s")).toEqual(["1", "3"]);
+            server.release();
+            await settle();
+            expect(notes()).not.toContain("Refreshing");
+            expect(rowsOf("raiden:s")).toEqual(["1", "3"]);
+        });
+
+        it("keeps moved issues in their sprint when the refresh after a reload fails", async () => {
+            const server = own();
+            const saved = memory();
+            await visit(server.gateway, saved);
+            await drop(3, "raiden:s");
+            server.flags.failSync = true;
+            await visit(server.gateway, saved);
+            expect(notes()).toContain("The refresh failed");
+            expect(rowsOf("raiden:s")).toEqual(["3"]);
+        });
+
+        it("does not save a move the backend refused", async () => {
+            const server = own();
+            const saved = memory();
+            await visit(server.gateway, saved);
+            const real = server.flags.backing.request.bind(server.flags.backing);
+            server.flags.backing.request = async (r: GitHubRequest): Promise<GitHubResult> => (r.path === MOVE_PATH ? ({ ok: false, kind: "network" } as GitHubResult) : real(r));
+            await drop(3, "raiden:s");
+            server.flags.failSync = true;
+            await visit(server.gateway, saved);
+            expect(rowsOf("raiden:s")).toEqual([]);
+        });
     });
 
     it("keeps the lists, names the cause, keeps edits off and offers Try again when a refresh fails for a passing cause (253:G12)", async () => {

@@ -1,6 +1,7 @@
 // The last fresh Grooming answers of each signed-in person and repository, kept in the host's
 // browser database so a later visit shows them at once (epic #253, D1, D2). The host supplies the
-// store; a host without one behaves as before. The copy holds no sign-in data (G14).
+// store; a host without one behaves as before. The copy holds no sign-in data (G14). While no GitHub
+// project supplies sprints, the lead's changes are saved in the copy too (syncToSave).
 import type { Repo } from "./repo.tsx";
 import { currentSprint, localToday } from "./progress.ts";
 import type { StateOk, SyncOk } from "./groomingcache.ts";
