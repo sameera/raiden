@@ -1,8 +1,8 @@
 ---
 title: Raiden App Shell
 aliases: [raiden app, raiden pages frame]
-touches: [raiden-banner, raiden-page-host, grooming-backlog-view, raiden-web-view, raiden-sidebar, github-sign-in, github-client, repository-context, web-view-sign-out, live-backlog, grooming-sprint-bands, framed-web-view, grooming-issue-sheet, roadmap-timeline]
-last_updated_by: "#264"
+touches: [raiden-banner, raiden-page-host, grooming-backlog-view, raiden-web-view, raiden-sidebar, github-sign-in, github-client, repository-context, web-view-sign-out, live-backlog, grooming-sprint-bands, framed-web-view, grooming-issue-sheet, roadmap-timeline, raiden-project-indicator]
+last_updated_by: "#291"
 status: active
 verification: verified
 ---
@@ -48,6 +48,7 @@ Reusable controls go into the design system, each with its own guideline page: s
 - [framed-web-view](framed-web-view.md) — the framed web view mounts the shell with no banner and supplies a sign-out step, so the sidebar shows Sign out.
 - [grooming-issue-sheet](grooming-issue-sheet.md) — the shell holds the Issue View sheet's width and stores it with the other Grooming widths.
 - [roadmap-timeline](roadmap-timeline.md) — the shell shows the Timeline page when its sidebar item is selected and a person is signed in, and gives it the gateway for its requests.
+- [raiden-project-indicator](raiden-project-indicator.md) — the shell sends the choice read and every page's shared eyebrow shows the Raiden Project indicator.
 
 ## Decision Log
 
@@ -91,3 +92,6 @@ The new grooming-issue-sheet page names this page as a neighbour, so this page n
 
 ### 2026-12-11 — #264 — Reciprocal link from roadmap-timeline
 The shell now shows the Timeline page in place of its placeholder, which roadmap-timeline records. The page keeps this page's rules: it is styled through design-system tokens only, and it reaches the network only through the gateway the host supplies.
+
+### 2026-12-13 — #291 — Reciprocal link from raiden-project-indicator
+Every page's heading line is now the shared eyebrow, a design-system component, and the shell sends the choice read that decides its Raiden Project indicator, which raiden-project-indicator records.

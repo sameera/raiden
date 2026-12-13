@@ -1,8 +1,8 @@
 ---
 title: Backlog Project
 aliases: [backlog project, project read, linked project backlog, repository read fallback, backlog source]
-touches: [live-backlog, grooming-sync, grooming-sync-source]
-last_updated_by: "#206"
+touches: [live-backlog, grooming-sync, grooming-sync-source, raiden-project]
+last_updated_by: "#291"
 status: active
 verification: verified
 ---
@@ -35,8 +35,12 @@ GitHub leaves projects the lead cannot read out of the linked list. So the recor
 - [live-backlog](live-backlog.md) — the backlog load lists the backlog project's open issues, or the repository's when the answer names none.
 - [grooming-sync](grooming-sync.md) — the sync answer names the backlog project, and a failed sync fails the backlog.
 - [grooming-sync-source](grooming-sync-source.md) — the recorded sprint project is the backlog project whenever one is recorded.
+- [raiden-project](raiden-project.md) — a Raiden Project's sync names no backlog project, and the browser starts no early project read from a remembered answer.
 
 ## Decision Log
 
 ### 2026-12-05 — #206 — The backend names the backlog project, and the backlog lists its open issues
 A team that plans in a GitHub project now grooms the same issues its project board shows. The backend picks the project, because only the backend sees the recorded sprint project, and a second rule on the page would disagree whenever that project is not the earliest one. The backlog falls back to the repository search only on "none", because falling back on a failed sync would quietly list issues outside the project. The read keeps every item and filters to open issues in Raiden, because GitHub's own item filter is unproven and a wrong filter drops items silently. Unreadable items are counted so the backlog never looks complete when it is not. Refuted alternative: the page reads the linked projects and applies the same rule itself. It saves one wait, but the page cannot see the recorded sprint project, and the one rule would live in two languages that could drift apart.
+
+### 2026-12-13 — #291 — Reciprocal link from raiden-project
+A Raiden Project's sync names no backlog project, so its backlog lists the repository's open issues, which raiden-project records. The browser now starts an early backlog read only from a remembered answer that named no project.

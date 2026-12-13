@@ -1,8 +1,8 @@
 ---
 title: Grooming Sprint Assignments
 aliases: [sprint assignment, move issue to sprint, unsynced with GitHub flag, sprint move, no-sprint mark]
-touches: [grooming-sprint-bands, live-backlog-rows, grooming-sync, sprint-goals, raiden-sprints, grooming-side-sheet, grooming-sprint-moves, grooming-parent-drops, project-iteration-write, grooming-band-order]
-last_updated_by: "#149"
+touches: [grooming-sprint-bands, live-backlog-rows, grooming-sync, sprint-goals, raiden-sprints, grooming-side-sheet, grooming-sprint-moves, grooming-parent-drops, project-iteration-write, grooming-band-order, raiden-project]
+last_updated_by: "#291"
 status: active
 verification: verified
 ---
@@ -25,7 +25,7 @@ A drop on the side sheet saves the explicit no-sprint mark, so the issue stays t
 2. The backend saves a move only after GitHub, asked with the caller's own token, confirms the maintain or admin role, the issue is in the repository, and the target is the no-sprint mark or a sprint Raiden holds.
 3. A move writes only that issue's assignment or iteration, a move into a project sprint writes no assignment, and a sprint sync never changes one.
 4. ~~A row shows in the band of its usable Raiden sprint, or else of its iteration on the sync source, and carries the flag exactly when the two differ.~~ With a linked project, an iteration naming a project sprint decides the band, then a Raiden-sprint assignment, else no sprint. Without one, the assignment decides.
-5. Only a drag of a Raiden row moves an issue. A drag from outside Raiden, or one carrying text, files or a link, moves nothing, and a drag that starts on an issue link moves the row.
+5. Moved to grooming-sprint-moves.
 6. ~~A drag moves only the dragged issue. After moves that all succeed, the saved sprint is the row's last band.~~ A drag of a parent also moves its subtree.
 7. A move sends only the repository, the issue's identity and the target, never an issue's title.
 
@@ -41,6 +41,7 @@ A drop on the side sheet saves the explicit no-sprint mark, so the issue stays t
 - [grooming-parent-drops](grooming-parent-drops.md) — a parent drop sends this page's one-issue save once for each moved issue.
 - [project-iteration-write](project-iteration-write.md) — with a linked project, a move sets or clears the issue's iteration in GitHub through this write.
 - [grooming-band-order](grooming-band-order.md) — a drop into a Raiden sprint band or the side sheet also saves that place's order.
+- [raiden-project](raiden-project.md) — on a Raiden Project every move saves an assignment in Raiden, and no row carries the out-of-sync mark.
 
 ## Decision Log
 
@@ -58,3 +59,6 @@ Invariant 6 is rewritten, because epic #143 makes a parent drop move every retur
 
 ### 2026-11-29 — #149 — With a linked project, GitHub's iteration decides the band
 Epic #149 writes a move into a project sprint to GitHub, so GitHub's iteration now decides the band and a move into a project sprint saves nothing in Raiden. Keeping the sprint in both places makes two copies, and one can go stale when someone changes the iteration in GitHub. Assignments saved before this epic are ignored for project sprints, not deleted or copied. Raiden sprints stay drop targets after a project is linked, because leads drop into them today. A move into one clears the iteration first, so a leftover iteration cannot pull the row out on reload. The page records the new GitHub sprint after a confirmed write, so the flag does not mark every successful move as out of sync. Invariants 1 and 4 are struck. The new project-iteration-write and grooming-band-order pages are neighbours. Refuted alternative: write both GitHub and Raiden on each move and let Raiden's copy win. It lost because the copies drift whenever someone changes an iteration in GitHub.
+
+### 2026-12-13 — #291 — Reciprocal link from raiden-project, and the drag-source invariant moves out
+On a Raiden Project no move writes an iteration, and Raiden reads no GitHub sprint, so no row carries the out-of-sync mark, which raiden-project records. Other repositories keep the flag as before. The new edge put this page's own content over the 400-word cap, which it had already passed at 407 words. Invariant 5 said which drags move an issue. It describes how a move is made, so it moved word for word to grooming-sprint-moves as that page's invariant 4. Refuted alternative: none.

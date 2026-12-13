@@ -1,8 +1,8 @@
 ---
 title: Project Iteration Write
 aliases: [iteration write, move write, project write, project-write-refused]
-touches: [grooming-sprint-assignments, grooming-sync-source, github-sign-in, project-iteration-create, raiden-github-writes]
-last_updated_by: "#214"
+touches: [grooming-sprint-assignments, grooming-sync-source, github-sign-in, project-iteration-create, raiden-github-writes, raiden-project]
+last_updated_by: "#291"
 status: active
 verification: verified
 ---
@@ -35,6 +35,7 @@ Any refusal from GitHub becomes one fixed failure cause. Its text says the team 
 - [github-sign-in](github-sign-in.md) — the write uses the lead's token, and the App's organization Projects permission must be read and write.
 - [project-iteration-create](project-iteration-create.md) — a sprint create that adds an iteration reuses this write's fixed refusal cause.
 - [raiden-github-writes](raiden-github-writes.md) — this write's three forms are three of Raiden's five GitHub writes, under the App's organization Projects permission.
+- [raiden-project](raiden-project.md) — on a Raiden Project a move ignores the recorded sync source and makes no GitHub write.
 
 ## Decision Log
 
@@ -46,3 +47,6 @@ Epic #206 puts issues from other repositories into the backlog, and the old chec
 
 ### 2026-12-06 — #214 — The iteration write is no longer Raiden's only GitHub write
 Epic #214 adds two GitHub writes: create a milestone and add an iteration to the sync source's field. Raiden's writes are now stated as exactly five, and the product context and the project standards list the same five. Invariant 1 is struck and rewritten in place, so it bounds a move's writes and names the two others. The App also asks for read and write on repository Issues, because GitHub offers no narrower permission that allows a milestone create. The move's own write, its scope and its fixed cause are unchanged. The added text put the page over the 400-word cap, so the list of Raiden's GitHub writes, the second sentence of invariant 1, and the App's write permissions moved to the new raiden-github-writes page. The new project-iteration-create page reuses this write's refusal cause. Both are neighbours. Refuted alternative: none.
+
+### 2026-12-13 — #291 — Reciprocal link from raiden-project
+On a Raiden Project a move reads the planning choice first, ignores the recorded sync source, and saves in Raiden only, which raiden-project records. A move in any other repository writes as before.
