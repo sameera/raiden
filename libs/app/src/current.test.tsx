@@ -151,7 +151,7 @@ describe("the progress read never holds back the bands", () => {
         expect(root.querySelector(".rd-progress")!.getAttribute("aria-label")).toBe("3 of 12 issues closed, 25%");
     });
 
-    it("a failed read names its cause on the card, and Try again rereads progress only", async () => {
+    it("a failed read names its cause on the card, and Try again repeats the sync, then rereads progress only", async () => {
         let broken = true;
         const gateway = await openHeld(sprintB(), async () => (broken ? { ok: false, kind: "rate-limit" } : undefined));
         const card = (): HTMLElement => root.querySelector<HTMLElement>('.rd-band[data-sprint="F#b"] .rd-band__card')!;
@@ -164,7 +164,8 @@ describe("the progress read never holds back the bands", () => {
             await flush();
         }
         expect(root.querySelector(".rd-progress")!.getAttribute("aria-label")).toBe("3 of 12 issues closed, 25%");
-        expect(gateway.backend.length).toBe(syncs);
+        // Epic #291, 291:G14: Try again first repeats the sync, which says whether the repository is on a Raiden Project.
+        expect(gateway.backend.length).toBe(syncs + 1);
     });
 });
 

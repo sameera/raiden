@@ -41,8 +41,9 @@ export type BacklogSync = { ok: true; backlogProject: string | null; source: Syn
 // answer or the attempt changes. Each answer is stored with what it was read for, and an answer
 // stored for anything else reads as loading. So no render, not even the first one after a change,
 // shows an answer for an earlier repository or person (G12).
-// With a hint (what the last sync named), the read starts at once, while the sync still runs. Its
-// result is held back. When the sync names the same project and source, the held read is used.
+// With a hint that names no project (what the last sync named), the repository read starts at once,
+// while the sync still runs. A hint that names a project starts nothing: only the server's answer
+// lets the browser read a project (story #293, D4). The early result is held back. When the sync names the same project and source, the held read is used.
 // Otherwise it is dropped and the read starts from the answer. A failed sync starts no read, and
 // the held one is never shown.
 export function useBacklogLoad(
@@ -56,7 +57,10 @@ export function useBacklogLoad(
     const [state, setState] = useState<{ key: string; sync: BacklogSync; load: BacklogLoad } | null>(null);
     const early = useRef<{ key: string; hint: BacklogHint; read: Promise<BacklogLoad> } | null>(null);
     // A hint that arrives after the sync answered starts nothing, so it must not restart the read.
-    const waiting: BacklogHint | null = sync === null ? hint : null;
+    // Story #293, D4, G12: the browser reads a GitHub project only when the server names one, so a
+    // remembered project starts nothing early: a repository switched to a Raiden Project since the
+    // answer was remembered must see no project read.
+    const waiting: BacklogHint | null = sync === null && hint !== null && hint.backlogProject === null ? hint : null;
     useEffect(() => {
         if (!repo) {
             return;

@@ -149,6 +149,7 @@ function MilestoneHeader({ entry, repo }: { entry: BandEntry & { kind: "mileston
 // The current sprint's progress read. It runs after the sync and never holds back the bands: the
 // card shows the read running, its bar, or its failure with a Try again of its own.
 export type SprintProgress =
+    | { status: "none" }
     | { status: "loading" }
     | { status: "ready"; progress: Progress }
     | { status: "failed"; cause: BacklogCause; retry: () => void };
@@ -193,7 +194,7 @@ const PROGRESS_FAILED: Record<BacklogCause, string> = {
     other: "Something went wrong reading it.",
 };
 
-function ProgressState({ progress }: { progress: SprintProgress }): VNode {
+function ProgressState({ progress }: { progress: Exclude<SprintProgress, { status: "none" }> }): VNode {
     if (progress.status === "ready") {
         return <ProgressBar progress={progress.progress} />;
     }
@@ -232,7 +233,7 @@ function SprintCard({ name, detail, progress, goal, onEdit, form }: CardProps): 
                 </div>
             )}
             {goal}
-            {progress && <ProgressState progress={progress} />}
+            {progress && progress.status !== "none" && <ProgressState progress={progress} />}
         </div>
     );
 }
@@ -393,23 +394,44 @@ function useGroomingSync(live: LiveSource, repo: Repo | null, attempt: number): 
 // The current sprint's progress, read once the sync has named the sprint. A sprint that is not from
 // the sync source counts nothing. The answer is kept with the sync answer and retry it was read
 // for, so a later load never shows an earlier sprint's bar (G20).
-function useSprintProgress(live: LiveSource, repo: Repo | null, sync: SyncWithCurrent | null): { sprint: string; progress: SprintProgress } | null {
+// On a Raiden Project the current sprint keeps its glow and shows no bar, and nothing is read
+// (story #293, D7, G18). "Try again" is the one read that does not follow a fresh sync, so it
+// repeats the sync first and reads a project only when the server answers "not on a Raiden
+// Project" (D4, G14).
+function useSprintProgress(live: LiveSource, repo: Repo | null, sync: SyncWithCurrent | null, onSwitched: () => void): { sprint: string; progress: SprintProgress } | null {
     const [retries, setRetries] = useState<number>(0);
     const [state, setState] = useState<{ for: SyncWithCurrent; retries: number; progress: SprintProgress } | null>(null);
     const current: Sprint | null = sync?.ok ? sync.current : null;
-    const counted: boolean = current !== null && sync?.ok === true && current.synced && sync.source !== null && current.field === sync.source.field;
+    const counted: boolean = current !== null && sync?.ok === true && !sync.onRaiden && current.synced && sync.source !== null && current.field === sync.source.field;
     useEffect(() => {
         if (!repo || !sync?.ok || !current || !counted || !sync.source) {
             return;
         }
         let active = true;
         const reading: () => number = span("progress");
-        void loadProgress(live.gateway, repo, sync.source, current).then((read) => {
-            logTiming(read.ok ? "progress" : "progress failed", { progressMs: reading() });
-            if (active) {
-                const retry = (): void => setRetries((n: number) => n + 1);
-                setState({ for: sync, retries, progress: read.ok ? { status: "ready", progress: read.progress } : { status: "failed", cause: read.cause, retry } });
+        const retry = (): void => setRetries((n: number) => n + 1);
+        const read = async (): Promise<Awaited<ReturnType<typeof loadProgress>> | "switched"> => {
+            if (retries > 0) {
+                const fresh: SyncLoad = await syncGrooming(live.gateway, repo);
+                if (fresh.ok && fresh.onRaiden) {
+                    return "switched";
+                }
+                if (!fresh.ok) {
+                    return { ok: false, cause: fresh.cause === "signed-out" || fresh.cause === "rate-limit" ? fresh.cause : "other" };
+                }
             }
+            return loadProgress(live.gateway, repo, sync.source!, current);
+        };
+        void read().then((result) => {
+            if (!active) {
+                return;
+            }
+            if (result === "switched") {
+                onSwitched();
+                return;
+            }
+            logTiming(result.ok ? "progress" : "progress failed", { progressMs: reading() });
+            setState({ for: sync, retries, progress: result.ok ? { status: "ready", progress: result.progress } : { status: "failed", cause: result.cause, retry } });
         });
         return () => {
             active = false;
@@ -417,6 +439,9 @@ function useSprintProgress(live: LiveSource, repo: Repo | null, sync: SyncWithCu
     }, [sync, retries]);
     if (!current) {
         return null;
+    }
+    if (sync?.ok && sync.onRaiden) {
+        return { sprint: current.id, progress: { status: "none" } };
     }
     if (!counted) {
         return { sprint: current.id, progress: { status: "ready", progress: { sprint: current.id, closed: 0, total: 0 } } };
@@ -484,7 +509,7 @@ interface GroomingLoad {
 }
 
 const NO_EDITS: Edit[] = [];
-const isSprintEdit = (edit: Edit): boolean => edit.kind === "sprint" || edit.kind === "milestone";
+const isSprintEdit = (edit: Edit): boolean => edit.kind === "sprint" || edit.kind === "milestone" || edit.kind === "raiden";
 
 function useGroomingLoad(live: LiveSource, repo: Repo | null, attempt: number): GroomingLoad {
     const loaded: SyncWithCurrent | null = useGroomingSync(live, repo, attempt);
@@ -552,7 +577,7 @@ function useGroomingLoad(live: LiveSource, repo: Repo | null, attempt: number): 
     }, [loaded]);
     const valued: BacklogLoad | null = useSprintValues(live, backlog, loaded);
     // Starts as soon as the sync answers, while the backlog may still be loading.
-    const progress = useSprintProgress(live, repo, forProgress);
+    const progress = useSprintProgress(live, repo, forProgress, () => edit({ kind: "raiden" }));
     const moved: Map<string, string | null> = useMemo(() => movedBands(edits), [edits]);
     const written: Map<string, string | null> = useMemo(() => writtenSprints(edits), [edits]);
     const shownCache: SyncWithCurrent | null = useMemo(() => (cached ? applyEdits(cached.sync, edits) : null), [cached, edits]);
@@ -599,7 +624,7 @@ function useGroomingLoad(live: LiveSource, repo: Repo | null, attempt: number): 
     // A refused access or a sign-out drops the last-seen lists; only a passing cause keeps them (D6, G13).
     if (cached !== null && shownCache !== null && !refused) {
         const refresh: GroomingLoad["refresh"] = fresh === null ? { status: "running" } : { status: "failed", cause: (fresh as { ok: false; cause: LoadCause }).cause };
-        return { state: cached.state, sync: shownCache, progress: cached.progress, refresh, cached: true, ...shown };
+        return { state: cached.state, sync: shownCache, progress: shownCache.onRaiden && cached.progress ? { sprint: cached.progress.sprint, progress: { status: "none" } } : cached.progress, refresh, cached: true, ...shown };
     }
     return { state: fresh, sync: null, progress: null, refresh: null, cached: false, ...shown };
 }
@@ -863,6 +888,11 @@ export function BandPage({ live, backlogWidth, onBacklogWidth, sheetWidth, onShe
     const flags: Map<string, string> = useMemo(() => {
         const names: Map<string, string> = new Map((sync?.ok ? sync.sprints : []).map((s: Sprint) => [s.id, s.name]));
         const out: Map<string, string> = new Map();
+        // Story #293, D7, G18: on a Raiden Project Raiden reads no GitHub sprint, so no row carries
+        // a mark that compares its sprint with GitHub.
+        if (sync?.ok && sync.onRaiden) {
+            return out;
+        }
         const confirmed: Map<string, string | null> = new Map([...editedGitHub, ...(written.key === orderKey ? written.github : [])]);
         for (const [id, band] of assigned) {
             const theirs: string | null = confirmed.has(id) ? confirmed.get(id)! : (github.get(id) ?? null);

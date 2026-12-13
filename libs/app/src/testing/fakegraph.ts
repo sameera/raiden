@@ -321,9 +321,11 @@ export function fakeGitHub(o: FakeOptions): FakeGitHub {
                     status: 200,
                     body: {
                         repository: 1,
-                        source: sync.source ?? null,
-                        backlogProject: sync.backlogProject ?? null,
-                        sprints: [...(sync.sprints ?? []), ...gateway.sprints],
+                        // Story #293: on a Raiden Project the backend names no project, ignores a recorded
+                        // source and hides a leftover synced sprint.
+                        source: gateway.onRaiden ? null : (sync.source ?? null),
+                        backlogProject: gateway.onRaiden ? null : (sync.backlogProject ?? null),
+                        sprints: [...(sync.sprints ?? []), ...gateway.sprints].filter((x) => !gateway.onRaiden || x.origin !== "github"),
                         milestones: [...(sync.milestones ?? []), ...gateway.milestones],
                         goals: Object.entries(gateway.goals).map(([sprint, text]) => ({ sprint, text })),
                         objectives: Object.entries(gateway.objectives).map(([sprint, items]) => ({ sprint, items })),

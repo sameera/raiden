@@ -1,7 +1,7 @@
 // The last finished Grooming load of each signed-in person and repository, kept in module memory.
 // It lives as long as the page and is lost on reload. A host may also keep the fresh answers in its
 // saved copy (savedcopy.ts), which seeds this memory on the next visit. Its edits are never saved.
-import type { Milestone, Objective, Sprint, SyncLoad } from "./groomingsync.ts";
+import type { Milestone, Objective, Sprint, SyncLoad, SyncSource } from "./groomingsync.ts";
 import type { LoadState } from "./livebacklog.tsx";
 import type { SprintProgress } from "./bands.tsx";
 import { currentSprint, localToday } from "./progress.ts";
@@ -109,6 +109,8 @@ export function applyEdits(sync: SyncOk, edits: Edit[]): SyncOk {
     let objectives: Record<string, Objective[]> = sync.objectives;
     let objectiveLimit: number = sync.objectiveLimit;
     let onRaiden: boolean = sync.onRaiden;
+    let source: SyncSource | null = sync.source;
+    let backlogProject: string | null = sync.backlogProject;
     let changed: boolean = false;
     for (const edit of edits) {
         if (edit.kind === "sprint") {
@@ -122,7 +124,13 @@ export function applyEdits(sync: SyncOk, edits: Edit[]): SyncOk {
         } else if (edit.kind === "limit") {
             objectiveLimit = edit.limit;
         } else if (edit.kind === "raiden") {
+            // Story #293, D4, D5: the repository now ignores any GitHub project. Its leftover synced
+            // sprints and their goals stop showing, as they do after the next sync.
             onRaiden = true;
+            source = null;
+            backlogProject = null;
+            sprints = sprints.filter((sprint: Sprint) => !sprint.synced);
+            goals = Object.fromEntries(Object.entries(goals).filter(([id]) => sprints.some((sprint: Sprint) => sprint.id === id)));
         } else if (edit.kind === "order") {
             orders = new Map(orders).set(edit.band, edit.ids);
         } else {
@@ -130,7 +138,7 @@ export function applyEdits(sync: SyncOk, edits: Edit[]): SyncOk {
         }
         changed = true;
     }
-    return changed ? { ...sync, sprints, milestones, goals, objectives, objectiveLimit, orders, onRaiden, current: currentSprint(sprints, localToday()) } : sync;
+    return changed ? { ...sync, sprints, milestones, goals, objectives, objectiveLimit, orders, onRaiden, source, backlogProject, current: currentSprint(sprints, localToday()) } : sync;
 }
 
 // The confirmed band of each moved issue, the last move winning.

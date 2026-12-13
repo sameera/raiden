@@ -180,8 +180,16 @@ func createSprint(ctx context.Context, gh *graphClient, records store.Records, o
 		slog.ErrorContext(ctx, "failed to read repository partition")
 		return nil, errStore
 	}
+	// Story #293, D4: on a Raiden Project the planning choice decides first. A create always makes
+	// a Raiden sprint, whatever sync source is recorded, and no project request is sent.
+	onRaiden := false
 	for _, it := range items {
-		if it.SK == sourceKey && it.Attrs["project"] != "" && it.Attrs["field"] != "" {
+		if it.SK == planningKey {
+			onRaiden = true
+		}
+	}
+	for _, it := range items {
+		if !onRaiden && it.SK == sourceKey && it.Attrs["project"] != "" && it.Attrs["field"] != "" {
 			return createIteration(ctx, gh, records, pk, syncSource{Project: it.Attrs["project"], Field: it.Attrs["field"]}, f)
 		}
 	}
