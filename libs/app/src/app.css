@@ -164,7 +164,12 @@
     align-items: stretch;
 }
 .rd-bands__head, .rd-sheet__head { position: sticky; top: 0; z-index: 2; }
-.rd-bands__head { align-items: center; background: var(--rd-canvas); }
+.rd-bands__head, .rd-sheet__head, .rd-bands__stack-head {
+    align-items: center;
+    min-height: 44px;
+    padding-block: var(--rd-space-2);
+}
+.rd-bands__head { background: var(--rd-canvas); }
 .rd-bands__col { margin: 0; }
 /* The goal column's head carries New milestone at its end; on a stacked page the button sits alone
    above the bands. */
@@ -295,6 +300,7 @@
 .rd-groom--bands { display: flex; flex-direction: column; height: 100%; }
 .rd-groom__body {
     --rd-sheet-w: 320px;
+    border-top: 1px solid var(--rd-border);
     flex: 1 1 0;
     min-height: 0;
     margin-inline: calc(-1 * var(--rd-main-padding));
@@ -311,9 +317,16 @@
 /* Keep the goals aligned with the toolbar and leave room for the current card's glow on both edges. */
 .rd-bands-scroll { padding-inline: var(--rd-main-padding) var(--rd-space-3); }
 .rd-groom__body > .rd-divider { grid-column: 2; }
-.rd-sheet { grid-column: 3; min-width: 0; min-height: 0; border-left: 1px solid var(--rd-border); background: var(--rd-canvas-subtle); }
+.rd-sheet {
+    --rd-sheet-bg: color-mix(in srgb, var(--rd-canvas-subtle) 80%, var(--rd-canvas));
+    grid-column: 3;
+    min-width: 0;
+    min-height: 0;
+    border-left: 1px solid var(--rd-border);
+    background: var(--rd-sheet-bg);
+}
 .rd-sheet__pane { height: 100%; padding: 0 var(--rd-space-3) var(--rd-space-3); }
-.rd-sheet__head { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--rd-space-2); padding: var(--rd-space-3) 0 var(--rd-space-2); background: var(--rd-canvas-subtle); }
+.rd-sheet__head { display: flex; flex-wrap: wrap; gap: var(--rd-space-2); background: var(--rd-sheet-bg); }
 .rd-sheet__title { margin: 0; }
 .rd-sheet__sub, .rd-sheet__empty { color: var(--rd-fg-muted); }
 .rd-sheet__empty { margin: 0; }
