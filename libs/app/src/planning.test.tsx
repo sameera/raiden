@@ -173,22 +173,27 @@ describe("Try again on sprint progress follows a fresh answer (291:G14)", () => 
         });
         await open(gateway);
         const syncs: number = gateway.backend.length;
+        const choices: number = gateway.choiceReads.length;
         broken = false;
         await act(async () => $<HTMLButtonElement>('.rd-band[data-sprint="F#b"] .rd-band__card button')!.click());
         await settle();
-        expect(gateway.backend.length).toBe(syncs + 1);
+        // The retry repeats the choice read, not the whole sync (D4).
+        expect(gateway.backend.length).toBe(syncs);
+        expect(gateway.choiceReads.length).toBe(choices + 1);
         expect($(".rd-progress")).not.toBeNull();
     });
 
     it("shows the failure again, and reads no project, when the fresh answer cannot be had (291:G14)", async () => {
         const reads = (g: FakeGitHub): number => g.requests.filter(progress).length;
-        let calls = 0;
+        let choiceFails = false;
         const gateway = fakeGitHub({
             issues: [{ n: 1, sprints: [["P", "F", "b"]] }],
-            sync: (): GitHubResult => (++calls === 1 ? { ok: true, status: 200, body: { source: PROJECT.source, backlogProject: null, sprints: PROJECT.sprints, milestones: [], goals: [], assignments: [], orders: [], mayEdit: false } } : { ok: false, kind: "network" }),
+            sync: PLAIN,
+            choice: () => (choiceFails ? { ok: false, kind: "network" } : undefined),
             override: (_i, request) => (progress(request) ? { ok: false, kind: "rate-limit" } : undefined),
         });
         await open(gateway);
+        choiceFails = true;
         const before: number = reads(gateway);
         await act(async () => $<HTMLButtonElement>('.rd-band[data-sprint="F#b"] .rd-band__card button')!.click());
         await settle();

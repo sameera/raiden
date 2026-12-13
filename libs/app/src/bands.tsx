@@ -12,6 +12,7 @@ import { LoadStatus, MESSAGES, useBacklogLoad, type BacklogSync, type LiveSource
 import { applyEdits, dropFinished, finishedFor, movedBands, recordEdit, seedFinished, storeFinished, writtenSprints, type Edit, type EditInput, type Finished } from "./groomingcache.ts";
 import { dueDate, placement } from "./timelinelogic.ts";
 import { SWITCH_CAUSE_TEXT, switchToRaiden, warningKind, type SwitchCause } from "./raidenproject.ts";
+import { readChoice } from "./projectchoice.ts";
 import { syncGrooming, type Milestone, type Objective, type Sprint, type SyncLoad } from "./groomingsync.ts";
 import { DEFAULT_BACKLOG_WIDTH, Divider, fit, limits } from "./grooming.tsx";
 import { columnMax, fitIssueWidth, isColumn, useIssueLayout, type IssueSprintData } from "./issuesheet.tsx";
@@ -397,7 +398,7 @@ function useGroomingSync(live: LiveSource, repo: Repo | null, attempt: number): 
 // for, so a later load never shows an earlier sprint's bar (G20).
 // On a Raiden Project the current sprint keeps its glow and shows no bar, and nothing is read
 // (story #293, D7, G18). "Try again" is the one read that does not follow a fresh sync, so it
-// repeats the sync first and reads a project only when the server answers "not on a Raiden
+// repeats the choice read first and reads a project only when the server answers "not on a Raiden
 // Project" (D4, G14).
 function useSprintProgress(live: LiveSource, repo: Repo | null, sync: SyncWithCurrent | null, onSwitched: () => void): { sprint: string; progress: SprintProgress } | null {
     const [retries, setRetries] = useState<number>(0);
@@ -413,12 +414,12 @@ function useSprintProgress(live: LiveSource, repo: Repo | null, sync: SyncWithCu
         const retry = (): void => setRetries((n: number) => n + 1);
         const read = async (): Promise<Awaited<ReturnType<typeof loadProgress>> | "switched"> => {
             if (retries > 0) {
-                const fresh: SyncLoad = await syncGrooming(live.gateway, repo);
-                if (fresh.ok && fresh.onRaiden) {
+                const choice: "on" | "off" | "failed" = await readChoice(live.gateway, repo);
+                if (choice === "on") {
                     return "switched";
                 }
-                if (!fresh.ok) {
-                    return { ok: false, cause: fresh.cause === "signed-out" || fresh.cause === "rate-limit" ? fresh.cause : "other" };
+                if (choice === "failed") {
+                    return { ok: false, cause: "other" };
                 }
             }
             return loadProgress(live.gateway, repo, sync.source!, current);
