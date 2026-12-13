@@ -416,15 +416,18 @@ ol.rd-band__objectives:not(.rd-band__objectives-edit *) { list-style: decimal in
 
 /* The Timeline page (epic 264, story 273): the roadmap view. Two lanes on one sprint axis, built on
    rd-tl: milestone objectives above, sprint goals and ranked objectives below, a line at today. */
-.rd-timeline { display: flex; flex-direction: column; }
+.rd-app:has(.rd-timeline) { min-height: 100dvh; }
+.rd-app--framed:has(.rd-timeline) { min-height: calc(100dvh - var(--rd-header-height)); }
+.rd-main:has(> .rd-timeline) { display: flex; flex-direction: column; }
+.rd-timeline, .rd-rm-wrap, .rd-rm-tl { flex: 1 0 auto; display: flex; flex-direction: column; }
 .rd-rm__sub { margin: 0; color: var(--rd-fg-muted); }
 .rd-rm__sub strong { color: var(--rd-fg); font-weight: 600; }
 .rd-rm-tools__push { margin-left: auto; display: flex; align-items: center; gap: var(--rd-space-3); }
 
 /* The axis: rd-tl with a narrow lane-label column and wide sprint columns. */
 .rd-rm-wrap { position: relative; }
-.rd-tl.rd-rm-tl { --rd-tl-label: 132px; --rd-rm-lane-ms: 132px; --rd-rm-lane-goals: 232px; }
-.rd-rm-tl .rd-tl__grid { min-width: calc(var(--rd-tl-label) + var(--rd-tl-cols) * 196px); }
+.rd-tl.rd-rm-tl { --rd-tl-label: 132px; --rd-rm-lane-ms: 132px; --rd-rm-lane-goals: minmax(232px, 1fr); }
+.rd-rm-tl .rd-tl__grid { flex: 1 0 auto; display: grid; grid-template-rows: auto auto 1fr; min-width: calc(var(--rd-tl-label) + var(--rd-tl-cols) * 196px); }
 .rd-rm-tl .rd-tl__label { position: sticky; left: 0; z-index: 3; align-self: stretch; display: flex; flex-direction: column; justify-content: center; gap: 2px; background: var(--rd-canvas); border-right: 1px solid var(--rd-border-muted); }
 .rd-rm-tl .rd-tl__head .rd-tl__label { background: var(--rd-canvas-subtle); }
 .rd-rm-tl .rd-tl__track { align-self: stretch; }
