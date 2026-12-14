@@ -1,8 +1,8 @@
 ---
 title: Raiden Sprints
 aliases: [raiden sprint, sprint made in raiden, raiden-owned sprint, edit sprint, sprint write]
-touches: [grooming-sync, grooming-sync-source, grooming-sprint-bands, sprint-goals, grooming-sprint-assignments, project-iteration-create, grooming-sprint-form]
-last_updated_by: "#214"
+touches: [grooming-sync, grooming-sync-source, grooming-sprint-bands, sprint-goals, grooming-sprint-assignments, project-iteration-create, grooming-sprint-form, raiden-project]
+last_updated_by: "#291"
 status: active
 verification: verified
 ---
@@ -15,12 +15,12 @@ In a repository with no linked project that supplies sprints, a lead with the ma
 
 Grooming shows a New sprint control whenever the caller may edit. With a sync source, Save adds an iteration to the linked project instead of making a Raiden sprint. The form, its checks and its Save rules are on grooming-sprint-form.
 
-The backend checks the same rules again. It asks GitHub for the caller's role with the caller's own token. While the partition holds a recorded sync source, a create adds an iteration to that source's field in GitHub, as the lead, and makes no Raiden sprint. A create makes a new sprint identity that no GitHub identity can match. An edit keeps the identity and rewrites only the name and dates. Overlapping sprints are allowed.
+The backend checks the same rules again. It asks GitHub for the caller's role with the caller's own token. While the partition holds a recorded sync source and the repository is not on a Raiden Project, a create adds an iteration to that source's field in GitHub, as the lead, and makes no Raiden sprint. A create makes a new sprint identity that no GitHub identity can match. An edit keeps the identity and rewrites only the name and dates. Overlapping sprints are allowed.
 
 ## Key Invariants
 
 1. The backend creates or edits a sprint only after GitHub, asked with the caller's own token, reports the maintain or admin role on that repository.
-2. ~~A create is refused, and nothing is written, when the last sync recorded a linked project.~~ When the last sync recorded a linked project, a create adds an iteration to that project and makes no Raiden sprint. An edit is allowed whether or not one is recorded.
+2. ~~A create is refused, and nothing is written, when the last sync recorded a linked project.~~ When the last sync recorded a linked project and the repository is not on a Raiden Project, a create adds an iteration to that project and makes no Raiden sprint. On a Raiden Project, a create always makes a Raiden sprint. An edit is allowed whether or not one is recorded.
 3. An edit of a synced sprint, or of a sprint this repository's partition does not hold, is refused, and nothing is written.
 4. An edit keeps the sprint's identity, so its goal and its issues stay with it.
 5. The backend refuses an empty name, a name over 100 characters, a date that is not a real calendar date, and an end before the start.
@@ -36,6 +36,7 @@ The backend checks the same rules again. It asks GitHub for the caller's role wi
 - [grooming-sprint-assignments](grooming-sprint-assignments.md) — issues join a Raiden sprint through sprint moves, and a new sprint starts with no issues.
 - [grooming-sprint-form](grooming-sprint-form.md) — New sprint and the edit action open this form, which sends the create or the edit.
 - [project-iteration-create](project-iteration-create.md) — with a recorded sync source, the same create request adds an iteration in GitHub instead of a Raiden sprint.
+- [raiden-project](raiden-project.md) — on a Raiden Project the planning choice decides first, so a create always makes a Raiden sprint.
 
 ## Decision Log
 
@@ -44,3 +45,6 @@ A repository with no linked project had no sprints, so Grooming showed no bands.
 
 ### 2026-12-06 — #214 — A create with a sync source adds an iteration instead of being refused
 Epic #214 lets a lead create a sprint in a repository whose linked project supplies sprints. The one sprint request now branches on the recorded sync source: with one, it adds an iteration to that source's field in GitHub, and with none, it makes a Raiden sprint as before. One request keeps one form, one set of input rules and one place that decides, and a stale page cannot send the wrong kind. New sprint now shows to every caller who may edit. Invariants 2 and 7 are struck and rewritten in place. The added text put the page over the 400-word cap, so the New sprint control's form, its checks and its Save rules moved to the new grooming-sprint-form page, which both kinds of sprint create now share. An edit of a Raiden sprint is unchanged. The new project-iteration-create and grooming-sprint-form pages are neighbours. Refuted alternative: a separate request for project sprints, chosen by the page. It leaves the Raiden-sprint request untouched, but the backend would still have to check and refuse.
+
+### 2026-12-13 — #291 — On a Raiden Project a create always makes a Raiden sprint
+On a Raiden Project no GitHub project may be written, so the planning choice decides the kind of sprint before the recorded sync source does. This reverses, for Raiden Projects only, the rule that the recorded source alone decides. Refuted alternative: none.

@@ -1,8 +1,8 @@
 ---
 title: Grooming Sync
 aliases: [sprint sync, milestone sync, raiden records, repository partition, origin marker]
-touches: [grooming-sprint-bands, github-client, github-sign-in, sprint-goals, grooming-sprint-assignments, raiden-sprints, grooming-sync-source, grooming-band-order, backlog-project, grooming-milestone-create, project-iteration-create, sprint-objectives, objective-limit, roadmap-timeline, milestone-sprint-placement]
-last_updated_by: "#264"
+touches: [grooming-sprint-bands, github-client, github-sign-in, sprint-goals, grooming-sprint-assignments, raiden-sprints, grooming-sync-source, grooming-band-order, backlog-project, grooming-milestone-create, project-iteration-create, sprint-objectives, objective-limit, roadmap-timeline, milestone-sprint-placement, raiden-project]
+last_updated_by: "#291"
 status: active
 verification: verified
 ---
@@ -19,7 +19,9 @@ Records are held in one partition per repository, keyed by GitHub's permanent id
 
 That project and field are the sync source, which grooming-sync-source picks and keeps.
 
-A sync updates renamed or re-dated items in place and deletes items GitHub no longer has. It answers only after every write succeeded. The answer also carries every sprint goal record, every sprint's ranked objectives, the repository's objective limit, every saved band order, the caller's may-edit flag and the backlog project.
+On a Raiden Project, the sync reads no linked project, changes no sprint record or sync source, and syncs milestones only.
+
+A sync updates renamed or re-dated items in place and deletes items GitHub no longer has. It answers only after every write succeeded. The answer also carries every sprint goal record, every sprint's ranked objectives, the repository's objective limit, every saved band order, the caller's may-edit flag, the backlog project, the owner type and the planning choice.
 
 ## Key Invariants
 
@@ -46,6 +48,7 @@ A sync updates renamed or re-dated items in place and deletes items GitHub no lo
 - [objective-limit](objective-limit.md) — the answer carries the repository's objective limit, or 3 when none is saved, and a sync never changes it.
 - [roadmap-timeline](roadmap-timeline.md) — the Timeline runs this same sync each time it opens and shows the milestones, sprints, goals and objectives from its answer.
 - [milestone-sprint-placement](milestone-sprint-placement.md) — the answer carries each closed milestone's close moment, which the placement rule reads as the close day.
+- [raiden-project](raiden-project.md) — the sync reads the planning choice before any project step, and on a Raiden Project syncs milestones only.
 
 ## Decision Log
 
@@ -78,3 +81,6 @@ Grooming needs every sprint's objectives and the repository's limit when it open
 
 ### 2026-12-11 — #264 — The sync reads each milestone's close moment, and the Timeline runs the same sync
 The Timeline shows when a delivered milestone closed, and nothing read that before. The sync already reads every closed milestone, so the close moment adds a field, not a request. It is kept on the synced record and compared on each sync like the title and due date, so the first sync after deployment fills every closed record, and a created milestone is written with none. The record keeps the moment, not a day, because the page shows the close date as a local day and a stored day could not be converted back. The Timeline runs this sync when it opens, so the summary no longer names only Grooming. The new roadmap-timeline and milestone-sprint-placement pages are neighbours. Trade-off: the first sync after deployment rewrites every closed milestone record once. Refuted alternative: the Timeline reads close dates from GitHub itself. It needs no backend change, but it adds a second read and a failure path on load with no benefit.
+
+### 2026-12-13 — #291 — Raiden Project skips every project step
+A repository on a Raiden Project must cause no GitHub project traffic, and a page opened before the switch does not know about the choice, so the backend decides. The identity read is now its own request, so the sync knows the choice before it asks for linked projects, and GitHub's refusal of a personal repository's project list no longer hides the identity. Skipping the sprint step removes the only path that could delete a sprint. Refuted alternative: block project requests in the browser's shared GitHub connection. It would not cover the backend's own project reads and writes, and an older page would not have the check.

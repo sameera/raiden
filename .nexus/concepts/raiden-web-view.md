@@ -1,8 +1,8 @@
 ---
 title: Raiden Web View
 aliases: [web view, standalone web view, web host, raiden banner]
-touches: [raiden-banner, raiden-app-shell, raiden-page-host, github-sign-in, github-client, repository-context, web-repository-picker, web-view-sign-out, web-view-hosting, framed-web-view, raiden-host-theme]
-last_updated_by: "#168"
+touches: [raiden-banner, raiden-app-shell, raiden-page-host, github-sign-in, github-client, repository-context, web-repository-picker, web-view-sign-out, web-view-hosting, framed-web-view, raiden-host-theme, raiden-project-indicator]
+last_updated_by: "#291"
 status: active
 verification: verified
 ---
@@ -43,6 +43,7 @@ The build, its hosting, the app manifest and the offline worker have their own p
 - [web-view-hosting](web-view-hosting.md) — the hosting page covers how the web view's build is served, installed and kept fresh.
 - [framed-web-view](framed-web-view.md) — framed mode is this web view running inside the Raiden tab.
 - [raiden-host-theme](raiden-host-theme.md) — the host-theme page states which colors the web view uses, framed or not.
+- [raiden-project-indicator](raiden-project-indicator.md) — the web view supplies the Raiden R icon for the indicator, inside the extension's Raiden tab too.
 
 ## Decision Log
 
@@ -69,3 +70,6 @@ The Show issues switch is deleted with the sample Grooming page, so the shell no
 
 ### 2026-12-05 — #168 — Framed mode for the Raiden tab, split out to framed-web-view
 The web view gains a framed mode for when the Raiden tab frames it. Framed mode has no banner, takes its repository and theme from the address fragment, and signs in through a popup. Adding it pushed this page past the word cap, so framed mode moved to framed-web-view, and the colors of each host moved to raiden-host-theme. This page keeps the standalone host. A task about the Raiden tab's frame loads framed-web-view, and a task about the standalone page loads this one. Invariant 2 is struck and replaced by invariant 6. Refuted alternative: keep framed mode on this page and drop the standalone details. That would lose still-true content to make room.
+
+### 2026-12-13 — #291 — Reciprocal link from raiden-project-indicator
+The web view supplies the Raiden R icon that the Raiden Project indicator shows, including inside the extension where no top bar shows, which raiden-project-indicator records.

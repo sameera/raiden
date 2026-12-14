@@ -2,7 +2,7 @@
 title: Grooming Sprint Moves
 aliases: [sprint move, drop a row, Alt+Shift move, edge scroll, drag scroll, move rollback]
 touches: [grooming-sprint-assignments, grooming-side-sheet, grooming-parent-drops]
-last_updated_by: "#143"
+last_updated_by: "#291"
 status: active
 verification: verified
 ---
@@ -24,6 +24,7 @@ During any row drag, holding the pointer near the top or bottom of the visible b
 1. Each row has at most one save in flight.
 2. A failed save puts the row back in its last saved band.
 3. A drag that crosses an edge zone without a hold does not scroll the page.
+4. Only a drag of a Raiden row moves an issue. A drag from outside Raiden, or one carrying text, files or a link, moves nothing, and a drag that starts on an issue link moves the row.
 
 ## Integration Points
 
@@ -38,3 +39,6 @@ Epic #136 added drop rules for the side sheet to grooming-sprint-assignments and
 
 ### 2026-11-29 — #143 — A move places its row by its ancestors
 Epic #143 places a dropped or Alt+Shift-moved row directly under its nearest ancestor in the target band, and moves a parent's subtree with it. A drop from the side sheet no longer takes the marked point. Those rules live on the new grooming-parent-drops page, which names this page as a neighbour, so this page names it back. Refuted alternative: none.
+
+### 2026-12-13 — #291 — Drag-source invariant moved from grooming-sprint-assignments
+The rule for which drags move an issue describes how a move is made, which this page covers. It moved here word for word from grooming-sprint-assignments, whose own content had passed the 400-word cap. Its meaning is unchanged. Refuted alternative: none.
