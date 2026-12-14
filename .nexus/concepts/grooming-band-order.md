@@ -2,7 +2,7 @@
 title: Grooming Band Order
 aliases: [band order, saved order, reorder band, band order record, row order save]
 touches: [live-backlog-rows, grooming-sprint-bands, grooming-side-sheet, grooming-sync, grooming-sprint-assignments]
-last_updated_by: "#149"
+last_updated_by: "#319"
 status: active
 verification: verified
 ---
@@ -17,16 +17,17 @@ Raiden keeps one order record per place in the repository's records. Each record
 
 The page keeps at most one save in flight per place. The newest order waits behind it. A failed save keeps the order on screen and shows a notice. It does not roll back.
 
-The Grooming sync returns every order record with the repository's records. Each Raiden sprint band and the side sheet start from their record. Rows the record does not name come after the named rows, in their default order. Rows the record names that the place does not show are ignored. Order inside a project-sprint band stays in page memory until its own epic ships.
+The Grooming sync returns every order record with the repository's records. Each Raiden sprint band and the side sheet start from their record. Rows the record does not name come after the named rows, in their default order. Rows the record names that the place does not show are ignored. A row whose parent is a row in the place always shows under that parent. A reorder moves a row only among its siblings. A gap in another parent's rows takes no drop, and a single row that cannot stop there passes the whole group. Order inside a project-sprint band stays in page memory until its own epic ships.
 
 ## Key Invariants
 
 1. After a reorder of a Raiden sprint band or the side sheet and a reload, anyone with access to the repository sees the rows in that order.
-2. An issue that joined a band after its order was saved shows after the rows the saved order names.
+2. ~~An issue that joined a band after its order was saved shows after the rows the saved order names.~~ It shows after the rows the saved order names, or under its parent row.
 3. Raiden saves no order for a project-sprint band, and the backend refuses a request to save one.
 4. Only a lead with the maintain or admin role can reorder. The page offers reordering to nobody else, and the backend refuses an order save from anyone else.
 5. The Grooming sync never changes or deletes a saved order.
 6. A saved order never writes to GitHub.
+7. A row never shows under a parent that is not its own.
 
 ## Integration Points
 
@@ -40,3 +41,6 @@ The Grooming sync returns every order record with the repository's records. Each
 
 ### 2026-11-29 — #149 — One saved order per band, overwritten whole, saved after each reorder
 Each band gets one order record that a save overwrites whole, which matches Raiden's goal and assignment records: one set per repository, the same editor check, and records the sync does not own. Project-sprint bands are refused, so the store stays clean for the deferred epic that orders them. The page saves after each reorder, with one save in flight per band, so the stored order is always the newest one. A failed save does not roll back, because a jumping order disturbs the lead more than the failure. Only editors reorder, so nobody sees an order that vanishes on reload. Refuted alternative: a fractional rank on each issue's record, so a reorder writes one record. It lost because the page already holds whole-band lists, and fractional ranks need periodic rebalancing.
+
+### 2026-12-14 — #319 — Rows show under their own parent, and a reorder stays among siblings
+A row missing from the saved order went to the end of the band and showed under the last epic. The list now puts every row directly after its nearest parent row and keeps sibling order, so a misplaced saved order shows correctly and needs no data repair. Drag and Alt+Up and Alt+Down share one placement rule. A gap among another parent's rows takes no drop, because a cross-parent move changed only Raiden's saved order and never wrote the parent to GitHub. A single row that cannot stop inside a neighbouring group passes the whole group. Reorder inside a parent now works with a filter on. This removes the epic #159 behaviour that let a block land inside another group and split it, as a deliberate change the pull request flagged. Moves between sprint bands are unchanged. Refuted alternative: none recorded in the pull request.
