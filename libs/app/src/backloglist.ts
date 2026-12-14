@@ -34,18 +34,74 @@ export interface ListGroup {
     items: ListItem[];
 }
 
+// The nearest ancestor of an item that is a row in the list, or null.
+function rowParent(item: ListItem, ids: Set<string>): string | null {
+    const rows: string[] = item.parents.filter((id) => ids.has(id));
+    return rows[rows.length - 1] ?? null;
+}
+
+// Every row directly after its nearest parent row, with its descendants, so a row never shows under
+// a row that is not its parent. Rows keep their order among their siblings.
+function underParents(items: ListItem[]): ListItem[] {
+    const ids: Set<string> = new Set(items.map((i) => i.issue.id));
+    const kids: Map<string, ListItem[]> = new Map();
+    const top: ListItem[] = [];
+    for (const item of items) {
+        const parent: string | null = rowParent(item, ids);
+        if (parent === null) {
+            top.push(item);
+        } else {
+            const siblings: ListItem[] | undefined = kids.get(parent);
+            if (siblings) {
+                siblings.push(item);
+            } else {
+                kids.set(parent, [item]);
+            }
+        }
+    }
+    const out: ListItem[] = [];
+    const emit = (item: ListItem): void => {
+        out.push(item);
+        kids.get(item.issue.id)?.forEach(emit);
+    };
+    top.forEach(emit);
+    return out;
+}
+
 // The items in the lead's order. Items the order does not name keep their tree order, after the
-// named ones.
+// named ones. A row that has a parent row always follows that parent, wherever the order puts it.
 export function orderItems(items: ListItem[], order: string[] | null): ListItem[] {
     if (order === null) {
         return items;
     }
     const at: Map<string, number> = new Map(order.map((id, i) => [id, i]));
     const rank = (item: ListItem): number => at.get(item.issue.id) ?? order.length;
-    return items
-        .map((item, i) => ({ item, i }))
-        .sort((a, b) => rank(a.item) - rank(b.item) || a.i - b.i)
-        .map((x) => x.item);
+    return underParents(
+        items
+            .map((item, i) => ({ item, i }))
+            .sort((a, b) => rank(a.item) - rank(b.item) || a.i - b.i)
+            .map((x) => x.item),
+    );
+}
+
+// Whether `order`, the band's full order with `block` placed, leaves every row under its own parent
+// (the move is a reorder among siblings, not a move to another parent). `items` is the band's full
+// list. The block's first row must not sit inside the rows of a parent that is not its own, and
+// every row must still follow its parent row.
+export function keepsParents(items: ListItem[], order: string[], block: string[]): boolean {
+    const byId: Map<string, ListItem> = new Map(items.map((i) => [i.issue.id, i]));
+    const list: ListItem[] = order.map((id) => byId.get(id)!);
+    if (underParents(list).some((item, i) => item !== list[i])) {
+        return false;
+    }
+    const first: number = order.indexOf(block[0]!);
+    const before: ListItem | undefined = list[first - 1];
+    const after: ListItem | undefined = list[first + block.length];
+    if (!before || !after) {
+        return true;
+    }
+    const around: string[] = [...before.parents, before.issue.id].filter((id) => after.parents.includes(id));
+    return around.every((id) => list[first]!.parents.includes(id));
 }
 
 function parentId(item: ListItem): string | null {
@@ -139,7 +195,8 @@ function unitStartingAt(visible: ListItem[], at: number): number {
 // Otherwise it passes the whole neighbouring unit: moving up, the largest group or block that ends
 // directly above and does not hold the moved one; moving down, the one that starts directly below.
 // The landing place is set in the full list, directly before a shown item, so a step never lands
-// between a collapsed parent row and its hidden rows. Null when nothing can move.
+// between a collapsed parent row and its hidden rows. Null when nothing can move, or when the step
+// would put the block under another parent (placeAtGap).
 function stepUnit(all: ListItem[], visible: ListItem[], block: string[], by: -1 | 1, unit: boolean): string[] | null {
     const inBlock: Set<string> = new Set(block);
     let first: number = -1;
@@ -153,26 +210,31 @@ function stepUnit(all: ListItem[], visible: ListItem[], block: string[], by: -1 
     if (first < 0) {
         return null;
     }
-    const order: string[] = all.map((i) => i.issue.id);
+    let before: string | null;
     if (by < 0) {
         if (first === 0) {
             return null;
         }
-        return insertBlock(order, block, visible[unit ? unitEndingAt(visible, first - 1) : first - 1]!.issue.id);
+        before = visible[unit ? unitEndingAt(visible, first - 1) : first - 1]!.issue.id;
+    } else {
+        const start: number = last + 1;
+        if (start >= visible.length) {
+            return null;
+        }
+        const length: number = unit ? unitStartingAt(visible, start) : 1;
+        before = visible[start + length]?.issue.id ?? null;
     }
-    const start: number = last + 1;
-    if (start >= visible.length) {
-        return null;
-    }
-    const length: number = unit ? unitStartingAt(visible, start) : 1;
-    return insertBlock(order, block, visible[start + length]?.issue.id ?? null);
+    const placed: GapPlacement = placeAtGap(all, block, before, visible.map((i) => i.issue.id));
+    return placed.kind === "order" ? placed.order : null;
 }
 
 // A one-place keyboard step of a row (epic #159, D1, D2, D3): a row with rows under it moves with
 // them past the whole neighbouring unit; a single row passes one shown item.
+// A single row that cannot pass one item without entering another parent's rows passes the whole
+// neighbouring unit instead.
 export function stepBlock(all: ListItem[], visible: ListItem[], id: string, by: -1 | 1): string[] | null {
     const block: string[] = blockOf(all, id);
-    return stepUnit(all, visible, block, by, block.length > 1);
+    return stepUnit(all, visible, block, by, block.length > 1) ?? (block.length > 1 ? null : stepUnit(all, visible, block, by, true));
 }
 
 // A one-place keyboard step of the header of the group whose first shown row is `first` (D1, D2, D4).
@@ -207,4 +269,33 @@ export function dropOrder(order: string[], block: string[], before: string | nul
 export function gapAt(middles: number[], y: number): number {
     const at: number = middles.findIndex((m) => y < m);
     return at < 0 ? middles.length : at;
+}
+
+// What a drop at a gap does to the band's order.
+export type GapPlacement = { kind: "order"; order: string[] } | { kind: "unchanged" } | { kind: "refused" };
+
+// The band's full order after `block` is dropped at the gap before the shown row `before`, or at
+// the end of the shown rows when `before` is null. A gap between shown rows is several places in the
+// full order when rows are hidden: directly before the shown row below it, or directly after the
+// shown row above it and the rows under that row. The first place that keeps every row under its own
+// parent wins. A gap that changes nothing is "unchanged"; one with no such place is "refused", so
+// the block never moves into another parent's rows.
+export function placeAtGap(items: ListItem[], block: string[], before: string | null, shown: string[]): GapPlacement {
+    const order: string[] = items.map((i) => i.issue.id);
+    const first: string[] | null = dropOrder(order, block, before, shown);
+    if (first === null) {
+        return { kind: "unchanged" };
+    }
+    if (keepsParents(items, first, block)) {
+        return { kind: "order", order: first };
+    }
+    const above: string | undefined = shown[(before === null ? shown.length : shown.indexOf(before)) - 1];
+    if (above === undefined) {
+        return { kind: "refused" };
+    }
+    const under: string[] = blockOf(items, above).filter((x) => !block.includes(x));
+    const end: number = Math.max(...under.map((x) => order.indexOf(x)));
+    const after: string | undefined = order.slice(end + 1).find((x) => !block.includes(x));
+    const second: string[] = insertBlock(order, block, after ?? null);
+    return !second.every((x, i) => x === order[i]) && keepsParents(items, second, block) ? { kind: "order", order: second } : { kind: "refused" };
 }

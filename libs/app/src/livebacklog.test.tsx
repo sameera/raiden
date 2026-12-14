@@ -326,9 +326,10 @@ describe("the list (D3)", () => {
         await open(fakeGitHub({ issues: CRUMB_TREE, sync: { mayEdit: true } }));
         await key(row(30).querySelector("a.rd-ref")!, "ArrowUp");
         expect(shape()).toEqual(["5", "10>20: 30 25"]);
+        // Row 5 cannot stop between rows 30 and 25, so it passes both.
         await key(row(5).querySelector("a.rd-ref")!, "ArrowDown");
         await settle();
-        expect(shape()).toEqual(["10>20: 30", "5", "10>20: 25"]);
+        expect(shape()).toEqual(["10>20: 30 25", "5"]);
         expect(document.activeElement).toBe(row(5).querySelector("a.rd-ref"));
         await key(row(25).querySelector("a.rd-ref")!, "ArrowDown");
         expect(shape()).toEqual(["10>20: 30", "5", "10>20: 25"]);

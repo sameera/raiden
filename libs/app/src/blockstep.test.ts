@@ -2,7 +2,7 @@
 // random bands, driven by a small seeded generator (the repository has no property-testing library).
 import { describe, expect, it } from "vitest";
 import type { LiveIssue } from "./backlogload.ts";
-import { blockOf, insertBlock, stepBlock, type ListItem } from "./backloglist.ts";
+import { blockOf, insertBlock, keepsParents, stepBlock, type ListItem } from "./backloglist.ts";
 
 function rng(seed: number): () => number {
     let a: number = seed >>> 0;
@@ -97,8 +97,10 @@ describe("block moves with the keyboard, pure logic (story #160)", () => {
         const all = [item("A"), item("B", ["A"]), item("C", ["A"]), item("D"), item("E", ["D"])];
         // Next to its siblings, and across a block edge.
         expect(stepBlock(all, all, "B", 1)).toEqual(["A", "C", "B", "D", "E"]);
-        expect(stepBlock(all, all, "E", -1)).toEqual(["A", "B", "C", "E", "D"]);
-        expect(stepBlock(all, all, "C", 1)).toEqual(["A", "B", "D", "C", "E"]);
+        // A row never leaves its parent's rows.
+        expect(stepBlock(all, all, "E", -1)).toBeNull();
+        expect(stepBlock(all, all, "C", 1)).toBeNull();
+        expect(stepBlock(all, all, "B", -1)).toBeNull();
         for (let seed = 1; seed <= RUNS; seed++) {
             const r = rng(seed);
             const all = randomBand(r);
@@ -107,12 +109,33 @@ describe("block moves with the keyboard, pure logic (story #160)", () => {
             const from = all.findIndex((i) => i.issue.id === id);
             const by = r() < 0.5 ? -1 : 1;
             const next = stepBlock(all, all, id, by);
+            // Null only at an edge, or when the step would leave the row's parent's rows.
             if (next === null) {
-                expect(by < 0 ? from === 0 : from === all.length - 1).toBe(true);
+                const edge: boolean = by < 0 ? from === 0 : from === all.length - 1;
+                const order: string[] = ids(all);
+                const stepped: string[] = insertBlock(order, [id], by < 0 ? order[from - 1]! : (order[from + 2] ?? null));
+                expect(edge || !keepsParents(all, stepped, [id])).toBe(true);
                 continue;
             }
-            expect(next.indexOf(id)).toBe(from + by);
+            expect(keepsParents(all, next, [id])).toBe(true);
         }
+    });
+
+    it("passes the whole neighbouring unit when one place would enter another parent's rows", () => {
+        const all = [item("I"), item("X", ["I"]), item("Y", ["I"]), item("y1", ["I", "Y"])];
+        expect(stepBlock(all, all, "X", 1)).toEqual(["I", "Y", "y1", "X"]);
+        expect(stepBlock(all, all, "X", -1)).toBeNull();
+        const up = [item("I"), item("Y", ["I"]), item("y1", ["I", "Y"]), item("X", ["I"])];
+        expect(stepBlock(up, up, "X", -1)).toEqual(["I", "X", "Y", "y1"]);
+        const under = (id: string): ListItem => ({ ...item(id, ["Q"]), chain: [{ id: "Q" } as LiveIssue] });
+        const crumbs = [under("P"), under("R"), under("S"), item("Z")];
+        expect(stepBlock(crumbs, crumbs, "Z", -1)).toEqual(["Z", "P", "R", "S"]);
+    });
+
+    it("moves a row within its parent past rows a filter hides", () => {
+        const all = [item("A"), item("a1", ["A"]), item("a2", ["A"]), item("B"), item("b1", ["B"])];
+        const visible = all.slice(0, 3);
+        expect(stepBlock(all, visible, "a1", 1)).toEqual(["A", "a2", "a1", "B", "b1"]);
     });
 
     it("keeps every row outside the moved block in its relative order, hidden rows included (159:G5)", () => {

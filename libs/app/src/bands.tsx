@@ -17,7 +17,7 @@ import { syncGrooming, type Milestone, type Objective, type Sprint, type SyncLoa
 import { DEFAULT_BACKLOG_WIDTH, Divider, fit, limits } from "./grooming.tsx";
 import { columnMax, fitIssueWidth, isColumn, useIssueLayout, type IssueSprintData } from "./issuesheet.tsx";
 import { assignBands, bandIds, bandItems, BandRows, shownBands } from "./bandrows.tsx";
-import { blockOf, dropOrder, gapAt, headerBlock } from "./backloglist.ts";
+import { blockOf, gapAt, headerBlock, placeAtGap, type GapPlacement } from "./backloglist.ts";
 import { MOVE_MARKER, onlyMarker, useMoves } from "./moves.ts";
 import { useOrderSaves, type OrderSaves } from "./bandorder.ts";
 import { currentSprint, loadProgress, localToday, type Progress } from "./progress.ts";
@@ -238,6 +238,13 @@ function SprintCard({ name, detail, progress, goal, onEdit, form }: CardProps): 
             {progress && progress.status !== "none" && <ProgressState progress={progress} />}
         </div>
     );
+}
+
+// What a drag carries: the dragged issue, and for a header drag the shown rows of its group.
+interface DragBlock {
+    id: string;
+    header: boolean;
+    group: string[];
 }
 
 // A band's drop target, for an editor (story #114, D8): whether a drag may drop here, and the
@@ -1020,25 +1027,29 @@ export function BandPage({ live, backlogWidth, onBacklogWidth, sheetWidth, onShe
     // A drop inside the band the drag came from places the whole block at the gap under the marker
     // (epic #159, D3, D5, G10, G11, G13). It writes the band's order and nothing to GitHub (G21).
     // `shown` is the band's shown rows, the rows the gaps sit between (G13).
-    const reorder = (drag: { id: string; header: boolean; group: string[] }, key: string | null, before: string | null, shown: string[]): void => {
-        const items = bandItems(issues, assigned, key, bandOrder(key ?? ""));
-        const block: string[] = drag.header ? headerBlock(items, drag.group) : blockOf(items, drag.id);
-        const next: string[] | null = dropOrder(
-            items.map((i) => i.issue.id),
-            block,
-            before,
-            shown,
-        );
-        if (next !== null) {
-            setBandOrder(key ?? "", next);
+    const reorder = (drag: DragBlock, key: string | null, before: string | null, shown: string[]): void => {
+        const placed: GapPlacement = placeAt(drag, key, before, shown);
+        if (placed.kind === "order") {
+            setBandOrder(key ?? "", placed.order);
             setRefocus(drag.header ? null : drag.id);
         }
+    };
+    // Where the drag's block lands at the gap before `before`. A gap among the rows of another
+    // parent is refused: a reorder keeps every row under its own parent, and GitHub parents are
+    // never written.
+    const placeAt = (drag: DragBlock, key: string | null, before: string | null, shown: string[]): GapPlacement => {
+        const items = bandItems(issues, assigned, key, bandOrder(key ?? ""));
+        return placeAtGap(items, drag.header ? headerBlock(items, drag.group) : blockOf(items, drag.id), before, shown);
     };
     // A parent row dropped inside its own band pulls in its child rows that sit in another band (G23).
     // Its block still lands at the gap under the marker, as any reorder does (epic #159, D5, G10), and
     // each pulled row goes under its own parent inside the block, after that parent's rows. False when
     // no child row sits in another band.
     const pullInto = (id: string, key: string | null, before: string | null, shown: string[]): boolean => {
+        const placed: GapPlacement = placeAt({ id, header: false, group: [id] }, key, before, shown);
+        if (placed.kind === "refused") {
+            return false;
+        }
         const { tree, parents } = hierarchy();
         const pulled: string[] = moveAll(
             subtreeOf(tree, id).filter((x: string) => assigned.has(x) && assigned.get(x) !== key),
@@ -1049,7 +1060,7 @@ export function BandPage({ live, backlogWidth, onBacklogWidth, sheetWidth, onShe
         }
         const items = bandItems(issues, assigned, key, bandOrder(key ?? ""));
         const order: string[] = items.map((i) => i.issue.id);
-        let next: string[] = dropOrder(order, blockOf(items, id), before, shown) ?? order;
+        let next: string[] = placed.kind === "order" ? placed.order : order;
         for (const x of pulled) {
             const anchor: string | null = anchorOf(parents, x, (y: string) => next.includes(y));
             const under = (y: string): boolean => anchorOf(parents, y, (z: string) => z === anchor) === anchor;
@@ -1085,7 +1096,9 @@ export function BandPage({ live, backlogWidth, onBacklogWidth, sheetWidth, onShe
     // with only the marker (G6).
     // `band` is the band the drag started in, null for the unplanned list; `header` is set when the
     // whole group under a header is dragged (epic #159, D5, D6).
-    const dragging = useRef<{ id: string; from: "band" | "sheet"; band: string | null; header: boolean; group: string[] } | null>(null);
+    const dragging = useRef<(DragBlock & { from: "band" | "sheet"; band: string | null }) | null>(null);
+    // The last gap a drag was over in its own band, and whether it was refused.
+    const gapRef = useRef<{ band: string; before: string | null; refused: boolean } | null>(null);
     const [over, setOver] = useState<string | null | undefined>(undefined);
     // The insertion marker of a sheet drag: the band, and the shown row it sits before, or the
     // shown row it sits after when it is below the last one (story #138, D6, G12).
@@ -1103,6 +1116,7 @@ export function BandPage({ live, backlogWidth, onBacklogWidth, sheetWidth, onShe
         (from: "band" | "sheet", band: string | null) =>
         (id: string | null, header?: string[]): void => {
             dragging.current = id === null ? null : { id, from, band, header: header !== undefined, group: header ?? [id] };
+            gapRef.current = null;
             setDragActive(id !== null);
             if (id === null) {
                 setOver(undefined);
@@ -1125,18 +1139,37 @@ export function BandPage({ live, backlogWidth, onBacklogWidth, sheetWidth, onShe
         const rows: HTMLElement[] = Array.from(target.querySelectorAll<HTMLElement>(".rd-lb-row"));
         const ids: string[] = rows.map((r: HTMLElement) => r.dataset.id!);
         const onCard: boolean = (e.target as Element | null)?.closest?.(".rd-band__card") != null;
+        let insertion: Insertion;
         if (onCard || rows.length === 0) {
-            showMark({ band: key, before: rows[0]?.dataset.id ?? null, after: null, shown: ids });
+            insertion = { band: key, before: rows[0]?.dataset.id ?? null, after: null, shown: ids };
+        } else {
+            const at: number = gapAt(
+                rows.map((r: HTMLElement) => {
+                    const box: DOMRect = r.getBoundingClientRect();
+                    return box.top + box.height / 2;
+                }),
+                e.clientY,
+            );
+            insertion = at < rows.length ? { band: key, before: rows[at]!.dataset.id!, after: null, shown: ids } : { band: key, before: null, after: rows[rows.length - 1]!.dataset.id!, shown: ids };
+        }
+        // A gap among the rows of another parent takes no drop and shows no marker.
+        // The answer is kept while the pointer stays over one gap, so a dragover rebuilds nothing.
+        const last = gapRef.current;
+        const refused: boolean =
+            (drag.band ?? "") === key &&
+            (last !== null && last.band === key && last.before === insertion.before
+                ? last.refused
+                : placeAt(drag, key === "" ? null : key, insertion.before, ids).kind === "refused");
+        gapRef.current = { band: key, before: insertion.before, refused };
+        if (refused) {
+            if (e.dataTransfer) {
+                e.dataTransfer.dropEffect = "none";
+            }
+            setOver(undefined);
+            showMark(null);
             return;
         }
-        const at: number = gapAt(
-            rows.map((r: HTMLElement) => {
-                const box: DOMRect = r.getBoundingClientRect();
-                return box.top + box.height / 2;
-            }),
-            e.clientY,
-        );
-        showMark(at < rows.length ? { band: key, before: rows[at]!.dataset.id!, after: null, shown: ids } : { band: key, before: null, after: rows[rows.length - 1]!.dataset.id!, shown: ids });
+        showMark(insertion);
     };
     const dropFor = (key: string | null): BandDrop | undefined =>
         mayEdit
@@ -1150,12 +1183,11 @@ export function BandPage({ live, backlogWidth, onBacklogWidth, sheetWidth, onShe
                           if (drag.band === key) {
                               // Dropped in its own band: a reorder at the marker (D5). A parent row also pulls
                               // in its child rows that sit in another band (G23), and still lands at the marker.
+                              // With no marker the gap was refused, and nothing changes.
                               if (at !== null && at.band === (key ?? "")) {
                                   if (drag.header || !pullInto(id, key, at.before, at.shown)) {
                                       reorder(drag, key, at.before, at.shown);
                                   }
-                              } else if (!drag.header) {
-                                  moveTo(id, key);
                               }
                           } else if (drag.header) {
                               moveHeader(id, drag.group, drag.band, key);

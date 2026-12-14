@@ -169,8 +169,9 @@ describe("the side sheet of unplanned issues (story #137)", () => {
         const gateway = live({ mayEdit: true });
         await open(gateway);
         const before: number = gateway.requests.length;
+        // Row 4 passes epic 2 with its child 3, and cannot stop between them.
         await press(4, "ArrowUp", false);
-        expect(nums(sheet())).toEqual(["2", "4", "3"]);
+        expect(nums(sheet())).toEqual(["4", "2", "3"]);
         expect(document.activeElement).toBe(link(4));
         await press(4, "ArrowDown", false);
         expect(nums(sheet())).toEqual(["2", "3", "4"]);

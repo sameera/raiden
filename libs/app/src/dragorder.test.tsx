@@ -149,11 +149,13 @@ describe("drag inside a sprint band (159:G10)", () => {
         expect(nums(band("a"))).toEqual([31, 32, 22, 21, 23, 40]);
     });
 
-    it("lets a block land inside another group and splits it, as a single row can (159:G10)", async () => {
-        await open("a");
+    it("refuses a gap inside another group: no marker and no write (159:G10)", async () => {
+        const g = await open("a");
         await drag(row(40), row(32), above(32));
-        expect(nums(band("a"))).toEqual([21, 23, 22, 31, 40, 32]);
-        expect($$(".rd-lb-head")).toHaveLength(3);
+        expect($$(".rd-drop-marker")).toHaveLength(0);
+        expect(nums(band("a"))).toEqual(NUMS);
+        expect(orderWrites(g)).toHaveLength(0);
+        expect($$(".rd-lb-head")).toHaveLength(2);
     });
 });
 
@@ -209,50 +211,48 @@ async function filterBy(text: string): Promise<void> {
 }
 
 describe("a drag with a filter on (159:G10, 159:G13)", () => {
-    it("drops a header with every group its shown rows hold, when a filter-hidden row splits them (159:G10, 159:G6)", async () => {
+    it("drops a header with every row of its group at the end, past rows the filter hides (159:G10, 159:G6)", async () => {
         const g = await open(null);
-        // 40 goes between 23 and 22, so group 20 is two groups: 21 with 23, then 22.
-        await drag(row(40), row(22), above(22));
-        expect(savedNums(g, "")).toEqual([21, 23, 40, 22, 31, 32]);
-        // The filter hides 40: the list draws 21, 23 and 22 under one header.
+        // The filter hides 40, which sits after 32.
         await filterBy("Story t");
         expect(nums(sheet())).toEqual([21, 23, 22, 31, 32]);
-        expect($$(".rd-lb-head")).toHaveLength(2);
         await drag(header(20), row(32), below(32));
-        expect(savedNums(g, "")).toEqual([40, 31, 32, 21, 23, 22]);
+        expect(savedNums(g, "")).toEqual([31, 32, 40, 21, 23, 22]);
     });
 
     it("saves nothing for the gap right below the block when a filter-hidden row sits under it (159:G13)", async () => {
         const g = await open(null);
-        await drag(row(40), row(22), above(22));
+        await drag(row(40), row(31), above(31));
         const writes: number = orderWrites(g).length;
         await filterBy("Story t");
-        await drag(row(21), row(22), above(22));
+        await drag(row(22), row(31), above(31));
         expect(orderWrites(g)).toHaveLength(writes);
-        expect(savedNums(g, "")).toEqual([21, 23, 40, 22, 31, 32]);
+        expect(savedNums(g, "")).toEqual([21, 23, 22, 40, 31, 32]);
     });
 });
 
 describe("a header dropped on another band keeps the group's order (159:G14)", () => {
-    it("lands an indented row the lead set apart in its group's order, not in tree order (159:G14)", async () => {
+    it("lands a group's rows in the order the band shows them (159:G14)", async () => {
         await open("a");
-        // 23 sits under 21 in the hierarchy; the lead puts it after 22, still under header 20.
+        // 23 sits under 21 in the hierarchy, so the lead cannot put it after 22.
         await drag(row(23), row(31), above(31));
-        expect(nums(band("a"))).toEqual([21, 22, 23, 31, 32, 40]);
+        expect(nums(band("a"))).toEqual(NUMS);
+        await drag(row(22), row(21), above(21));
+        expect(nums(band("a"))).toEqual([22, 21, 23, 31, 32, 40]);
         await drag(header(20), band("b"), 0);
-        expect(nums(band("b"))).toEqual([21, 22, 23]);
+        expect(nums(band("b"))).toEqual([22, 21, 23]);
     });
 });
 
 describe("a drop never splits a collapsed parent row (159:G29)", () => {
-    it("lands after the rows a collapsed parent row hides, and its collapsed state stays (159:G29)", async () => {
+    it("keeps a collapsed parent row's hidden rows in place when a drop lands after them (159:G29)", async () => {
         const g = await open(null);
         const toggle = $<HTMLButtonElement>('.rd-lb-toggle[aria-label$="children of #21"]')!;
         await act(async () => void toggle.click());
         expect(nums(sheet())).toEqual([21, 22, 31, 32, 40]);
-        await drag(row(40), row(22), above(22));
-        expect(savedNums(g, "")).toEqual([21, 23, 40, 22, 31, 32]);
-        expect(nums(sheet())).toEqual([21, 40, 22, 31, 32]);
+        await drag(row(40), row(31), above(31));
+        expect(savedNums(g, "")).toEqual([21, 23, 22, 40, 31, 32]);
+        expect(nums(sheet())).toEqual([21, 22, 40, 31, 32]);
         expect($<HTMLButtonElement>('.rd-lb-toggle[aria-label$="children of #21"]')!.getAttribute("aria-expanded")).toBe("false");
     });
 });
