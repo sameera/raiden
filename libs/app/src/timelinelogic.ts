@@ -41,7 +41,7 @@ export interface Placement {
 // A sprint nobody has dragged has no entry. These are three different states.
 export type Choices = Map<string, string | null>;
 
-// The Timeline reads no saved choice until its own story wires them in (epic #311, story #316).
+// No saved choices: every sprint goes by its dates.
 export const NO_CHOICES: Choices = new Map();
 
 // The one placement rule both pages use (epic #311, D3; epic #264, D4). The saved choice comes
@@ -173,6 +173,8 @@ export function statuses(place: Placement, today: string, current: Sprint | null
     return out;
 }
 
+// One block of a milestone on the lane: a run of neighbouring columns whose sprints all sit under
+// that milestone (epic #311, D10). A milestone whose sprints are apart has one block for each run.
 export interface LaneBlock {
     milestone: Milestone;
     due: string;
@@ -181,18 +183,42 @@ export interface LaneBlock {
     last: number;
 }
 
+export interface Run {
+    first: number;
+    last: number;
+}
+
 export interface Layout {
     range: Sprint[];
+    // Every run of every milestone, left to right.
     blocks: LaneBlock[];
-    // Dated open milestones that hold no column in range (D7, G18).
+    // Open dated milestones that hold no column in range (D7, G18).
     offAxis: { milestone: Milestone; due: string }[];
     // Open milestones with no due date (G19).
     undated: Milestone[];
-    // The columns of the in-range sprints that no milestone takes, or null when there are none.
-    noMilestone: { first: number; last: number } | null;
+    // The runs of in-range sprints under no milestone, left to right.
+    noMilestone: Run[];
     // The sprints in range whose blocks are hidden because they sit under a hidden delivered
-    // milestone (G11). Their columns stay.
+    // milestone (G11). Their columns stay, and they end the run beside them.
     hidden: Set<string>;
+}
+
+// The shading inside one block, as fractions of the block's width (epic #311, G31). Elapsed time
+// runs from the block's left edge up to today, or up to the due date for an overdue milestone;
+// overdue time runs from the due date to today. Neither leaves the block, so a milestone due
+// before the block's first column shades from the block's left edge only.
+export function blockShading(first: number, last: number, dueAt: number, at: number, kind: Status["kind"]): { elapsed: number; over: { left: number; width: number } | null } {
+    const left: number = first;
+    const right: number = last + 1;
+    const width: number = right - left;
+    const clamp = (x: number): number => Math.max(left, Math.min(right, x));
+    const elapsed: number = kind === "delivered" ? 0 : (clamp(kind === "overdue" ? Math.min(dueAt, at) : at) - left) / width;
+    if (kind !== "overdue") {
+        return { elapsed, over: null };
+    }
+    const from: number = clamp(dueAt);
+    const to: number = clamp(at);
+    return { elapsed, over: to > from ? { left: (from - left) / width, width: (to - from) / width } : null };
 }
 
 // What a sprint's block shows (D5, G21): the goal, then the objectives in rank order, at most
@@ -210,36 +236,58 @@ export function sprintBlock(goal: string, objectives: Objective[]): SprintBlock 
     return { goal: text, shown: objectives.slice(0, limit), more: Math.max(0, objectives.length - limit), empty: text === "" && objectives.length === 0 };
 }
 
-export function layout(sprints: Sprint[], milestones: Milestone[], today: string, current: Sprint | null, showDelivered: boolean = false): Layout {
-    const place: Placement = placement(sprints, milestones, NO_CHOICES, true);
+export function layout(sprints: Sprint[], milestones: Milestone[], today: string, current: Sprint | null, showDelivered: boolean = false, choices: Choices = NO_CHOICES): Layout {
+    const place: Placement = placement(sprints, milestones, choices, true);
     const range: Sprint[] = axisRange(sprints, today, current);
-    const column: Map<string, number> = new Map(range.map((s, i) => [s.id, i]));
-    const blocks: LaneBlock[] = [];
-    const offAxis: Layout["offAxis"] = [];
+    // Each sprint's milestone id, or null for none, and the sprints under a hidden delivered milestone.
+    const owner: Map<string, string | null> = new Map(place.loose.map((s) => [s.id, null]));
     const hidden: Set<string> = new Set();
+    const shown: Set<string> = new Set();
+    const dueOf: Map<string, string> = new Map();
     for (const { milestone, due, closed } of place.dated) {
-        const own: Sprint[] = place.under.get(milestone.id)!;
-        if (closed !== null && !showDelivered) {
-            own.forEach((s) => hidden.add(s.id));
-            continue;
-        }
-        const cols: number[] = own.flatMap((s) => (column.has(s.id) ? [column.get(s.id)!] : []));
-        if (cols.length > 0) {
-            blocks.push({ milestone, due, first: Math.min(...cols), last: Math.max(...cols) });
-        } else if (closed === null) {
-            offAxis.push({ milestone, due });
+        dueOf.set(milestone.id, due);
+        for (const s of place.under.get(milestone.id)!) {
+            owner.set(s.id, milestone.id);
+            if (closed !== null && !showDelivered) {
+                hidden.add(s.id);
+            }
         }
     }
+    // A run is a group of neighbouring columns with one owner. A hidden column ends the run.
+    const blocks: LaneBlock[] = [];
+    const noMilestone: Run[] = [];
+    const byId: Map<string, Milestone> = new Map(place.dated.map((d) => [d.milestone.id, d.milestone]));
+    let open: { owner: string | null; first: number } | null = null;
+    const close = (last: number): void => {
+        if (open === null) {
+            return;
+        }
+        if (open.owner === null) {
+            noMilestone.push({ first: open.first, last });
+        } else {
+            blocks.push({ milestone: byId.get(open.owner)!, due: dueOf.get(open.owner)!, first: open.first, last });
+            shown.add(open.owner);
+        }
+        open = null;
+    };
+    range.forEach((s, i) => {
+        const who: string | null = owner.get(s.id) ?? null;
+        if (hidden.has(s.id)) {
+            close(i - 1);
+        } else if (open === null || open.owner !== who) {
+            close(i - 1);
+            open = { owner: who, first: i };
+        }
+    });
+    close(range.length - 1);
+    const offAxis: Layout["offAxis"] = place.dated.filter((d) => d.closed === null && !shown.has(d.milestone.id)).map((d) => ({ milestone: d.milestone, due: d.due }));
     const undated: Milestone[] = milestones.filter((m) => m.state !== "CLOSED" && dueDate(m) === null).sort((a, b) => a.number - b.number);
-    const loose: Set<string> = new Set(place.loose.map((s) => s.id));
-    const cols: number[] = range.flatMap((s, i) => (loose.has(s.id) ? [i] : []));
-    const noMilestone = cols.length === 0 ? null : { first: cols[0]!, last: cols[cols.length - 1]! };
-    return { range, blocks, offAxis, undated, noMilestone, hidden };
+    return { range, blocks, offAxis, undated, noMilestone, hidden: new Set(range.filter((s) => hidden.has(s.id)).map((s) => s.id)) };
 }
 
 // The blocks Tab visits, left to right: each milestone block before the sprint blocks under it,
 // every shown sprint block, and never the "No milestone" block (D8, G25).
-export type FocusStop = { kind: "milestone" | "sprint"; id: string };
+export type FocusStop = { kind: "milestone" | "sprint"; id: string; first?: number };
 
 export function focusOrder(lay: Layout): FocusStop[] {
     const starts: Map<number, LaneBlock> = new Map(lay.blocks.map((b) => [b.first, b]));
@@ -247,7 +295,7 @@ export function focusOrder(lay: Layout): FocusStop[] {
     lay.range.forEach((s, i) => {
         const b: LaneBlock | undefined = starts.get(i);
         if (b) {
-            out.push({ kind: "milestone", id: b.milestone.id });
+            out.push({ kind: "milestone", id: b.milestone.id, first: b.first });
         }
         if (!lay.hidden.has(s.id)) {
             out.push({ kind: "sprint", id: s.id });
@@ -297,9 +345,9 @@ export interface NarrowList {
     undated: Milestone[];
 }
 
-export function narrowList(sprints: Sprint[], milestones: Milestone[], today: string, current: Sprint | null): NarrowList {
-    const place: Placement = placement(sprints, milestones, NO_CHOICES, true);
-    const lay: Layout = layout(sprints, milestones, today, current);
+export function narrowList(sprints: Sprint[], milestones: Milestone[], today: string, current: Sprint | null, choices: Choices = NO_CHOICES): NarrowList {
+    const place: Placement = placement(sprints, milestones, choices, true);
+    const lay: Layout = layout(sprints, milestones, today, current, false, choices);
     const inRange: Set<string> = new Set(lay.range.map((s) => s.id));
     return {
         milestones: place.dated.filter((d) => d.closed === null).map((d) => ({ milestone: d.milestone, due: d.due, sprints: place.under.get(d.milestone.id)!.filter((s) => inRange.has(s.id)) })),

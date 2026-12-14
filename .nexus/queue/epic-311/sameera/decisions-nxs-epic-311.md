@@ -32,3 +32,13 @@
 - **Choice:** The `.rd-bands__loose` break takes the sprint drop and is drawn during a sprint drag even when no sprint is under no milestone (before the first sprint under it, else after the last entry).
 - **Why:** Reuses the one place the page already labels "No milestone" (D6, G21).
 - **Refuted alternative:** A separate fixed drop zone in the toolbar.
+
+## 2026-12-14 — Focus key of a milestone's later blocks
+- **Choice:** A milestone's first block keeps the key `m:<id>`; later blocks of it use `m:<id>@<first column>`.
+- **Why:** Each block must be its own Tab stop with a unique key, and the existing single-block key stays as it was.
+- **Refuted alternative:** Key every block by its first column, which would change the key of every block that exists today.
+
+## 2026-12-14 — Shading computed by one pure function
+- **Choice:** `blockShading` in the Timeline logic returns the elapsed and overdue fractions of a block, and the page draws them.
+- **Why:** A property test can then check that shading never leaves its block, which the inline arithmetic let escape when today fell before a block.
+- **Refuted alternative:** Patch the inline arithmetic in the page, which no test could reach.

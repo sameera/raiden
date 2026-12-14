@@ -242,9 +242,9 @@ describe("no-milestone span (264:G23)", () => {
             const loose = new Set(datePlacement(sprints, milestones).loose.map((s) => s.id));
             const want = lay.range.flatMap((s, i) => (loose.has(s.id) ? [i] : []));
             if (want.length === 0) {
-                expect(lay.noMilestone, `seed ${seed}`).toBeNull();
+                expect(lay.noMilestone, `seed ${seed}`).toEqual([]);
             } else {
-                expect(lay.noMilestone, `seed ${seed}`).toEqual({ first: want[0], last: want[want.length - 1] });
+                expect(lay.noMilestone, `seed ${seed}`).toEqual([{ first: want[0], last: want[want.length - 1] }]);
                 expect(want.length, `seed ${seed}`).toBe(want[want.length - 1]! - want[0]! + 1);
             }
         }
@@ -424,7 +424,7 @@ describe("the switch only hides (264:G8, 264:G11, 264:G23)", () => {
         const ms = [closedMilestone(1, 20, 20), milestone(2, 30)];
         for (const show of [false, true]) {
             const lay = layout(sprints, ms, day(1), sprints[0]!, show);
-            expect(lay.noMilestone).toEqual({ first: 3, last: 3 });
+            expect(lay.noMilestone).toEqual([{ first: 3, last: 3 }]);
         }
         for (const seed of SEEDS) {
             const { sprints: ss, milestones, today } = deliveredWorld(seed);
@@ -433,7 +433,7 @@ describe("the switch only hides (264:G8, 264:G11, 264:G23)", () => {
             const p = datePlacement(ss, milestones, true);
             const loose = new Set(p.loose.map((s) => s.id));
             const cols = lay.range.flatMap((s, i) => (loose.has(s.id) ? [i] : []));
-            expect(lay.noMilestone, `seed ${seed}`).toEqual(cols.length === 0 ? null : { first: cols[0], last: cols[cols.length - 1] });
+            expect(lay.noMilestone, `seed ${seed}`).toEqual(cols.length === 0 ? [] : [{ first: cols[0], last: cols[cols.length - 1] }]);
         }
     });
 });

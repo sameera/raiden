@@ -13,7 +13,7 @@ import type { PeopleCopy } from "./peoplecopy.ts";
 import { useRepo, type Repo } from "./repo.tsx";
 import { currentSprint, localToday } from "./progress.ts";
 import { MilestoneIcon, TeamIcon } from "./icons.tsx";
-import { dateColumn, dayNumber, focusOrder, layout, milestoneCard, monthMarks, narrowList, NO_CHOICES, placement, sprintBlock, statuses, statusText, todayColumn, type LaneBlock, type Layout, type Placement, type Status } from "./timelinelogic.ts";
+import { blockShading, dateColumn, dayNumber, focusOrder, layout, milestoneCard, monthMarks, narrowList, placement, sprintBlock, statuses, statusText, todayColumn, type LaneBlock, type Layout, type Placement, type Status } from "./timelinelogic.ts";
 
 interface TimelineProps {
     live: LiveSource;
@@ -167,8 +167,8 @@ function ListSprint({ sprint, goal, objectives, now, copy }: { sprint: Sprint; g
 
 // The list that replaces the axis in a narrow window (D9, G28, G29).
 function NarrowView({ load, today, current, copy, fmt }: { copy: PeopleCopy | null; load: Extract<SyncLoad, { ok: true }>; today: string; current: Current; fmt: Fmt }): VNode {
-    const list = narrowList(load.sprints, load.milestones, today, current);
-    const place: Placement = placement(load.sprints, load.milestones, NO_CHOICES, true);
+    const list = narrowList(load.sprints, load.milestones, today, current, load.placements);
+    const place: Placement = placement(load.sprints, load.milestones, load.placements, true);
     const status: Map<string, Status> = statuses(place, today, current);
     const sprintItem = (s: Sprint): VNode => <ListSprint sprint={s} goal={load.goals[s.id] ?? ""} objectives={load.objectives[s.id] ?? []} now={current?.id === s.id} copy={copy} />;
     return (
@@ -193,7 +193,6 @@ function NarrowView({ load, today, current, copy, fmt }: { copy: PeopleCopy | nu
                     <div class="rd-rm-ms__top">
                         <span class="rd-rm-ms__name">No milestone</span>
                     </div>
-                    <p class="rd-rm-ms__obj">Sprints after the last due date.</p>
                     <ol>{list.loose.map(sprintItem)}</ol>
                 </div>
             )}
@@ -222,8 +221,15 @@ interface CardProps {
     linked: boolean;
 }
 
+// A block's focus key. A milestone's first block keeps the key `m:<id>`; a later block of the same
+// milestone adds its first column, so every block is its own stop (epic #311, D10).
+function stopKey(lay: Layout, b: LaneBlock): string {
+    return lay.blocks.find((x) => x.milestone.id === b.milestone.id) === b ? `m:${b.milestone.id}` : `m:${b.milestone.id}@${b.first}`;
+}
+
 function CardBody({ open, lay, place, status, goals, objectives, copy, current, fmt, linked }: CardProps): VNode | null {
-    const [kind, id] = [open.slice(0, 1), open.slice(2)];
+    const [kind, key] = [open.slice(0, 1), open.slice(2)];
+    const id: string = kind === "m" && key.includes("@") ? key.slice(0, key.indexOf("@")) : key;
     if (kind === "m") {
         const b: LaneBlock | undefined = lay.blocks.find((x) => x.milestone.id === id);
         if (!b) {
@@ -376,18 +382,16 @@ function Axis({ lay, place, today, current, goals, objectives, showDelivered, on
         onBlur: () => hide(key),
     });
     const curAt: number = current ? lay.range.findIndex((s) => s.id === current.id) : -1;
-    const blockOf: Map<string, LaneBlock> = new Map(lay.blocks.map((b) => [b.milestone.id, b]));
+    const blockOf: Map<number, LaneBlock> = new Map(lay.blocks.map((b) => [b.first, b]));
     const milestoneBlock = (b: LaneBlock): VNode => {
         const st: Status | undefined = status.get(b.milestone.id);
         const href: string | null = repoPage(repo?.url, `milestone/${b.milestone.number}`);
-        const L: number = b.first;
-        const R: number = b.last + 1;
-        const W: number = R - L;
         const dueAt: number = dateColumn(lay.range, b.due);
+        const shade = blockShading(b.first, b.last, dueAt, at, st?.kind ?? "planned");
         const inner: VNode = (
             <>
-                {st?.kind !== "delivered" && at > L && <span class="rd-rm-ms__elapsed" style={{ width: `${(Math.max(0, Math.min(st?.kind === "overdue" ? dueAt : R, at, R) - L) / W) * 100}%` }} />}
-                {st?.kind === "overdue" && at > dueAt && dueAt < R && <span class="rd-rm-ms__over" style={{ left: `${((Math.max(dueAt, L) - L) / W) * 100}%`, width: `${((Math.min(at, R) - Math.max(dueAt, L)) / W) * 100}%` }} />}
+                {shade.elapsed > 0 && <span class="rd-rm-ms__elapsed" style={{ width: `${shade.elapsed * 100}%` }} />}
+                {shade.over && <span class="rd-rm-ms__over" style={{ left: `${shade.over.left * 100}%`, width: `${shade.over.width * 100}%` }} />}
                 <div class="rd-rm-ms__top">
                     <MilestoneIcon />
                     <span class="rd-rm-ms__name">{b.milestone.title}</span>
@@ -397,7 +401,7 @@ function Axis({ lay, place, today, current, goals, objectives, showDelivered, on
                 <div class="rd-rm-ms__when">{whenLine(st, b.due, place.under.get(b.milestone.id) ?? [], fmt)}</div>
             </>
         );
-        const props = { class: `rd-rm-ms${msClass(st)}`, "data-milestone": b.milestone.number, style: { gridColumn: `${b.first + 1} / ${b.last + 2}`, gridRow: 1 }, ...handlers(`m:${b.milestone.id}`) };
+        const props = { class: `rd-rm-ms${msClass(st)}`, "data-milestone": b.milestone.number, style: { gridColumn: `${b.first + 1} / ${b.last + 2}`, gridRow: 1 }, ...handlers(stopKey(lay, b)) };
         return href === null ? (
             <div tabIndex={0} {...props}>
                 {inner}
@@ -411,6 +415,10 @@ function Axis({ lay, place, today, current, goals, objectives, showDelivered, on
     };
     // The due date's flag on the lane's top edge; a delivered milestone's flag marks its close day.
     const dueFlag = (b: LaneBlock): VNode | null => {
+        // One flag for each milestone, whatever its number of blocks (epic #311, D10).
+        if (lay.blocks.find((x) => x.milestone.id === b.milestone.id) !== b) {
+            return null;
+        }
         const st: Status | undefined = status.get(b.milestone.id);
         const day: string = st?.kind === "delivered" ? st.closed : b.due;
         const x: number = dateColumn(lay.range, day);
@@ -511,15 +519,14 @@ function Axis({ lay, place, today, current, goals, objectives, showDelivered, on
                                 <div class="rd-rm-lanes__sep" aria-hidden="true" />
                                 <div class="rd-tl__today" ref={line} data-today={today} style={{ left: pct(at) }} aria-hidden="true" />
                                 {lay.blocks.map(dueFlag)}
-                                {lay.noMilestone && (
-                                    <div class="rd-rm-ms rd-rm-ms--none" style={{ gridColumn: `${lay.noMilestone.first + 1} / ${lay.noMilestone.last + 2}`, gridRow: 1 }}>
+                                {lay.noMilestone.map((run) => (
+                                    <div class="rd-rm-ms rd-rm-ms--none" style={{ gridColumn: `${run.first + 1} / ${run.last + 2}`, gridRow: 1 }}>
                                         <div class="rd-rm-ms__top">
                                             <span class="rd-rm-ms__name">No milestone</span>
                                         </div>
-                                        <p class="rd-rm-ms__obj">Sprints after the last due date.</p>
                                     </div>
-                                )}
-                                {focusOrder(lay).map((f) => (f.kind === "milestone" ? milestoneBlock(blockOf.get(f.id)!) : sprintBlockEl(index.get(f.id)!)))}
+                                ))}
+                                {focusOrder(lay).map((f) => (f.kind === "milestone" ? milestoneBlock(blockOf.get(f.first!)!) : sprintBlockEl(index.get(f.id)!)))}
                             </div>
                         </div>
                     </div>
@@ -546,7 +553,7 @@ function Axis({ lay, place, today, current, goals, objectives, showDelivered, on
                 <section class="rd-rm-unsched" aria-label="Milestones with no sprint in view">
                     <MilestoneIcon />
                     <strong>Out of view</strong>
-                    <span>Due outside the sprints shown:</span>
+                    <span>No sprint in view:</span>
                     {lay.offAxis.map(({ milestone, due }) => {
                         const st: Status | undefined = status.get(milestone.id);
                         return (
@@ -635,8 +642,8 @@ export function TimelinePage({ live, onOpenGrooming, today: fixedToday }: Timeli
     let summary: VNode | null = null;
     if (load?.ok) {
         const current = currentSprint(load.sprints, today);
-        const lay: Layout = layout(load.sprints, load.milestones, today, current, showDelivered);
-        const place: Placement = placement(load.sprints, load.milestones, NO_CHOICES, true);
+        const lay: Layout = layout(load.sprints, load.milestones, today, current, showDelivered, load.placements);
+        const place: Placement = placement(load.sprints, load.milestones, load.placements, true);
         // A closed milestone never keeps the empty state away (D7, G20).
         const empty: boolean = lay.range.length === 0 || !place.dated.some((d) => d.closed === null);
         summary = empty ? null : <Summary today={today} current={current} place={place} fmt={fmt} />;
