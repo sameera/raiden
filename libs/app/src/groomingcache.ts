@@ -23,6 +23,8 @@ export type Edit =
     // The repository was switched to a Raiden Project (epic #291, story #292).
     | { kind: "raiden"; at: number }
     | { kind: "order"; at: number; band: string; ids: string[] }
+    // The milestone Raiden confirmed for a dragged sprint (epic #311, story #313).
+    | { kind: "place"; at: number; sprint: string; milestone: string | null }
     // The band Raiden confirmed for an issue, and its GitHub sprint when GitHub was written too.
     | { kind: "move"; at: number; id: string; band: string | null; github?: string | null };
 
@@ -109,6 +111,7 @@ export function applyEdits(sync: SyncOk, edits: Edit[]): SyncOk {
     let milestones: Milestone[] = sync.milestones;
     let goals: Record<string, string> = sync.goals;
     let orders: Map<string, string[]> = sync.orders;
+    let placements: Map<string, string | null> = sync.placements;
     let objectives: Record<string, Objective[]> = sync.objectives;
     let objectiveLimit: number = sync.objectiveLimit;
     let onRaiden: boolean = sync.onRaiden;
@@ -136,12 +139,14 @@ export function applyEdits(sync: SyncOk, edits: Edit[]): SyncOk {
             goals = Object.fromEntries(Object.entries(goals).filter(([id]) => sprints.some((sprint: Sprint) => sprint.id === id)));
         } else if (edit.kind === "order") {
             orders = new Map(orders).set(edit.band, edit.ids);
+        } else if (edit.kind === "place") {
+            placements = new Map(placements).set(edit.sprint, edit.milestone);
         } else {
             continue;
         }
         changed = true;
     }
-    return changed ? { ...sync, sprints, milestones, goals, objectives, objectiveLimit, orders, onRaiden, source, backlogProject, current: currentSprint(sprints, localToday()) } : sync;
+    return changed ? { ...sync, sprints, milestones, goals, objectives, objectiveLimit, orders, placements, onRaiden, source, backlogProject, current: currentSprint(sprints, localToday()) } : sync;
 }
 
 // The confirmed band of each moved issue, the last move winning.

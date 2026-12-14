@@ -13,7 +13,7 @@ import type { PeopleCopy } from "./peoplecopy.ts";
 import { useRepo, type Repo } from "./repo.tsx";
 import { currentSprint, localToday } from "./progress.ts";
 import { MilestoneIcon, TeamIcon } from "./icons.tsx";
-import { dateColumn, dayNumber, focusOrder, layout, milestoneCard, monthMarks, narrowList, placement, sprintBlock, statuses, statusText, todayColumn, type LaneBlock, type Layout, type Placement, type Status } from "./timelinelogic.ts";
+import { dateColumn, dayNumber, focusOrder, layout, milestoneCard, monthMarks, narrowList, NO_CHOICES, placement, sprintBlock, statuses, statusText, todayColumn, type LaneBlock, type Layout, type Placement, type Status } from "./timelinelogic.ts";
 
 interface TimelineProps {
     live: LiveSource;
@@ -168,7 +168,7 @@ function ListSprint({ sprint, goal, objectives, now, copy }: { sprint: Sprint; g
 // The list that replaces the axis in a narrow window (D9, G28, G29).
 function NarrowView({ load, today, current, copy, fmt }: { copy: PeopleCopy | null; load: Extract<SyncLoad, { ok: true }>; today: string; current: Current; fmt: Fmt }): VNode {
     const list = narrowList(load.sprints, load.milestones, today, current);
-    const place: Placement = placement(load.sprints, load.milestones, true);
+    const place: Placement = placement(load.sprints, load.milestones, NO_CHOICES, true);
     const status: Map<string, Status> = statuses(place, today, current);
     const sprintItem = (s: Sprint): VNode => <ListSprint sprint={s} goal={load.goals[s.id] ?? ""} objectives={load.objectives[s.id] ?? []} now={current?.id === s.id} copy={copy} />;
     return (
@@ -636,7 +636,7 @@ export function TimelinePage({ live, onOpenGrooming, today: fixedToday }: Timeli
     if (load?.ok) {
         const current = currentSprint(load.sprints, today);
         const lay: Layout = layout(load.sprints, load.milestones, today, current, showDelivered);
-        const place: Placement = placement(load.sprints, load.milestones, true);
+        const place: Placement = placement(load.sprints, load.milestones, NO_CHOICES, true);
         // A closed milestone never keeps the empty state away (D7, G20).
         const empty: boolean = lay.range.length === 0 || !place.dated.some((d) => d.closed === null);
         summary = empty ? null : <Summary today={today} current={current} place={place} fmt={fmt} />;

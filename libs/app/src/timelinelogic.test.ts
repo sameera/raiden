@@ -5,6 +5,9 @@ import { placeSprints } from "./bands.tsx";
 import { axisRange, dateColumn, dayNumber, monthMarks, narrowList, focusOrder, layout, milestoneCard, sprintCard, placement, sprintBlock, statuses, statusText, todayColumn, type Status } from "./timelinelogic.ts";
 import { currentSprint } from "./progress.ts";
 
+// The date rule alone: no saved choice (epic #311, D3).
+const datePlacement = (sprints: Sprint[], milestones: Milestone[], withClosed?: boolean) => placement(sprints, milestones, new Map(), withClosed);
+
 const day = (n: number): string => new Date((dayNumber("2026-01-01") + n) * 86_400_000).toISOString().slice(0, 10);
 const sprint = (i: number, start: number, len = 14): Sprint => ({ id: `S${i}`, field: "F", iteration: `i${i}`, name: `Sprint ${i}`, start: day(start), end: day(start + len - 1), synced: true });
 const milestone = (n: number, due: number | null, state = "OPEN"): Milestone => ({
@@ -30,7 +33,7 @@ const SEEDS = Array.from({ length: 300 }, (_, i) => i + 1);
 
 describe("placement (264:G8, 264:G10)", () => {
     it("puts a sprint under the open milestone with the earliest due date on or after its start (264:G8)", () => {
-        const p = placement([sprint(1, 0), sprint(2, 14), sprint(3, 40)], [milestone(2, 20), milestone(1, 20), milestone(3, 60), milestone(4, 5, "CLOSED")]);
+        const p = datePlacement([sprint(1, 0), sprint(2, 14), sprint(3, 40)], [milestone(2, 20), milestone(1, 20), milestone(3, 60), milestone(4, 5, "CLOSED")]);
         expect(p.under.get("M1")!.map((s) => s.id)).toEqual(["S1", "S2"]);
         expect(p.under.get("M3")!.map((s) => s.id)).toEqual(["S3"]);
         expect(p.loose).toEqual([]);
@@ -39,9 +42,9 @@ describe("placement (264:G8, 264:G10)", () => {
     it("is the placement Grooming uses, for any sprints and milestones (264:G8, 264:G30)", () => {
         for (const seed of SEEDS) {
             const { sprints, milestones } = world(seed);
-            const p = placement(sprints, milestones);
+            const p = datePlacement(sprints, milestones);
             const grooming = new Map<string, string | null>();
-            for (const e of placeSprints(sprints, milestones)) {
+            for (const e of placeSprints(sprints, milestones, new Map())) {
                 if (e.kind === "sprint") {
                     grooming.set(e.sprint.id, e.milestone?.id ?? null);
                 }
@@ -58,7 +61,7 @@ describe("placement (264:G8, 264:G10)", () => {
     it("puts each sprint under at most one milestone, in adjacent columns (264:G10)", () => {
         for (const seed of SEEDS) {
             const { sprints, milestones } = world(seed);
-            const p = placement(sprints, milestones);
+            const p = datePlacement(sprints, milestones);
             const order = [...sprints].sort((a, b) => a.start.localeCompare(b.start) || a.end.localeCompare(b.end) || a.id.localeCompare(b.id));
             const owner = (s: Sprint): string | null => [...p.under].find(([, l]) => l.includes(s))?.[0] ?? null;
             const seen = order.map(owner);
@@ -140,12 +143,12 @@ describe("milestone status (264:G16)", () => {
         const t = day(today);
         const cur = currentSprint(sprints, t);
         const out: Record<string, Status["kind"]> = {};
-        statuses(placement(sprints, ms), t, cur).forEach((s, id) => (out[id] = s.kind));
+        statuses(datePlacement(sprints, ms), t, cur).forEach((s, id) => (out[id] = s.kind));
         return out;
     };
 
     it("is Overdue with the days when today is after the due date, even when it holds the current sprint (264:G16)", () => {
-        const p = placement(sprints, [milestone(1, 20)]);
+        const p = datePlacement(sprints, [milestone(1, 20)]);
         const s = statuses(p, day(22), currentSprint(sprints, day(22)));
         expect(s.get("M1")).toEqual({ kind: "overdue", days: 2 });
     });
@@ -163,7 +166,7 @@ describe("milestone status (264:G16)", () => {
         for (const seed of SEEDS) {
             const { sprints: ss, milestones, today } = world(seed);
             const cur = currentSprint(ss, today);
-            const p = placement(ss, milestones);
+            const p = datePlacement(ss, milestones);
             const st = statuses(p, today, cur);
             expect(st.size, `seed ${seed}`).toBe(p.dated.length);
             for (const { milestone: m, due } of p.dated) {
@@ -236,7 +239,7 @@ describe("no-milestone span (264:G23)", () => {
         for (const seed of SEEDS) {
             const { sprints, milestones, today } = world(seed);
             const lay = layout(sprints, milestones, today, currentSprint(sprints, today));
-            const loose = new Set(placement(sprints, milestones).loose.map((s) => s.id));
+            const loose = new Set(datePlacement(sprints, milestones).loose.map((s) => s.id));
             const want = lay.range.flatMap((s, i) => (loose.has(s.id) ? [i] : []));
             if (want.length === 0) {
                 expect(lay.noMilestone, `seed ${seed}`).toBeNull();
@@ -308,19 +311,19 @@ describe("a closed milestone takes sprints by the close-date cutoff (264:G9, 264
     it("takes a sprint that starts on or before both its due date and its close day (264:G9)", () => {
         const sprints = [sprint(1, 0), sprint(2, 14), sprint(3, 28)];
         // Closed early, on day 14, though due on day 60: it takes the sprints starting by day 14.
-        const p = placement(sprints, [closedMilestone(1, 60, 14), milestone(2, 90)], true);
+        const p = datePlacement(sprints, [closedMilestone(1, 60, 14), milestone(2, 90)], true);
         expect(p.under.get("M1")!.map((s) => s.id)).toEqual(["S1", "S2"]);
         expect(p.under.get("M2")!.map((s) => s.id)).toEqual(["S3"]);
     });
 
     it("does not take a sprint that starts after its due date, even when it closed later (264:G9)", () => {
-        const p = placement([sprint(1, 30)], [closedMilestone(1, 10, 50), milestone(2, 90)], true);
+        const p = datePlacement([sprint(1, 30)], [closedMilestone(1, 10, 50), milestone(2, 90)], true);
         expect(p.under.get("M1")).toEqual([]);
         expect(p.under.get("M2")!.map((s) => s.id)).toEqual(["S1"]);
     });
 
     it("never shows a closed milestone with no due date, and takes it no sprint (264:G9)", () => {
-        const p = placement([sprint(1, 0)], [closedMilestone(1, null, 5), milestone(2, 90)], true);
+        const p = datePlacement([sprint(1, 0)], [closedMilestone(1, null, 5), milestone(2, 90)], true);
         expect(p.dated.map((d) => d.milestone.id)).toEqual(["M2"]);
         const lay = layout([sprint(1, 0)], [closedMilestone(1, null, 5), milestone(2, 90)], day(1), sprint(1, 0), true);
         expect(lay.blocks.map((b) => b.milestone.id)).toEqual(["M2"]);
@@ -329,7 +332,7 @@ describe("a closed milestone takes sprints by the close-date cutoff (264:G9, 264
     it("keeps each sprint under at most one milestone and each milestone's sprints adjacent, for any sprints and milestones (264:G9, 264:G10)", () => {
         for (const seed of SEEDS) {
             const { sprints, milestones } = deliveredWorld(seed);
-            const p = placement(sprints, milestones, true);
+            const p = datePlacement(sprints, milestones, true);
             const seen = new Map<string, string>();
             for (const [id, own] of p.under) {
                 own.forEach((s) => {
@@ -391,12 +394,12 @@ describe("the switch only hides (264:G8, 264:G11, 264:G23)", () => {
         for (const seed of SEEDS) {
             const { sprints, milestones } = deliveredWorld(seed);
             const grooming = new Map<string, string | null>();
-            for (const e of placeSprints(sprints, milestones)) {
+            for (const e of placeSprints(sprints, milestones, new Map())) {
                 if (e.kind === "sprint") {
                     grooming.set(e.sprint.id, e.milestone?.id ?? null);
                 }
             }
-            const p = placement(sprints, milestones, true);
+            const p = datePlacement(sprints, milestones, true);
             const shown = new Map<string, string | null>();
             for (const s of sprints) {
                 shown.set(s.id, null);
@@ -427,7 +430,7 @@ describe("the switch only hides (264:G8, 264:G11, 264:G23)", () => {
             const { sprints: ss, milestones, today } = deliveredWorld(seed);
             const cur = currentSprint(ss, today);
             const lay = layout(ss, milestones, today, cur, seed % 2 === 0);
-            const p = placement(ss, milestones, true);
+            const p = datePlacement(ss, milestones, true);
             const loose = new Set(p.loose.map((s) => s.id));
             const cols = lay.range.flatMap((s, i) => (loose.has(s.id) ? [i] : []));
             expect(lay.noMilestone, `seed ${seed}`).toEqual(cols.length === 0 ? null : { first: cols[0], last: cols[cols.length - 1] });
@@ -438,12 +441,12 @@ describe("the switch only hides (264:G8, 264:G11, 264:G23)", () => {
 describe("Delivered status (264:G17)", () => {
     it("reads Delivered with the close date and the days before or after the due date (264:G17)", () => {
         const sprints = [sprint(1, 0)];
-        const early = statuses(placement(sprints, [closedMilestone(1, 20, 15)], true), day(30), null).get("M1")!;
+        const early = statuses(datePlacement(sprints, [closedMilestone(1, 20, 15)], true), day(30), null).get("M1")!;
         expect(early).toEqual({ kind: "delivered", closed: day(15), days: -5 });
         expect(statusText(early)).toBe(`Delivered ${day(15)}, 5 days before its due date`);
-        const late = statuses(placement(sprints, [closedMilestone(1, 10, 11)], true), day(30), null).get("M1")!;
+        const late = statuses(datePlacement(sprints, [closedMilestone(1, 10, 11)], true), day(30), null).get("M1")!;
         expect(statusText(late)).toBe(`Delivered ${day(11)}, 1 day after its due date`);
-        const exact = statuses(placement(sprints, [closedMilestone(1, 10, 10)], true), day(30), null).get("M1")!;
+        const exact = statuses(datePlacement(sprints, [closedMilestone(1, 10, 10)], true), day(30), null).get("M1")!;
         expect(statusText(exact)).toBe(`Delivered ${day(10)}, on its due date`);
     });
 
@@ -451,7 +454,7 @@ describe("Delivered status (264:G17)", () => {
         for (const seed of SEEDS) {
             const { sprints, milestones, today } = deliveredWorld(seed);
             const cur = currentSprint(sprints, today);
-            const place = placement(sprints, milestones, true);
+            const place = datePlacement(sprints, milestones, true);
             const st = statuses(place, today, cur);
             for (const { milestone: m, due, closed } of place.dated) {
                 const s = st.get(m.id)!;
@@ -472,7 +475,7 @@ describe("the narrow-window list (story #277, 264:G28)", () => {
             const cur = currentSprint(sprints, today);
             const lay = layout(sprints, milestones, today, cur);
             const list = narrowList(sprints, milestones, today, cur);
-            const place = placement(sprints, milestones, true);
+            const place = datePlacement(sprints, milestones, true);
             const open = place.dated.filter((d) => d.closed === null).map((d) => d.milestone.id);
             expect(list.milestones.map((m) => m.milestone.id), `seed ${seed}`).toEqual(open);
             const inRange = new Set(lay.range.map((s) => s.id));

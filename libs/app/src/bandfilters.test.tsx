@@ -161,6 +161,7 @@ describe("filterEntries", () => {
     const entries: BandEntry[] = placeSprints(
         SPRINTS.map((s) => ({ ...s, synced: true })),
         MILESTONES.map((m) => ({ ...m, synced: true })),
+        new Map(),
     );
     const ids = (out: BandEntry[]): string[] => out.map((e) => (e.kind === "sprint" ? e.sprint.id : `M:${e.milestone.title}`));
 

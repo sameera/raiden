@@ -251,6 +251,11 @@
 
 /* ---------- Sprint moves (story #114) ---------- */
 .rd-band.is-over { box-shadow: var(--rd-shadow-glow); border-radius: var(--rd-radius-md); }
+/* A sprint drag highlights the whole milestone group, its header and every band under it, as one target (epic #311, D6). */
+.rd-band.is-sprint-over, .rd-milestone.is-sprint-over { box-shadow: var(--rd-shadow-glow); }
+/* The sprint's drag handle (epic #311, D5): the only part of the card that starts a sprint drag. */
+.rd-band__handle { display: inline-flex; align-self: center; color: var(--rd-fg-muted); cursor: grab; padding: 2px; }
+.rd-band__handle:active { cursor: grabbing; }
 .rd-bands__notice { margin: 0; color: var(--rd-fg-muted); }
 .rd-move-alert {
     margin: 0 0 var(--rd-space-3);

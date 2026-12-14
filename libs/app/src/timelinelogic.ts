@@ -37,12 +37,23 @@ export interface Placement {
     loose: Sprint[];
 }
 
-// The one placement rule both pages use (D4): a sprint goes to the candidate milestone with the
-// earliest due date on or after the sprint's start; ties go to the lower number. Candidates are
-// the open milestones with a due date. With withClosed (the Timeline), a closed milestone with a
-// due date counts too, but only for a sprint that starts on or before the day it closed (G9). A
-// sprint with no candidate is loose. The delivered switch never reaches this function (G11).
-export function placement(sprints: Sprint[], milestones: Milestone[], withClosed: boolean = false): Placement {
+// A sprint's saved choice by sprint id (epic #311, D1): a milestone id, or null for "no milestone".
+// A sprint nobody has dragged has no entry. These are three different states.
+export type Choices = Map<string, string | null>;
+
+// The Timeline reads no saved choice until its own story wires them in (epic #311, story #316).
+export const NO_CHOICES: Choices = new Map();
+
+// The one placement rule both pages use (epic #311, D3; epic #264, D4). The saved choice comes
+// first: a removed sprint (null) is loose, and a sprint chosen for a usable milestone goes there,
+// even when the milestone is due before the sprint starts. Otherwise the sprint goes to the
+// candidate milestone with the earliest due date on or after the sprint's start; ties go to the
+// lower number. Candidates are the open milestones with a due date. With withClosed (the Timeline),
+// a closed milestone with a due date counts too, but only for a sprint that starts on or before the
+// day it closed (G9); for a choice that close day is the only date test. A choice whose milestone
+// is not usable stays unread and the date rule decides. A sprint with no place is loose. The
+// delivered switch never reaches this function (G11).
+export function placement(sprints: Sprint[], milestones: Milestone[], choices: Choices, withClosed: boolean = false): Placement {
     const dated: Placement["dated"] = [];
     for (const m of milestones) {
         const due: string | null = dueDate(m);
@@ -62,7 +73,13 @@ export function placement(sprints: Sprint[], milestones: Milestone[], withClosed
     const under: Map<string, Sprint[]> = new Map(dated.map((d) => [d.milestone.id, []]));
     const loose: Sprint[] = [];
     for (const s of [...sprints].sort(bySprintDate)) {
-        const placing = dated.find((d) => d.due >= s.start && (d.closed === null || d.closed >= s.start));
+        const choice: string | null | undefined = choices.get(s.id);
+        if (choice === null) {
+            loose.push(s);
+            continue;
+        }
+        const chosen = choice === undefined ? undefined : dated.find((d) => d.milestone.id === choice && (d.closed === null || d.closed >= s.start));
+        const placing = chosen ?? dated.find((d) => d.due >= s.start && (d.closed === null || d.closed >= s.start));
         if (placing) {
             under.get(placing.milestone.id)!.push(s);
         } else {
@@ -194,7 +211,7 @@ export function sprintBlock(goal: string, objectives: Objective[]): SprintBlock 
 }
 
 export function layout(sprints: Sprint[], milestones: Milestone[], today: string, current: Sprint | null, showDelivered: boolean = false): Layout {
-    const place: Placement = placement(sprints, milestones, true);
+    const place: Placement = placement(sprints, milestones, NO_CHOICES, true);
     const range: Sprint[] = axisRange(sprints, today, current);
     const column: Map<string, number> = new Map(range.map((s, i) => [s.id, i]));
     const blocks: LaneBlock[] = [];
@@ -281,7 +298,7 @@ export interface NarrowList {
 }
 
 export function narrowList(sprints: Sprint[], milestones: Milestone[], today: string, current: Sprint | null): NarrowList {
-    const place: Placement = placement(sprints, milestones, true);
+    const place: Placement = placement(sprints, milestones, NO_CHOICES, true);
     const lay: Layout = layout(sprints, milestones, today, current);
     const inRange: Set<string> = new Set(lay.range.map((s) => s.id));
     return {
