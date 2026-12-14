@@ -94,9 +94,10 @@ describe("moving a parent row with the keyboard (story #160)", () => {
         const g = await open();
         await press(11, "ArrowDown");
         expect(rows()).toEqual(["10", "12", "11", "13", "14", "15"]);
+        // 15 cannot stop between epic 13 and its story 14, so it passes both.
         await press(15, "ArrowUp");
-        expect(rows()).toEqual(["10", "12", "11", "13", "15", "14"]);
-        expect(savedNums(g)).toEqual([10, 12, 11, 13, 15, 14]);
+        expect(rows()).toEqual(["10", "12", "11", "15", "13", "14"]);
+        expect(savedNums(g)).toEqual([10, 12, 11, 15, 13, 14]);
     });
 
     it("keeps focus on the moved parent row (AC4, 159:G8)", async () => {
@@ -121,12 +122,14 @@ describe("moving a parent row with the keyboard (story #160)", () => {
         const g = await open();
         toggle(13);
         expect(rows()).toEqual(["10", "11", "12", "13", "15"]);
+        // Story 12 stays under epic 10, so it cannot pass epic 13.
         await press(12, "ArrowDown");
+        expect(rows()).toEqual(["10", "11", "12", "13", "15"]);
+        expect(savedNums(g)).toEqual([]);
         // A single row passes the collapsed epic and its hidden story as one unit.
-        expect(rows()).toEqual(["10", "11", "13", "12", "15"]);
-        expect(savedNums(g)).toEqual([10, 11, 13, 14, 12, 15]);
         await press(15, "ArrowUp");
-        expect(savedNums(g)).toEqual([10, 11, 13, 14, 15, 12]);
+        expect(rows()).toEqual(["10", "11", "12", "15", "13"]);
+        expect(savedNums(g)).toEqual([10, 11, 12, 15, 13, 14]);
     });
 
     it("changes no band order and saves nothing when a parent row is collapsed or expanded (159:G31)", async () => {
@@ -149,9 +152,10 @@ describe("moving a parent row with the keyboard (story #160)", () => {
         expect(rows()).toEqual(["13", "14", "10", "15"]);
     });
 
-    it("does not pull along a row that sits apart from its parent row (159:G7)", async () => {
+    it("shows a row the order puts between a parent's rows after them, and moves the parent past it (159:G7)", async () => {
         const g = await open(true, ISSUES, [{ band: null, issues: [id(10), id(11), id(15), id(12), id(13), id(14)] }]);
-        expect(rows()).toEqual(["10", "11", "15", "12", "13", "14"]);
+        // The order puts 15 between stories 11 and 12 of epic 10, so the page shows 12 under epic 10 again.
+        expect(rows()).toEqual(["10", "11", "12", "15", "13", "14"]);
         await press(10, "ArrowDown");
         expect(savedNums(g)).toEqual([15, 10, 11, 12, 13, 14]);
     });
