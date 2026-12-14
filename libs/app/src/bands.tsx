@@ -33,6 +33,8 @@ import { SprintGoalAndObjectives } from "./sprintnotes.tsx";
 
 const NO_OBJECTIVES: Objective[] = [];
 const NO_CHOICES: Choices = new Map();
+// The key of the "No milestone" place among the milestone ids a sprint drag can be over.
+const NO_PLACE: string = "\u0000no-milestone";
 import { SprintForm } from "./sprintform.tsx";
 import { saveSprint, type SprintInput } from "./sprints.ts";
 import { MilestoneForm } from "./milestoneform.tsx";
@@ -1016,7 +1018,7 @@ export function BandPage({ live, backlogWidth, onBacklogWidth, sheetWidth, onShe
         saved: sync?.ok ? sync.placements : NO_CHOICES,
         mayEdit,
         nameOf: (id: string) => (sync?.ok ? sync.sprints.find((s: Sprint) => s.id === id)?.name : undefined) ?? "the sprint",
-        onSaved: (sprint: string, milestone: string) => edit({ kind: "place", sprint, milestone }),
+        onSaved: (sprint: string, milestone: string | null) => edit({ kind: "place", sprint, milestone }),
     });
     const placed: BandEntry[] = useMemo(() => (sync?.ok ? placeSprints(sync.sprints, sync.milestones, places.choices) : []), [sync, places.choices]);
     // The sprint an editor is dragging now, and the milestone group the drag is over.
@@ -1093,8 +1095,10 @@ export function BandPage({ live, backlogWidth, onBacklogWidth, sheetWidth, onShe
             setOverMilestone(null);
         }
     };
-    const sprintDropFor = (milestone: string | null): SprintDrop | undefined =>
-        mayEdit && milestone !== null
+    // The drop target of a place: a milestone, or "No milestone" when `milestone` is null (story
+    // #314, D6). A milestone with no due date takes no drop, so `dated` is false for it (G22).
+    const sprintDropFor = (milestone: string | null, dated: boolean = true): SprintDrop | undefined =>
+        mayEdit && dated
             ? {
                   accepts: (dt: DataTransfer | null) => sprintDrag.current !== null && onlySprintMarker(dt),
                   onDrop: (id: string) => {
@@ -1106,14 +1110,24 @@ export function BandPage({ live, backlogWidth, onBacklogWidth, sheetWidth, onShe
                       setDraggedSprint(null);
                       setDragActive(false);
                   },
-                  over: overMilestone === milestone,
-                  onOver: (on: boolean) => setOverMilestone((was) => (on ? milestone : was === milestone ? null : was)),
+                  over: overMilestone === (milestone ?? NO_PLACE),
+                  onOver: (on: boolean) => setOverMilestone((was) => (on ? (milestone ?? NO_PLACE) : was === (milestone ?? NO_PLACE) ? null : was)),
               }
             : undefined;
     // The sprints after every due date have no header. When a milestone comes before them, a break
     // marks where they start, so the first one does not read as under that milestone (AC5, G30).
     const firstLoose: number = entries.findIndex((e: BandEntry) => e.kind === "sprint" && e.milestone === null);
-    const loose: number = firstLoose > 0 ? firstLoose : -1;
+    // While a sprint is dragged the "No milestone" place always shows, as the break before the sprints
+    // under no milestone, or after the last entry when none is there (story #314, D6, G21).
+    const loose: number = draggedSprint !== null ? (firstLoose >= 0 ? firstLoose : entries.length) : firstLoose > 0 ? firstLoose : -1;
+    const noMilestone = (): VNode => {
+        const drop: SprintDrop | undefined = sprintDropFor(null);
+        return (
+            <div class={`rd-bands__loose rd-text-axis${drop?.over ? " is-sprint-over" : ""}`} role="separator" {...sprintHandlers(drop)}>
+                No milestone
+            </div>
+        );
+    };
     // The hierarchy the page draws, unfiltered and with loops cut: a drop moves the dropped
     // issue's subtree in it (epic #143, D1).
     // Built only when the lead moves a row, so a render pays nothing for it.
@@ -1532,14 +1546,10 @@ export function BandPage({ live, backlogWidth, onBacklogWidth, sheetWidth, onShe
                         {emptyText && <p class="rd-backlog__empty rd-text-small">{emptyText}</p>}
                         {entries.map((entry: BandEntry, at: number) =>
                             entry.kind === "milestone" ? (
-                                <MilestoneHeader entry={entry} repo={repo} key={`m:${entry.milestone.id}`} sprintDrop={sprintDropFor(dueDate(entry.milestone) === null ? null : entry.milestone.id)} />
+                                <MilestoneHeader entry={entry} repo={repo} key={`m:${entry.milestone.id}`} sprintDrop={sprintDropFor(entry.milestone.id, dueDate(entry.milestone) !== null)} />
                             ) : (
                                 <Fragment key={`s:${entry.sprint.id}`}>
-                                    {at === loose && (
-                                        <div class="rd-bands__loose rd-text-axis" role="separator">
-                                            No milestone
-                                        </div>
-                                    )}
+                                    {at === loose && noMilestone()}
                                     <Band
                                         band={{ sprint: entry.sprint.id }}
                                         drop={dropFor(entry.sprint.id)}
@@ -1614,6 +1624,7 @@ export function BandPage({ live, backlogWidth, onBacklogWidth, sheetWidth, onShe
                                 </Fragment>
                             ),
                         )}
+                        {loose === entries.length && noMilestone()}
                         {mayEdit && repo && (
                             <div class="rd-bands__add">
                                 {creating ? (

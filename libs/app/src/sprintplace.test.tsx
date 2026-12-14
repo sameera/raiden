@@ -490,3 +490,149 @@ describe("the edit gate (311:G27)", () => {
         expect(handle("a")).toBeTruthy();
     });
 });
+
+// Epic #311, story #314: the lead drags a sprint out of its milestone (D1, D4, D6, D7, D9).
+const noMilestone = (): HTMLElement | null => $<HTMLElement>(".rd-bands__loose");
+async function dragStart(key: string): Promise<Transfer> {
+    const dt = new Transfer();
+    await act(async () => void fire(handle(key)!, "dragstart", dt));
+    return dt;
+}
+async function dropOn(key: string, target: Element, dt: Transfer): Promise<void> {
+    await act(async () => {
+        fire(target, "dragenter", dt);
+        fire(target, "dragover", dt);
+        fire(target, "drop", dt);
+        fire(handle(key)!, "dragend", dt);
+    });
+    await settle();
+}
+
+describe("drag a sprint out of its milestone (story #314)", () => {
+    it("shows the sprint under No milestone at once, whether the lead or its dates put it under a milestone (AC1, 311:G24)", async () => {
+        const d = deferred();
+        const g = live({ place: d.place, placements: { c: "M_1" } });
+        await open(g);
+        expect(layout()).toEqual(["M1:a", "M1:c", "M2:b"]);
+        const dt = await dragStart("a");
+        await dropOn("a", noMilestone()!, dt);
+        // Before the save answers: the sprint by dates, and the sprint the lead placed.
+        expect(layout()).toEqual(["M1:c", "M2:b", "-:a"]);
+        expect(band("a").querySelectorAll(".rd-lb-row")).toHaveLength(1);
+        expect(places(g).map((r) => r.body)).toEqual([{ owner: "acme", name: "widgets", sprint: "a", milestone: null }]);
+        const dt2 = await dragStart("c");
+        await dropOn("c", band("a"), dt2);
+        expect(layout()).toEqual(["M2:b", "-:a", "-:c"]);
+    });
+
+    it("keeps a removed sprint under No milestone after a reload and when a fitting milestone is added (AC2, 311:G8, 311:G2)", async () => {
+        const g = live();
+        await open(g);
+        const dt = await dragStart("a");
+        await dropOn("a", noMilestone()!, dt);
+        expect(g.placements).toEqual({ a: null });
+        await open(g);
+        expect(layout()).toEqual(["M2:b", "M3:c", "-:a"]);
+        await open(g, "grace");
+        expect(layout()).toEqual(["M2:b", "M3:c", "-:a"]);
+        g.milestones.push(ms(7, "2027-10-20T00:00:00Z"));
+        await open(g);
+        expect(layout()).toContain("-:a");
+        expect(layout().filter((x) => x.endsWith(":a"))).toEqual(["-:a"]);
+        // A later drag into a milestone replaces the removal.
+        await dragSprint("a", header(2));
+        expect(layout()).toContain("M2:a");
+        expect(g.placements).toEqual({ a: "M_2" });
+    });
+
+    it("offers a No milestone place while a sprint is dragged, also when every sprint is under a milestone (AC3, 311:G21)", async () => {
+        const g = live();
+        await open(g);
+        expect(layout()).toEqual(["M1:a", "M2:b", "M3:c"]);
+        expect(noMilestone()).toBeNull();
+        const dt = await dragStart("b");
+        expect(noMilestone()).toBeTruthy();
+        expect(noMilestone()!.textContent).toMatch(/No milestone/);
+        await act(async () => {
+            fire(noMilestone()!, "dragenter", dt);
+            fire(noMilestone()!, "dragover", dt);
+        });
+        expect(noMilestone()!.classList.contains("is-sprint-over")).toBe(true);
+        await act(async () => void fire(handle("b")!, "dragend", dt));
+        // The empty place goes away when the drag ends.
+        expect(noMilestone()).toBeNull();
+    });
+
+    it("takes a drop on any sprint under No milestone, and the place shows when every sprint is already there (311:G21)", async () => {
+        const g = live({ placements: { a: null, b: null, c: null } });
+        await open(g);
+        expect(layout()).toEqual(["-:a", "-:b", "-:c"]);
+        const dt = await dragStart("a");
+        expect(noMilestone()).toBeTruthy();
+        await dropOn("a", header(2), dt);
+        expect(layout()).toEqual(["M2:a", "-:b", "-:c"]);
+    });
+
+    it("saves nothing when the sprint is dropped on No milestone where it already shows (D7, 311:G23)", async () => {
+        const g = live({ placements: { a: null } });
+        await open(g);
+        const dt = await dragStart("a");
+        await dropOn("a", noMilestone()!, dt);
+        // A sprint that dates leave under no milestone, nobody having removed it.
+        const g2 = live({ sprints: [...SPRINTS, sprint("z", "2030-01-01", "2030-01-14")] });
+        await open(g2);
+        const dt2 = await dragStart("z");
+        await dropOn("z", noMilestone()!, dt2);
+        expect(places(g)).toEqual([]);
+        expect(places(g2)).toEqual([]);
+        expect(layout().find((x) => x.endsWith(":z"))).toBe("-:z");
+    });
+
+    it("returns the sprint to its last saved place and says why when the save fails (AC1, 311:G25)", async () => {
+        const g = live({ placements: { a: "M_3" }, place: async () => ({ ok: false, kind: "permission" }) });
+        await open(g);
+        const dt = await dragStart("a");
+        await dropOn("a", noMilestone()!, dt);
+        expect(layout()).toEqual(["M2:b", "M3:a", "M3:c"]);
+        expect(notice()!.textContent).toMatch(/Sprint a/);
+        expect(notice()!.textContent).toMatch(/not allowed/i);
+        const g2 = live({ place: async () => ({ ok: false, kind: "network" }) });
+        await open(g2);
+        const dt2 = await dragStart("a");
+        await dropOn("a", noMilestone()!, dt2);
+        expect(layout()).toEqual(["M1:a", "M2:b", "M3:c"]);
+        expect(notice()!.textContent).toMatch(/backend/i);
+    });
+
+    it("saves the last place when a sprint goes out and back quickly (D9, 311:G26)", async () => {
+        const d = deferred();
+        const g = live({ place: d.place });
+        await open(g);
+        const dt = await dragStart("a");
+        await dropOn("a", noMilestone()!, dt);
+        await dragSprint("a", header(2));
+        expect(d.pending()).toBe(1);
+        await d.answer(undefined);
+        expect(d.pending()).toBe(1);
+        await d.answer(undefined);
+        expect(places(g).map((r) => (r.body as { milestone: string | null }).milestone)).toEqual([null, "M_2"]);
+    });
+
+    it("shows no handle for a person who cannot edit, so no sprint can go out of its milestone (AC5, 311:G13)", async () => {
+        const g = live({ mayEdit: false });
+        await open(g);
+        expect(handle("a")).toBeNull();
+        expect(noMilestone()).toBeNull();
+        expect(places(g)).toEqual([]);
+    });
+
+    it("moves a sprint out without changing an issue's sprint, and an issue drop on No milestone is as before (311:G16, 311:G4, 311:G14)", async () => {
+        const g = live();
+        await open(g);
+        const dt = await dragStart("a");
+        await dropOn("a", noMilestone()!, dt);
+        expect(g.backend.filter((r) => r.path === MOVE_PATH || r.path === ORDER_PATH)).toEqual([]);
+        expect(g.backend.every((r) => r.path !== PLACE_PATH || (r.method === "POST"))).toBe(true);
+        expect(MOVE_MARKER).not.toBe(SPRINT_MARKER);
+    });
+});

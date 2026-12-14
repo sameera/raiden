@@ -48,9 +48,9 @@ export const PLACE_CAUSE_TEXT: Record<PlaceCause, string> = {
     other: "Something went wrong.",
 };
 
-// Saves `milestone` as the sprint's choice. The repository and sprint are fixed when the write
+// Saves `milestone` as the sprint's choice; null is "no milestone" (story #314). The repository and sprint are fixed when the write
 // starts, so it lands where the drop was made.
-export async function savePlace(gateway: GitHubGateway, repo: Repo, sprint: string, milestone: string): Promise<PlaceSave> {
+export async function savePlace(gateway: GitHubGateway, repo: Repo, sprint: string, milestone: string | null): Promise<PlaceSave> {
     let result: GitHubResult;
     try {
         result = await gateway.request({ to: "backend", path: PLACE_PATH, method: "POST", body: { owner: repo.owner, name: repo.name, sprint, milestone } });
@@ -63,17 +63,18 @@ export async function savePlace(gateway: GitHubGateway, repo: Repo, sprint: stri
 // One page load's sprint drops: per sprint, the place the lead last dropped it on, at most one save
 // running and the newest place waiting (D9).
 interface PlaceBook {
-    targets: Map<string, string>;
+    targets: Map<string, string | null>;
     inFlight: Set<string>;
-    queued: Map<string, string>;
+    queued: Map<string, string | null>;
 }
 
 export interface SprintPlaces {
     // The saved choices with the drops still waiting for their save on top.
     choices: Choices;
-    // Shows the sprint under the milestone at once and saves it. `shown` is the milestone the sprint
-    // shows under now, or null. False, with nothing saved, when the sprint already shows there (D7).
-    place: (sprint: string, milestone: string, shown: string | null) => boolean;
+    // Shows the sprint under the milestone, or under no milestone when it is null, at once and saves
+    // it. `shown` is the milestone the sprint shows under now, or null. False, with nothing saved,
+    // when the sprint already shows there (D7).
+    place: (sprint: string, milestone: string | null, shown: string | null) => boolean;
     // The announced status: the saves still running, else the last failure, else null.
     notice: string | null;
     saving: boolean;
@@ -91,7 +92,7 @@ interface PlaceArgs {
     mayEdit: boolean;
     nameOf: (sprint: string) => string;
     // Hears every confirmed save, also one that lands after the page changed.
-    onSaved: (sprint: string, milestone: string) => void;
+    onSaved: (sprint: string, milestone: string | null) => void;
 }
 
 export function useSprintPlaces({ gateway, repo, pageKey, saved, mayEdit, nameOf, onSaved }: PlaceArgs): SprintPlaces {
@@ -104,11 +105,11 @@ export function useSprintPlaces({ gateway, repo, pageKey, saved, mayEdit, nameOf
     const bump = (): void => setVersion((v: number) => v + 1);
     const choices: Choices = useMemo(() => new Map([...saved, ...book.targets]), [saved, book, version]);
 
-    const send = (at: Repo, sprint: string, to: string): void => {
+    const send = (at: Repo, sprint: string, to: string | null): void => {
         book.inFlight.add(sprint);
         void limiter.current.run(() => savePlace(gateway, at, sprint, to)).then((result: PlaceSave) => {
             book.inFlight.delete(sprint);
-            const next: string | undefined = book.queued.get(sprint);
+            const next: string | null | undefined = book.queued.get(sprint);
             book.queued.delete(sprint);
             if (result.ok) {
                 onSaved(sprint, to);
@@ -133,7 +134,7 @@ export function useSprintPlaces({ gateway, repo, pageKey, saved, mayEdit, nameOf
         });
     };
 
-    const place = (sprint: string, milestone: string, shown: string | null): boolean => {
+    const place = (sprint: string, milestone: string | null, shown: string | null): boolean => {
         if (!mayEdit || !repo || shown === milestone) {
             return false;
         }

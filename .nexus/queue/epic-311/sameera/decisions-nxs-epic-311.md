@@ -22,3 +22,13 @@
 - **Choice:** `useSprintPlaces` in `sprintplace.ts` mirrors the move book (one save per sprint, newest place waits) instead of extending `useMoves`.
 - **Why:** `useMoves` is keyed by issue and band, and a sprint drop has a different target, failure text and rollback source.
 - **Refuted alternative:** Generalise `useMoves` to take any key.
+
+## 2026-12-14 — "No milestone" is a null milestone on the wire and an empty attribute in the record
+- **Choice:** `POST /grooming/place` takes `"milestone": null` as "no milestone"; an absent, empty or non-string value is still a 400. The record keeps one `milestone` attribute, empty for "no milestone".
+- **Why:** Keeps one record shape (the sync reader already maps an empty attribute to null) and keeps the existing refusals of #313 unchanged.
+- **Refuted alternative:** A separate `none: true` field or a second attribute on the record.
+
+## 2026-12-14 — The "No milestone" place is the existing break, shown during a drag
+- **Choice:** The `.rd-bands__loose` break takes the sprint drop and is drawn during a sprint drag even when no sprint is under no milestone (before the first sprint under it, else after the last entry).
+- **Why:** Reuses the one place the page already labels "No milestone" (D6, G21).
+- **Refuted alternative:** A separate fixed drop zone in the toolbar.

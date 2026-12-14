@@ -51,23 +51,34 @@ func (h *Handler) groomingPlace(ctx context.Context, req events.APIGatewayV2HTTP
 		Owner     string `json:"owner"`
 		Name      string `json:"name"`
 		Sprint    string `json:"sprint"`
-		Milestone string `json:"milestone"`
+		Milestone json.RawMessage `json:"milestone"`
 	}
 	if err := json.Unmarshal([]byte(req.Body), &in); err != nil || !namePart.MatchString(in.Owner) || !namePart.MatchString(in.Name) ||
-		in.Name == ".." || in.Owner == ".." || in.Sprint == "" || in.Milestone == "" {
+		in.Name == ".." || in.Owner == ".." || in.Sprint == "" {
 		return failWith(errBadRequest, cors)
 	}
+	// A string names a milestone; null is the choice "no milestone" (story #314, D1). An absent or
+	// empty value is refused.
+	var milestone *string
+	if string(in.Milestone) != "null" {
+		var m string
+		if err := json.Unmarshal(in.Milestone, &m); err != nil || m == "" {
+			return failWith(errBadRequest, cors)
+		}
+		milestone = &m
+	}
 	gh := &graphClient{api: h.Auth.apiURL(), http: h.Auth.client(), token: token}
-	if err := savePlace(ctx, gh, h.Store, in.Owner, in.Name, in.Sprint, in.Milestone); err != nil {
+	if err := savePlace(ctx, gh, h.Store, in.Owner, in.Name, in.Sprint, milestone); err != nil {
 		slog.InfoContext(ctx, "placement write failed", "request_id", req.RequestContext.RequestID, "cause", err.cause)
 		return failWith(err, cors)
 	}
-	return authRespond(http.StatusOK, map[string]string{"sprint": in.Sprint, "milestone": in.Milestone}, cors)
+	return authRespond(http.StatusOK, map[string]any{"sprint": in.Sprint, "milestone": milestone}, cors)
 }
 
 // savePlace checks the caller's role with GitHub, then the sprint and the milestone against Raiden's
-// own records, and writes that one choice record (D4).
-func savePlace(ctx context.Context, gh *graphClient, records store.Records, owner, name, sprint, milestone string) *syncError {
+// own records, and writes that one choice record (D4). A nil milestone is "no milestone": it needs
+// no milestone check (story #314).
+func savePlace(ctx context.Context, gh *graphClient, records store.Records, owner, name, sprint string, milestone *string) *syncError {
 	var repo struct {
 		Repository *struct {
 			DatabaseID       int64  `json:"databaseId"`
@@ -102,21 +113,27 @@ func savePlace(ctx context.Context, gh *graphClient, records store.Records, owne
 		switch it.SK {
 		case sprintPrefix + sprint:
 			known = true
-		case milestonePrefix + milestone:
-			chosen = &items[i]
+		default:
+			if milestone != nil && it.SK == milestonePrefix+*milestone {
+				chosen = &items[i]
+			}
 		}
 	}
+	attr := ""
 	switch {
 	case !known:
 		return errUnknownSprint
+	case milestone == nil:
 	case chosen == nil:
 		return errUnknownMilestone
 	case chosen.Attrs["state"] == "CLOSED":
 		return errMilestoneClosed
 	case chosen.Attrs["due"] == "":
 		return errMilestoneNotDated
+	default:
+		attr = *milestone
 	}
-	if err := records.Put(ctx, pk, store.Item{SK: placeKey(sprint), Attrs: map[string]string{"milestone": milestone}}); err != nil {
+	if err := records.Put(ctx, pk, store.Item{SK: placeKey(sprint), Attrs: map[string]string{"milestone": attr}}); err != nil {
 		slog.ErrorContext(ctx, "failed to write placement record")
 		return errStore
 	}
