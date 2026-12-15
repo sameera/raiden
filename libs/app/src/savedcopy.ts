@@ -96,7 +96,7 @@ export async function readSaved(
             return null;
         }
         // The choice fields are placeholders: the page takes the choice from its page-memory read (G23).
-        return { sync: { ...clean.sync, onRaiden: false, ownerUser: false, current: currentSprint(clean.sync.sprints, localToday()) }, state: raw.state, mayEdit: raw.mayEdit };
+        return { sync: { ...clean.sync, placements: clean.sync.placements ?? new Map(), onRaiden: false, ownerUser: false, current: currentSprint(clean.sync.sprints, localToday()) }, state: raw.state, mayEdit: raw.mayEdit };
     } catch {
         await store.delete(key).catch(() => undefined);
         return null;

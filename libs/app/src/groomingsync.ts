@@ -86,6 +86,9 @@ export type SyncLoad =
           assignments: Map<string, string | null>;
           // Saved band orders by band key: a Raiden sprint's id, or "" for no sprint (epic #149, D8).
           orders: Map<string, string[]>;
+          // Each dragged sprint's saved milestone choice by sprint id: a milestone id, or null for
+          // "no milestone". A sprint nobody has dragged has no entry (epic #311, D1).
+          placements: Map<string, string | null>;
       }
     | { ok: false; cause: SyncCause };
 
@@ -235,12 +238,25 @@ export async function syncGrooming(gateway: GitHubGateway, repo: Repo): Promise<
             orders.set(o.band === null ? "" : (o.band as string), o.issues as string[]);
         }
     }
+    const placements: Map<string, string | null> = new Map();
+    if (body.placements !== undefined) {
+        if (!Array.isArray(body.placements)) {
+            return { ok: false, cause: "other" };
+        }
+        for (const p of body.placements) {
+            if (!isRecord(p) || !str(p.sprint) || (p.milestone !== null && !str(p.milestone))) {
+                return { ok: false, cause: "other" };
+            }
+            placements.set(p.sprint, p.milestone);
+        }
+    }
     return {
         ok: true,
         source,
         backlogProject,
         assignments,
         orders,
+        placements,
         sprints: sprints as Sprint[],
         milestones: milestones as Milestone[],
         goals,

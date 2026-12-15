@@ -85,6 +85,12 @@ func (h *Handler) Handle(ctx context.Context, req events.APIGatewayV2HTTPRequest
 			return h.groomingGoal(ctx, req), nil
 		}
 		return respond(http.StatusNotFound, map[string]string{"error": "not found"}), nil
+	case "POST /grooming/place", "OPTIONS /grooming/place":
+		route = routeKey
+		if h.Auth != nil && h.Store != nil {
+			return h.groomingPlace(ctx, req), nil
+		}
+		return respond(http.StatusNotFound, map[string]string{"error": "not found"}), nil
 	case "POST /grooming/objective", "OPTIONS /grooming/objective":
 		route = routeKey
 		if h.Auth != nil && h.Store != nil {
