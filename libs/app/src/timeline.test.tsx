@@ -253,7 +253,7 @@ describe("Grooming and the design system (264:G30, 264:G32)", () => {
         const { placeSprints } = await import("./bands.tsx");
         const ms = [mile(1, "2026-12-05", { state: "CLOSED" }), mile(2, "2026-12-20")].map((m) => ({ id: m.id, number: m.number, title: m.title, due: m.due as string, description: "", state: m.state, synced: true }));
         const sprints = SPRINTS.map((s) => ({ ...s, synced: true }));
-        const entries = placeSprints(sprints, ms);
+        const entries = placeSprints(sprints, ms, new Map());
         expect(entries.filter((e) => e.kind === "milestone").map((e) => e.milestone.number)).toEqual([2]);
     });
 

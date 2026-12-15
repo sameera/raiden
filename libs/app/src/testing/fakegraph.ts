@@ -64,6 +64,9 @@ export interface FakeOptions {
     // What Raiden's backend answers to a band order write, when it returns a result. Otherwise the
     // order is saved in `orders`, which every later sync answer returns (epic #149).
     order?: (request: GitHubRequest) => GitHubResult | undefined | Promise<GitHubResult | undefined>;
+    // What Raiden's backend answers to a sprint placement write, when it returns a result. Otherwise
+    // the choice is saved in `placements`, which every later sync answer returns (epic #311).
+    place?: (request: GitHubRequest) => GitHubResult | undefined | Promise<GitHubResult | undefined>;
     // What Raiden's backend answers to an objective change or a limit write, when it returns a
     // result. Otherwise the change is applied to `objectives` or `limit` (epic #263).
     objective?: (request: GitHubRequest) => GitHubResult | undefined | Promise<GitHubResult | undefined>;
@@ -87,6 +90,8 @@ export interface FakeSync {
     assignments?: Record<string, string | null>;
     // Saved band orders; a null band is the no-sprint band (epic #149).
     orders?: { band: string | null; issues: string[] }[];
+    // Saved sprint placements by sprint id: a milestone id, or null for "no milestone" (epic #311).
+    placements?: Record<string, string | null>;
     // Saved objectives by sprint id, in rank order, and the repository's objective limit (epic #263).
     objectives?: Record<string, { id: string; text: string; owner?: unknown }[]>;
     objectiveLimit?: number;
@@ -113,6 +118,8 @@ export interface FakeGitHub extends GitHubGateway {
     milestones: Record<string, unknown>[];
     // The band orders the fake backend holds, by band key ("" for no sprint).
     orders: Map<string, string[]>;
+    // The sprint placements the fake backend holds, by sprint id (epic #311).
+    placements: Record<string, string | null>;
     // The objectives and the limit the fake backend holds.
     objectives: Record<string, { id: string; text: string; owner?: unknown }[]>;
     limit: number;
@@ -205,6 +212,7 @@ export function fakeGitHub(o: FakeOptions): FakeGitHub {
         limit: typeof o.sync === "object" ? (o.sync.objectiveLimit ?? 3) : 3,
         onRaiden: typeof o.sync === "object" ? (o.sync.onRaiden ?? false) : false,
         orders: new Map((typeof o.sync === "object" ? (o.sync.orders ?? []) : []).map((x) => [x.band ?? "", x.issues])),
+        placements: typeof o.sync === "object" ? { ...(o.sync.placements ?? {}) } : {},
         async request(request: GitHubRequest): Promise<GitHubResult> {
             if (request.to === "backend") {
                 // Choice reads are kept apart too: every page opening sends one (story #294).
@@ -292,6 +300,15 @@ export function fakeGitHub(o: FakeOptions): FakeGitHub {
                     }
                     return { ok: true, status: 200, body: { issue: b.issue, sprint: b.sprint } };
                 }
+                if (request.path === "/grooming/place") {
+                    const forced = await o.place?.(request);
+                    if (forced) {
+                        return forced;
+                    }
+                    const b = request.body as { sprint: string; milestone: string };
+                    gateway.placements[b.sprint] = b.milestone;
+                    return { ok: true, status: 200, body: { sprint: b.sprint, milestone: b.milestone } };
+                }
                 if (request.path === "/grooming/order") {
                     const forced = await o.order?.(request);
                     if (forced) {
@@ -346,6 +363,7 @@ export function fakeGitHub(o: FakeOptions): FakeGitHub {
                         objectiveLimit: gateway.limit,
                         assignments: Object.entries(gateway.assignments).map(([issue, sprint]) => ({ issue, sprint })),
                         orders: [...gateway.orders].map(([band, issues]) => ({ band: band === "" ? null : band, issues })),
+                        placements: Object.entries(gateway.placements).map(([sprint, milestone]) => ({ sprint, milestone })),
                         mayEdit: sync.mayEdit ?? false,
                         ownerUser: sync.ownerUser ?? false,
                         onRaiden: gateway.onRaiden,

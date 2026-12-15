@@ -101,7 +101,7 @@ describe("sample goals removed (story #104)", () => {
         }
         const names = $$<HTMLElement>("button, [role='menuitem']").map((b) => `${b.textContent} ${b.getAttribute("aria-label") ?? ""}`);
         expect(names.join("|")).not.toMatch(/add goal|delete goal|remove goal|move up|move down/i);
-        expect($$(".rd-band__card [draggable='true'], .rd-goal-card__grip")).toHaveLength(0);
+        expect($$(".rd-band__card [draggable='true']:not(.rd-band__handle), .rd-goal-card__grip")).toHaveLength(0);
     });
 
     it("has no menu entry, drop or button that plans an item into a goal (AC4, G21)", async () => {

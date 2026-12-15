@@ -117,9 +117,9 @@ describe("band view (story #88)", () => {
             { id: "x", field: "F", iteration: "x", name: "x", start: "2026-11-16", end: "2026-11-29", synced: true },
         ];
         const base = { number: 1, description: "", state: "OPEN", synced: true };
-        const late = placeSprints(sprints, [{ ...base, id: "a", title: "A", due: "2026-11-16T00:00:00Z" }]);
+        const late = placeSprints(sprints, [{ ...base, id: "a", title: "A", due: "2026-11-16T00:00:00Z" }], new Map());
         expect(late.map((e) => (e.kind === "milestone" ? `M:${e.milestone.title}` : `S:${e.sprint.id}`))).toEqual(["M:A", "S:x"]);
-        const early = placeSprints(sprints, [{ ...base, id: "a", title: "A", due: "2026-11-15T23:59:00Z" }]);
+        const early = placeSprints(sprints, [{ ...base, id: "a", title: "A", due: "2026-11-15T23:59:00Z" }], new Map());
         expect(early.map((e) => (e.kind === "milestone" ? `M:${e.milestone.title}` : `S:${e.sprint.id}`))).toEqual(["M:A", "S:x"]);
         expect(early[0]!.kind === "milestone" && early[0]!.sprints).toEqual([]);
     });
