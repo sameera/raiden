@@ -1,25 +1,25 @@
 ---
 title: Grooming Milestone Headers
 aliases: [milestone headers, milestone header, no milestone separator, milestone due date]
-touches: [grooming-sprint-bands, grooming-github-links, grooming-milestone-create, milestone-sprint-placement]
-last_updated_by: "#264"
+touches: [grooming-sprint-bands, grooming-github-links, grooming-milestone-create, milestone-sprint-placement, sprint-milestone-choice]
+last_updated_by: "#311"
 status: active
 verification: verified
 ---
 
 # Grooming Milestone Headers
 
-In the Grooming band view, the sprint bands sit under headers for the milestones that contain them. A header shows the milestone and links to its edit page in GitHub. Sprints after every due date sit after a "No milestone" separator.
+In the Grooming band view, the sprint bands sit under headers for the milestones that contain them. A header shows the milestone and links to its edit page in GitHub. Sprints under no milestone sit after a "No milestone" separator.
 
 ## How It Works
 
-Sprints sort by date. Each sprint sits under the milestone with the earliest due date on or after its start, comparing calendar dates with the due date read in UTC. Sprints after every due date have no header, and a "No milestone" separator marks where they start. Milestones with no due date come after the last sprint band.
+Sprints sort by date. Each sprint sits under the milestone that milestone-sprint-placement gives it: the lead's choice first, then the dates. Sprints under no milestone have no header, and a "No milestone" separator marks where they start. Milestones with no due date come after the last sprint band.
 
 A header shows the title, due date, first sprint's start, description and a link to edit the milestone in GitHub.
 
 ## Key Invariants
 
-1. A milestone header and the "No milestone" separator never take a dropped row.
+1. A milestone header and the "No milestone" separator never take a dropped row. They take a dropped sprint, as sprint-milestone-choice states.
 2. A sprint sits under at most one milestone header.
 
 ## Integration Points
@@ -28,6 +28,7 @@ A header shows the title, due date, first sprint's start, description and a link
 - [grooming-github-links](grooming-github-links.md) — each header links to the milestone's edit page in GitHub, in a new tab under the same link rules.
 - [grooming-milestone-create](grooming-milestone-create.md) — a milestone created from Grooming gets its header at once, under these rules.
 - [milestone-sprint-placement](milestone-sprint-placement.md) — the headers place sprints by the rule that page states, which the Timeline shares, with open dated milestones as the only candidates.
+- [sprint-milestone-choice](sprint-milestone-choice.md) — a header, or any sprint band under it, is a drop target for a dragged sprint, and "No milestone" is one too.
 
 ## Decision Log
 
@@ -42,3 +43,6 @@ Closed milestones showed as headers and pulled sprints under releases that were 
 
 ### 2026-12-11 — #264 — Reciprocal link from milestone-sprint-placement
 Grooming now places sprints through the one rule the Timeline also uses, which milestone-sprint-placement records. Grooming's result is unchanged: only open milestones with a due date take sprints, and closed milestones get no header.
+
+### 2026-12-14 — #311 — Headers follow the lead's choice, and a header takes a sprint drop
+A sprint now sits under the milestone the lead chose, and the dates decide only when no choice applies. A header and the group under it take a dragged sprint, so a lead does not scroll to a thin header line for every move. Refuted alternative: only the header takes the drop. It is simpler. It lost because a milestone's header can be off screen while its sprints are in view.

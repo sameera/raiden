@@ -1,8 +1,8 @@
 ---
 title: Grooming Sprint Assignments
 aliases: [sprint assignment, move issue to sprint, unsynced with GitHub flag, sprint move, no-sprint mark]
-touches: [grooming-sprint-bands, live-backlog-rows, grooming-sync, sprint-goals, raiden-sprints, grooming-side-sheet, grooming-sprint-moves, grooming-parent-drops, project-iteration-write, grooming-band-order, raiden-project]
-last_updated_by: "#291"
+touches: [grooming-sprint-bands, live-backlog-rows, grooming-sync, sprint-goals, raiden-sprints, grooming-side-sheet, grooming-sprint-moves, grooming-parent-drops, project-iteration-write, grooming-band-order, raiden-project, sprint-milestone-choice]
+last_updated_by: "#311"
 status: active
 verification: verified
 ---
@@ -42,6 +42,7 @@ A drop on the side sheet saves the explicit no-sprint mark, so the issue stays t
 - [project-iteration-write](project-iteration-write.md) — with a linked project, a move sets or clears the issue's iteration in GitHub through this write.
 - [grooming-band-order](grooming-band-order.md) — a drop into a Raiden sprint band or the side sheet also saves that place's order.
 - [raiden-project](raiden-project.md) — on a Raiden Project every move saves an assignment in Raiden, and no row carries the out-of-sync mark.
+- [sprint-milestone-choice](sprint-milestone-choice.md) — a sprint drag saves a milestone choice, not an issue assignment, and a milestone still takes no dropped issue.
 
 ## Decision Log
 
@@ -62,3 +63,6 @@ Epic #149 writes a move into a project sprint to GitHub, so GitHub's iteration n
 
 ### 2026-12-13 — #291 — Reciprocal link from raiden-project, and the drag-source invariant moves out
 On a Raiden Project no move writes an iteration, and Raiden reads no GitHub sprint, so no row carries the out-of-sync mark, which raiden-project records. Other repositories keep the flag as before. The new edge put this page's own content over the 400-word cap, which it had already passed at 407 words. Invariant 5 said which drags move an issue. It describes how a move is made, so it moved word for word to grooming-sprint-moves as that page's invariant 4. Refuted alternative: none.
+
+### 2026-12-14 — #311 — Reciprocal link from sprint-milestone-choice
+sprint-milestone-choice added a touch to this page, so this page now lists it.
