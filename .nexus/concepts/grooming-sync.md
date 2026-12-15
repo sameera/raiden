@@ -1,8 +1,8 @@
 ---
 title: Grooming Sync
 aliases: [sprint sync, milestone sync, raiden records, repository partition, origin marker]
-touches: [grooming-sprint-bands, github-client, github-sign-in, sprint-goals, grooming-sprint-assignments, raiden-sprints, grooming-sync-source, grooming-band-order, backlog-project, grooming-milestone-create, project-iteration-create, sprint-objectives, objective-limit, roadmap-timeline, milestone-sprint-placement, raiden-project]
-last_updated_by: "#291"
+touches: [grooming-sprint-bands, github-client, github-sign-in, sprint-goals, grooming-sprint-assignments, raiden-sprints, grooming-sync-source, grooming-band-order, backlog-project, grooming-milestone-create, project-iteration-create, sprint-objectives, objective-limit, roadmap-timeline, milestone-sprint-placement, raiden-project, sprint-milestone-choice]
+last_updated_by: "#311"
 status: active
 verification: verified
 ---
@@ -21,7 +21,7 @@ That project and field are the sync source, which grooming-sync-source picks and
 
 On a Raiden Project, the sync reads no linked project, changes no sprint record or sync source, and syncs milestones only.
 
-A sync updates renamed or re-dated items in place and deletes items GitHub no longer has. It answers only after every write succeeded. The answer also carries every sprint goal record, every sprint's ranked objectives, the repository's objective limit, every saved band order, the caller's may-edit flag, the backlog project, the owner type and the planning choice.
+A sync updates renamed or re-dated items in place and deletes items GitHub no longer has. It answers only after every write succeeded. The answer also carries every sprint goal record, every sprint's ranked objectives, the repository's objective limit, every saved band order, every sprint's saved milestone choice, the caller's may-edit flag, the backlog project, the owner type and the planning choice.
 
 ## Key Invariants
 
@@ -49,6 +49,7 @@ A sync updates renamed or re-dated items in place and deletes items GitHub no lo
 - [roadmap-timeline](roadmap-timeline.md) — the Timeline runs this same sync each time it opens and shows the milestones, sprints, goals and objectives from its answer.
 - [milestone-sprint-placement](milestone-sprint-placement.md) — the answer carries each closed milestone's close moment, which the placement rule reads as the close day.
 - [raiden-project](raiden-project.md) — the sync reads the planning choice before any project step, and on a Raiden Project syncs milestones only.
+- [sprint-milestone-choice](sprint-milestone-choice.md) — the answer carries every saved milestone choice, and a sync never changes or deletes one.
 
 ## Decision Log
 
@@ -84,3 +85,6 @@ The Timeline shows when a delivered milestone closed, and nothing read that befo
 
 ### 2026-12-13 — #291 — Raiden Project skips every project step
 A repository on a Raiden Project must cause no GitHub project traffic, and a page opened before the switch does not know about the choice, so the backend decides. The identity read is now its own request, so the sync knows the choice before it asks for linked projects, and GitHub's refusal of a personal repository's project list no longer hides the identity. Skipping the sprint step removes the only path that could delete a sprint. Refuted alternative: block project requests in the browser's shared GitHub connection. It would not cover the backend's own project reads and writes, and an older page would not have the check.
+
+### 2026-12-14 — #311 — Saved milestone choices ride in the answer, in records the sync never touches
+A lead's milestone choice for a sprint is kept in one record per sprint. The sync reconciles only the sprint, milestone and source prefixes, so this record is never rewritten or deleted, and invariant 3 holds. The answer lists the choices as placements. Trade-off: a choice stays stored after its sprint is deleted in GitHub, and the answer grows by one record per dragged sprint. Refuted alternative: keep the choice on the sprint's own record. It needs no new kind of record. It lost because the sync replaces those records whole, so one mistake there would erase the lead's plan.

@@ -1,8 +1,8 @@
 ---
 title: Sprint Goals
 aliases: [sprint goal, goal field, goal editor, goal save, may-edit flag, goal cap, not saved]
-touches: [grooming-sprint-bands, grooming-sync, github-client, grooming-sprint-assignments, raiden-sprints, sprint-objectives, sprint-card-save-queue, roadmap-timeline]
-last_updated_by: "#264"
+touches: [grooming-sprint-bands, grooming-sync, github-client, grooming-sprint-assignments, raiden-sprints, sprint-objectives, sprint-card-save-queue, roadmap-timeline, sprint-milestone-choice]
+last_updated_by: "#311"
 status: active
 verification: verified
 ---
@@ -39,6 +39,7 @@ On each write the backend asks GitHub for the caller's role, with the caller's t
 - [sprint-objectives](sprint-objectives.md) — the goal field sits above the sprint's objectives, which are a separate record that a goal save never changes.
 - [sprint-card-save-queue](sprint-card-save-queue.md) — a goal save joins the card's one queue with the objective changes, and a newer goal text replaces one that has not started.
 - [roadmap-timeline](roadmap-timeline.md) — the Timeline shows each sprint's goal as plain text on its sprint block, in its card and in the narrow list, and never edits it.
+- [sprint-milestone-choice](sprint-milestone-choice.md) — the may-edit flag and role check that gate goal fields also gate the sprint drag handle.
 
 ## Decision Log
 
@@ -59,3 +60,6 @@ Sprints now hold ranked objectives beside the goal. The goal stays the record it
 
 ### 2026-12-11 — #264 — Reciprocal link from roadmap-timeline
 The Timeline now shows each sprint's goal, which roadmap-timeline records. It reads the goal from the sync answer, shows it as plain text, and offers no edit, so goals still change only in Grooming.
+
+### 2026-12-14 — #311 — Reciprocal link from sprint-milestone-choice
+sprint-milestone-choice added a touch to this page, so this page now lists it.
