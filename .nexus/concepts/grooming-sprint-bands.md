@@ -1,8 +1,8 @@
 ---
 title: Grooming Sprint Bands
 aliases: [band view, sprint bands, sprint card, goal column, backlog column, hide empty iterations]
-touches: [live-backlog, grooming-backlog-view, grooming-sync, live-backlog-rows, sprint-goals, raiden-app-shell, grooming-sprint-assignments, raiden-sprints, grooming-side-sheet, grooming-milestone-headers, grooming-sprint-progress, grooming-parent-drops, grooming-band-order, grooming-issue-sheet, sprint-objectives, grooming-band-stacking, issue-sheet-relations]
-last_updated_by: "#296"
+touches: [live-backlog, grooming-backlog-view, grooming-sync, live-backlog-rows, sprint-goals, raiden-app-shell, grooming-sprint-assignments, raiden-sprints, grooming-side-sheet, grooming-milestone-headers, grooming-sprint-progress, grooming-parent-drops, grooming-band-order, grooming-issue-sheet, sprint-objectives, grooming-band-stacking, issue-sheet-relations, grooming-carry-over-band]
+last_updated_by: "#324"
 status: active
 verification: verified
 ---
@@ -15,7 +15,7 @@ For a signed-in lead, Grooming shows the backlog as one band per sprint, under h
 
 A Grooming load runs the Grooming sync and the backlog load together, and bands show only after both succeeded. A failure names its cause and offers one Try again for both.
 
-Each issue goes in the band of its sprint, as grooming-sprint-assignments decides. An issue with no sprint goes in the side sheet, and no band holds issues with no sprint. Bands sort by date, under the milestone headers that grooming-milestone-headers places. With "Hide empty iterations" on, an empty sprint hides only once it has ended.
+Each issue goes in the band of its sprint, as grooming-sprint-assignments decides. An issue with no sprint goes in the side sheet, and no band holds issues with no sprint. Bands sort by date, under the milestone headers that grooming-milestone-headers places. With "Hide empty iterations" on, an empty sprint hides only once it has ended. An ended sprint that still holds an issue gets no band of its own, whatever the switches say; grooming-carry-over-band shows its rows.
 
 A sprint card shows the sprint's name, dates, optional sprint goal and ranked objectives. Only the current sprint's band carries the glow around its card and issue rows; its card carries the progress bar that grooming-sprint-progress describes. How a band stacks by width is in grooming-band-stacking.
 
@@ -48,6 +48,7 @@ A sprint card shows the sprint's name, dates, optional sprint goal and ranked ob
 - [sprint-objectives](sprint-objectives.md) — each sprint card lists its sprint's ranked objectives under the goal, as fields for a goal editor and as text for everyone else.
 - [grooming-band-stacking](grooming-band-stacking.md) — the stacking page says when a band shows its card beside its rows and when above them.
 - [issue-sheet-relations](issue-sheet-relations.md) — the sheet's Sprint fact names the sprint whose band holds the issue.
+- [grooming-carry-over-band](grooming-carry-over-band.md) — the band sits above the sprint bands and takes the ended sprints that still hold issues out of them.
 
 ## Decision Log
 
@@ -89,3 +90,6 @@ A sprint card now shows the sprint's ranked objectives under its optional sprint
 
 ### 2026-12-12 — #296 — Reciprocal link from issue-sheet-relations
 The new issue-sheet-relations page names this page as a neighbour, so this page names it back.
+
+### 2026-12-16 — #324 — Ended sprints that hold issues leave the sprint bands
+"Hide completed iterations" hid a completed sprint even when it held open issues, so carried-over work dropped out of view. An ended sprint that still holds an issue now has no band of its own, with the switch on or off, and the new carry-over band shows its rows, so each issue shows once. An ended sprint with no issue follows the switch as before. The new grooming-carry-over-band page names this page as a neighbour, so this page names it back. Refuted alternative: keep such a sprint's band with the switch off and copy its issues into the carry-over band. It lost because each issue would show twice.

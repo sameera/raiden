@@ -1,8 +1,8 @@
 ---
 title: Grooming Milestone Headers
 aliases: [milestone headers, milestone header, no milestone separator, milestone due date]
-touches: [grooming-sprint-bands, grooming-github-links, grooming-milestone-create, milestone-sprint-placement, sprint-milestone-choice]
-last_updated_by: "#311"
+touches: [grooming-sprint-bands, grooming-github-links, grooming-milestone-create, milestone-sprint-placement, sprint-milestone-choice, grooming-carry-over-band]
+last_updated_by: "#324"
 status: active
 verification: verified
 ---
@@ -29,6 +29,7 @@ A header shows the title, due date, first sprint's start, description and a link
 - [grooming-milestone-create](grooming-milestone-create.md) — a milestone created from Grooming gets its header at once, under these rules.
 - [milestone-sprint-placement](milestone-sprint-placement.md) — the headers place sprints by the rule that page states, which the Timeline shares, with open dated milestones as the only candidates.
 - [sprint-milestone-choice](sprint-milestone-choice.md) — a header, or any sprint band under it, is a drop target for a dragged sprint, and "No milestone" is one too.
+- [grooming-carry-over-band](grooming-carry-over-band.md) — a milestone not yet due keeps its header for its current sprints, while the band shows its ended sprints under its name.
 
 ## Decision Log
 
@@ -46,3 +47,6 @@ Grooming now places sprints through the one rule the Timeline also uses, which m
 
 ### 2026-12-14 — #311 — Headers follow the lead's choice, and a header takes a sprint drop
 A sprint now sits under the milestone the lead chose, and the dates decide only when no choice applies. A header and the group under it take a dragged sprint, so a lead does not scroll to a thin header line for every move. Refuted alternative: only the header takes the drop. It is simpler. It lost because a milestone's header can be off screen while its sprints are in view.
+
+### 2026-12-16 — #324 — Reciprocal link from grooming-carry-over-band
+A milestone that is not yet due keeps its header above its current sprints, while the carry-over band shows its ended sprints' issues under its name, which grooming-carry-over-band records.

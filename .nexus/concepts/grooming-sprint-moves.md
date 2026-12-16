@@ -1,8 +1,8 @@
 ---
 title: Grooming Sprint Moves
 aliases: [sprint move, drop a row, Alt+Shift move, edge scroll, drag scroll, move rollback]
-touches: [grooming-sprint-assignments, grooming-side-sheet, grooming-parent-drops]
-last_updated_by: "#291"
+touches: [grooming-sprint-assignments, grooming-side-sheet, grooming-parent-drops, grooming-carry-over-band]
+last_updated_by: "#324"
 status: active
 verification: verified
 ---
@@ -13,7 +13,7 @@ An editor moves an issue to another sprint in Grooming by dragging its row or wi
 
 ## How It Works
 
-A drop puts the row at the top of the target band, from another band or from the side sheet. Alt+Shift+Down and Alt+Shift+Up go to the next and previous band. The side sheet is the last stop in that order. When an ancestor of the row shows in the target band, the row lands under it instead, and a parent takes its subtree, as grooming-parent-drops describes.
+A drop puts the row at the top of the target band, from another band or from the side sheet. Alt+Shift+Down and Alt+Shift+Up go to the next and previous band. The side sheet is the last stop in that order. Ended sprints are not stops, and from the carry-over band Alt+Shift+Down goes to the first shown sprint band. When an ancestor of the row shows in the target band, the row lands under it instead, and a parent takes its subtree, as grooming-parent-drops describes.
 
 A move shows at once. Each row sends one save at a time. A failed save puts the row back in its last saved band and announces why. There is no undo.
 
@@ -25,12 +25,14 @@ During any row drag, holding the pointer near the top or bottom of the visible b
 2. A failed save puts the row back in its last saved band.
 3. A drag that crosses an edge zone without a hold does not scroll the page.
 4. Only a drag of a Raiden row moves an issue. A drag from outside Raiden, or one carrying text, files or a link, moves nothing, and a drag that starts on an issue link moves the row.
+5. An ended sprint takes a dropped row only from its own rows, as a reorder.
 
 ## Integration Points
 
 - [grooming-sprint-assignments](grooming-sprint-assignments.md) — each drop or Alt+Shift move saves through the assignment write.
 - [grooming-side-sheet](grooming-side-sheet.md) — a drag from the side sheet is a sprint move, and edge scroll stops above the drawer.
 - [grooming-parent-drops](grooming-parent-drops.md) — which rows move with a dropped or Alt+Shift-moved row, and where they land when an ancestor shows in the band.
+- [grooming-carry-over-band](grooming-carry-over-band.md) — a carried issue leaves the band by a drag or an Alt+Shift move, and the band takes no drop from outside.
 
 ## Decision Log
 
@@ -42,3 +44,6 @@ Epic #143 places a dropped or Alt+Shift-moved row directly under its nearest anc
 
 ### 2026-12-13 — #291 — Drag-source invariant moved from grooming-sprint-assignments
 The rule for which drags move an issue describes how a move is made, which this page covers. It moved here word for word from grooming-sprint-assignments, whose own content had passed the 400-word cap. Its meaning is unchanged. Refuted alternative: none.
+
+### 2026-12-16 — #324 — Ended sprints take no moved row
+A carried issue is moved out of the carry-over band by a drag or an Alt+Shift move under the existing rules. An ended sprint now refuses every drop except a reorder of its own rows, and Alt+Shift moves skip ended sprints. Moving work back into an ended sprint is never planning, and refusing it keeps the carry count from rising when a move is saved. The new grooming-carry-over-band page names this page as a neighbour, so this page names it back. Trade-off: work can no longer be put into an ended sprint from Grooming, which the view with "Hide completed iterations" off allowed. Refuted alternative: allow drops into ended sprints as before. It lost because it lets work be carried back into the past.
