@@ -50,8 +50,8 @@ afterEach(() => {
     vi.useRealTimers();
 });
 
-function live(issues: FakeIssue[], milestones = MILESTONES): FakeGitHub {
-    return fakeGitHub({ issues, sync: { source: SOURCE, sprints: SPRINTS, milestones, mayEdit: true } });
+function live(issues: FakeIssue[], milestones = MILESTONES, sprints = SPRINTS): FakeGitHub {
+    return fakeGitHub({ issues, sync: { source: SOURCE, sprints, milestones, mayEdit: true } });
 }
 async function open(gateway: FakeGitHub, hideCompleted: boolean): Promise<void> {
     stored[BAND_FILTERS] = { hideCompleted, hideEmpty: false };
@@ -181,9 +181,40 @@ describe("the carry-over band lists open issues from ended sprints (story #325)"
         expect(carry()!.querySelector(".rd-band__goal, .rd-band__goal-edit, textarea")).toBeNull();
     });
 
-    it("groups the issues under the milestone of their sprint, with the main header kept for a not-yet-due milestone", async () => {
+    it("groups the issues under the milestone of their sprint (324:G7)", async () => {
         await open(live(ISSUES), true);
         expect($$(".rd-carry__milestone").map((h) => h.textContent)).toEqual(["Alpha"]);
+        expect($$(".rd-carry__group[data-milestone='M_1'] .rd-carry__sprint").map((e) => e.getAttribute("data-sprint"))).toEqual(["F#old", "F#past"]);
+    });
+
+    it("keeps the sprints of a closed milestone under its name (324:G7)", async () => {
+        const closed = { ...milestone(1, "Alpha", "2026-11-15T00:00:00Z", "CLOSED"), closed: "2026-11-16T12:00:00Z" };
+        await open(live(ISSUES, [closed, MILESTONES[1]!]), true);
+        expect($$(".rd-carry__milestone").map((h) => h.textContent)).toEqual(["Alpha"]);
+        expect(carryRows("past")).toEqual(["1"]);
+        expect($$(".rd-milestone").map((h) => h.dataset.title)).not.toContain("Alpha");
+    });
+
+    it("shows a not-yet-due milestone's ended sprint under its name in the band and keeps its main header above its current sprints (324:G8)", async () => {
+        const sprints = [sprint("late", "2026-11-16", "2026-11-19"), sprint("now", "2026-11-16", "2026-11-29")];
+        const milestones = [milestone(2, "Beta", "2026-12-31T00:00:00Z")];
+        await open(live([{ n: 1, sprints: [at("late")] }, { n: 3, sprints: [at("now")] }], milestones, sprints), true);
+        expect($$(".rd-carry__milestone").map((h) => h.textContent)).toEqual(["Beta"]);
+        expect(carryRows("late")).toEqual(["1"]);
+        const header: Element = $(`.rd-milestone[data-milestone="M_2"]`)!;
+        expect(header).not.toBeNull();
+        const now: Element = $(`.rd-band[data-sprint="F#now"]`)!;
+        expect(header.compareDocumentPosition(now) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+        expect(carry()!.compareDocumentPosition(header) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    });
+
+    it("draws no group for a milestone whose sprints hold no open issue, and puts sprints with no milestone last (324:G9)", async () => {
+        await open(live([{ n: 1, sprints: [at("old")] }, { n: 2, sprints: [at("now")] }]), true);
+        // Alpha holds "old"; Beta's sprints hold nothing that ended.
+        expect($$(".rd-carry__group").map((g) => g.dataset.milestone)).toEqual(["M_1"]);
+        const gateway = live([{ n: 1, sprints: [at("old")] }, { n: 2, sprints: [at("now")] }], [], SPRINTS);
+        await open(gateway, true);
+        expect($$(".rd-carry__milestone").map((h) => h.textContent)).toEqual(["No milestone"]);
     });
 });
 

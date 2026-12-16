@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest";
 import type { Milestone, Sprint } from "./groomingsync.ts";
 import { filterEntries, placeSprints, type BandEntry } from "./bands.tsx";
 import { carryGroups, carryingSprints, dropAllowed } from "./carryover.ts";
-import { NO_CHOICES } from "./timelinelogic.ts";
+import { NO_CHOICES, placement } from "./timelinelogic.ts";
 
 const TODAY = "2026-11-20";
 const day = (n: number): string => new Date(Date.parse(`${TODAY}T00:00:00Z`) + n * 86_400_000).toISOString().slice(0, 10);
@@ -110,7 +110,27 @@ describe("carryGroups", () => {
         }
     });
 
-    it("keeps a closed milestone's sprints under that milestone", () => {
+    it("puts each carried sprint under the milestone the Timeline places it under, with no empty group and No milestone last (324:G7, 324:G9)", () => {
+        for (const seed of SEEDS) {
+            const { sprints, milestones, assigned } = world(seed);
+            const carrying = carryingSprints(sprints, assigned, TODAY);
+            const { under } = placement(sprints, milestones, NO_CHOICES, true);
+            const groups = carryGroups(sprints, milestones, NO_CHOICES, carrying);
+            for (const g of groups) {
+                expect(g.sprints.length, `seed ${seed}`).toBeGreaterThan(0);
+                for (const s of g.sprints) {
+                    const home = g.milestone === null ? null : g.milestone.id;
+                    const timeline = [...under.entries()].find(([, list]) => list.some((x) => x.id === s.id))?.[0] ?? null;
+                    expect(home, `seed ${seed} ${s.id}`).toBe(timeline);
+                }
+            }
+            const names = groups.map((g) => g.milestone?.id ?? null);
+            expect(names.indexOf(null) === -1 || names.indexOf(null) === names.length - 1, `seed ${seed}`).toBe(true);
+            expect(new Set(names).size, `seed ${seed}`).toBe(names.length);
+        }
+    });
+
+    it("keeps a closed milestone's sprints under that milestone (324:G7)", () => {
         const sprints = [sprint(1, -20, -7)];
         const groups = carryGroups(sprints, [milestone(1, -7, "CLOSED", -6), milestone(2, 30)], NO_CHOICES, new Set(["S1"]));
         expect(groups.map((g) => g.milestone?.id ?? null)).toEqual(["M1"]);
