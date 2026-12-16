@@ -11,7 +11,7 @@ import { useRepo, type Repo } from "./repo.tsx";
 import { LoadStatus, MESSAGES, useBacklogLoad, type BacklogSync, type LiveSource, type LoadCause, type LoadState } from "./livebacklog.tsx";
 import { applyEdits, dropFinished, finishedFor, movedBands, recordEdit, seedFinished, storeFinished, syncToSave, writtenSprints, type Edit, type EditInput, type Finished } from "./groomingcache.ts";
 import { dueDate, placement, type Choices } from "./timelinelogic.ts";
-import { carryGroups, carryingSprints, dropAllowed, type CarryGroup } from "./carryover.ts";
+import { CARRY_COLLAPSED, carryGroups, carryingSprints, dropAllowed, readCarryCollapsed, type CarryGroup } from "./carryover.ts";
 import { SWITCH_CAUSE_TEXT, switchToRaiden, warningKind, type SwitchCause } from "./raidenproject.ts";
 import { readChoice } from "./projectchoice.ts";
 import { syncGrooming, type Milestone, type Objective, type Sprint, type SyncLoad } from "./groomingsync.ts";
@@ -877,6 +877,24 @@ export function BandPage({ live, backlogWidth, onBacklogWidth, sheetWidth, onShe
         setFilters(value);
         onBandFilters?.(value);
     };
+    // The carry-over band's collapsed state: read once from the host's store, written on each toggle (epic #324, D5).
+    const [carryCollapsed, setCarryCollapsedState] = useState<boolean>(false);
+    useEffect(() => {
+        let live_: boolean = true;
+        void live.prefs?.get(CARRY_COLLAPSED).then((value: unknown) => {
+            if (live_) {
+                setCarryCollapsedState(readCarryCollapsed(value));
+            }
+        });
+        return () => {
+            live_ = false;
+        };
+    }, [live.prefs]);
+    const toggleCarry = (): void => {
+        const next: boolean = !carryCollapsed;
+        setCarryCollapsedState(next);
+        void live.prefs?.set(CARRY_COLLAPSED, next);
+    };
     const { state, sync, progress, refresh, cached, choiceUnknown, fromSaved, moved, written: editedGitHub, edit, addSprint, addMilestone } = useGroomingLoad(live, repo, attempt);
     // A fresh sync's answer is also an answer to the shell's choice read (D8). A remembered copy is not.
     const choice = useContext(ChoiceContext);
@@ -1573,9 +1591,12 @@ export function BandPage({ live, backlogWidth, onBacklogWidth, sheetWidth, onShe
                             <section class="rd-carry" data-carry="" aria-label="Carried over from ended sprints">
                                 <div class="rd-band__card">
                                     <div class="rd-band__label">
-                                        <b class="rd-band__name">Carried over</b>
+                                        <button type="button" class="rd-btn rd-btn--sm rd-carry__toggle" data-carry-toggle="" aria-expanded={!carryCollapsed} onClick={toggleCarry}>
+                                            Carried over
+                                        </button>
                                     </div>
                                 </div>
+                                {!carryCollapsed && (
                                 <div class="rd-carry__rows">
                                     {carried.map((group: CarryGroup) => (
                                         <div class="rd-carry__group" key={`c:${group.milestone?.id ?? NO_PLACE}`} data-milestone={group.milestone?.id ?? ""}>
@@ -1616,6 +1637,7 @@ export function BandPage({ live, backlogWidth, onBacklogWidth, sheetWidth, onShe
                                         </div>
                                     ))}
                                 </div>
+                                )}
                             </section>
                         )}
                         {entries.map((entry: BandEntry, at: number) =>

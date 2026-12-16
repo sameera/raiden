@@ -41,3 +41,13 @@ export function carryGroups(sprints: Sprint[], milestones: Milestone[], choices:
 export function dropAllowed(target: Sprint, from: string | null, today: string): boolean {
     return target.end >= today || from === target.id;
 }
+
+// The preference key for the band's collapsed state, kept per browser beside the other view settings
+// (epic #324, D5).
+export const CARRY_COLLAPSED: string = "groomCarryCollapsed";
+
+// The stored collapsed state. Only a stored true reads as collapsed, so the first load, and any
+// value this code did not write, start expanded (D5, G12).
+export function readCarryCollapsed(value: unknown): boolean {
+    return value === true;
+}
