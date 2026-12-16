@@ -192,7 +192,7 @@ describe("the carry-over band lists open issues from ended sprints (story #325)"
         await open(live(ISSUES, [closed, MILESTONES[1]!]), true);
         expect($$(".rd-carry__milestone").map((h) => h.textContent)).toEqual(["Alpha"]);
         expect(carryRows("past")).toEqual(["1"]);
-        expect($$(".rd-milestone").map((h) => h.dataset.title)).not.toContain("Alpha");
+        expect($$<HTMLElement>(".rd-milestone").map((h) => h.dataset.title)).not.toContain("Alpha");
     });
 
     it("shows a not-yet-due milestone's ended sprint under its name in the band and keeps its main header above its current sprints (324:G8)", async () => {
@@ -211,7 +211,7 @@ describe("the carry-over band lists open issues from ended sprints (story #325)"
     it("draws no group for a milestone whose sprints hold no open issue, and puts sprints with no milestone last (324:G9)", async () => {
         await open(live([{ n: 1, sprints: [at("old")] }, { n: 2, sprints: [at("now")] }]), true);
         // Alpha holds "old"; Beta's sprints hold nothing that ended.
-        expect($$(".rd-carry__group").map((g) => g.dataset.milestone)).toEqual(["M_1"]);
+        expect($$<HTMLElement>(".rd-carry__group").map((g) => g.dataset.milestone)).toEqual(["M_1"]);
         const gateway = live([{ n: 1, sprints: [at("old")] }, { n: 2, sprints: [at("now")] }], [], SPRINTS);
         await open(gateway, true);
         expect($$(".rd-carry__milestone").map((h) => h.textContent)).toEqual(["No milestone"]);
