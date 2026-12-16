@@ -157,7 +157,7 @@
 .rd-band-filters__menu { min-width: 240px; }
 .rd-band-filters__item { display: flex; align-items: center; gap: var(--rd-space-2); white-space: nowrap; }
 .rd-band-filters__check { width: 16px; flex: none; color: var(--rd-brand-fg); font-weight: 700; text-align: center; }
-.rd-bands__head, .rd-band, .rd-milestone {
+.rd-bands__head, .rd-band, .rd-milestone, .rd-carry {
     display: grid;
     grid-template-columns: minmax(0, 1fr) var(--rd-divider-w) minmax(0, var(--rd-backlog-w, calc(75% - var(--rd-divider-w))));
     align-items: stretch;
@@ -207,6 +207,15 @@
 .rd-band__card { min-height: var(--rd-space-8, 32px); padding: var(--rd-space-3); border-radius: var(--rd-radius-md); }
 .rd-band__rows { border-radius: var(--rd-radius-md); background: var(--rd-canvas); padding: var(--rd-space-2); }
 .rd-band__rows:empty { display: none; }
+/* The carry-over band (epic #324): above every milestone header, its label in the goal column and its
+   milestone groups and ended-sprint sections in the backlog column. */
+.rd-carry { border-top: 1px solid var(--rd-border); padding-top: var(--rd-space-2); }
+.rd-carry__rows { grid-column: 3; border-radius: var(--rd-radius-md); background: var(--rd-canvas); padding: var(--rd-space-2); }
+.rd-carry__milestone { margin: var(--rd-space-2) 0 var(--rd-space-1); color: var(--rd-fg-muted); }
+.rd-carry__sprint { padding: var(--rd-space-1) 0; }
+.rd-carry__sprint.is-over { box-shadow: var(--rd-shadow-glow); border-radius: var(--rd-radius-md); }
+.rd-carry__name { margin: 0; display: flex; flex-wrap: wrap; gap: var(--rd-space-2); align-items: baseline; font-weight: 600; }
+.rd-bands--stacked .rd-carry__rows { grid-column: 1; }
 .rd-band__label { display: flex; flex-wrap: wrap; gap: var(--rd-space-2); align-items: baseline; }
 .rd-band__dates { color: var(--rd-fg-muted); font-variant-numeric: tabular-nums; }
 .rd-milestone { padding: var(--rd-space-2) 0; }
@@ -236,7 +245,7 @@
    divider hides, and long issue titles wrap, so a 360px page never scrolls sideways. */
 .rd-bands, .rd-band, .rd-band__card, .rd-band__rows, .rd-band__list, .rd-lb-row, .rd-lb-head { min-width: 0; max-width: 100%; }
 .rd-bands .rd-lb-row .rd-ref__title { overflow-wrap: anywhere; white-space: normal; }
-.rd-bands--stacked .rd-band, .rd-bands--stacked .rd-milestone { grid-template-columns: minmax(0, 1fr); gap: var(--rd-space-2); }
+.rd-bands--stacked .rd-band, .rd-bands--stacked .rd-milestone, .rd-bands--stacked .rd-carry { grid-template-columns: minmax(0, 1fr); gap: var(--rd-space-2); }
 .rd-bands--stacked .rd-band__card, .rd-bands--stacked .rd-band__rows, .rd-bands--stacked .rd-milestone > * { grid-column: 1; }
 
 /* Below 760px the expanded sidebar overlays the page instead of taking its width (G34). The page
@@ -579,3 +588,4 @@ ol.rd-band__objectives:not(.rd-band__objectives-edit *) { list-style: decimal in
 
 @media (prefers-reduced-motion: reduce) { .rd-rm-ms { transition: none; } }
 .rd-owner { margin-left: var(--rd-space-2); color: var(--rd-fg-muted); white-space: nowrap; overflow-wrap: normal; }
+.rd-carry__count { margin-left: var(--rd-space-2); color: var(--rd-fg-muted); }

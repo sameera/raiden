@@ -11,6 +11,7 @@ import { useRepo, type Repo } from "./repo.tsx";
 import { LoadStatus, MESSAGES, useBacklogLoad, type BacklogSync, type LiveSource, type LoadCause, type LoadState } from "./livebacklog.tsx";
 import { applyEdits, dropFinished, finishedFor, movedBands, recordEdit, seedFinished, storeFinished, syncToSave, writtenSprints, type Edit, type EditInput, type Finished } from "./groomingcache.ts";
 import { dueDate, placement, type Choices } from "./timelinelogic.ts";
+import { CARRY_COLLAPSED, carryCount, carryGroups, carryingSprints, dropAllowed, readCarryCollapsed, type CarryGroup } from "./carryover.ts";
 import { SWITCH_CAUSE_TEXT, switchToRaiden, warningKind, type SwitchCause } from "./raidenproject.ts";
 import { readChoice } from "./projectchoice.ts";
 import { syncGrooming, type Milestone, type Objective, type Sprint, type SyncLoad } from "./groomingsync.ts";
@@ -101,9 +102,18 @@ export function readBandFilters(value: unknown): BandFilters {
 // too; a header that never held sprints stays. `occupied` holds the ids of sprints with rows. An
 // empty sprint hides only once it has ended, so the current sprint and every later one stay drop
 // targets (story #138, D8, G16).
-export function filterEntries(entries: BandEntry[], filters: BandFilters, today: string, occupied: Set<string>, current: string | null): BandEntry[] {
+// `carrying` holds the ended sprints that hold issues: the carry-over band shows them, so their own
+// bands go whatever the filters say (epic #324, D1).
+export function filterEntries(
+    entries: BandEntry[],
+    filters: BandFilters,
+    today: string,
+    occupied: Set<string>,
+    current: string | null,
+    carrying: Set<string> = new Set(),
+): BandEntry[] {
     const empty = (s: Sprint): boolean => !occupied.has(s.id) && s.id !== current && s.end < today;
-    const shows = (s: Sprint): boolean => !(filters.hideCompleted && s.end < today) && !(filters.hideEmpty && empty(s));
+    const shows = (s: Sprint): boolean => !carrying.has(s.id) && !(filters.hideCompleted && s.end < today) && !(filters.hideEmpty && empty(s));
     return entries.filter((e: BandEntry) => (e.kind === "sprint" ? shows(e.sprint) : e.sprints.length === 0 || e.sprints.some(shows)));
 }
 
@@ -867,6 +877,24 @@ export function BandPage({ live, backlogWidth, onBacklogWidth, sheetWidth, onShe
         setFilters(value);
         onBandFilters?.(value);
     };
+    // The carry-over band's collapsed state: read once from the host's store, written on each toggle (epic #324, D5).
+    const [carryCollapsed, setCarryCollapsedState] = useState<boolean>(false);
+    useEffect(() => {
+        let live_: boolean = true;
+        void live.prefs?.get(CARRY_COLLAPSED).then((value: unknown) => {
+            if (live_) {
+                setCarryCollapsedState(readCarryCollapsed(value));
+            }
+        });
+        return () => {
+            live_ = false;
+        };
+    }, [live.prefs]);
+    const toggleCarry = (): void => {
+        const next: boolean = !carryCollapsed;
+        setCarryCollapsedState(next);
+        void live.prefs?.set(CARRY_COLLAPSED, next);
+    };
     const { state, sync, progress, refresh, cached, choiceUnknown, fromSaved, moved, written: editedGitHub, edit, addSprint, addMilestone } = useGroomingLoad(live, repo, attempt);
     // A fresh sync's answer is also an answer to the shell's choice read (D8). A remembered copy is not.
     const choice = useContext(ChoiceContext);
@@ -1071,7 +1099,19 @@ export function BandPage({ live, backlogWidth, onBacklogWidth, sheetWidth, onShe
         () => new Set([...assigned.values()].filter((band: string | null): band is string => band !== null)),
         [assigned],
     );
-    const filtered: BandEntry[] = filterEntries(placed, bandFilters, localToday(), occupied, sync?.ok ? (sync.current?.id ?? null) : null);
+    const today: string = localToday();
+    // The ended sprints that still hold issues: the carry-over band draws them, not the main bands (epic #324, D1).
+    const carrying: Set<string> = useMemo(() => carryingSprints(sync?.ok ? sync.sprints : [], assigned, today), [sync, assigned, today]);
+    const carried: CarryGroup[] = useMemo(
+        () => (sync?.ok && carrying.size > 0 ? carryGroups(sync.sprints, sync.milestones, places.choices, carrying) : []),
+        [sync, places.choices, carrying],
+    );
+    // The band header's count follows the text filter and leaves out context parents (epic #324, D7).
+    const carriedCount: number = useMemo(
+        () => carryCount(buildTree(issues), filter, (issue: LiveIssue): boolean => issue.inQuery && carrying.has(assigned.get(issue.id) ?? "")),
+        [issues, filter, carrying, assigned],
+    );
+    const filtered: BandEntry[] = filterEntries(placed, bandFilters, today, occupied, sync?.ok ? (sync.current?.id ?? null) : null, carrying);
     // While a sprint is dragged, every open milestone with a due date shows its header, also one the
     // filters hide, so it can take the drop (epic #311, D6, G20).
     const entries: BandEntry[] = useMemo(() => {
@@ -1081,6 +1121,7 @@ export function BandPage({ live, backlogWidth, onBacklogWidth, sheetWidth, onShe
         const shown: Set<BandEntry> = new Set(filtered);
         return placed.filter((e: BandEntry) => shown.has(e) || (e.kind === "milestone" && dueDate(e.milestone) !== null));
     }, [filtered, placed, draggedSprint]);
+    const endedSprint = (id: string): Sprint | undefined => (sync?.ok ? sync.sprints.find((s: Sprint) => s.id === id && s.end < today) : undefined);
     // The milestone a sprint shows under now, for a drop on the place it already shows (D7, G23).
     const shownUnder = (sprint: string): string | null => placed.find((e: BandEntry) => e.kind === "sprint" && e.sprint.id === sprint)?.milestone?.id ?? null;
     const dragSprint = (sprint: string) => (on: boolean, dt?: DataTransfer | null): void => {
@@ -1237,10 +1278,13 @@ export function BandPage({ live, backlogWidth, onBacklogWidth, sheetWidth, onShe
     // its anchor (epic #143, D6, G13), in on-screen band order: sprint bands, then the side sheet (D2). Milestone
     // headers and the "No milestone" break are not bands (story #116, D9, G18, G20). A parent
     // takes its subtree, as a drop does (epic #143, D9).
-    const bandKeys: (string | null)[] = [...entries.flatMap((e: BandEntry) => (e.kind === "sprint" ? [e.sprint.id] : [])), null];
+    // An ended sprint takes no moved row (epic #324, D8): the keys leave them out, and a row in the
+    // carry-over band steps down to the first shown sprint band and never up.
+    const bandKeys: (string | null)[] = [...entries.flatMap((e: BandEntry) => (e.kind === "sprint" && e.sprint.end >= today ? [e.sprint.id] : [])), null];
     const shiftBand = (id: string, by: -1 | 1): void => {
-        const at: number = bandKeys.indexOf(assigned.get(id) ?? null);
-        const to: string | null | undefined = at < 0 ? undefined : bandKeys[at + by];
+        const from: string | null = assigned.get(id) ?? null;
+        const at: number = from !== null && endedSprint(from) !== undefined ? -1 : bandKeys.indexOf(from);
+        const to: string | null | undefined = from !== null && endedSprint(from) !== undefined ? (by > 0 ? bandKeys[0] : undefined) : at < 0 ? undefined : bandKeys[at + by];
         if (to === undefined) {
             return;
         }
@@ -1331,10 +1375,14 @@ export function BandPage({ live, backlogWidth, onBacklogWidth, sheetWidth, onShe
         }
         showMark(insertion);
     };
+    // An ended sprint takes only a reorder of its own rows (epic #324, D8, G17).
     const dropFor = (key: string | null): BandDrop | undefined =>
         mayEdit
             ? {
-                  accepts: (dt: DataTransfer | null) => dragging.current !== null && onlyMarker(dt),
+                  accepts: (dt: DataTransfer | null) => {
+                      const target: Sprint | undefined = key === null ? undefined : endedSprint(key);
+                      return dragging.current !== null && onlyMarker(dt) && (target === undefined || dropAllowed(target, dragging.current.band, today));
+                  },
                   onPoint: (e: DragEvent) => pointAt(key ?? "", e),
                   onDrop: (id: string) => {
                       const drag = dragging.current;
@@ -1544,6 +1592,60 @@ export function BandPage({ live, backlogWidth, onBacklogWidth, sheetWidth, onShe
                             </p>
                         )}
                         {emptyText && <p class="rd-backlog__empty rd-text-small">{emptyText}</p>}
+                        {carried.length > 0 && (
+                            <section class="rd-carry" data-carry="" aria-label="Carried over from ended sprints">
+                                <div class="rd-band__card">
+                                    <div class="rd-band__label">
+                                        <button type="button" class="rd-btn rd-btn--sm rd-carry__toggle" data-carry-toggle="" aria-expanded={!carryCollapsed} onClick={toggleCarry}>
+                                            Carried over
+                                            <span class="rd-carry__count" data-carry-count="">{carriedCount}</span>
+                                        </button>
+                                    </div>
+                                </div>
+                                {!carryCollapsed && (
+                                <div class="rd-carry__rows">
+                                    {carried.map((group: CarryGroup) => (
+                                        <div class="rd-carry__group" key={`c:${group.milestone?.id ?? NO_PLACE}`} data-milestone={group.milestone?.id ?? ""}>
+                                            <h3 class="rd-carry__milestone rd-text-axis">{group.milestone?.title ?? "No milestone"}</h3>
+                                            {group.sprints.map((s: Sprint) => {
+                                                const drop: BandDrop | undefined = dropFor(s.id);
+                                                return (
+                                                    <div
+                                                        class={`rd-carry__sprint${drop?.over ? " is-over" : ""}`}
+                                                        key={`c:${s.id}`}
+                                                        data-sprint={s.id}
+                                                        role="group"
+                                                        aria-label={s.name}
+                                                        {...dropHandlers(drop)}
+                                                    >
+                                                        <h4 class="rd-carry__name">
+                                                            {s.name}
+                                                            <span class="rd-band__dates rd-text-small">{`${formatDate(s.start)} – ${formatDate(s.end)}`}</span>
+                                                        </h4>
+                                                        <BandRows
+                                                            issues={issues}
+                                                            band={s.id}
+                                                            assigned={assigned}
+                                                            filter={filter}
+                                                            order={bandOrder(s.id)}
+                                                            onOrder={mayEdit ? (ids: string[]) => setBandOrder(s.id, ids) : undefined}
+                                                            current={repo}
+                                                            onDragRow={onDragRow(s.id)}
+                                                            flags={flags}
+                                                            onShift={mayEdit ? shiftBand : undefined}
+                                                            waiting={waiting}
+                                                            mark={mark !== null && mark.band === s.id ? mark.before : undefined}
+                                                            bandName={bandName}
+                                                        />
+                                                    </div>
+                                                );
+                                            })}
+                                        </div>
+                                    ))}
+                                </div>
+                                )}
+                            </section>
+                        )}
                         {entries.map((entry: BandEntry, at: number) =>
                             entry.kind === "milestone" ? (
                                 <MilestoneHeader entry={entry} repo={repo} key={`m:${entry.milestone.id}`} sprintDrop={sprintDropFor(entry.milestone.id, dueDate(entry.milestone) !== null)} />

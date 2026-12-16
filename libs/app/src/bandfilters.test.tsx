@@ -100,7 +100,10 @@ describe("Grooming band filters", () => {
         await open(ISSUES);
         await click("Hide completed iterations");
         // "next" is empty but has not ended, so Hide empty iterations keeps it (story #138, D8).
-        expect(sequence()).toEqual(["M:Alpha", "S:F#past", "M:Beta", "S:F#now", "S:F#next", "S:F#later"]);
+        // "past" ended and holds an issue, so the carry-over band shows it and it has no band of its
+        // own; Alpha held only it, so its header goes too (epic #324, D1).
+        expect(sequence()).toEqual(["M:Beta", "S:F#now", "S:F#next", "S:F#later"]);
+        expect(root.querySelectorAll(".rd-carry .rd-lb-row")).toHaveLength(1);
     });
 
     it("shows empty iterations when that filter is off", async () => {
@@ -114,7 +117,8 @@ describe("Grooming band filters", () => {
         await openMenu();
         await act(async () => toggle("Hide completed iterations").click());
         await act(async () => toggle("Hide empty iterations").click());
-        expect(sequence()).toEqual(["M:Alpha", "S:F#past", "M:Beta", "S:F#now", "S:F#next", "S:F#later"]);
+        expect(sequence()).toEqual(["M:Beta", "S:F#now", "S:F#next", "S:F#later"]);
+        expect(root.querySelectorAll(".rd-carry .rd-lb-row")).toHaveLength(1);
         await act(async () => toggle("Hide completed iterations").click());
         await act(async () => toggle("Hide empty iterations").click());
         expect(sequence()).toEqual(["M:Beta", "S:F#now", "S:F#next", "S:F#later"]);
