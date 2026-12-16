@@ -12,7 +12,7 @@ import { MOVE_MARKER, MOVE_PATH } from "./moves.ts";
 
 const WIDGETS: Repo = { owner: "acme", name: "widgets", url: "https://github.com/acme/widgets" };
 const sprint = (id: string, start: string, end: string) => ({ id, field: "F", iteration: id, name: `Sprint ${id}`, start, end, origin: "github" });
-// Sprint b is the current sprint on the fixed test date.
+// The fixed test date, Aug 15, 2026, is before every sprint, so none has ended and no row is carried over (epic #324, D1).
 // Epic #149, D4: a Raiden sprint made before the project was linked stays a band and a drop target.
 const RAIDEN = { id: "raiden:r", field: "", iteration: "", name: "Old", start: "2026-10-01", end: "2026-10-14", origin: "raiden" };
 const SPRINTS = [sprint("a", "2026-11-02", "2026-11-15"), sprint("b", "2026-11-16", "2026-11-29"), sprint("c", "2026-11-30", "2026-12-13"), RAIDEN];
@@ -31,7 +31,7 @@ async function settle(): Promise<void> {
 
 beforeEach(() => {
     vi.useFakeTimers({ toFake: ["Date"] });
-    vi.setSystemTime(new Date(2026, 10, 20, 12, 0, 0));
+    vi.setSystemTime(new Date(2026, 7, 15, 12, 0, 0));
     root = document.createElement("div");
     document.body.appendChild(root);
     const stored: Record<string, unknown> = showAllBands();
@@ -208,6 +208,8 @@ describe("Raiden's sprint wins, with an unsynced-with-GitHub flag (story #115)",
     });
 
     it("keeps counting the current sprint's issues in GitHub on its progress bar (G37, D12)", async () => {
+        // Sprint b is the current sprint on Nov 20; the issue in ended sprint a shows in the carry-over band.
+        vi.setSystemTime(new Date(2026, 10, 20, 12, 0, 0));
         const issues: FakeIssue[] = [
             { n: 1, sprints: inSprint("b"), state: "CLOSED" },
             { n: 2, sprints: inSprint("b") },
