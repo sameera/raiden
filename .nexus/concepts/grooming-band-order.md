@@ -1,8 +1,8 @@
 ---
 title: Grooming Band Order
 aliases: [band order, saved order, reorder band, band order record, row order save]
-touches: [live-backlog-rows, grooming-sprint-bands, grooming-side-sheet, grooming-sync, grooming-sprint-assignments]
-last_updated_by: "#319"
+touches: [live-backlog-rows, grooming-sprint-bands, grooming-side-sheet, grooming-sync, grooming-sprint-assignments, grooming-carry-over-band]
+last_updated_by: "#324"
 status: active
 verification: verified
 ---
@@ -36,6 +36,7 @@ The Grooming sync returns every order record with the repository's records. Each
 - [grooming-side-sheet](grooming-side-sheet.md) — the side sheet starts from its saved order.
 - [grooming-sync](grooming-sync.md) — the sync's answer carries every saved order, and a sync never changes one.
 - [grooming-sprint-assignments](grooming-sprint-assignments.md) — a drop into a Raiden sprint band or the side sheet also saves its order.
+- [grooming-carry-over-band](grooming-carry-over-band.md) — a saved row order for an ended sprint still applies to its rows inside the band.
 
 ## Decision Log
 
@@ -44,3 +45,6 @@ Each band gets one order record that a save overwrites whole, which matches Raid
 
 ### 2026-12-14 — #319 — Rows show under their own parent, and a reorder stays among siblings
 A row missing from the saved order went to the end of the band and showed under the last epic. The list now puts every row directly after its nearest parent row and keeps sibling order, so a misplaced saved order shows correctly and needs no data repair. Drag and Alt+Up and Alt+Down share one placement rule. A gap among another parent's rows takes no drop, because a cross-parent move changed only Raiden's saved order and never wrote the parent to GitHub. A single row that cannot stop inside a neighbouring group passes the whole group. Reorder inside a parent now works with a filter on. This removes the epic #159 behaviour that let a block land inside another group and split it, as a deliberate change the pull request flagged. Moves between sprint bands are unchanged. Refuted alternative: none recorded in the pull request.
+
+### 2026-12-16 — #324 — Reciprocal link from grooming-carry-over-band
+An ended sprint's saved row order still applies to its rows inside the carry-over band, which grooming-carry-over-band records.
