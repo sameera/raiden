@@ -396,7 +396,7 @@ export function buildTree(issues: LiveIssue[]): TreeNode[] {
     return sort(top);
 }
 
-function matches(issue: LiveIssue, text: string): boolean {
+export function matches(issue: LiveIssue, text: string): boolean {
     if (issue.hidden) {
         return false;
     }

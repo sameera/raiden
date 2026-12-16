@@ -11,7 +11,7 @@ import { useRepo, type Repo } from "./repo.tsx";
 import { LoadStatus, MESSAGES, useBacklogLoad, type BacklogSync, type LiveSource, type LoadCause, type LoadState } from "./livebacklog.tsx";
 import { applyEdits, dropFinished, finishedFor, movedBands, recordEdit, seedFinished, storeFinished, syncToSave, writtenSprints, type Edit, type EditInput, type Finished } from "./groomingcache.ts";
 import { dueDate, placement, type Choices } from "./timelinelogic.ts";
-import { CARRY_COLLAPSED, carryGroups, carryingSprints, dropAllowed, readCarryCollapsed, type CarryGroup } from "./carryover.ts";
+import { CARRY_COLLAPSED, carryCount, carryGroups, carryingSprints, dropAllowed, readCarryCollapsed, type CarryGroup } from "./carryover.ts";
 import { SWITCH_CAUSE_TEXT, switchToRaiden, warningKind, type SwitchCause } from "./raidenproject.ts";
 import { readChoice } from "./projectchoice.ts";
 import { syncGrooming, type Milestone, type Objective, type Sprint, type SyncLoad } from "./groomingsync.ts";
@@ -1106,6 +1106,11 @@ export function BandPage({ live, backlogWidth, onBacklogWidth, sheetWidth, onShe
         () => (sync?.ok && carrying.size > 0 ? carryGroups(sync.sprints, sync.milestones, places.choices, carrying) : []),
         [sync, places.choices, carrying],
     );
+    // The band header's count follows the text filter and leaves out context parents (epic #324, D7).
+    const carriedCount: number = useMemo(
+        () => carryCount(buildTree(issues), filter, (issue: LiveIssue): boolean => issue.inQuery && carrying.has(assigned.get(issue.id) ?? "")),
+        [issues, filter, carrying, assigned],
+    );
     const filtered: BandEntry[] = filterEntries(placed, bandFilters, today, occupied, sync?.ok ? (sync.current?.id ?? null) : null, carrying);
     // While a sprint is dragged, every open milestone with a due date shows its header, also one the
     // filters hide, so it can take the drop (epic #311, D6, G20).
@@ -1593,6 +1598,7 @@ export function BandPage({ live, backlogWidth, onBacklogWidth, sheetWidth, onShe
                                     <div class="rd-band__label">
                                         <button type="button" class="rd-btn rd-btn--sm rd-carry__toggle" data-carry-toggle="" aria-expanded={!carryCollapsed} onClick={toggleCarry}>
                                             Carried over
+                                            <span class="rd-carry__count" data-carry-count="">{carriedCount}</span>
                                         </button>
                                     </div>
                                 </div>

@@ -588,3 +588,4 @@ ol.rd-band__objectives:not(.rd-band__objectives-edit *) { list-style: decimal in
 
 @media (prefers-reduced-motion: reduce) { .rd-rm-ms { transition: none; } }
 .rd-owner { margin-left: var(--rd-space-2); color: var(--rd-fg-muted); white-space: nowrap; overflow-wrap: normal; }
+.rd-carry__count { margin-left: var(--rd-space-2); color: var(--rd-fg-muted); }

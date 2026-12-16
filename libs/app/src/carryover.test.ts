@@ -3,7 +3,8 @@
 import { describe, expect, it } from "vitest";
 import type { Milestone, Sprint } from "./groomingsync.ts";
 import { filterEntries, placeSprints, type BandEntry } from "./bands.tsx";
-import { carryGroups, carryingSprints, dropAllowed } from "./carryover.ts";
+import { buildTree, type LiveIssue } from "./backlogload.ts";
+import { carryCount, carryGroups, carryingSprints, dropAllowed } from "./carryover.ts";
 import { NO_CHOICES, placement } from "./timelinelogic.ts";
 
 const TODAY = "2026-11-20";
@@ -156,6 +157,68 @@ describe("dropAllowed", () => {
                     expect(dropAllowed(s, from, TODAY), `seed ${seed} ${s.id} from ${from}`).toBe(s.end >= TODAY || from === s.id);
                 }
             }
+        }
+    });
+});
+
+describe("carryCount", () => {
+    const issue = (n: number, title: string, parent: number | null, inQuery = true): LiveIssue => ({
+        id: `I${n}`, number: n, title, state: "OPEN", repo: "a/b", parentId: parent === null ? null : `I${parent}`, inQuery,
+    });
+    const carried = (ids: string[]) => (i: LiveIssue): boolean => i.inQuery && ids.includes(i.id);
+
+    it("counts every carried issue with no filter (324:G13, 324:G15)", () => {
+        const tree = buildTree([issue(1, "a", null), issue(2, "b", 1), issue(3, "c", null)]);
+        expect(carryCount(tree, "", carried(["I1", "I2", "I3"]))).toBe(3);
+        expect(carryCount(tree, "   ", carried(["I1", "I3"]))).toBe(2);
+    });
+
+    it("counts matches and their descendants, and leaves out a context parent (324:G15)", () => {
+        const tree = buildTree([issue(1, "Parent", null), issue(2, "needle", 1), issue(3, "child", 2), issue(4, "other", 1)]);
+        const all = carried(["I1", "I2", "I3", "I4"]);
+        // I1 shows only as context; I2 matches and brings I3; I4 does not match.
+        expect(carryCount(tree, "needle", all)).toBe(2);
+        expect(carryCount(tree, "#2", all)).toBe(2);
+        expect(carryCount(tree, "nothing", all)).toBe(0);
+    });
+
+    it("equals the carried issues that match or descend from a match, whatever the tree (324:G13, 324:G15)", () => {
+        const words = ["red", "green", "blue", "plan"];
+        for (const seed of SEEDS) {
+            const r = rng(seed);
+            const n = Math.floor(r() * 20);
+            const issues: LiveIssue[] = [];
+            for (let i = 1; i <= n; i++) {
+                issues.push(issue(i, `${words[Math.floor(r() * 4)]} ${words[Math.floor(r() * 4)]}`, i > 1 && r() < 0.6 ? 1 + Math.floor(r() * (i - 1)) : null, r() < 0.9));
+            }
+            const inBand = (i: LiveIssue): boolean => i.inQuery && i.number % 3 !== 0;
+            const filter = r() < 0.2 ? "" : words[Math.floor(r() * 4)]!;
+            const byId = new Map(issues.map((i) => [i.id, i]));
+            const hit = (i: LiveIssue): boolean => filter === "" || i.title.includes(filter);
+            const viaMatch = (i: LiveIssue): boolean => {
+                for (let at: LiveIssue | undefined = i; at !== undefined; at = at.parentId === null ? undefined : byId.get(at.parentId)) {
+                    if (hit(at)) {
+                        return true;
+                    }
+                }
+                return false;
+            };
+            const expected = issues.filter((i) => inBand(i) && viaMatch(i)).length;
+            expect(carryCount(buildTree(issues), filter, inBand)).toBe(expected);
+            // The filter never raises the count above the unfiltered one.
+            expect(carryCount(buildTree(issues), filter, inBand)).toBeLessThanOrEqual(carryCount(buildTree(issues), "", inBand));
+        }
+    });
+});
+
+describe("the band leaves the sprint of each issue alone (324:G18)", () => {
+    it("never changes the shown sprint of any issue, whatever the data (324:G18)", () => {
+        for (const seed of SEEDS) {
+            const { sprints, milestones, assigned } = world(seed);
+            const before = new Map(assigned);
+            const carrying = carryingSprints(sprints, assigned, TODAY);
+            carryGroups(sprints, milestones, NO_CHOICES, carrying);
+            expect(assigned).toEqual(before);
         }
     });
 });

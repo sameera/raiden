@@ -1,6 +1,7 @@
 // The carry-over band's rules (epic #324, D1, D2, D3, D8): which sprints it takes, how it groups
 // them, and which drops it and the ended sprints refuse.
 import type { Milestone, Sprint } from "./groomingsync.ts";
+import { matches, type LiveIssue, type TreeNode } from "./backlogload.ts";
 import { bySprintDate, placement, type Choices } from "./timelinelogic.ts";
 
 // The ended sprints that hold at least one issue: a sprint whose end date is before today, the test
@@ -50,4 +51,20 @@ export const CARRY_COLLAPSED: string = "groomCarryCollapsed";
 // value this code did not write, start expanded (D5, G12).
 export function readCarryCollapsed(value: unknown): boolean {
     return value === true;
+}
+
+// The number in the band header: the carried issues the band shows under the text filter, that is the
+// issues that match and their descendants. A parent shown only to give context is left out. With no
+// filter it is every carried issue. `inBand` says whether an issue is carried (D7, G13, G15).
+export function carryCount(tree: TreeNode[], filter: string, inBand: (issue: LiveIssue) => boolean): number {
+    const text: string = filter.trim().toLowerCase();
+    const walk = (nodes: TreeNode[], underMatch: boolean): number => {
+        let total: number = 0;
+        for (const node of nodes) {
+            const hit: boolean = underMatch || text === "" || matches(node.issue, text);
+            total += (hit && inBand(node.issue) ? 1 : 0) + walk(node.children, hit);
+        }
+        return total;
+    };
+    return walk(tree, false);
 }
