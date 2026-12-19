@@ -129,7 +129,7 @@ function issueHref(repoUrl: string | undefined, issue: LiveIssue): string | null
 
 // An issue's number and title, linked to its page. An issue in another repository shows a short
 // marked number and names its repository after the title; its label keeps the full reference (D3).
-function LiveRef({ issue, current, separateIcon = false, note }: { issue: LiveIssue; current: Repo | null; separateIcon?: boolean; note?: string }): VNode {
+export function LiveRef({ issue, current, separateIcon = false, note }: { issue: LiveIssue; current: Repo | null; separateIcon?: boolean; note?: string }): VNode {
     const parts: RefParts = refParts(issue.repo, issue.number, current);
     const ref: string = parts.fullRef;
     const labels = issue.labels ?? [];

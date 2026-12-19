@@ -14,20 +14,20 @@ export const SPRINT_BATCH: number = 25;
 const ITEMS: number = 50;
 export const ITERATION: string = "... on ProjectV2ItemFieldIterationValue { iterationId field { ... on ProjectV2IterationField { id } } }";
 
+// One issue's project items: the value of the field with the name in $field, or every value.
+export function projectItemsSelection(byName: boolean): string {
+    const value: string = byName ? `fieldValueByName(name: $field) { ${ITERATION} }` : `fieldValues(first: ${ITEMS}) { pageInfo { hasNextPage } nodes { ${ITERATION} } }`;
+    return `projectItems(first: ${ITEMS}) { pageInfo { hasNextPage } nodes { project { id } ${value} } }`;
+}
+
 // The field's value by its name, one value per project item. GitHub has no read by field identity,
 // so the identity is still checked below. A project with no field of that name gives no value.
 const BY_NAME: string = `query SprintValues($ids: [ID!]!, $field: String!) {
-  nodes(ids: $ids) { ... on Issue { id projectItems(first: ${ITEMS}) {
-    pageInfo { hasNextPage }
-    nodes { project { id } fieldValueByName(name: $field) { ${ITERATION} } }
-  } } }
+  nodes(ids: $ids) { ... on Issue { id ${projectItemsSelection(true)} } }
 }`;
 // With no field name from the backend, every value of each item is read and matched by identity.
 const ALL_VALUES: string = `query SprintValues($ids: [ID!]!) {
-  nodes(ids: $ids) { ... on Issue { id projectItems(first: ${ITEMS}) {
-    pageInfo { hasNextPage }
-    nodes { project { id } fieldValues(first: ${ITEMS}) { pageInfo { hasNextPage } nodes { ${ITERATION} } } }
-  } } }
+  nodes(ids: $ids) { ... on Issue { id ${projectItemsSelection(false)} } }
 }`;
 
 export type SprintValuesLoad = { ok: true; issues: LiveIssue[] } | { ok: false; cause: BacklogCause };
@@ -49,7 +49,7 @@ export function iterationOf(value: unknown, source: SyncSource, project: string)
 
 // The source's iteration values of one issue. GitHub reports whether more project items or values
 // exist; then the step fails, so no issue lands in the wrong band (G24).
-function readValues(node: unknown, id: string, source: SyncSource, byName: boolean): IterationValue[] {
+export function readValues(node: unknown, id: string, source: SyncSource, byName: boolean): IterationValue[] {
     if (!isRecord(node) || node.id !== id || !isRecord(node.projectItems)) {
         throw new LoadFailed("other");
     }
