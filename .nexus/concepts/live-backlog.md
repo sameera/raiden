@@ -1,8 +1,8 @@
 ---
 title: Live Backlog
 aliases: [live backlog, backlog query, backlog load, sprint values]
-touches: [grooming-backlog-view, raiden-app-shell, github-client, repository-context, grooming-sprint-bands, live-backlog-rows, backlog-project]
-last_updated_by: "#206"
+touches: [grooming-backlog-view, raiden-app-shell, github-client, repository-context, grooming-sprint-bands, live-backlog-rows, backlog-project, grooming-issue-lookup]
+last_updated_by: "#312"
 status: active
 verification: verified
 ---
@@ -38,6 +38,7 @@ A load shows a loading state until it ends. A failed load names its cause and of
 - [repository-context](repository-context.md) — a new load starts when the current repository changes, and the backlog drops an answer for the previous one.
 - [live-backlog-rows](live-backlog-rows.md) — the rows page shows the issues and parent chains this load returns.
 - [backlog-project](backlog-project.md) — the sync answer names the project whose open issues this load lists, and "none" keeps the repository search.
+- [grooming-issue-lookup](grooming-issue-lookup.md) — a typed number the load did not return is read from GitHub after the load succeeds, and never joins the loaded backlog.
 
 ## Decision Log
 
@@ -58,3 +59,6 @@ The issues with no sprint now show in a side sheet beside the bands, not in a la
 
 ### 2026-12-05 — #206 — The backlog lists the linked project's open issues
 The backlog now lists the open issues of the project the sync answer names, so a lead grooms the same set the team's project board shows. The load waits for the sync answer, because the project read needs the project the sync names. The repository search stays for a repository with no linked project. Parent chains and sprint values load as before, so invariants 3 to 6 hold as they stand. Refuted alternative: keep the backlog load and the sync side by side. It saves a wait, but the backlog would not know which project to read.
+
+### 2026-12-19 — #312 — Reciprocal link from grooming-issue-lookup
+The new grooming-issue-lookup page names this page as a neighbour, so this page names it back.
