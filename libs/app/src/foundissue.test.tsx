@@ -22,12 +22,12 @@ const SPRINTS = [
 ];
 const at = (id: string): [string, string, string] => ["P", "F", id];
 
-// #112 and #120 are loaded. #100 is a closed parent of #120, so it shows as a crumb. #12, #13,
+// #112 and #120 are loaded, with titles that hold no digits, so only their numbers can match. #100 is a closed parent of #120, so it shows as a crumb. #12, #13,
 // #14, #15 and #16 are closed, so the load does not return them.
 const ISSUES: FakeIssue[] = [
-    { n: 112, sprints: [at("now")] },
+    { n: 112, title: "Loaded now", sprints: [at("now")] },
     { n: 100, state: "CLOSED" },
-    { n: 120, parent: 100, sprints: [at("past")] },
+    { n: 120, title: "Loaded carried", parent: 100, sprints: [at("past")] },
     { n: 12, state: "CLOSED", title: "Old twelve", sprints: [at("now")] },
     { n: 13, state: "CLOSED", title: "No sprint" },
     { n: 14, state: "CLOSED", title: "Unknown sprint", sprints: [at("gone")] },
@@ -189,6 +189,70 @@ describe("looking up an issue by number", () => {
         const before: number = gateway.backend.length;
         await type("13");
         expect(gateway.backend.length).toBe(before);
+    });
+});
+
+describe("a loaded issue in a collapsed place", () => {
+    // Epics start closed. #203 is closed, so it shows only as the crumb above #204.
+    const NESTED: FakeIssue[] = [
+        { n: 200, title: "Sprint epic", issueType: "Epic", sprints: [at("now")] },
+        { n: 201, title: "Sprint story", parent: 200, sprints: [at("now")] },
+        { n: 202, title: "Sprint sibling", parent: 200, sprints: [at("now")] },
+        { n: 203, title: "Closed feature", state: "CLOSED", parent: 200 },
+        { n: 204, title: "Deep story", parent: 203, sprints: [at("now")] },
+        { n: 210, title: "Sheet epic", issueType: "Epic" },
+        { n: 211, title: "Sheet story", parent: 210 },
+        { n: 100, title: "Carried parent", state: "CLOSED" },
+        { n: 120, title: "Carried story", parent: 100, sprints: [at("past")] },
+    ];
+    const toggle = (within: string): HTMLButtonElement => root.querySelector<HTMLButtonElement>(`${within} .rd-lb-toggle`)!;
+
+    it("shows the row under a closed epic, in a band or the side sheet, with no read (315:AC2, 312:G1, 312:G2)", async () => {
+        await open({ issues: NESTED });
+        expect(rows(band("now"))).toEqual(["200"]);
+        await type("201");
+        expect(rows(band("now"))).toEqual(["200", "201"]);
+        await type("211");
+        expect(rows(".rd-sheet")).toEqual(["210", "211"]);
+        expect(lookups()).toEqual([]);
+        expect(found()).toHaveLength(0);
+    });
+
+    it("shows the crumb under a closed epic (312:G2)", async () => {
+        await open({ issues: NESTED });
+        await type("203");
+        expect(root.querySelector(`${band("now")} .rd-lb-crumb[data-num="203"]`)).not.toBeNull();
+        expect(lookups()).toEqual([]);
+    });
+
+    it("keeps the epic as the lead left it, closed or open (312:G2)", async () => {
+        await open({ issues: NESTED });
+        await type("201");
+        expect(toggle(band("now")).getAttribute("aria-expanded")).toBe("false");
+        await type("");
+        expect(rows(band("now"))).toEqual(["200"]);
+        await act(async () => toggle(band("now")).click());
+        const opened: string[] = rows(band("now"));
+        expect(opened).toContain("202");
+        await type("201");
+        await type("");
+        expect(rows(band("now"))).toEqual(opened);
+    });
+
+    it("shows a row or a crumb in the collapsed carry-over band, and saves nothing (315:AC2, 312:G1, 312:G2)", async () => {
+        await open({ issues: NESTED });
+        await act(async () => root.querySelector<HTMLButtonElement>("[data-carry-toggle]")!.click());
+        writes = [];
+        await type("120");
+        expect(rows(carry("past"))).toEqual(["120"]);
+        await type("100");
+        expect(root.querySelector(`${carry("past")} .rd-lb-crumb[data-num="100"]`)).not.toBeNull();
+        await type("201");
+        expect(root.querySelector(carry("past"))).toBeNull();
+        await type("");
+        expect(root.querySelector(carry("past"))).toBeNull();
+        expect(lookups()).toEqual([]);
+        expect(writes).toEqual([]);
     });
 });
 

@@ -22,10 +22,30 @@ export function numberQuery(text: string): number | null {
     return /^\d+$/.test(bare) ? Number(bare) : null;
 }
 
-// Whether the page already shows the number's issue of this repository, as a row or a parent crumb.
-export function onScreen(issues: LiveIssue[], repo: Repo, number: number): boolean {
+// The number's issue of this repository when the backlog load produced it, as a row or a parent crumb.
+// The page shows it also in a collapsed epic or carry-over band, so it needs no lookup.
+export function loadedMatch(issues: LiveIssue[], repo: Repo, number: number): LiveIssue | null {
     const name: string = `${repo.owner}/${repo.name}`.toLowerCase();
-    return issues.some((i) => !i.hidden && i.number === number && i.repo.toLowerCase() === name);
+    return issues.find((i) => !i.hidden && i.number === number && i.repo.toLowerCase() === name) ?? null;
+}
+
+// The bands that show a loaded issue: its own band for a row, or the band of every row below it for
+// a parent crumb.
+export function bandsShowing(issues: LiveIssue[], assigned: Map<string, string | null>, match: LiveIssue): Set<string | null> {
+    if (match.inQuery) {
+        return new Set([assigned.get(match.id) ?? null]);
+    }
+    const byId: Map<string, LiveIssue> = new Map(issues.map((i) => [i.id, i]));
+    const below = (issue: LiveIssue): boolean => {
+        const seen: Set<string> = new Set();
+        let at: LiveIssue | undefined = issue;
+        while (at && at.id !== match.id && !seen.has(at.id)) {
+            seen.add(at.id);
+            at = at.parentId ? byId.get(at.parentId) : undefined;
+        }
+        return at?.id === match.id;
+    };
+    return new Set(issues.filter((i) => i.inQuery && below(i)).map((i) => assigned.get(i.id) ?? null));
 }
 
 // The sprint whose band the found issue goes in, by the rule loaded issues follow; null is the side

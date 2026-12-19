@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest";
 import type { GitHubRequest, GitHubResult } from "@raiden/shared";
 import { filterEntries, placeSprints, type BandEntry } from "./bands.tsx";
 import { buildTree, filterTree, type LiveIssue, type TreeNode } from "./backlogload.ts";
-import { foundBand, loadFoundIssue, numberQuery, onScreen } from "./foundissue.tsx";
+import { foundBand, loadedMatch, loadFoundIssue, numberQuery } from "./foundissue.tsx";
 import type { Sprint, SyncSource } from "./groomingsync.ts";
 import type { Repo } from "./repo.tsx";
 
@@ -61,8 +61,8 @@ describe("on-screen match", () => {
                 }),
             );
             const n: number = 1 + Math.floor(r() * 20);
-            const want: boolean = issues.some((i) => !i.hidden && i.repo.toLowerCase() === "acme/widgets" && i.number === n);
-            expect(onScreen(issues, WIDGETS, n), `seed ${seed}`).toBe(want);
+            const want: LiveIssue | null = issues.find((i) => !i.hidden && i.repo.toLowerCase() === "acme/widgets" && i.number === n) ?? null;
+            expect(loadedMatch(issues, WIDGETS, n), `seed ${seed}`).toBe(want);
         }
     });
 });
@@ -110,14 +110,15 @@ describe("text filter beside a lookup", () => {
     it("keeps every row whose number or title matches, under its parents, ignoring case and a leading # (312:G20, 312:G3)", () => {
         for (const seed of SEEDS) {
             const r = rng(seed);
-            const issues: LiveIssue[] = Array.from({ length: 1 + Math.floor(r() * 10) }, (_, i) =>
+            const issues: LiveIssue[] = Array.from({ length: 1 + Math.floor(r() * 30) }, (_, i) =>
                 issue(i + 1, { title: pick(r, ["Alpha", "beta 1", "Gamma 12"]), parentId: i > 0 && r() < 0.5 ? `I_${1 + Math.floor(r() * i)}` : null }),
             );
-            const text: string = pick(r, ["1", "#1", "2", "ALPHA", "a 1"]);
+            const text: string = pick(r, ["1", "#1", "2", "12", "#20", "ALPHA", "a 1"]);
             const shown: number[] = numbers(filterTree(buildTree(issues), text));
             const bare: string = text.toLowerCase();
             for (const i of issues) {
-                if (i.title.toLowerCase().includes(bare) || Number(bare.replace("#", "")) === i.number) {
+                const digits: string = bare.replace("#", "");
+                if (i.title.toLowerCase().includes(bare) || (/^\d+$/.test(digits) && String(i.number).includes(digits))) {
                     expect(shown, `seed ${seed}`).toContain(i.number);
                     if (i.parentId) {
                         expect(shown, `seed ${seed}`).toContain(Number(i.parentId.slice(2)));
@@ -125,6 +126,12 @@ describe("text filter beside a lookup", () => {
                 }
             }
         }
+    });
+
+    it("reads leading zeros as the lookup does, so the row of that number shows (312:G2, 312:G20)", () => {
+        const shown: number[] = numbers(filterTree(buildTree([issue(12, { title: "Alpha" }), issue(7, { title: "Beta" })]), "#012"));
+        expect(numberQuery("#012")).toBe(12);
+        expect(shown).toEqual([12]);
     });
 });
 

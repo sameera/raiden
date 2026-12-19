@@ -18,7 +18,7 @@ import { syncGrooming, type Milestone, type Objective, type Sprint, type SyncLoa
 import { DEFAULT_BACKLOG_WIDTH, Divider, fit, limits } from "./grooming.tsx";
 import { columnMax, fitIssueWidth, isColumn, useIssueLayout, type IssueSprintData } from "./issuesheet.tsx";
 import { assignBands, bandIds, bandItems, BandRows, shownBands } from "./bandrows.tsx";
-import { foundBand, FoundRow, LookupMessage, numberQuery, onScreen, useFoundIssue, type Lookup } from "./foundissue.tsx";
+import { bandsShowing, foundBand, FoundRow, loadedMatch, LookupMessage, numberQuery, useFoundIssue, type Lookup } from "./foundissue.tsx";
 import { blockOf, gapAt, headerBlock, placeAtGap, type GapPlacement } from "./backloglist.ts";
 import { MOVE_MARKER, onlyMarker, useMoves } from "./moves.ts";
 import { SPRINT_MARKER, useSprintPlaces, type SprintPlaces } from "./sprintplace.ts";
@@ -1116,21 +1116,26 @@ export function BandPage({ live, backlogWidth, onBacklogWidth, sheetWidth, onShe
     );
     // The issue a typed number names, when the page does not show it (epic #312, D1). It is kept out
     // of `issues`, so no count, order or saved backlog ever holds it (D4). It waits for the fresh load.
-    const wanted: number | null = state?.ok && sync?.ok && refresh === null && repo ? numberQuery(filter) : null;
+    const typed: number | null = numberQuery(filter);
+    const match: LiveIssue | null = useMemo(() => (typed !== null && repo ? loadedMatch(issues, repo, typed) : null), [issues, repo, typed]);
+    const wanted: number | null = state?.ok && sync?.ok && refresh === null && match === null ? typed : null;
     const lookup: Lookup = useFoundIssue(
         live.gateway,
         repo,
         live.login,
         sync?.ok ? sync.source : null,
-        wanted !== null && repo && !onScreen(issues, repo, wanted) ? wanted : null,
+        wanted,
     );
     const found: LiveIssue | null = lookup.issue;
     const held: string | null = found && sync?.ok ? foundBand(found, sync.sprints, sync.source, sync.assignments, moved) : null;
     const foundRow = (band: string | null): VNode | false => found !== null && held === band && <FoundRow issue={found} current={repo} />;
-    // A collapsed carry-over band still shows the sprint that holds the found row.
+    // A collapsed carry-over band still shows the sprint that holds the found row or the loaded match.
+    // A match that also shows outside the band needs nothing from it.
+    const matchBands: Set<string | null> = useMemo(() => (match ? bandsShowing(issues, assigned, match) : new Set()), [issues, assigned, match]);
+    const matchCarried: boolean = [...matchBands].every((id) => id !== null && carrying.has(id));
     const carryShown: CarryGroup[] = !carryCollapsed
         ? carried
-        : carried.map((g) => ({ ...g, sprints: g.sprints.filter((s) => found !== null && s.id === held) })).filter((g) => g.sprints.length > 0);
+        : carried.map((g) => ({ ...g, sprints: g.sprints.filter((s) => (found !== null && s.id === held) || (matchCarried && matchBands.has(s.id))) })).filter((g) => g.sprints.length > 0);
     const filtered: BandEntry[] = filterEntries(placed, bandFilters, today, occupied, sync?.ok ? (sync.current?.id ?? null) : null, carrying, held);
     // While a sprint is dragged, every open milestone with a due date shows its header, also one the
     // filters hide, so it can take the drop (epic #311, D6, G20).
@@ -1649,6 +1654,7 @@ export function BandPage({ live, backlogWidth, onBacklogWidth, sheetWidth, onShe
                                                             band={s.id}
                                                             assigned={assigned}
                                                             filter={filter}
+                                                            match={match}
                                                             order={bandOrder(s.id)}
                                                             onOrder={mayEdit ? (ids: string[]) => setBandOrder(s.id, ids) : undefined}
                                                             current={repo}
@@ -1735,6 +1741,7 @@ export function BandPage({ live, backlogWidth, onBacklogWidth, sheetWidth, onShe
                                             band={entry.sprint.id}
                                             assigned={assigned}
                                             filter={filter}
+                                            match={match}
                                             order={bandOrder(entry.sprint.id)}
                                             onOrder={mayEdit ? (ids: string[]) => setBandOrder(entry.sprint.id, ids) : undefined}
                                             current={repo}
@@ -1809,6 +1816,7 @@ export function BandPage({ live, backlogWidth, onBacklogWidth, sheetWidth, onShe
                         band={null}
                         assigned={assigned}
                         filter={filter}
+                        match={match}
                         order={bandOrder("")}
                         onOrder={mayEdit ? (ids: string[]) => setBandOrder("", ids) : undefined}
                         current={repo}

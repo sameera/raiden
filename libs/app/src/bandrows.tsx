@@ -68,6 +68,8 @@ interface BandRowsProps {
     band: string | null;
     assigned: Map<string, string | null>;
     filter: string;
+    // The loaded issue whose exact number is in the filter. It shows also under a collapsed epic.
+    match?: LiveIssue | null;
     order: string[] | null;
     // Set for editors only: reordering is offered to nobody else (epic #149, D9, G19).
     onOrder?: (ids: string[]) => void;
@@ -101,8 +103,16 @@ export function bandItems(issues: LiveIssue[], assigned: Map<string, string | nu
     return orderItems(flattenBand(tree, inBand), order);
 }
 
+// The rows a typed number's loaded issue needs although a collapsed epic hides them: its own row, or
+// the first row under its crumb, with the rows above that one. None when it already shows.
+function revealedBy(shown: ListItem[], match: LiveIssue, underCollapsed: (item: ListItem) => boolean): Set<string> {
+    const showing: ListItem[] = shown.filter((item) => (match.inQuery ? item.issue.id === match.id : item.chain.some((c) => c.id === match.id)));
+    const first: ListItem | undefined = showing[0];
+    return first && showing.every(underCollapsed) ? new Set([first.issue.id, ...first.parents]) : new Set();
+}
+
 // One band's rows in today's list form, limited to the band's issues (D7, G21, G25).
-export function BandRows({ issues, band, assigned, filter, order, onOrder, current, onDragRow, flags, onShift, empty, mark, bandName, waiting }: BandRowsProps): VNode | null {
+export function BandRows({ issues, band, assigned, filter, match = null, order, onOrder, current, onDragRow, flags, onShift, empty, mark, bandName, waiting }: BandRowsProps): VNode | null {
     const inBand = (issue: LiveIssue): boolean => issue.inQuery && assigned.get(issue.id) === band;
     const tree: TreeNode[] = useMemo(
         () =>
@@ -123,7 +133,10 @@ export function BandRows({ issues, band, assigned, filter, order, onOrder, curre
         if (collapsed.has(id)) collapsed.delete(id);
         else collapsed.add(id);
     }
-    const visible: ListItem[] = shown.filter((item) => !item.parents.some((id) => collapsed.has(id)));
+    const underCollapsed = (item: ListItem): boolean => item.parents.some((id) => collapsed.has(id));
+    const revealed: Set<string> = match ? revealedBy(shown, match, underCollapsed) : new Set();
+    const folded = (item: ListItem): boolean => underCollapsed(item) && !revealed.has(item.issue.id);
+    const visible: ListItem[] = shown.filter((item) => !folded(item));
     const toggle = (id: string): void => setToggled((previous) => {
         const next = new Set(previous);
         if (next.has(id)) next.delete(id);
@@ -174,7 +187,7 @@ export function BandRows({ issues, band, assigned, filter, order, onOrder, curre
     };
     return (
         <div class="rd-band__list" ref={ref}>
-            <List groups={groupItems(shown)} current={current} collapsed={collapsed} onToggle={toggle} onStep={step} onStepGroup={onOrder ? stepGroup : undefined} onDragRow={onDragRow} flags={flags} onShift={onShift} waiting={waiting} markBefore={mark ?? undefined} />
+            <List groups={groupItems(shown)} current={current} collapsed={collapsed} folded={folded} onToggle={toggle} onStep={step} onStepGroup={onOrder ? stepGroup : undefined} onDragRow={onDragRow} flags={flags} onShift={onShift} waiting={waiting} markBefore={mark ?? undefined} />
             {mark === null && <DropMarker />}
         </div>
     );
