@@ -18,7 +18,7 @@ import { syncGrooming, type Milestone, type Objective, type Sprint, type SyncLoa
 import { DEFAULT_BACKLOG_WIDTH, Divider, fit, limits } from "./grooming.tsx";
 import { columnMax, fitIssueWidth, isColumn, useIssueLayout, type IssueSprintData } from "./issuesheet.tsx";
 import { assignBands, bandIds, bandItems, BandRows, shownBands } from "./bandrows.tsx";
-import { foundBand, FoundRow, numberQuery, onScreen, useFoundIssue } from "./foundissue.tsx";
+import { foundBand, FoundRow, LookupMessage, numberQuery, onScreen, useFoundIssue, type Lookup } from "./foundissue.tsx";
 import { blockOf, gapAt, headerBlock, placeAtGap, type GapPlacement } from "./backloglist.ts";
 import { MOVE_MARKER, onlyMarker, useMoves } from "./moves.ts";
 import { SPRINT_MARKER, useSprintPlaces, type SprintPlaces } from "./sprintplace.ts";
@@ -1117,13 +1117,14 @@ export function BandPage({ live, backlogWidth, onBacklogWidth, sheetWidth, onShe
     // The issue a typed number names, when the page does not show it (epic #312, D1). It is kept out
     // of `issues`, so no count, order or saved backlog ever holds it (D4). It waits for the fresh load.
     const wanted: number | null = state?.ok && sync?.ok && refresh === null && repo ? numberQuery(filter) : null;
-    const found: LiveIssue | null = useFoundIssue(
+    const lookup: Lookup = useFoundIssue(
         live.gateway,
         repo,
         live.login,
         sync?.ok ? sync.source : null,
         wanted !== null && repo && !onScreen(issues, repo, wanted) ? wanted : null,
     );
+    const found: LiveIssue | null = lookup.issue;
     const held: string | null = found && sync?.ok ? foundBand(found, sync.sprints, sync.source, sync.assignments, moved) : null;
     const foundRow = (band: string | null): VNode | false => found !== null && held === band && <FoundRow issue={found} current={repo} />;
     // A collapsed carry-over band still shows the sprint that holds the found row.
@@ -1610,6 +1611,7 @@ export function BandPage({ live, backlogWidth, onBacklogWidth, sheetWidth, onShe
                                 {`${state.unreadable} project ${state.unreadable === 1 ? "item" : "items"} could not be shown. You cannot read ${state.unreadable === 1 ? "its issue" : "their issues"}.`}
                             </p>
                         )}
+                        {lookup.failure && <LookupMessage {...lookup.failure} onRetry={lookup.retry} />}
                         {emptyText && !found && <p class="rd-backlog__empty rd-text-small">{emptyText}</p>}
                         {carried.length > 0 && (
                             <section class="rd-carry" data-carry="" aria-label="Carried over from ended sprints">

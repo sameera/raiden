@@ -12,3 +12,8 @@
 - **Choice:** A closed found row draws its type icon and a separate check-circle mark in `rd-done`; `LiveRef` takes a `closed` flag only `FoundRow` sets.
 - **Why:** The icon's shape keeps the type, and the mark's shape and name keep "closed" readable without color.
 - **Refuted alternative:** overlay a small badge on the type icon, which hides part of the shape at 18px.
+
+## 2026-12-19 — Network failure told apart inside the lookup only
+- **Choice:** The lookup notes a network failure from the gateway's result and names it in its own cause type.
+- **Why:** The backlog's causes fold network into "other", and the lookup message must name it.
+- **Refuted alternative:** add "network" to the backlog's causes, which changes every backlog, progress and cache message.

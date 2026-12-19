@@ -1,4 +1,4 @@
-// Finds one issue of the current repository by its number (epic #312, story #315). The found issue
+// Finds one issue of the current repository by its number (epic #312, stories #315 and #318). The found issue
 // is held in page memory only, while its number stays in the search box, and never joins the
 // loaded backlog (D4).
 import type { VNode } from "preact";
@@ -43,7 +43,11 @@ export function foundBand(
     return sprints.some((s) => s.id === band) ? band : null;
 }
 
-export type FoundLoad = { ok: true; issue: LiveIssue } | { ok: false; cause: "not-found" | BacklogCause };
+// Why a lookup failed. GitHub answers the same way for an issue that does not exist and one the lead
+// cannot read, so both are "not-found" (D6).
+export type LookupCause = "not-found" | "network" | Exclude<BacklogCause, "cannot-read">;
+
+export type FoundLoad = { ok: true; issue: LiveIssue } | { ok: false; cause: LookupCause };
 
 const NOT_FOUND: FoundLoad = { ok: false, cause: "not-found" };
 
@@ -58,9 +62,20 @@ export async function loadFoundIssue(gateway: GitHubGateway, repo: Repo, number:
   repository(owner: $owner, name: $name) { issue(number: $number) { ${QUERY_SELECTION.replace(/ parent \{ id \}$/, "")} ${source ? projectItemsSelection(byName) : ""} } }
 }`;
     const variables: Record<string, unknown> = { owner: repo.owner, name: repo.name, number, ...(byName ? { field: source!.fieldName } : {}) };
+    // The backlog's causes do not tell a network failure apart, so it is noted on the way through.
+    let network: boolean = false;
+    const watched: GitHubGateway = {
+        request: async (request) => {
+            const result = await gateway.request(request);
+            network = !result.ok && result.kind === "network";
+            return result;
+        },
+    };
     try {
-        const { data, errors } = await graphql(gateway, query, variables, (e) =>
-            (e.type === "NOT_FOUND" || e.type === "FORBIDDEN") && Array.isArray(e.path) && e.path.length === 2 && e.path[0] === "repository" && e.path[1] === "issue",
+        // A refusal of the issue, or of the whole repository, is an answer: the lead cannot read it.
+        const { data, errors } = await graphql(watched, query, variables, (e) =>
+            (e.type === "NOT_FOUND" || e.type === "FORBIDDEN") && Array.isArray(e.path) && e.path[0] === "repository" &&
+            (e.path.length === 1 || (e.path.length === 2 && e.path[1] === "issue")),
         );
         const node: unknown = isRecord(data.repository) ? data.repository.issue : null;
         if (node === null) {
@@ -76,16 +91,38 @@ export async function loadFoundIssue(gateway: GitHubGateway, repo: Repo, number:
         return { ok: true, issue: source ? { ...issue, iterations: readValues(node, issue.id, source, byName) } : issue };
     } catch (error) {
         const cause: BacklogCause = error instanceof LoadFailed ? error.cause : "other";
-        return cause === "cannot-read" ? NOT_FOUND : { ok: false, cause };
+        return { ok: false, cause: cause === "cannot-read" ? "not-found" : network ? "network" : cause };
     }
 }
 
-// The found issue for the number, or null. A null number looks nothing up. The answer is kept with
-// what it was read for, and an answer for anything else is dropped (D7).
-export function useFoundIssue(gateway: GitHubGateway, repo: Repo | null, login: string, source: SyncSource | null, number: number | null): LiveIssue | null {
+const FAILED: Record<Exclude<LookupCause, "not-found">, string> = {
+    network: "GitHub could not be reached. Check your connection.",
+    "rate-limit": "GitHub's rate limit was reached. Wait a few minutes, then try again.",
+    "signed-out": "You are signed out of GitHub. Sign in, then try again.",
+    other: "GitHub refused the request or sent an answer Raiden could not read.",
+};
+
+// The line shown for a failed lookup, and whether a retry can help (D6).
+export function lookupMessage(number: number, cause: LookupCause): { text: string; retry: boolean } {
+    return cause === "not-found"
+        ? { text: `Issue #${number} was not found, or you cannot read it.`, retry: false }
+        : { text: `Issue #${number} could not load. ${FAILED[cause]}`, retry: true };
+}
+
+export interface Lookup {
+    issue: LiveIssue | null;
+    failure: { number: number; cause: LookupCause } | null;
+    // Sends the lookup again, and nothing else.
+    retry: () => void;
+}
+
+// The lookup of the number. A null number looks nothing up. The answer is kept with what it was
+// read for, and an answer for anything else is dropped, a success or a failure (D7).
+export function useFoundIssue(gateway: GitHubGateway, repo: Repo | null, login: string, source: SyncSource | null, number: number | null): Lookup {
     const key: string | null =
         repo && number !== null ? JSON.stringify([login, repo.owner, repo.name, repo.url, source?.project, source?.field, number]) : null;
-    const [state, setState] = useState<{ key: string; issue: LiveIssue } | null>(null);
+    const [state, setState] = useState<{ key: string; result: FoundLoad } | null>(null);
+    const [attempt, setAttempt] = useState<number>(0);
     useEffect(() => {
         if (key === null) {
             return;
@@ -93,8 +130,8 @@ export function useFoundIssue(gateway: GitHubGateway, repo: Repo | null, login: 
         let live = true;
         const timer = setTimeout(() => {
             void loadFoundIssue(gateway, repo!, number!, source).then((result: FoundLoad) => {
-                if (live && result.ok) {
-                    setState({ key, issue: result.issue });
+                if (live) {
+                    setState({ key, result });
                 }
             });
         }, LOOKUP_PAUSE_MS);
@@ -103,8 +140,30 @@ export function useFoundIssue(gateway: GitHubGateway, repo: Repo | null, login: 
             clearTimeout(timer);
             setState(null);
         };
-    }, [gateway, key]);
-    return state !== null && state.key === key ? state.issue : null;
+    }, [gateway, key, attempt]);
+    const result: FoundLoad | null = state !== null && state.key === key ? state.result : null;
+    return {
+        issue: result?.ok ? result.issue : null,
+        failure: result !== null && !result.ok ? { number: number!, cause: result.cause } : null,
+        retry: () => setAttempt((n) => n + 1),
+    };
+}
+
+// The one line above the backlog for a failed lookup. The bands stay as they are (D6).
+export function LookupMessage({ number, cause, onRetry }: { number: number; cause: LookupCause; onRetry: () => void }): VNode {
+    const message = lookupMessage(number, cause);
+    return (
+        <div class="rd-backlog__empty rd-lb-lookup">
+            <p class="rd-text-small" role="status">
+                {message.text}
+            </p>
+            {message.retry && (
+                <button type="button" class="rd-btn rd-btn--sm" onClick={onRetry}>
+                    Try again
+                </button>
+            )}
+        </div>
+    );
 }
 
 // A found issue's row. It is for reading only: it cannot be dragged or moved, and it has no menu.
