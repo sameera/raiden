@@ -9,11 +9,11 @@ verification: verified
 
 # Issue View Sheet Tabs
 
-The Issue View sheet shows an issue's type glyph and title, a strip with its state and parent, and three tabs: Overview, Sub-issues and Planning. Each read behind the sheet can load or fail without blanking the others.
+The Issue View sheet shows an issue's type glyph and title, a strip with its state, its Nexus pipeline labels and its parent, and three tabs: Overview, Sub-issues and Planning. Each read behind the sheet can load or fail without blanking the others.
 
 ## How It Works
 
-The type glyph is the one backlog rows show. It has no closed variant, so the state chip in the strip carries the closed state, with its reason. The parent follows the chip, as issue-sheet-relations describes.
+The type glyph is the one backlog rows show. It has no closed variant, so the state chip in the strip carries the closed state, with its reason. The Nexus pipeline labels follow the chip, in pipeline order: needs-refinement, needs-design, then in-progress. Each one the issue carries shows by name, and no other label shows. The parent follows the labels, as issue-sheet-relations describes. An issue with none of the three labels shows no gap where they would be.
 
 Overview holds the description and the GitHub link. Sub-issues holds the child list and the button that adds all sub-issues to the issue's sprint. Planning holds the facts and the dependency tree.
 
@@ -35,7 +35,7 @@ Three reads fill the sheet: the issue, its sub-issues, and its parent with its d
 
 - [grooming-issue-sheet](grooming-issue-sheet.md) — the tabs fill this sheet, and the selected tab survives a layout change.
 - [issue-sheet-child-issues](issue-sheet-child-issues.md) — the Sub-issues tab holds the child list and says why it failed.
-- [issue-sheet-relations](issue-sheet-relations.md) — the strip shows the parent, and the Planning tab shows the facts and takes its count from the dependencies.
+- [issue-sheet-relations](issue-sheet-relations.md) — the strip shows the labels and parent, and the Planning tab takes its count from the dependencies.
 - [issue-sheet-back-trail](issue-sheet-back-trail.md) — every move and every Back selects Overview.
 - [live-backlog-rows](live-backlog-rows.md) — the sheet shows the same type glyph as the issue's backlog row.
 
@@ -43,3 +43,6 @@ Three reads fill the sheet: the issue, its sub-issues, and its parent with its d
 
 ### 2026-12-12 — #296 — The sheet is split into three tabs under a state and parent strip
 A lead had to open GitHub to learn an issue's type, parent or blockers. Tabs let the lead read one kind of information at a time. The glyph is the backlog's, because it covers seven kinds and the sheet would otherwise disagree with the row the lead clicked. A count of zero shows, because a missing count means the number is not known. The child list leaves the first view, so an epic's stories are one tab away. The reads stay separate, so one failure never blanks the rest. Refuted alternative: hide a count of zero. It is quieter, but a hidden count would mean both none and not known yet.
+
+### 2026-12-19 — #334 — Nexus pipeline labels show in the strip after the state chip
+A lead had to open GitHub to learn whether an issue still needed refinement or a design. The three pipeline labels now show in the strip, directly after the state chip and before the parent, so the open or closed state and the pipeline stage read together. Only those three labels show, because the type glyph already shows the issue's type. Refuted alternative: none.

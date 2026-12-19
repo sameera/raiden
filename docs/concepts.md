@@ -45,7 +45,7 @@ Orientation map of the concept store — 73 active concepts. Each links to its f
 - [Grooming Carry-over Band](../.nexus/concepts/grooming-carry-over-band.md) — Grooming shows the open issues of every sprint that ended before today in one collapsible band at the top of the band view.
 - [Issue View Sheet Child Issues](../.nexus/concepts/issue-sheet-child-issues.md) — The Issue View sheet lists the shown issue's direct sub-issues in its Sub-issues tab, in GitHub's order.
 - [Issue View Sheet Parent and Planning Facts](../.nexus/concepts/issue-sheet-relations.md) — The Issue View sheet names the shown issue's parent, and its Planning tab states four facts: Parent, Sprint, Sub-issues and Blocked by.
-- [Issue View Sheet Tabs](../.nexus/concepts/issue-sheet-tabs.md) — The Issue View sheet shows an issue's type glyph and title, a strip with its state and parent, and three tabs: Overview, Sub-issues and Planning.
+- [Issue View Sheet Tabs](../.nexus/concepts/issue-sheet-tabs.md) — The Issue View sheet shows an issue's type glyph and title, a strip with its state, its Nexus pipeline labels and its parent, and three tabs: Overview, Sub-issues and Planning.
 - [Objective Owner Menu](../.nexus/concepts/objective-owner-menu.md) — A goal editor names an objective's owner by typing @ in the objective field and picking a GitHub person or team.
 - [Raiden Banner](../.nexus/concepts/raiden-banner.md) — The banner is the bar across the top of a host that has no GitHub page around Raiden.
 - [Web View Hosting](../.nexus/concepts/web-view-hosting.md) — The web view is a build of static files that any HTTPS address can serve.
