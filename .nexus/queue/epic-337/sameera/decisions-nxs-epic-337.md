@@ -12,3 +12,13 @@
 - **Choice:** "Loaded N of M" counts repositories whose sync has answered. The per-repository reads are an injectable `Reads` set that defaults to Grooming's own.
 - **Why:** the sync is the per-repository step, and origin reads follow it. Injection lets tests pin grouping and failure rules without faking GitHub's GraphQL.
 - **Refuted alternative:** count a repository only when its origin finished, which holds the count at 0 while the first syncs finish.
+
+## 2026-12-19 — The issue sheet takes its scope from the row that opened it
+- **Choice:** `open()` on the sheet api takes an optional scope repository, kept in the shown sheet and for every issue reached from inside it; the sheet is wrapped in that scope.
+- **Why:** the provider sits above the origin group, so a context set per group never reaches the sheet (D9).
+- **Refuted alternative:** read the repository from the clicked link's own address; it fails for short references that carry no repository.
+
+## 2026-12-19 — Origins legend kept above the bands
+- **Choice:** the origin name list from story #339 stays as a small legend, and the group headings use `data-group`.
+- **Why:** it keeps story #339's tests and shows an origin whose sprints are all hidden by the filters.
+- **Refuted alternative:** remove the list once bands exist.

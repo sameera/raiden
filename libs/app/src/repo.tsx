@@ -1,5 +1,6 @@
 import { createContext } from "preact";
-import { useContext, useEffect, useState } from "preact/hooks";
+import type { ComponentChildren, VNode } from "preact";
+import { useContext, useEffect, useMemo, useState } from "preact/hooks";
 
 // One repository: its owner, its name, and its github.com address.
 export interface Repo {
@@ -106,4 +107,12 @@ export function useAllProjects(): boolean {
         return store.subscribe(() => setAll(store.allProjects()));
     }, [store]);
     return store ? all : false;
+}
+
+// Sets the current repository for everything inside, whatever the shell holds (epic #337, D9). All
+// Projects holds "none" in the shell, and each origin group sits in its lead repository's scope so
+// its links and short references behave as on that repository's own page.
+export function WithRepo({ repo, children }: { repo: Repo | undefined; children: ComponentChildren }): VNode {
+    const store: RepoStore | undefined = useMemo(() => (repo ? createRepoStore(repo) : undefined), [repo?.owner, repo?.name, repo?.url]);
+    return store ? <RepoContext.Provider value={store}>{children}</RepoContext.Provider> : <>{children}</>;
 }

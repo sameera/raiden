@@ -1,11 +1,18 @@
-// The All Projects view on Grooming (D2). This story loads the data (story #339); the bands and the
-// backlog columns come with the next stories. The view shows once every repository has answered,
-// with a "loaded N of M" count until then, and it saves no copy (D10).
+// The All Projects view on Grooming (D2). Story #339 loads the data; story #340 draws the sprint
+// bands, grouped by origin; the backlog column comes with the next story. The view shows once every
+// repository has answered, with a "loaded N of M" count until then, and it saves no copy (D10).
+// It is read-only: it has no drag, move, order, sprint, milestone or goal control (D8, G17).
 import type { VNode } from "preact";
-import { useEffect, useRef, useState } from "preact/hooks";
+import { useEffect, useMemo, useRef, useState } from "preact/hooks";
 import type { GitHubGateway } from "./gateway.ts";
 import type { Repo } from "./repo.tsx";
 import { Eyebrow } from "./eyebrow.tsx";
+import { BandRows } from "./bandrows.tsx";
+import { BandFilterMenu, DEFAULT_BAND_FILTERS, formatDate, type BandFilters } from "./bands.tsx";
+import { allBands, filterBands, type AllBands, type BandGroup, type DateBand } from "./allprojectsbands.ts";
+import { SheetScope } from "./issuesheet.tsx";
+import { WithRepo } from "./repo.tsx";
+import { localToday } from "./progress.ts";
 import { defaultReads, findRepositories, loadRepositories, NOTHING_LOADED, type Loaded, type Origin, type Reads } from "./allprojectsload.ts";
 
 export const NO_SPRINTS_MESSAGE: string = "No repository has sprints in Raiden yet. Open a repository that has sprints in Grooming first.";
@@ -100,10 +107,74 @@ interface PageProps {
     complete?: boolean;
     // The per-repository reads. Only a test passes its own.
     reads?: Reads;
+    // The band filters Grooming stores, and where a change goes to be remembered (epic #324).
+    bandFilters?: BandFilters;
+    onBandFilters?: (value: BandFilters) => void;
 }
 
-export function AllProjectsPage({ gateway, login, reachable = [], complete = false, reads }: PageProps): VNode {
+export const FILTER_HINT: string = "Searches loaded issues only. Pick a repository to find closed issues.";
+
+// One origin's sprint inside a date band, or inside the carry-over band. Everything inside sits in the
+// origin's scope, so links and short references behave as on the lead repository's own page, and the
+// issue sheet opened from a row takes that scope too (D9).
+function Group({ group, filter }: { group: BandGroup; filter: string }): VNode {
+    const { origin, sprint } = group;
+    return (
+        <div class="rd-all-group" data-group={origin.key} data-sprint={sprint.id} role="group" aria-label={`${origin.name}, ${sprint.name}`}>
+            <h3 class="rd-all-group__head rd-text-axis">
+                <span class="rd-all-group__origin">{origin.name}</span> <span class="rd-all-group__sprint">{sprint.name}</span>
+            </h3>
+            <WithRepo repo={origin.lead}>
+                <SheetScope repo={origin.lead}>
+                    <BandRows
+                        issues={origin.issues}
+                        band={sprint.id}
+                        assigned={origin.bands}
+                        filter={filter}
+                        order={origin.sync.orders.get(sprint.id) ?? null}
+                        current={origin.lead}
+                    />
+                </SheetScope>
+            </WithRepo>
+        </div>
+    );
+}
+
+function Bands({ origins, filters, filter }: { origins: AllBands | null; filters: BandFilters; filter: string }): VNode | null {
+    if (origins === null) {
+        return null;
+    }
+    const shown: AllBands = filterBands(origins, filter);
+    return (
+        <div class="rd-all-bands">
+            {shown.carried.length > 0 && (
+                <section class="rd-all-band rd-all-band--carry" data-carry="" aria-label="Carried over from ended sprints">
+                    <h2 class="rd-all-band__head rd-text-axis">Carried over</h2>
+                    {shown.carried.map((g: BandGroup) => (
+                        <Group key={`c:${g.origin.key}:${g.sprint.id}`} group={g} filter={filter} />
+                    ))}
+                </section>
+            )}
+            {shown.bands.map((band: DateBand) => (
+                <section class="rd-all-band" key={`${band.start}|${band.end}`} data-dates={`${band.start}|${band.end}`} aria-label={`${formatDate(band.start)} – ${formatDate(band.end)}`}>
+                    <h2 class="rd-all-band__head rd-text-axis">
+                        <span class="rd-band__dates rd-text-small">{`${formatDate(band.start)} – ${formatDate(band.end)}`}</span>
+                    </h2>
+                    {band.groups.map((g: BandGroup) => (
+                        <Group key={`${g.origin.key}:${g.sprint.id}`} group={g} filter={filter} />
+                    ))}
+                </section>
+            ))}
+        </div>
+    );
+}
+
+export function AllProjectsPage({ gateway, login, reachable = [], complete = false, reads, bandFilters: initialFilters, onBandFilters }: PageProps): VNode {
     const { state, retryAll, retryFailed } = useAllProjectsLoad(gateway, login, reachable, complete, reads);
+    const [filter, setFilter] = useState<string>("");
+    const [filters, setFilters] = useState<BandFilters>(initialFilters ?? DEFAULT_BAND_FILTERS);
+    const ready: Origin[] | null = state.status === "ready" ? state.origins : null;
+    const bands: AllBands | null = useMemo(() => (ready === null ? null : allBands(ready, filters, localToday())), [ready, filters]);
     return (
         <section class="rd-page" data-page="all-projects" aria-labelledby="rd-page-all-projects">
             <Eyebrow name="Grooming" />
@@ -128,11 +199,31 @@ export function AllProjectsPage({ gateway, login, reachable = [], complete = fal
                             <button type="button" class="rd-btn" disabled={state.retrying} onClick={retryFailed}>Try again</button>
                         </p>
                     )}
-                    <ul class="rd-all-origins" aria-label="Origins">
+                    <ul class="rd-all-origins rd-text-small" aria-label="Origins">
                         {state.origins.map((o) => (
                             <li key={o.key} data-origin={o.key}>{o.name}</li>
                         ))}
                     </ul>
+                    <div class="rd-bands__tools">
+                        <input
+                            class="rd-input"
+                            type="search"
+                            aria-label="Filter issues"
+                            aria-describedby="rd-all-filter-hint"
+                            placeholder="Filter loaded issues by title or number"
+                            value={filter}
+                            onInput={(e) => setFilter((e.currentTarget as HTMLInputElement).value)}
+                        />
+                        <BandFilterMenu
+                            filters={filters}
+                            onChange={(value: BandFilters) => {
+                                setFilters(value);
+                                onBandFilters?.(value);
+                            }}
+                        />
+                    </div>
+                    <p class="rd-all-hint rd-text-small" id="rd-all-filter-hint">{FILTER_HINT}</p>
+                    <Bands origins={bands} filters={filters} filter={filter} />
                 </>
             )}
         </section>

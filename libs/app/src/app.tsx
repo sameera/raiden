@@ -173,7 +173,10 @@ function Shell({
                         </button>
                     </section>
                 ) : allProjects && page === "grooming" ? (
-                    <AllProjectsPage gateway={protectedGateway} login={auth?.login ?? undefined} reachable={list.repos} complete={list.complete} />
+                    <AllProjectsPage gateway={protectedGateway} login={auth?.login ?? undefined} reachable={list.repos} complete={list.complete} bandFilters={bandFilters} onBandFilters={(value: BandFilters) => {
+                        setBandFilters(value);
+                        onBandFilters?.(value);
+                    }} />
                 ) : !current ? (
                     <PickPrompt />
                 ) : page === "settings" && live ? (

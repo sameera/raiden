@@ -147,7 +147,10 @@ describe("the All Projects page's loading", () => {
     it("has no control that moves, orders, creates or edits anything, and sends only the check and the syncs (337:G17)", async () => {
         const { gateway, seen } = records(ok("acme/a"));
         await show(gateway, [repo("acme/a")], reads());
-        expect(root.querySelectorAll("button, [draggable=true], input, textarea, select")).toHaveLength(0);
+        expect(root.querySelectorAll("[draggable=true], textarea, select")).toHaveLength(0);
+        // The one field is the filter, and the one button is the band-filter menu.
+        expect(Array.from(root.querySelectorAll("input")).map((i) => i.type)).toEqual(["search"]);
+        expect(root.querySelectorAll("button")).toHaveLength(1);
         expect(seen.map((s) => `${s.method} ${s.path}`)).toEqual([`POST ${RECORDS_PATH}`]);
     });
 });
