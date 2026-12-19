@@ -17,8 +17,9 @@ const live = process.argv.includes("--live") ? settings(FRONTEND_PROD_ENV_PATH) 
 if (live && (live.clientId !== local.clientId || live.backend.protocol !== "https:")) {
     throw new Error("Live mode requires matching GitHub client IDs and an HTTPS production backend.");
 }
-devServer(local, live).listen(4210, "127.0.0.1", () => {
-    console.log("Serving http://localhost:4210");
+const address = new URL(local.origin);
+devServer(local, live).listen(Number(address.port || 80), "127.0.0.1", () => {
+    console.log("Serving", local.origin);
     if (live) console.warn("LIVE backend enabled. Writes affect production. Run pnpm local:server for sign-in.");
     console.log("Backend:", (live ?? local).backend.origin);
 });

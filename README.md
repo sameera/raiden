@@ -25,7 +25,10 @@ Run `pnpm local:server` for the GitHub sign-in exchange. In another terminal,
 run `pnpm local:web:live` and open <http://localhost:4210>. **Writes affect
 production.** Stop the web server and run `pnpm local:web` to switch back.
 
-Both modes proxy `/api/*` through localhost. Live mode takes the backend URL
+Both modes use the host and port from `RAIDEN_WEB_RETURN_URL` in
+`.env.frontend.local` for the server and `/api/*` proxy. Opening the other
+loopback name (`localhost` or `127.0.0.1`) redirects to the configured origin
+so GitHub sign-in keeps its state. Live mode takes the backend URL
 and web origin from `.env.frontend.prod`. The initial `/auth/exchange` uses
 `.env.frontend.local` because the production backend only accepts its deployed
 callback. Both files must use the same GitHub client ID. Keep the localhost

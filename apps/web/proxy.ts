@@ -3,7 +3,6 @@ import { request as httpsRequest } from "node:https";
 import { readFile } from "node:fs/promises";
 import { extname } from "node:path";
 
-const localOrigin = "http://localhost:4210";
 const types: Record<string, string> = {
     ".html": "text/html; charset=utf-8",
     ".js": "text/javascript",
@@ -18,18 +17,29 @@ export interface Target {
 }
 
 export function devServer(local: Target, live?: Target) {
+    const address = new URL(local.origin);
+    if (address.protocol !== "http:" || !["localhost", "127.0.0.1"].includes(address.hostname) || address.port === "0") {
+        throw new Error("Local RAIDEN_WEB_RETURN_URL must use HTTP on localhost or 127.0.0.1 with a nonzero port.");
+    }
+    const alias = new URL(local.origin);
+    alias.hostname = address.hostname === "localhost" ? "127.0.0.1" : "localhost";
     return createServer(async (req, res) => {
         const fail = (status: number) => {
             if (res.headersSent) return res.destroy();
             res.writeHead(status).end();
         };
-        if (req.headers.host !== "localhost:4210" || (req.headers.origin && req.headers.origin !== localOrigin)) {
+        const path = req.url ?? "/";
+        // Keep OAuth state and the callback on the same browser origin.
+        if (req.headers.host === alias.host && req.method === "GET" && path.startsWith("/")) {
+            res.writeHead(302, { location: local.origin + path }).end();
+            return;
+        }
+        if (req.headers.host !== address.host || (req.headers.origin && req.headers.origin !== local.origin)) {
             return fail(403);
         }
-        const path = req.url ?? "/";
         const pathname = path.split("?")[0];
         if (pathname.startsWith("/api/")) {
-            if (req.headers.origin !== localOrigin && req.headers["sec-fetch-site"] !== "same-origin") {
+            if (req.headers.origin !== local.origin && req.headers["sec-fetch-site"] !== "same-origin") {
                 return fail(403);
             }
             if (req.method !== "GET" && req.method !== "POST") return fail(405);
