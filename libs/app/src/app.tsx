@@ -11,6 +11,7 @@ import { GroomingPage } from "./grooming.tsx";
 import type { BandFilters } from "./bands.tsx";
 import { PlaceholderPage } from "./pages.tsx";
 import { TimelinePage } from "./timeline.tsx";
+import { AllProjectsPage } from "./allprojectspage.tsx";
 import { RepoSettings } from "./reposettings.tsx";
 import { CacheSettings } from "./cachesettings.tsx";
 import { RepoContext, useAllProjects, useRepo, useRepoStore, type RepoStore } from "./repo.tsx";
@@ -172,7 +173,7 @@ function Shell({
                         </button>
                     </section>
                 ) : allProjects && page === "grooming" ? (
-                    <AllProjectsPage />
+                    <AllProjectsPage gateway={protectedGateway} login={auth?.login ?? undefined} reachable={list.repos} complete={list.complete} />
                 ) : !current ? (
                     <PickPrompt />
                 ) : page === "settings" && live ? (
@@ -274,16 +275,6 @@ function PickPrompt(): VNode {
         <p class="rd-pick-prompt" role="status">
             Pick a repository to see its work.
         </p>
-    );
-}
-
-// The All Projects view on Grooming (D2). The loads and the bands come with the later stories.
-function AllProjectsPage(): VNode {
-    return (
-        <section class="rd-page" data-page="all-projects" aria-labelledby="rd-page-all-projects">
-            <Eyebrow name="Grooming" />
-            <h1 class="rd-text-view-title" id="rd-page-all-projects">All Projects</h1>
-        </section>
     );
 }
 

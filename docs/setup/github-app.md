@@ -144,6 +144,11 @@ backend asks GitHub, as the user, whether the user can read the repository, and 
 a Raiden Project. The answer decides the Raiden Project indicator beside the repository name. The request writes nothing
 and sends no GitHub project request. If Raiden's records cannot be read, it fails instead of answering "not on".
 
+When the web view opens All Projects, it sends `POST /grooming/records` with the repositories the user can reach. The
+backend asks GitHub, as the user and in batches of up to 100, to confirm each one, then reads only the records of the
+confirmed repositories. It answers with those that already hold a sprint record. A repository GitHub does not return is
+never looked up in Raiden's records. The request writes nothing.
+
 When a lead moves an issue to another sprint, Grooming sends `POST /grooming/move` with the issue's identity and the
 target sprint. The backend asks GitHub for the user's role on the repository and for the issue's repository, and saves
 the move only for the maintain or admin role and an issue of that repository. In a repository with a linked
@@ -182,7 +187,7 @@ records share one partition, keyed by GitHub's permanent identity for the reposi
 | `dynamodb:DeleteItem` | Deletes a sprint or milestone that GitHub no longer has, or a cleared sprint goal |
 
 **The request header.** The browser sends the signed-in user's GitHub token on the data request, in the
-`authorization` header. The backend answers the cross-origin preflight for `/grooming/sync`, `/grooming/switch`, `/grooming/choice`, `/grooming/goal`, `/grooming/move`, `/grooming/order`, `/grooming/sprint` and `/grooming/milestone` itself, and allows the
+`authorization` header. The backend answers the cross-origin preflight for `/grooming/sync`, `/grooming/switch`, `/grooming/choice`, `/grooming/records`, `/grooming/goal`, `/grooming/move`, `/grooming/order`, `/grooming/sprint` and `/grooming/milestone` itself, and allows the
 `content-type` and `authorization` headers for the origins in `RAIDEN_ALLOWED_ORIGINS` only. If API Gateway handles
 CORS for you instead, allow the `authorization` header there too. The backend never stores, logs or returns the token.
 
