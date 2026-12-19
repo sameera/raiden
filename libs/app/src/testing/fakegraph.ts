@@ -458,6 +458,21 @@ export function fakeGitHub(o: FakeOptions): FakeGitHub {
                     },
                 };
             }
+            if (body.query.startsWith("query FoundIssue")) {
+                const issue = byId.get(idOf(`${vars.owner}/${vars.name}`, vars.number as number));
+                // Real GitHub answers a number with no issue, a pull request's included, this way.
+                if (!issue) {
+                    return {
+                        ok: true,
+                        status: 200,
+                        body: { data: { repository: { issue: null } }, errors: [{ type: "NOT_FOUND", path: ["repository", "issue"], message: "Could not resolve to an Issue" }] },
+                    };
+                }
+                const name: string | null = typeof vars.field === "string" ? vars.field : null;
+                const found: Record<string, unknown> = { ...node(issue, 0, []), ...(body.query.includes("projectItems") ? sprintNode(issue, name) : {}) };
+                delete found.parent;
+                return { ok: true, status: 200, body: { data: { repository: { issue: found } } } };
+            }
             if (body.query.startsWith("query SprintValues")) {
                 const name: string | null = typeof vars.field === "string" ? vars.field : null;
                 const nodes = (vars.ids as string[]).map((id) => (byId.has(id) ? sprintNode(byId.get(id)!, name) : null));

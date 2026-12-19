@@ -57,6 +57,9 @@
 .rd-ref__icon[data-kind="milestone"] { color: var(--rd-brand); }
 .rd-ref__icon[data-kind="initiative"] { color: var(--rd-done); }
 .rd-ref__icon[data-kind="unknown"] { color: var(--rd-fg-muted); }
+/* A closed found issue keeps its type icon's shape, and adds a mark and the closed color. */
+.rd-ref__closed { display: inline-flex; flex: none; align-items: center; height: 18px; }
+.rd-ref__icon.is-closed, .rd-ref__closed { color: var(--rd-done); }
 /* A title that wraps keeps the toggle, icon and number on its first line. */
 .rd-bl-row { align-items: flex-start; }
 .rd-bl-row .rd-ref { align-items: flex-start; }
@@ -131,6 +134,8 @@
 .rd-lb-outside { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 .rd-lb-failed { display: flex; flex-direction: column; align-items: flex-start; gap: var(--rd-space-2); }
 .rd-lb-failed .rd-lb-status { margin: 0; }
+.rd-lb-lookup { display: flex; flex-wrap: wrap; align-items: center; gap: var(--rd-space-2); }
+.rd-lb-lookup p { margin: 0; }
 .rd-lb-capped { margin: 0; padding: var(--rd-space-2) var(--rd-space-3); color: var(--rd-fg-muted); }
 /* A parent the query did not return: the muted foreground, a lighter weight than a returned
    ancestor, a tooltip and a text label (D6, G8). The subtle foreground stays for icons. */
@@ -243,8 +248,8 @@
 
 /* Below 760px the columns stack (story #92, D11): each band shows its card above its rows, the
    divider hides, and long issue titles wrap, so a 360px page never scrolls sideways. */
-.rd-bands, .rd-band, .rd-band__card, .rd-band__rows, .rd-band__list, .rd-lb-row, .rd-lb-head { min-width: 0; max-width: 100%; }
-.rd-bands .rd-lb-row .rd-ref__title { overflow-wrap: anywhere; white-space: normal; }
+.rd-bands, .rd-band, .rd-band__card, .rd-band__rows, .rd-band__list, .rd-lb-row, .rd-lb-found, .rd-lb-head { min-width: 0; max-width: 100%; }
+.rd-bands .rd-lb-row .rd-ref__title, .rd-bands .rd-lb-found .rd-ref__title { overflow-wrap: anywhere; white-space: normal; }
 .rd-bands--stacked .rd-band, .rd-bands--stacked .rd-milestone, .rd-bands--stacked .rd-carry { grid-template-columns: minmax(0, 1fr); gap: var(--rd-space-2); }
 .rd-bands--stacked .rd-band__card, .rd-bands--stacked .rd-band__rows, .rd-bands--stacked .rd-milestone > * { grid-column: 1; }
 
@@ -345,7 +350,7 @@
 .rd-sheet__sub, .rd-sheet__empty { color: var(--rd-fg-muted); }
 .rd-sheet__empty { margin: 0; }
 .rd-sheet__rows { min-width: 0; }
-.rd-sheet .rd-lb-row .rd-ref__title { overflow-wrap: anywhere; white-space: normal; }
+.rd-sheet .rd-lb-row .rd-ref__title, .rd-sheet .rd-lb-found .rd-ref__title { overflow-wrap: anywhere; white-space: normal; }
 .rd-sheet.is-over { box-shadow: var(--rd-shadow-glow); }
 
 /* On narrow windows the sheet takes a separate row below the backlog. */

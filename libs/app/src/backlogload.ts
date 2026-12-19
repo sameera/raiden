@@ -401,7 +401,8 @@ export function matches(issue: LiveIssue, text: string): boolean {
         return false;
     }
     const num: string = text.startsWith("#") ? text.slice(1) : text;
-    return (/^\d+$/.test(num) && Number(num) === issue.number) || issue.title.toLowerCase().includes(text);
+    // Number() drops leading zeros, as the number lookup does.
+    return (/^\d+$/.test(num) && String(issue.number).includes(String(Number(num)))) || issue.title.toLowerCase().includes(text);
 }
 
 // The tree as the filter shows it: a matching row with all its descendants, under its full chain.

@@ -1,13 +1,13 @@
 import { Fragment, type VNode } from "preact";
 import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
-import { WorkItemIcon, workItemKind } from "./workitemicon.tsx";
+import { ClosedMark, WorkItemIcon, workItemKind } from "./workitemicon.tsx";
 import { IssueLink, RefRepo, refParts, repoPage, type RefParts } from "./links.tsx";
 import type { GitHubGateway } from "./gateway.ts";
 import type { Repo } from "./repo.tsx";
 import type { SyncSource } from "./groomingsync.ts";
 import { loadProjectBacklog } from "./projectbacklog.ts";
 import { loadBacklog, type BacklogCause, type BacklogLoad, type LiveIssue } from "./backlogload.ts";
-import type { ListGroup } from "./backloglist.ts";
+import type { ListGroup, ListItem } from "./backloglist.ts";
 import { MOVE_MARKER } from "./moves.ts";
 import type { PreferenceStore } from "./mount.tsx";
 import type { SavedCopyStore } from "./savedcopy.ts";
@@ -129,7 +129,7 @@ function issueHref(repoUrl: string | undefined, issue: LiveIssue): string | null
 
 // An issue's number and title, linked to its page. An issue in another repository shows a short
 // marked number and names its repository after the title; its label keeps the full reference (D3).
-function LiveRef({ issue, current, separateIcon = false, note }: { issue: LiveIssue; current: Repo | null; separateIcon?: boolean; note?: string }): VNode {
+export function LiveRef({ issue, current, separateIcon = false, note, closed = false }: { issue: LiveIssue; current: Repo | null; separateIcon?: boolean; note?: string; closed?: boolean }): VNode {
     const parts: RefParts = refParts(issue.repo, issue.number, current);
     const ref: string = parts.fullRef;
     const labels = issue.labels ?? [];
@@ -137,10 +137,13 @@ function LiveRef({ issue, current, separateIcon = false, note }: { issue: LiveIs
     const referenceClass = kind === "epic" && labels.some((label) => label.toLowerCase() === "needs-refinement")
         ? "rd-ref needs-refinement"
         : "rd-ref";
-    const icon = <span class="rd-ref__icon" data-kind={kind ?? "unknown"} role="img" aria-label={kind ?? "Issue"}><WorkItemIcon kind={kind} /></span>;
+    const icon = <span class={closed ? "rd-ref__icon is-closed" : "rd-ref__icon"} data-kind={kind ?? "unknown"} role="img" aria-label={kind ?? "Issue"}><WorkItemIcon kind={kind} /></span>;
+    // A label replaces the link's content, so it says "closed" itself.
+    const label: string | undefined = separateIcon || parts.repoLabel !== null ? `${ref} ${issue.title}${closed ? ", closed" : ""}` : undefined;
     const body: VNode = (
         <>
             {!separateIcon && icon}
+            {closed && <ClosedMark />}
             <span class="rd-ref__num">{parts.num}</span>
             <span class="rd-ref__title">{issue.title}</span>
             <RefRepo parts={parts} repo={issue.repo} />
@@ -150,7 +153,7 @@ function LiveRef({ issue, current, separateIcon = false, note }: { issue: LiveIs
     const reference = href === null ? (
         <span class={referenceClass}>{body}</span>
     ) : (
-        <IssueLink class={referenceClass} href={href} repo={issue.repo} num={issue.number} title={issue.title} label={separateIcon || parts.repoLabel !== null ? `${ref} ${issue.title}` : undefined} note={note}>
+        <IssueLink class={referenceClass} href={href} repo={issue.repo} num={issue.number} title={issue.title} label={label} note={note}>
             {body}
         </IssueLink>
     );
@@ -241,6 +244,8 @@ interface ListProps {
     groups: ListGroup[];
     current: Repo | null;
     collapsed: Set<string>;
+    // Whether a collapsed parent hides the item.
+    folded: (item: ListItem) => boolean;
     onToggle: (id: string) => void;
     // Moves an item one place up (-1) or down (1) in the shown list.
     onStep: (id: string, by: -1 | 1) => void;
@@ -279,7 +284,7 @@ export function DropMarker(): VNode {
 
 // The backlog list. Only an editor's rows can be dragged, to move the issue to another sprint's
 // band; Alt+Up and Alt+Down move an item one place inside its band.
-export function List({ groups, current, collapsed, onToggle, onStep, onDragRow, flags, onShift, onStepGroup, markBefore, waiting }: ListProps): VNode {
+export function List({ groups, current, collapsed, folded, onToggle, onStep, onDragRow, flags, onShift, onStepGroup, markBefore, waiting }: ListProps): VNode {
     const parents = new Set(groups.flatMap((group) => group.items.flatMap((item) => item.parents)));
     const control = (issue: LiveIssue): VNode | null => parents.has(issue.id) ? (
         <button
@@ -296,9 +301,9 @@ export function List({ groups, current, collapsed, onToggle, onStep, onDragRow, 
     const withWaiting = (head: VNode): VNode => (waiting === undefined ? head : <Tooltip text={waiting}>{head}</Tooltip>);
     return (
         <ul class="rd-lb-list">
-            {groups.filter((group) => group.items.some((item) => !item.parents.some((id) => collapsed.has(id)))).map((group: ListGroup) => (
+            {groups.filter((group) => group.items.some((item) => !folded(item))).map((group: ListGroup) => (
                 <li class="rd-lb-group" key={group.items[0]!.issue.id}>
-                    {group.chain.length > 0 && markBefore === group.items.find((item) => !item.parents.some((id) => collapsed.has(id)))?.issue.id && <DropMarker />}
+                    {group.chain.length > 0 && markBefore === group.items.find((item) => !folded(item))?.issue.id && <DropMarker />}
                     {group.chain.length > 0 && withWaiting(
                         <div
                             class="rd-lb-head rd-text-small"
@@ -340,9 +345,9 @@ export function List({ groups, current, collapsed, onToggle, onStep, onDragRow, 
                             <HeaderTrail chain={group.chain} current={current} />
                         </div>,
                     )}
-                    {group.items.filter((item) => !item.parents.some((id) => collapsed.has(id))).map(({ issue, depth }) => (
+                    {group.items.filter((item) => !folded(item)).map(({ issue, depth }) => (
                         <Fragment key={issue.id}>
-                        {issue.id === markBefore && !(group.chain.length > 0 && group.items.find((item) => !item.parents.some((id) => collapsed.has(id)))?.issue.id === issue.id) && <DropMarker />}
+                        {issue.id === markBefore && !(group.chain.length > 0 && group.items.find((item) => !folded(item))?.issue.id === issue.id) && <DropMarker />}
                         <div
                             class="rd-bl-row rd-lb-row"
                             data-num={issue.number}
