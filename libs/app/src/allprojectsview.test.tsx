@@ -94,6 +94,8 @@ async function show(extra: { bandFilters?: { hideCompleted: boolean; hideEmpty: 
         await flush();
     }
 }
+const sprintFact = (): string | undefined =>
+    Array.from(root.querySelectorAll<HTMLElement>(".rd-issue-sheet .rd-issue-facts__row")).map((r) => r.textContent ?? "").find((t) => t.startsWith("Sprint"));
 const groups = (): HTMLElement[] => Array.from(root.querySelectorAll<HTMLElement>("[data-group]"));
 
 describe("the All Projects sprint bands", () => {
@@ -171,6 +173,18 @@ describe("the All Projects sprint bands", () => {
         expect(sheet.querySelector("[draggable=true]")).toBeNull();
     });
 
+    it("shows the origin's sprint name in the side sheet's Sprint fact, as the origin's own page does (337:G18, 337:G12)", async () => {
+        await show();
+        const link = groups()[0]!.querySelector<HTMLAnchorElement>("a.rd-ref")!;
+        await act(() => link.click());
+        for (let i = 0; i < 4; i++) {
+            await flush();
+        }
+        const sheet = root.querySelector(".rd-issue-sheet")!;
+        expect(sprintFact()).toBe("SprintAPI 1");
+        expect(sheet.querySelectorAll("button").length === 0 || !Array.from(sheet.querySelectorAll("button")).some((b) => /add|move/i.test(b.textContent ?? ""))).toBe(true);
+    });
+
     it("offers the band filters Grooming stores and applies them per origin (337:G12)", async () => {
         await show({ bandFilters: { hideCompleted: false, hideEmpty: false } });
         expect(root.querySelector("[aria-label='Sprint filters'], .rd-band-filters")).toBeTruthy();
@@ -220,6 +234,16 @@ describe("the All Projects backlog", () => {
         const sheet = root.querySelector(".rd-issue-sheet")!;
         expect(sheet).toBeTruthy();
         expect(sheet.textContent).not.toMatch(/Add to sprint|Move to/i);
+    });
+
+    it("shows a backlog issue as Unplanned in the side sheet's Sprint fact, as the origin's own page does (337:G18, 337:G15)", async () => {
+        await show();
+        const link = backlogGroupsShown()[0]!.querySelector<HTMLAnchorElement>("a.rd-ref")!;
+        await act(() => link.click());
+        for (let i = 0; i < 4; i++) {
+            await flush();
+        }
+        expect(sprintFact()).toBe("SprintUnplanned");
     });
 
     it("has no control in the backlog that moves, reorders or edits an issue (337:G17)", async () => {

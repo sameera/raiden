@@ -41,18 +41,20 @@ export interface SheetTarget {
 
 export interface IssueSheetApi {
     // `scope` is the repository the sheet sees as current: the origin scope of the row that opened it
-    // (epic #337, D9). Unset, the sheet follows the shell's repository.
-    open(target: SheetTarget, opener: HTMLElement, scope?: Repo): void;
+    // (epic #337, D9). Unset, the sheet follows the shell's repository. `data` is that scope's own
+    // sprint data, given with the scope where no page reports any (All Projects, 341:AC3).
+    open(target: SheetTarget, opener: HTMLElement, scope?: Repo, data?: IssueSprintData): void;
 }
 
 const IssueSheetContext = createContext<IssueSheetApi | undefined>(undefined);
 
-// Makes every issue reference inside open its sheet in `repo`'s scope (epic #337, D9).
-export function SheetScope({ repo, children }: { repo: Repo; children: ComponentChildren }): VNode {
+// Makes every issue reference inside open its sheet in `repo`'s scope (epic #337, D9), with that
+// scope's sprint data when given, so the sheet's Sprint fact reads as on the scope's own page.
+export function SheetScope({ repo, sprintData, children }: { repo: Repo; sprintData?: IssueSprintData; children: ComponentChildren }): VNode {
     const api: IssueSheetApi | undefined = useContext(IssueSheetContext);
     const scoped = useMemo<IssueSheetApi | undefined>(
-        () => (api ? { open: (target: SheetTarget, opener: HTMLElement) => api.open(target, opener, repo) } : undefined),
-        [api, repo.owner, repo.name, repo.url],
+        () => (api ? { open: (target: SheetTarget, opener: HTMLElement) => api.open(target, opener, repo, sprintData) } : undefined),
+        [api, repo.owner, repo.name, repo.url, sprintData],
     );
     return <IssueSheetContext.Provider value={scoped}>{children}</IssueSheetContext.Provider>;
 }
@@ -219,6 +221,8 @@ interface Shown {
     trail: TrailEntry[];
     // The scope the sheet opened in. It stays for every issue reached from inside the sheet (D9).
     scope?: Repo;
+    // The scope's own sprint data, kept with the scope. It wins over the page's (epic #337, D9).
+    data?: IssueSprintData;
     // What the sheet read of this issue, noted for the trail. It redraws nothing.
     read?: { title: string; kind: WorkItemKind | null };
 }
@@ -285,8 +289,9 @@ interface IssueSheetProps {
     onTab: (tab: TabId) => void;
 }
 
-function IssueSheet({ shown, gateway, onClose, onBack, column, width, onWidth, sprintData, tab, onTab }: IssueSheetProps): VNode {
+function IssueSheet({ shown, gateway, onClose, onBack, column, width, onWidth, sprintData: pageData, tab, onTab }: IssueSheetProps): VNode {
     const { target } = shown;
+    const sprintData: IssueSprintData | null = shown.data ?? pageData;
     const shell = useRepo();
     const current: Repo | null = shown.scope ?? shell;
     const [load, setLoad] = useState<Load>({ status: "loading" });
@@ -676,13 +681,14 @@ export function IssueSheetProvider({
         () =>
             gateway
                 ? {
-                      open: (target: SheetTarget, opener: HTMLElement, scope?: Repo) => {
+                      open: (target: SheetTarget, opener: HTMLElement, scope?: Repo, data?: IssueSprintData) => {
                           const fromInside: boolean = opener.closest(".rd-issue-sheet") !== null;
                           setTab("overview");
                           setShown((prev: Shown | null) => ({
                               target,
                               opener: keepOpener(prev?.opener, opener, fromInside),
                               scope: scope ?? (fromInside ? prev?.scope : undefined),
+                              data: scope ? data : fromInside ? prev?.data : undefined,
                               trail: prev ? pushTrail(prev.trail, { target: { ...prev.target, title: prev.read?.title ?? prev.target.title }, kind: prev.read?.kind }, fromInside) : [],
                           }));
                       },
@@ -707,7 +713,7 @@ export function IssueSheetProvider({
             setTab("overview");
             setShown((prev: Shown | null) => {
                 const step = prev && popTrail(prev.trail);
-                return step ? { target: step.entry.target, opener: prev.opener, trail: step.rest, scope: prev.scope } : prev;
+                return step ? { target: step.entry.target, opener: prev.opener, trail: step.rest, scope: prev.scope, data: prev.data } : prev;
             });
         },
         [],

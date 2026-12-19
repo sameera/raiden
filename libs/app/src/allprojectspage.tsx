@@ -10,7 +10,7 @@ import { Eyebrow } from "./eyebrow.tsx";
 import { BandRows } from "./bandrows.tsx";
 import { BandFilterMenu, DEFAULT_BAND_FILTERS, formatDate, type BandFilters } from "./bands.tsx";
 import { allBands, backlogGroups, filterBands, type AllBands, type BandGroup, type DateBand } from "./allprojectsbands.ts";
-import { SheetScope } from "./issuesheet.tsx";
+import { SheetScope, type IssueSprintData } from "./issuesheet.tsx";
 import { WithRepo } from "./repo.tsx";
 import { localToday } from "./progress.ts";
 import { defaultReads, findRepositories, loadRepositories, NOTHING_LOADED, type Loaded, type Origin, type Reads } from "./allprojectsload.ts";
@@ -114,6 +114,18 @@ interface PageProps {
 
 export const FILTER_HINT: string = "Searches loaded issues only. Pick a repository to find closed issues.";
 
+// The sheet's read-only sprint data for one origin: its issues, sprint bands and sync, with no edit
+// (341:AC3, G17, G18). Held per origin, so a group's sheet scope keeps one identity.
+const sheetData: WeakMap<Origin, IssueSprintData> = new WeakMap();
+function originSheetData(origin: Origin): IssueSprintData {
+    let data: IssueSprintData | undefined = sheetData.get(origin);
+    if (!data) {
+        data = { issues: origin.issues, assigned: origin.bands, sync: origin.sync, mayEdit: false, onMoved: () => undefined };
+        sheetData.set(origin, data);
+    }
+    return data;
+}
+
 // One origin's sprint inside a date band, or inside the carry-over band. Everything inside sits in the
 // origin's scope, so links and short references behave as on the lead repository's own page, and the
 // issue sheet opened from a row takes that scope too (D9).
@@ -125,7 +137,7 @@ function Group({ group, filter }: { group: BandGroup; filter: string }): VNode {
                 <span class="rd-all-group__origin">{origin.name}</span> <span class="rd-all-group__sprint">{sprint.name}</span>
             </h3>
             <WithRepo repo={origin.lead}>
-                <SheetScope repo={origin.lead}>
+                <SheetScope repo={origin.lead} sprintData={originSheetData(origin)}>
                     <BandRows
                         issues={origin.issues}
                         band={sprint.id}
@@ -153,7 +165,7 @@ function Backlog({ origins, filter }: { origins: Origin[]; filter: string }): VN
                         <span class="rd-all-group__origin">{origin.name}</span>
                     </h3>
                     <WithRepo repo={origin.lead}>
-                        <SheetScope repo={origin.lead}>
+                        <SheetScope repo={origin.lead} sprintData={originSheetData(origin)}>
                             <BandRows
                                 issues={origin.issues}
                                 band={null}

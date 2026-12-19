@@ -27,3 +27,8 @@
 - **Choice:** one "Backlog" section below the bands, with one group per origin that has open issues with no sprint, in origin-name order, reading the origin's stored backlog order.
 - **Why:** an origin with nothing unplanned has nothing to show, and the filter then hides origins with no match by the same rule.
 - **Refuted alternative:** a backlog column beside the bands as on Grooming's page; All Projects has no goals column or divider to share it with.
+
+## 2026-12-19 — The sheet's per-origin sprint data travels with its scope
+- **Choice:** `SheetScope` takes the origin's read-only sprint data and passes it through `open()`, so the open sheet holds it beside its scope and prefers it over the page-reported data.
+- **Why:** the scope and its data then cannot disagree, and Back or a click inside the sheet keeps both together.
+- **Refuted alternative:** the All Projects page reports a map of sprint data per lead repository through the layout, and the sheet looks it up by its scope.
