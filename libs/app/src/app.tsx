@@ -13,9 +13,9 @@ import { PlaceholderPage } from "./pages.tsx";
 import { TimelinePage } from "./timeline.tsx";
 import { RepoSettings } from "./reposettings.tsx";
 import { CacheSettings } from "./cachesettings.tsx";
-import { RepoContext, useRepo, useRepoStore, type RepoStore } from "./repo.tsx";
+import { RepoContext, useAllProjects, useRepo, useRepoStore, type RepoStore } from "./repo.tsx";
 import { useRepoList } from "./repolist.ts";
-import { pickRepository, REMEMBERED, useRemembered } from "./remember.ts";
+import { pickAllProjects, pickRepository, REMEMBERED, useRemembered } from "./remember.ts";
 import type { PreferenceStore } from "./mount.tsx";
 import { dropPerson } from "./groomingcache.ts";
 import type { SavedCopyStore } from "./savedcopy.ts";
@@ -77,6 +77,7 @@ function Shell({
     // The one banner menu open, if any: opening one closes the other (G16).
     const [menu, setMenu] = useState<"repo" | "account" | null>(null);
     const current = useRepo();
+    const allProjects: boolean = useAllProjects();
     const repoStore = useRepoStore();
     const auth = useSignIn(signIn);
     // Signing out drops what Grooming remembers of that person.
@@ -107,6 +108,12 @@ function Shell({
     }, [gateway, signIn]);
     // Only a host with a banner lets the person pick a repository, and only while signed in (G5, G6).
     const pickable: boolean = banner !== undefined;
+    // Picking All Projects opens Grooming (D2).
+    useEffect(() => {
+        if (allProjects) {
+            setPage("grooming");
+        }
+    }, [allProjects]);
     useRemembered(pickable, auth?.login, prefs, repoStore);
     const list = useRepoList(pickable ? protectedGateway : undefined, auth?.login, (fresh) => {
         // A complete list without the current repository means the person lost it (D7).
@@ -164,6 +171,8 @@ function Shell({
                             Sign Out from Raiden
                         </button>
                     </section>
+                ) : allProjects && page === "grooming" ? (
+                    <AllProjectsPage />
                 ) : !current ? (
                     <PickPrompt />
                 ) : page === "settings" && live ? (
@@ -214,6 +223,8 @@ function Shell({
                     auth?.login ? (
                         <RepoMenu
                             current={current}
+                            allProjects={allProjects}
+                            onPickAll={() => pickAllProjects(repoStore, prefs, auth.login!)}
                             repos={list.repos}
                             loading={list.loading}
                             open={menu === "repo"}
@@ -263,6 +274,16 @@ function PickPrompt(): VNode {
         <p class="rd-pick-prompt" role="status">
             Pick a repository to see its work.
         </p>
+    );
+}
+
+// The All Projects view on Grooming (D2). The loads and the bands come with the later stories.
+function AllProjectsPage(): VNode {
+    return (
+        <section class="rd-page" data-page="all-projects" aria-labelledby="rd-page-all-projects">
+            <Eyebrow name="Grooming" />
+            <h1 class="rd-text-view-title" id="rd-page-all-projects">All Projects</h1>
+        </section>
     );
 }
 
