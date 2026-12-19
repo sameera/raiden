@@ -11,6 +11,27 @@ export function stateText(state: string, reason: string | null): string {
     return reason === "not_planned" ? "Closed as not planned" : reason === "duplicate" ? "Closed as duplicate" : "Closed";
 }
 
+const NEXUS_LABELS: string[] = ["needs-refinement", "needs-design", "in-progress"];
+
+// The Nexus pipeline labels among an issue's label names, in pipeline order, once each.
+export function nexusLabels(names: string[]): string[] {
+    const held: Set<string> = new Set(names.map((name) => name.toLowerCase()));
+    return NEXUS_LABELS.filter((name) => held.has(name));
+}
+
+export function NexusLabels({ labels }: { labels: string[] }): VNode | null {
+    if (labels.length === 0) {
+        return null;
+    }
+    return (
+        <span class="rd-issue-sheet__nexus" aria-label="Nexus labels">
+            {labels.map((name) => (
+                <span key={name} class="rd-pill">{name}</span>
+            ))}
+        </span>
+    );
+}
+
 function Parent({ parent }: { parent: ParentRef }): VNode {
     const current = useRepo();
     const parts: RefParts = refParts(parent.repo, parent.num, current);

@@ -15,7 +15,7 @@ import { assignBands, shownBands } from "./bandrows.tsx";
 import { createLimiter, type Limiter } from "./subtree.ts";
 import { WorkItemIcon, issueKind, type WorkItemKind } from "./workitemicon.tsx";
 import { loadRelations, parentState, type ParentState, type RelationsRead } from "./relations.ts";
-import { ParentLine, stateText } from "./issuestrip.tsx";
+import { NexusLabels, nexusLabels, ParentLine, stateText } from "./issuestrip.tsx";
 import { BlockedByValue, IssueFacts, blockedByFact, sprintAnswer, type BlockedByFact, type SprintAnswer } from "./issuefacts.tsx";
 import { IssueDeps, type ShownNode } from "./issuedeps.tsx";
 import { IssueTrail, popTrail, pushTrail, type TrailEntry } from "./issuetrail.tsx";
@@ -114,6 +114,7 @@ interface IssueRead {
     reason: string | null;
     html: string;
     kind: WorkItemKind | null;
+    nexus: string[];
     // The issue read names a parent, whether or not the lead can read it.
     parentNamed: boolean;
 }
@@ -133,6 +134,7 @@ function readIssue(result: GitHubResult): IssueRead | null {
         reason: typeof b.state_reason === "string" ? b.state_reason : null,
         html: typeof b.body_html === "string" ? b.body_html : "",
         kind: issueKind(b.type, b.labels),
+        nexus: nexusLabels((Array.isArray(b.labels) ? (b.labels as unknown[]) : []).map((l) => (l as { name?: unknown } | null)?.name).filter((n): n is string => typeof n === "string")),
         parentNamed: typeof b.parent_issue_url === "string",
     };
 }
@@ -534,6 +536,7 @@ function IssueSheet({ shown, gateway, onClose, onBack, column, width, onWidth, s
             {load.status === "done" && (
                 <div class="rd-issue-sheet__meta">
                     <span class={`rd-pill ${load.read.state === "closed" ? "rd-pill--done" : "rd-pill--success"} rd-issue-sheet__state`}>{stateText(load.read.state, load.read.reason)}</span>
+                    <NexusLabels labels={load.read.nexus} />
                     <ParentLine state={above} reason={aboveReason} />
                 </div>
             )}

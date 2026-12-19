@@ -14,7 +14,7 @@ import { fakeGitHub, type FakeGitHub, type FakeIssue } from "./testing/fakegraph
 import { clearGroomingCache } from "./groomingcache.ts";
 import { issueKind, workItemKind } from "./workitemicon.tsx";
 import { parentState, readRelations, type ParentRef, type RelationsRead } from "./relations.ts";
-import { stateText } from "./issuestrip.tsx";
+import { nexusLabels, stateText } from "./issuestrip.tsx";
 
 const WIDGETS: Repo = { owner: "acme", name: "widgets", url: "https://github.com/acme/widgets" };
 const SPRINTS = [{ id: "a", field: "F", iteration: "a", name: "Sprint a", start: "2026-10-05", end: "2026-10-18", origin: "github" }];
@@ -475,5 +475,60 @@ describe("the reads behind the strip (story #297)", () => {
             expect(rule.split("{")[1]).not.toMatch(/#[0-9a-f]{3}|rgb|hsl/i);
         }
         expect(read("./app.css")).not.toMatch(mine);
+    });
+});
+
+const nexusPart = (): HTMLElement | null => $<HTMLElement>(".rd-issue-sheet__nexus");
+const PIPELINE: string[] = ["needs-refinement", "needs-design", "in-progress"];
+
+describe("Nexus labels in the strip (story #335)", () => {
+    it("shows each pipeline label the issue carries after the state and before the parent (AC1)", async () => {
+        const cases: string[][] = [["needs-refinement"], ["in-progress", "needs-design"], PIPELINE];
+        for (const labels of cases) {
+            Object.assign(tree["acme/widgets#4"]!, { labels });
+            await openSheet();
+            const shown: string[] = Array.from(nexusPart()!.children).map((c) => c.textContent!);
+            expect(shown).toEqual(PIPELINE.filter((name) => labels.includes(name)));
+            expect(strip()!.children[1]).toBe(nexusPart());
+            expect(strip()!.children[2]).toBe(parentPart());
+            await escape();
+        }
+    });
+
+    it("shows no other label (AC2)", async () => {
+        Object.assign(tree["acme/widgets#4"]!, { labels: ["epic", "story", "decision-record", "help wanted", "in-progress"] });
+        await openSheet();
+        expect(Array.from(nexusPart()!.children).map((c) => c.textContent)).toEqual(["in-progress"]);
+        expect(nexusPart()!.textContent).not.toMatch(/epic|story|decision-record|help wanted/);
+    });
+
+    it("leaves no placeholder or gap when the issue has no pipeline label (AC3)", async () => {
+        Object.assign(tree["acme/widgets#4"]!, { labels: ["epic", "help wanted"] });
+        await openSheet();
+        expect(nexusPart()).toBeNull();
+        expect(strip()!.children).toHaveLength(2);
+        expect(strip()!.children[1]).toBe(parentPart());
+    });
+
+    it("picks the pipeline labels in order, once each, for any labels (AC1, AC2)", () => {
+        const next = random(11);
+        const pool: string[] = [...PIPELINE, "epic", "story", "Needs-Design", "help wanted", "needs-design "];
+        for (let round = 0; round < 300; round++) {
+            const labels: string[] = Array.from({ length: next(6) }, () => pool[next(pool.length)]!);
+            const out: string[] = nexusLabels(labels);
+            expect(out.every((name) => PIPELINE.includes(name))).toBe(true);
+            expect(new Set(out).size).toBe(out.length);
+            expect(out).toEqual(PIPELINE.filter((name) => labels.some((l) => l.toLowerCase() === name)));
+        }
+    });
+
+    it("wraps the strip and keeps every label whole at the narrowest width (AC4)", () => {
+        const css: string = readFileSync(fileURLToPath(new NodeURL("../../design-system/components.css", import.meta.url)), "utf8");
+        const rule = (sel: string): string => css.split("}").find((r) => r.split("{")[0]!.trim() === sel)?.split("{")[1] ?? "";
+        expect(rule(".rd-issue-sheet__meta")).toMatch(/flex-wrap:\s*wrap/);
+        expect(rule(".rd-issue-sheet__nexus")).toMatch(/flex-wrap:\s*wrap/);
+        expect(rule(".rd-issue-sheet__nexus")).toMatch(/flex:\s*none/);
+        expect(rule(".rd-issue-sheet__nexus .rd-pill")).toMatch(/white-space:\s*nowrap/);
+        expect(rule(".rd-issue-sheet__nexus")).not.toMatch(/#[0-9a-f]{3}|rgb|hsl/i);
     });
 });
