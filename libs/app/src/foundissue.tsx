@@ -112,7 +112,7 @@ export function FoundRow({ issue, current }: { issue: LiveIssue; current: Repo |
     return (
         <div class="rd-bl-row rd-lb-found" data-num={issue.number} data-id={issue.id}>
             <span class="rd-lb-toggle-space" aria-hidden="true" />
-            <LiveRef issue={issue} current={current} />
+            <LiveRef issue={issue} current={current} closed={issue.state === "CLOSED"} />
         </div>
     );
 }

@@ -1,6 +1,6 @@
 import { Fragment, type VNode } from "preact";
 import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
-import { WorkItemIcon, workItemKind } from "./workitemicon.tsx";
+import { ClosedMark, WorkItemIcon, workItemKind } from "./workitemicon.tsx";
 import { IssueLink, RefRepo, refParts, repoPage, type RefParts } from "./links.tsx";
 import type { GitHubGateway } from "./gateway.ts";
 import type { Repo } from "./repo.tsx";
@@ -129,7 +129,7 @@ function issueHref(repoUrl: string | undefined, issue: LiveIssue): string | null
 
 // An issue's number and title, linked to its page. An issue in another repository shows a short
 // marked number and names its repository after the title; its label keeps the full reference (D3).
-export function LiveRef({ issue, current, separateIcon = false, note }: { issue: LiveIssue; current: Repo | null; separateIcon?: boolean; note?: string }): VNode {
+export function LiveRef({ issue, current, separateIcon = false, note, closed = false }: { issue: LiveIssue; current: Repo | null; separateIcon?: boolean; note?: string; closed?: boolean }): VNode {
     const parts: RefParts = refParts(issue.repo, issue.number, current);
     const ref: string = parts.fullRef;
     const labels = issue.labels ?? [];
@@ -137,10 +137,13 @@ export function LiveRef({ issue, current, separateIcon = false, note }: { issue:
     const referenceClass = kind === "epic" && labels.some((label) => label.toLowerCase() === "needs-refinement")
         ? "rd-ref needs-refinement"
         : "rd-ref";
-    const icon = <span class="rd-ref__icon" data-kind={kind ?? "unknown"} role="img" aria-label={kind ?? "Issue"}><WorkItemIcon kind={kind} /></span>;
+    const icon = <span class={closed ? "rd-ref__icon is-closed" : "rd-ref__icon"} data-kind={kind ?? "unknown"} role="img" aria-label={kind ?? "Issue"}><WorkItemIcon kind={kind} /></span>;
+    // A label replaces the link's content, so it says "closed" itself.
+    const label: string | undefined = separateIcon || parts.repoLabel !== null ? `${ref} ${issue.title}${closed ? ", closed" : ""}` : undefined;
     const body: VNode = (
         <>
             {!separateIcon && icon}
+            {closed && <ClosedMark />}
             <span class="rd-ref__num">{parts.num}</span>
             <span class="rd-ref__title">{issue.title}</span>
             <RefRepo parts={parts} repo={issue.repo} />
@@ -150,7 +153,7 @@ export function LiveRef({ issue, current, separateIcon = false, note }: { issue:
     const reference = href === null ? (
         <span class={referenceClass}>{body}</span>
     ) : (
-        <IssueLink class={referenceClass} href={href} repo={issue.repo} num={issue.number} title={issue.title} label={separateIcon || parts.repoLabel !== null ? `${ref} ${issue.title}` : undefined} note={note}>
+        <IssueLink class={referenceClass} href={href} repo={issue.repo} num={issue.number} title={issue.title} label={label} note={note}>
             {body}
         </IssueLink>
     );

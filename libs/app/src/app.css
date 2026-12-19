@@ -57,6 +57,9 @@
 .rd-ref__icon[data-kind="milestone"] { color: var(--rd-brand); }
 .rd-ref__icon[data-kind="initiative"] { color: var(--rd-done); }
 .rd-ref__icon[data-kind="unknown"] { color: var(--rd-fg-muted); }
+/* A closed found issue keeps its type icon's shape, and adds a mark and the closed color. */
+.rd-ref__closed { display: inline-flex; flex: none; align-items: center; height: 18px; }
+.rd-ref__icon.is-closed, .rd-ref__closed { color: var(--rd-done); }
 /* A title that wraps keeps the toggle, icon and number on its first line. */
 .rd-bl-row { align-items: flex-start; }
 .rd-bl-row .rd-ref { align-items: flex-start; }

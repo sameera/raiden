@@ -7,3 +7,8 @@
 - **Choice:** While collapsed, the band renders just the sprint holding the found row; the saved collapse choice is untouched.
 - **Why:** The found row must show (G8) without writing the lead's preference.
 - **Refuted alternative:** expand the whole carry-over band while the number is in the box.
+
+## 2026-12-19 — Closed look is a check-circle mark beside the recolored type icon
+- **Choice:** A closed found row draws its type icon and a separate check-circle mark in `rd-done`; `LiveRef` takes a `closed` flag only `FoundRow` sets.
+- **Why:** The icon's shape keeps the type, and the mark's shape and name keep "closed" readable without color.
+- **Refuted alternative:** overlay a small badge on the type icon, which hides part of the shape at 18px.
