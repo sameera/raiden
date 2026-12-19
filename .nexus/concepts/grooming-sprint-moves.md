@@ -1,8 +1,8 @@
 ---
 title: Grooming Sprint Moves
 aliases: [sprint move, drop a row, Alt+Shift move, edge scroll, drag scroll, move rollback]
-touches: [grooming-sprint-assignments, grooming-side-sheet, grooming-parent-drops, grooming-carry-over-band]
-last_updated_by: "#324"
+touches: [grooming-sprint-assignments, grooming-side-sheet, grooming-parent-drops, grooming-carry-over-band, live-backlog-row-moves]
+last_updated_by: "#312"
 status: active
 verification: verified
 ---
@@ -33,6 +33,7 @@ During any row drag, holding the pointer near the top or bottom of the visible b
 - [grooming-side-sheet](grooming-side-sheet.md) — a drag from the side sheet is a sprint move, and edge scroll stops above the drawer.
 - [grooming-parent-drops](grooming-parent-drops.md) — which rows move with a dropped or Alt+Shift-moved row, and where they land when an ancestor shows in the band.
 - [grooming-carry-over-band](grooming-carry-over-band.md) — a carried issue leaves the band by a drag or an Alt+Shift move, and the band takes no drop from outside.
+- [live-backlog-row-moves](live-backlog-row-moves.md) — a drag of a live row to another band or the side sheet is the sprint move this page describes.
 
 ## Decision Log
 
@@ -47,3 +48,6 @@ The rule for which drags move an issue describes how a move is made, which this 
 
 ### 2026-12-16 — #324 — Ended sprints take no moved row
 A carried issue is moved out of the carry-over band by a drag or an Alt+Shift move under the existing rules. An ended sprint now refuses every drop except a reorder of its own rows, and Alt+Shift moves skip ended sprints. Moving work back into an ended sprint is never planning, and refusing it keeps the carry count from rising when a move is saved. The new grooming-carry-over-band page names this page as a neighbour, so this page names it back. Trade-off: work can no longer be put into an ended sprint from Grooming, which the view with "Hide completed iterations" off allowed. Refuted alternative: allow drops into ended sprints as before. It lost because it lets work be carried back into the past.
+
+### 2026-12-19 — #312 — Reciprocal link from live-backlog-row-moves
+The new live-backlog-row-moves page names this page as a neighbour, so this page names it back.

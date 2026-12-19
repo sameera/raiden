@@ -1,8 +1,8 @@
 ---
 title: Grooming Band Order
 aliases: [band order, saved order, reorder band, band order record, row order save]
-touches: [live-backlog-rows, grooming-sprint-bands, grooming-side-sheet, grooming-sync, grooming-sprint-assignments, grooming-carry-over-band]
-last_updated_by: "#324"
+touches: [grooming-sprint-bands, grooming-side-sheet, grooming-sync, grooming-sprint-assignments, grooming-carry-over-band, live-backlog-row-moves]
+last_updated_by: "#312"
 status: active
 verification: verified
 ---
@@ -31,12 +31,12 @@ The Grooming sync returns every order record with the repository's records. Each
 
 ## Integration Points
 
-- [live-backlog-rows](live-backlog-rows.md) — an editor's Alt+Up and Alt+Down moves inside a band are the reorders this page saves.
 - [grooming-sprint-bands](grooming-sprint-bands.md) — each Raiden sprint band starts from its saved order.
 - [grooming-side-sheet](grooming-side-sheet.md) — the side sheet starts from its saved order.
 - [grooming-sync](grooming-sync.md) — the sync's answer carries every saved order, and a sync never changes one.
 - [grooming-sprint-assignments](grooming-sprint-assignments.md) — a drop into a Raiden sprint band or the side sheet also saves its order.
 - [grooming-carry-over-band](grooming-carry-over-band.md) — a saved row order for an ended sprint still applies to its rows inside the band.
+- [live-backlog-row-moves](live-backlog-row-moves.md) — an editor's Alt+Up and Alt+Down moves inside a band are the reorders this page saves.
 
 ## Decision Log
 
@@ -48,3 +48,6 @@ A row missing from the saved order went to the end of the band and showed under 
 
 ### 2026-12-16 — #324 — Reciprocal link from grooming-carry-over-band
 An ended sprint's saved row order still applies to its rows inside the carry-over band, which grooming-carry-over-band records.
+
+### 2026-12-19 — #312 — The keyboard-move link moves to live-backlog-row-moves
+Live-backlog-rows split, and its Alt+Up and Alt+Down moves now live on the new live-backlog-row-moves page. So this page's edge to live-backlog-rows moves to live-backlog-row-moves, with the same interaction.
