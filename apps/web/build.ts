@@ -22,7 +22,7 @@ const buildTimestamp = localTime.toISOString().slice(0, -1) + `${offsetSign}${of
 // Team build settings (D10): fixed in the bundle when each team builds the web view.
 const team = {
     clientId: env.RAIDEN_GITHUB_CLIENT_ID ?? "",
-    backendUrl: env.RAIDEN_BACKEND_URL ?? "",
+    backendUrl: local ? "http://localhost:4210/api" : env.RAIDEN_BACKEND_URL ?? "",
     returnUrl: env.RAIDEN_WEB_RETURN_URL ?? "",
 };
 

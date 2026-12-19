@@ -10,7 +10,7 @@ Raiden is a self-hostable Chrome extension designed to bring sprint goals and an
 
 ## Run the PWA locally
 
-From the repo root, run `nx run web:dev` and open
+From the repo root, run `pnpm local:web` and open
 <http://localhost:4210>. The target builds the web app before serving it.
 
 After editing, restart the target and reload the page. To verify the loaded build,
@@ -18,6 +18,18 @@ compare the terminal's `Raiden build` timestamp with the `raiden-build` meta tag
 in DevTools Elements and the `Raiden build` message in DevTools Console. All three
 show the build time in the build machine's local timezone, with milliseconds and
 the UTC offset.
+
+### Use the live backend locally
+
+Run `pnpm local:server` for the GitHub sign-in exchange. In another terminal,
+run `pnpm local:web:live` and open <http://localhost:4210>. **Writes affect
+production.** Stop the web server and run `pnpm local:web` to switch back.
+
+Both modes proxy `/api/*` through localhost. Live mode takes the backend URL
+and web origin from `.env.frontend.prod`. The initial `/auth/exchange` uses
+`.env.frontend.local` because the production backend only accepts its deployed
+callback. Both files must use the same GitHub client ID. Keep the localhost
+callback registered with that GitHub App.
 
 ## License
 
