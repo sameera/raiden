@@ -176,3 +176,54 @@ describe("the All Projects sprint bands", () => {
         expect(root.querySelector("[aria-label='Sprint filters'], .rd-band-filters")).toBeTruthy();
     });
 });
+
+describe("the All Projects backlog", () => {
+    const backlog = (): HTMLElement | null => root.querySelector<HTMLElement>("[data-backlog]");
+    const backlogGroupsShown = (): HTMLElement[] => Array.from(root.querySelectorAll<HTMLElement>("[data-backlog] [data-backlog-group]"));
+
+    it("groups issues with no sprint by origin, each group headed by the origin's name (337:G15)", async () => {
+        await show();
+        expect(backlog()!.querySelector("h2")!.textContent).toBe("Backlog");
+        expect(backlogGroupsShown().map((g) => g.dataset.backlogGroup)).toEqual(["repo:acme/web"]);
+        expect(backlogGroupsShown()[0]!.querySelector(".rd-all-group__head")!.textContent).toBe("acme/web");
+        expect(backlogGroupsShown()[0]!.textContent).toContain("Unplanned web thing");
+        expect(backlog()!.textContent).not.toContain("Add the API route");
+    });
+
+    it("keeps a match under its origin and hides origins with no match (337:G16)", async () => {
+        await show();
+        const input = root.querySelector<HTMLInputElement>("input[type=search]")!;
+        await act(() => {
+            input.value = "nothing matches this";
+            input.dispatchEvent(new Event("input", { bubbles: true }));
+        });
+        await flush();
+        expect(backlogGroupsShown()).toHaveLength(0);
+        await act(() => {
+            input.value = "unplanned";
+            input.dispatchEvent(new Event("input", { bubbles: true }));
+        });
+        await flush();
+        expect(backlogGroupsShown().map((g) => g.dataset.backlogGroup)).toEqual(["repo:acme/web"]);
+    });
+
+    it("opens a backlog issue in the side sheet in its origin's repository, with no move control (337:G18)", async () => {
+        await show();
+        const link = backlogGroupsShown()[0]!.querySelector<HTMLAnchorElement>("a.rd-ref")!;
+        expect(link.href).toBe("https://github.com/acme/web/issues/2");
+        seen.length = 0;
+        await act(() => link.click());
+        for (let i = 0; i < 4; i++) {
+            await flush();
+        }
+        expect(seen.some((s) => s.path === "/repos/acme/web/issues/2")).toBe(true);
+        const sheet = root.querySelector(".rd-issue-sheet")!;
+        expect(sheet).toBeTruthy();
+        expect(sheet.textContent).not.toMatch(/Add to sprint|Move to/i);
+    });
+
+    it("has no control in the backlog that moves, reorders or edits an issue (337:G17)", async () => {
+        await show();
+        expect(backlog()!.querySelectorAll("[draggable=true], button, textarea, select, [role=separator], input")).toHaveLength(0);
+    });
+});

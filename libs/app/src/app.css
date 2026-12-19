@@ -604,3 +604,4 @@ ol.rd-band__objectives:not(.rd-band__objectives-edit *) { list-style: decimal in
 .rd-all-group { display: flex; flex-direction: column; gap: var(--rd-space-1); padding-left: var(--rd-space-3); }
 .rd-all-group__head { margin: 0; display: flex; flex-wrap: wrap; gap: var(--rd-space-2); align-items: baseline; font-weight: 600; }
 .rd-all-group__sprint { color: var(--rd-fg-muted); font-weight: 400; }
+.rd-all-backlog { display: flex; flex-direction: column; gap: var(--rd-space-2); margin-top: var(--rd-space-4, 16px); padding-top: var(--rd-space-2); border-top: 1px solid var(--rd-border); }

@@ -22,3 +22,8 @@
 - **Choice:** the origin name list from story #339 stays as a small legend, and the group headings use `data-group`.
 - **Why:** it keeps story #339's tests and shows an origin whose sprints are all hidden by the filters.
 - **Refuted alternative:** remove the list once bands exist.
+
+## 2026-12-19 — The backlog lists only origins with unplanned issues, under one heading
+- **Choice:** one "Backlog" section below the bands, with one group per origin that has open issues with no sprint, in origin-name order, reading the origin's stored backlog order.
+- **Why:** an origin with nothing unplanned has nothing to show, and the filter then hides origins with no match by the same rule.
+- **Refuted alternative:** a backlog column beside the bands as on Grooming's page; All Projects has no goals column or divider to share it with.

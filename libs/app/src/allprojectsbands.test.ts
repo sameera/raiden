@@ -3,7 +3,7 @@ import type { Sprint, SyncLoad } from "./groomingsync.ts";
 import type { LiveIssue } from "./backlogload.ts";
 import type { Origin } from "./allprojectsload.ts";
 import { bandsOf } from "./allprojectsload.ts";
-import { allBands, filterBands, groupHasRows } from "./allprojectsbands.ts";
+import { allBands, backlogGroups, filterBands, groupHasRows } from "./allprojectsbands.ts";
 import { DEFAULT_BAND_FILTERS } from "./bands.tsx";
 
 type SyncOk = Extract<SyncLoad, { ok: true }>;
@@ -141,6 +141,36 @@ describe("the All Projects date bands", () => {
                 expect(every.has(g.origin.key)).toBe(true);
                 expect(g.origin.issues.some((i) => i.title.includes(word))).toBe(true);
             }
+        }
+    });
+});
+
+describe("the All Projects backlog groups", () => {
+    const a = (): Origin => origin("a", [sprint("a1", "2026-12-21", "2027-01-03")], [issue(1, "a1", "planned"), issue(2, undefined, "alpha loose")]);
+    const b = (): Origin => origin("b", [sprint("b1", "2026-12-21", "2027-01-03")], [issue(3, undefined, "beta loose"), issue(4, undefined, "beta other")]);
+    const c = (): Origin => origin("c", [sprint("c1", "2026-12-21", "2027-01-03")], [issue(5, "c1", "all planned")]);
+
+    it("has one group per origin that has open issues with no sprint, in origin-name order (337:G15)", () => {
+        expect(backlogGroups([b(), c(), a()], "").map((o) => o.name)).toEqual(["a", "b"]);
+    });
+
+    it("keeps matching issues under their origin and hides origins with no match (337:G16)", () => {
+        expect(backlogGroups([a(), b()], "alpha").map((o) => o.name)).toEqual(["a"]);
+        expect(backlogGroups([a(), b()], "beta").map((o) => o.name)).toEqual(["b"]);
+        expect(backlogGroups([a(), b()], "3").map((o) => o.name)).toEqual(["b"]);
+        expect(backlogGroups([a(), b()], "zzz")).toEqual([]);
+    });
+
+    it("never shows a planned issue in the backlog, for any mix (property, 337:G15)", () => {
+        for (let seed = 1; seed <= 100; seed++) {
+            const next = random(seed);
+            const origins = Array.from({ length: 1 + Math.floor(next() * 4) }, (_, r) => {
+                const list = Array.from({ length: Math.floor(next() * 5) }, (_, i) => issue(r * 10 + i + 1, next() < 0.5 ? "x1" : undefined));
+                return { origin: origin(`o${r}`, [sprint("x1", "2026-12-21", "2027-01-03")], list), list };
+            });
+            const shown = backlogGroups(origins.map((o) => o.origin), "").map((o) => o.name);
+            const expected = origins.filter((o) => o.list.some((i) => !i.iterations)).map((o) => o.origin.name).sort();
+            expect(shown).toEqual(expected);
         }
     });
 });

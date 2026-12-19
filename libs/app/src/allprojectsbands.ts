@@ -64,13 +64,25 @@ export function allBands(origins: Origin[], filters: BandFilters, today: string)
     return { bands, carried: carried.sort((a, b) => bySprintDate(a.sprint, b.sprint) || byOrigin(a, b)) };
 }
 
-// Whether the group shows a row under the text filter. A row that shows only as a parent's crumb
-// does not count, as in Grooming's band rows.
-export function groupHasRows(group: BandGroup, filter: string): boolean {
-    const { origin, sprint } = group;
-    const inBand = (issue: LiveIssue): boolean => issue.inQuery && origin.bands.get(issue.id) === sprint.id;
+// Whether an origin shows a row in the band under the text filter. A row that shows only as a
+// parent's crumb does not count, as in Grooming's band rows. The band is a sprint id, or null for
+// the backlog.
+export function hasRows(origin: Origin, band: string | null, filter: string): boolean {
+    const inBand = (issue: LiveIssue): boolean => issue.inQuery && origin.bands.get(issue.id) === band;
     const tree: TreeNode[] = buildTree(origin.issues.map((i: LiveIssue) => (i.inQuery && !inBand(i) ? { ...i, inQuery: false, elsewhere: true } : i)));
     return flattenBand(filterTree(tree, filter), inBand).length > 0;
+}
+
+export function groupHasRows(group: BandGroup, filter: string): boolean {
+    return hasRows(group.origin, group.sprint.id, filter);
+}
+
+// The backlog's groups: one per origin that has open issues with no sprint, in origin-name order
+// (G15). A text filter keeps the matching issues under their origin and drops the origins with no
+// match (G16).
+export function backlogGroups(origins: Origin[], filter: string): Origin[] {
+    const byName = (a: Origin, b: Origin): number => a.name.localeCompare(b.name) || a.key.localeCompare(b.key);
+    return origins.filter((o: Origin) => hasRows(o, null, filter)).sort(byName);
 }
 
 // With a text filter, the groups with no matching row go, and so do the bands left with no group (G16).

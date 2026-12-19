@@ -1,5 +1,5 @@
 // The All Projects view on Grooming (D2). Story #339 loads the data; story #340 draws the sprint
-// bands, grouped by origin; the backlog column comes with the next story. The view shows once every
+// bands, grouped by origin; story #341 adds the backlog, grouped by origin. The view shows once every
 // repository has answered, with a "loaded N of M" count until then, and it saves no copy (D10).
 // It is read-only: it has no drag, move, order, sprint, milestone or goal control (D8, G17).
 import type { VNode } from "preact";
@@ -9,7 +9,7 @@ import type { Repo } from "./repo.tsx";
 import { Eyebrow } from "./eyebrow.tsx";
 import { BandRows } from "./bandrows.tsx";
 import { BandFilterMenu, DEFAULT_BAND_FILTERS, formatDate, type BandFilters } from "./bands.tsx";
-import { allBands, filterBands, type AllBands, type BandGroup, type DateBand } from "./allprojectsbands.ts";
+import { allBands, backlogGroups, filterBands, type AllBands, type BandGroup, type DateBand } from "./allprojectsbands.ts";
 import { SheetScope } from "./issuesheet.tsx";
 import { WithRepo } from "./repo.tsx";
 import { localToday } from "./progress.ts";
@@ -140,6 +140,36 @@ function Group({ group, filter }: { group: BandGroup; filter: string }): VNode {
     );
 }
 
+// The issues with no sprint, one group per origin, each headed by the origin's name (G15). The rows
+// sit in the origin's scope, as in a band group, and nothing in them moves or edits anything (G17, G18).
+function Backlog({ origins, filter }: { origins: Origin[]; filter: string }): VNode {
+    const shown: Origin[] = backlogGroups(origins, filter);
+    return (
+        <section class="rd-all-backlog" data-backlog="" aria-label="Backlog">
+            <h2 class="rd-all-band__head rd-text-axis">Backlog</h2>
+            {shown.map((origin: Origin) => (
+                <div class="rd-all-group" key={origin.key} data-backlog-group={origin.key} role="group" aria-label={origin.name}>
+                    <h3 class="rd-all-group__head rd-text-axis">
+                        <span class="rd-all-group__origin">{origin.name}</span>
+                    </h3>
+                    <WithRepo repo={origin.lead}>
+                        <SheetScope repo={origin.lead}>
+                            <BandRows
+                                issues={origin.issues}
+                                band={null}
+                                assigned={origin.bands}
+                                filter={filter}
+                                order={origin.sync.orders.get("") ?? null}
+                                current={origin.lead}
+                            />
+                        </SheetScope>
+                    </WithRepo>
+                </div>
+            ))}
+        </section>
+    );
+}
+
 function Bands({ origins, filters, filter }: { origins: AllBands | null; filters: BandFilters; filter: string }): VNode | null {
     if (origins === null) {
         return null;
@@ -224,6 +254,7 @@ export function AllProjectsPage({ gateway, login, reachable = [], complete = fal
                     </div>
                     <p class="rd-all-hint rd-text-small" id="rd-all-filter-hint">{FILTER_HINT}</p>
                     <Bands origins={bands} filters={filters} filter={filter} />
+                    <Backlog origins={state.origins} filter={filter} />
                 </>
             )}
         </section>
