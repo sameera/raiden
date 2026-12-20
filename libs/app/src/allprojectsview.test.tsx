@@ -150,7 +150,8 @@ describe("the All Projects sprint bands", () => {
 
     it("has no control that moves, reorders, creates or edits anything and writes nothing (337:G17)", async () => {
         await show();
-        expect(root.querySelectorAll("[draggable=true], textarea, select, [role=separator]")).toHaveLength(0);
+        expect(root.querySelectorAll("[draggable=true], textarea, select")).toHaveLength(0);
+        expect(Array.from(root.querySelectorAll("[role=separator]")).map((d) => d.getAttribute("aria-label"))).toEqual(["Resize backlog"]);
         expect(Array.from(root.querySelectorAll("input")).map((i) => i.type)).toEqual(["search"]);
         const labels = Array.from(root.querySelectorAll("button")).map((b) => b.textContent ?? "");
         expect(labels.join("|")).not.toMatch(/new|move|add|edit|save|delete|remove/i);
@@ -197,7 +198,7 @@ describe("the All Projects backlog", () => {
 
     it("groups issues with no sprint by origin, each group headed by the origin's name (337:G15)", async () => {
         await show();
-        expect(backlog()!.querySelector("h2")!.textContent).toBe("Backlog");
+        expect(backlog()!.closest("aside.rd-sheet")!.querySelector("h2")!.textContent).toBe("Backlog");
         expect(backlogGroupsShown().map((g) => g.dataset.backlogGroup)).toEqual(["repo:acme/web"]);
         expect(backlogGroupsShown()[0]!.querySelector(".rd-all-group__head")!.textContent).toBe("acme/web");
         expect(backlogGroupsShown()[0]!.textContent).toContain("Unplanned web thing");
@@ -249,5 +250,51 @@ describe("the All Projects backlog", () => {
     it("has no control in the backlog that moves, reorders or edits an issue (337:G17)", async () => {
         await show();
         expect(backlog()!.querySelectorAll("[draggable=true], button, textarea, select, [role=separator], input")).toHaveLength(0);
+    });
+});
+
+describe("the All Projects layout", () => {
+    const sheet = (): HTMLElement => root.querySelector<HTMLElement>(".rd-groom__body > aside.rd-sheet")!;
+    const setWidth = (w: number): void => void Object.defineProperty(window, "innerWidth", { configurable: true, value: w });
+
+    it("puts the backlog in the side sheet beside the bands, not after them", async () => {
+        setWidth(1200);
+        await show();
+        const body = root.querySelector(".rd-groom__body")!;
+        expect(sheet().querySelector("[data-backlog]")).toBeTruthy();
+        expect(sheet().classList.contains("rd-sheet--drawer")).toBe(false);
+        expect(body.querySelector(".rd-bands-scroll .rd-all-bands")).toBeTruthy();
+        expect(body.querySelector(".rd-bands-scroll [data-backlog]")).toBeNull();
+        expect(root.querySelectorAll("[data-backlog]")).toHaveLength(1);
+    });
+
+    it("makes the side sheet a drawer below 760 pixels", async () => {
+        setWidth(600);
+        await show();
+        expect(sheet().classList.contains("rd-sheet--drawer")).toBe(true);
+        expect(root.querySelector(".rd-groom__body")!.classList.contains("rd-groom__body--drawer")).toBe(true);
+        expect(sheet().querySelector("[data-backlog]")).toBeTruthy();
+    });
+
+    it("says when nothing is unplanned or nothing matches", async () => {
+        setWidth(1200);
+        await show();
+        const input = root.querySelector<HTMLInputElement>("input[type=search]")!;
+        await act(() => {
+            input.value = "zzz";
+            input.dispatchEvent(new Event("input", { bubbles: true }));
+        });
+        await flush();
+        expect(sheet().textContent).toContain("No unplanned issue matches the filter.");
+    });
+
+    it("wires no drop handling on the side sheet", async () => {
+        setWidth(1200);
+        await show();
+        const over = new Event("dragover", { bubbles: true, cancelable: true });
+        await act(() => void sheet().dispatchEvent(over));
+        expect(over.defaultPrevented).toBe(false);
+        expect(sheet().classList.contains("is-over")).toBe(false);
+        expect(sheet().querySelectorAll("[draggable=true]")).toHaveLength(0);
     });
 });

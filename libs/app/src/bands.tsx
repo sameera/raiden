@@ -4,7 +4,7 @@
 // Grooming sync and the backlog load both succeeded (D5).
 import { Fragment, type ComponentChildren, type VNode } from "preact";
 import { createPortal } from "preact/compat";
-import { useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from "preact/hooks";
+import { useContext, useEffect, useMemo, useRef, useState } from "preact/hooks";
 import { ChoiceContext, Eyebrow } from "./eyebrow.tsx";
 import { ExternalLink, repoPage } from "./links.tsx";
 import { useRepo, type Repo } from "./repo.tsx";
@@ -16,7 +16,8 @@ import { SWITCH_CAUSE_TEXT, switchToRaiden, warningKind, type SwitchCause } from
 import { readChoice } from "./projectchoice.ts";
 import { syncGrooming, type Milestone, type Objective, type Sprint, type SyncLoad } from "./groomingsync.ts";
 import { DEFAULT_BACKLOG_WIDTH, Divider, fit, limits } from "./grooming.tsx";
-import { columnMax, fitIssueWidth, isColumn, useIssueLayout, type IssueSprintData } from "./issuesheet.tsx";
+import type { IssueSprintData } from "./issuesheet.tsx";
+import { DIVIDER_W, SideSheetLayout, STACK_BELOW, useSheetLayout } from "./sheetlayout.tsx";
 import { assignBands, bandIds, bandItems, BandRows, shownBands } from "./bandrows.tsx";
 import { bandsShowing, foundBand, FoundRow, loadedMatch, LookupMessage, numberQuery, useFoundIssue, type Lookup } from "./foundissue.tsx";
 import { blockOf, gapAt, headerBlock, placeAtGap, type GapPlacement } from "./backloglist.ts";
@@ -430,45 +431,10 @@ function Band({ band, label, children, drop, sprintDrop, ...card }: BandProps): 
     );
 }
 
-interface SideSheetProps {
-    // The rows of the issues with no sprint.
-    children: ComponentChildren;
-    drop?: BandDrop;
-    // Below 760 pixels the sheet sits below the backlog.
-    drawer: boolean;
-    // A link at the end of the header, such as New initiative.
-    action?: VNode | null;
-}
-
 // What the side sheet says when it shows no row (G4, G5). `total` counts the issues with no
 // sprint, whatever the text filter shows.
 function SheetEmpty({ total }: { total: number }): VNode {
     return <p class="rd-sheet__empty rd-text-small">{total === 0 ? "There are no unplanned issues." : "No unplanned issue matches the filter."}</p>;
-}
-
-// The side sheet (story #137, D1, D2): the issues with no sprint, in the band row list, right of
-// the bands. It has no sprint goal (G9). For an editor it is a drop target that clears a sprint.
-// Its pane scrolls on its own and stays in view: sticky below the host's header in the panel, fixed
-// to the window's bottom in the drawer. The switch only changes classes, so the pane, its rows and
-// its scroll position stay (D4, G20, G34).
-function SideSheet({ children, drop, drawer, action }: SideSheetProps): VNode {
-    return (
-        <aside
-            class={`rd-sheet${drawer ? " rd-sheet--drawer" : ""}${drop?.over ? " is-over" : ""}`}
-            data-band="none"
-            aria-label="Unplanned issues"
-            {...dropHandlers(drop)}
-        >
-            <div class="rd-sheet__pane">
-                <header class="rd-sheet__head">
-                    <h2 class="rd-text-axis rd-sheet__title">Unplanned</h2>
-                    <span class="rd-sheet__sub rd-text-small">Issues with no sprint</span>
-                    {action}
-                </header>
-                <div class="rd-sheet__rows">{children}</div>
-            </div>
-        </aside>
-    );
 }
 
 // Runs the Grooming sync for the current repository and person, and finds the current sprint. An
@@ -791,16 +757,9 @@ interface BandPageProps {
     onBandFilters?: (value: BandFilters) => void;
 }
 
-// Below this window width the two columns stack (D11). From it up, they also stack when the width
-// beside the side sheet is under it (D3, G18).
-export const STACK_BELOW: number = 760;
+export { STACK_BELOW };
 // The goal column's default share of the view. The backlog takes the rest, less the divider.
 export const GOAL_SHARE: number = 0.25;
-const DIVIDER_W: number = 16;
-const DEFAULT_SHEET_WIDTH: number = 320;
-const MIN_SHEET_WIDTH: number = 240;
-const MIN_BAND_AREA: number = 360;
-const FALLBACK_SHEET_MAX: number = 720;
 
 // Whether the bands stack: below the window breakpoint, or when the band area beside the side
 // sheet is narrower than it. An unmeasured band area (0) counts as wide enough.
@@ -925,20 +884,17 @@ export function BandPage({ live, backlogWidth, onBacklogWidth, sheetWidth, onShe
         }
     }, [state, refresh?.status]);
     const pageRef = useRef<HTMLElement>(null);
-    const bodyRef = useRef<HTMLDivElement>(null);
+    const layout = useSheetLayout(sheetWidth);
+    const { bodyRef, bodyWidth, drawer, issue } = layout;
     // The band area: the goal column, the divider and the backlog column, without the side sheet.
     const bandsRef = useRef<HTMLDivElement>(null);
     const [space, setSpace] = useState<number>(0);
-    const [bodyWidth, setBodyWidth] = useState<number>(0);
     const [stacked, setStacked] = useState<boolean>(stacks(window.innerWidth, 0));
     const scrollRef = useRef<HTMLDivElement>(null);
-    const [drawer, setDrawer] = useState<boolean>(window.innerWidth < STACK_BELOW);
     useEffect(() => {
         const measure = (): void => {
             setSpace(bandsRef.current?.getBoundingClientRect().width ?? 0);
-            setBodyWidth(bodyRef.current?.getBoundingClientRect().width ?? 0);
             setStacked(stacks(window.innerWidth, bandsRef.current?.getBoundingClientRect().width ?? 0));
-            setDrawer(window.innerWidth < STACK_BELOW);
         };
         measure();
         window.addEventListener("resize", measure);
@@ -963,19 +919,6 @@ export function BandPage({ live, backlogWidth, onBacklogWidth, sheetWidth, onShe
     const defaultWidth: number = defaultBacklog.current?.width ?? DEFAULT_BACKLOG_WIDTH;
     const shownWidth: number = fit(backlogWidth ?? defaultWidth, space);
     const { min, max } = limits(space);
-    const sheetMax: number = bodyWidth > 0 ? Math.max(MIN_SHEET_WIDTH, bodyWidth - MIN_BAND_AREA - DIVIDER_W) : FALLBACK_SHEET_MAX;
-    const shownSheetWidth: number = Math.min(sheetMax, Math.max(MIN_SHEET_WIDTH, sheetWidth ?? DEFAULT_SHEET_WIDTH));
-    // Epic #229: with the room, the Issue View sheet is a fourth grid track right of the side sheet.
-    const issue = useIssueLayout();
-    const issueOpen: boolean = issue?.open === true;
-    const asColumn: boolean = !drawer && isColumn(bodyWidth, shownSheetWidth);
-    const issueMax: number = columnMax(bodyWidth, shownSheetWidth);
-    const setHosted = issue?.host;
-    useLayoutEffect(() => {
-        setHosted?.(true);
-        return () => setHosted?.(false);
-    }, [setHosted]);
-    const issueColumnWidth: number = fitIssueWidth(issue?.width, issueMax);
     const issues: LiveIssue[] = state?.ok ? state.issues : [];
     // Each row's GitHub sprint, and its band as loaded: Raiden's sprint when it holds one, else
     // GitHub's (stories #114, #115, D4, D7).
@@ -1572,12 +1515,22 @@ export function BandPage({ live, backlogWidth, onBacklogWidth, sheetWidth, onShe
                     onCancel={() => setCreatingMilestone(false)}
                 />
             )}
-            <div
-                class={`rd-groom__body${drawer ? " rd-groom__body--drawer" : ""}${asColumn && issueOpen ? " rd-groom__body--issue" : ""}`}
-                ref={bodyRef}
-                style={drawer ? undefined : { "--rd-sheet-w": `${shownSheetWidth}px`, "--rd-issue-w": `${issueColumnWidth}px` }}
-            >
-            <div class="rd-bands-scroll" ref={scrollRef}>
+            <SideSheetLayout
+                layout={layout}
+                scrollRef={scrollRef}
+                showSheet={state?.ok === true}
+                onSheetWidth={onSheetWidth}
+                over={dropFor(null)?.over}
+                handlers={dropHandlers(dropFor(null))}
+                action={
+                    newInitiative !== null ? (
+                        <ExternalLink class="rd-backlog__new rd-text-small" href={newInitiative}>
+                            New initiative
+                            <ExternalIcon />
+                        </ExternalLink>
+                    ) : null
+                }
+                bands={
             <div
                 class={`rd-bands${stacked ? " rd-bands--stacked" : ""}`}
                 ref={bandsRef}
@@ -1785,31 +1738,9 @@ export function BandPage({ live, backlogWidth, onBacklogWidth, sheetWidth, onShe
                     </>
                 )}
             </div>
-            </div>
-            {state?.ok && !drawer && (
-                <Divider
-                    width={shownSheetWidth}
-                    min={MIN_SHEET_WIDTH}
-                    max={sheetMax}
-                    side="right"
-                    defaultWidth={DEFAULT_SHEET_WIDTH}
-                    label="Resize unplanned issues"
-                    onChange={(value: number, final: boolean) => onSheetWidth?.(value, final)}
-                />
-            )}
-            {state?.ok && (
-                <SideSheet
-                    drop={dropFor(null)}
-                    drawer={drawer}
-                    action={
-                        newInitiative !== null ? (
-                            <ExternalLink class="rd-backlog__new rd-text-small" href={newInitiative}>
-                                New initiative
-                                <ExternalIcon />
-                            </ExternalLink>
-                        ) : null
-                    }
-                >
+                }
+                sheet={
+                    <>
                     {foundRow(null)}
                     <BandRows
                         issues={issues}
@@ -1828,10 +1759,9 @@ export function BandPage({ live, backlogWidth, onBacklogWidth, sheetWidth, onShe
                         empty={found !== null && held === null ? undefined : <SheetEmpty total={unplanned} />}
                         bandName={bandName}
                     />
-                </SideSheet>
-            )}
-            {issue?.sheet(asColumn ? { max: issueMax } : null) ?? null}
-            </div>
+                    </>
+                }
+            />
         </section>
     );
 }
