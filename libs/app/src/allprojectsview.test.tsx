@@ -151,7 +151,7 @@ describe("the All Projects sprint bands", () => {
     it("has no control that moves, reorders, creates or edits anything and writes nothing (337:G17)", async () => {
         await show();
         expect(root.querySelectorAll("[draggable=true], textarea, select")).toHaveLength(0);
-        expect(Array.from(root.querySelectorAll("[role=separator]")).map((d) => d.getAttribute("aria-label"))).toEqual(["Resize unplanned issues"]);
+        expect(Array.from(root.querySelectorAll("[role=separator]")).map((d) => d.getAttribute("aria-label"))).toEqual(["Resize backlog"]);
         expect(Array.from(root.querySelectorAll("input")).map((i) => i.type)).toEqual(["search"]);
         const labels = Array.from(root.querySelectorAll("button")).map((b) => b.textContent ?? "");
         expect(labels.join("|")).not.toMatch(/new|move|add|edit|save|delete|remove/i);

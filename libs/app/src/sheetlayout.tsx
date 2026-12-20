@@ -82,6 +82,8 @@ interface SideSheetProps {
     title?: string;
     subtitle?: string;
     label?: string;
+    // The divider's accessible name.
+    dividerLabel?: string;
     // A link at the end of the header, such as New initiative.
     action?: VNode | null;
 }
@@ -118,7 +120,7 @@ interface SideSheetLayoutProps extends Omit<SideSheetProps, "children" | "drawer
 
 // The body of the Grooming tab: the scrolling band area, the divider, the side sheet and the Issue
 // View column.
-export function SideSheetLayout({ layout, bands, sheet, showSheet, scrollRef, onSheetWidth, ...sideSheet }: SideSheetLayoutProps): VNode {
+export function SideSheetLayout({ layout, bands, sheet, showSheet, scrollRef, onSheetWidth, dividerLabel = "Resize unplanned issues", ...sideSheet }: SideSheetLayoutProps): VNode {
     const { drawer, asColumn, issueOpen, issue, issueMax } = layout;
     return (
         <div
@@ -136,7 +138,7 @@ export function SideSheetLayout({ layout, bands, sheet, showSheet, scrollRef, on
                     max={layout.sheetMax}
                     side="right"
                     defaultWidth={DEFAULT_SHEET_WIDTH}
-                    label="Resize unplanned issues"
+                    label={dividerLabel}
                     onChange={(value: number, final: boolean) => onSheetWidth?.(value, final)}
                 />
             )}

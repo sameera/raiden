@@ -4,7 +4,7 @@
 // Grooming sync and the backlog load both succeeded (D5).
 import { Fragment, type ComponentChildren, type VNode } from "preact";
 import { createPortal } from "preact/compat";
-import { useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from "preact/hooks";
+import { useContext, useEffect, useMemo, useRef, useState } from "preact/hooks";
 import { ChoiceContext, Eyebrow } from "./eyebrow.tsx";
 import { ExternalLink, repoPage } from "./links.tsx";
 import { useRepo, type Repo } from "./repo.tsx";
@@ -16,7 +16,7 @@ import { SWITCH_CAUSE_TEXT, switchToRaiden, warningKind, type SwitchCause } from
 import { readChoice } from "./projectchoice.ts";
 import { syncGrooming, type Milestone, type Objective, type Sprint, type SyncLoad } from "./groomingsync.ts";
 import { DEFAULT_BACKLOG_WIDTH, Divider, fit, limits } from "./grooming.tsx";
-import { type IssueSprintData, useIssueLayout } from "./issuesheet.tsx";
+import type { IssueSprintData } from "./issuesheet.tsx";
 import { DIVIDER_W, SideSheetLayout, STACK_BELOW, useSheetLayout } from "./sheetlayout.tsx";
 import { assignBands, bandIds, bandItems, BandRows, shownBands } from "./bandrows.tsx";
 import { bandsShowing, foundBand, FoundRow, loadedMatch, LookupMessage, numberQuery, useFoundIssue, type Lookup } from "./foundissue.tsx";

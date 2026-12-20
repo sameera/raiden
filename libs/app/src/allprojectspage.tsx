@@ -240,6 +240,7 @@ function Body({ origins, bands, filters, filter, sheetWidth, onSheetWidth }: Bod
             onSheetWidth={onSheetWidth}
             title="Backlog"
             label="Backlog"
+            dividerLabel="Resize backlog"
             bands={<Bands origins={bands} filters={filters} filter={filter} />}
             sheet={<Backlog origins={origins} filter={filter} />}
         />
