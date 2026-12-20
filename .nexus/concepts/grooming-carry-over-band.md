@@ -1,8 +1,8 @@
 ---
 title: Grooming Carry-over Band
 aliases: [carry-over band, carried over, carried issue, carry count, carry group, ended sprint with open issues]
-touches: [grooming-sprint-bands, milestone-sprint-placement, grooming-milestone-headers, grooming-sprint-moves, grooming-band-order, grooming-issue-lookup]
-last_updated_by: "#312"
+touches: [grooming-sprint-bands, milestone-sprint-placement, grooming-milestone-headers, grooming-sprint-moves, grooming-band-order, grooming-issue-lookup, all-projects-view]
+last_updated_by: "#337"
 status: active
 verification: verified
 ---
@@ -40,6 +40,7 @@ A lead moves an issue out to a sprint band or the side sheet. The band takes no 
 - [grooming-sprint-moves](grooming-sprint-moves.md) — a carried issue leaves the band by a drag or an Alt+Shift move; Alt+Shift+Down goes to the first shown sprint band.
 - [grooming-band-order](grooming-band-order.md) — a saved row order for an ended sprint still applies to its rows inside the band.
 - [grooming-issue-lookup](grooming-issue-lookup.md) — the band, while collapsed, still shows the ended sprint that holds a found row.
+- [all-projects-view](all-projects-view.md) — All Projects applies the carry-over rule inside each origin.
 
 ## Decision Log
 
@@ -48,3 +49,6 @@ Grooming hid completed sprints even when they held open issues, so unfinished wo
 
 ### 2026-12-19 — #312 — A collapsed band still shows the sprint of a typed number
 A found row, which grooming-issue-lookup records, must show even when its sprint sits in this band and the lead collapsed it. So a collapsed band now shows only that sprint, and the lead's saved collapsed state does not change. A loaded issue whose number is typed gets the same treatment when this band is its only place. The new grooming-issue-lookup page names this page as a neighbour, so this page names it back. Refuted alternative: expand the whole band while the number is in the box. It lost because it shows every carried sprint to reveal one row.
+
+### 2026-12-19 — #337 — Reciprocal link from all-projects-view
+The all-projects-view page names this page as a neighbour, so this page names it back.

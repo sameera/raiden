@@ -1,6 +1,6 @@
 ---
 concept: live-backlog
-source_sha: 9f1aaba45aa5d6613e292ad81c273b5a51252b9b
+source_sha: e68b484077f0d7624ce72249b2d993b8a589617d
 generated: 2026-12-19
 ---
 
@@ -17,3 +17,4 @@ generated: 2026-12-19
 - `libs/app/src/livebacklog.tsx` — waits for the sync answer, load state, named failures and Try again, and the shared row list used by bands and the side sheet
 - `libs/app/src/bands.tsx` — passes the sync answer to the backlog load
 - `libs/app/src/foundissue.tsx` — reads one issue by number as the signed-in lead with the backlog's issue reader
+- `libs/app/src/projectbacklog.test.tsx` — tests of the project backlog reads (#347)

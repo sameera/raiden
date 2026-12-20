@@ -1,8 +1,8 @@
 ---
 title: Grooming Sprint Bands
 aliases: [band view, sprint bands, sprint card, goal column, backlog column, hide empty iterations]
-touches: [live-backlog, grooming-backlog-view, grooming-sync, live-backlog-rows, sprint-goals, raiden-app-shell, grooming-sprint-assignments, raiden-sprints, grooming-side-sheet, grooming-milestone-headers, grooming-sprint-progress, grooming-parent-drops, grooming-band-order, grooming-issue-sheet, sprint-objectives, grooming-band-stacking, issue-sheet-relations, grooming-carry-over-band, grooming-issue-lookup]
-last_updated_by: "#312"
+touches: [live-backlog, grooming-backlog-view, grooming-sync, live-backlog-rows, sprint-goals, raiden-app-shell, grooming-sprint-assignments, raiden-sprints, grooming-side-sheet, grooming-milestone-headers, grooming-sprint-progress, grooming-parent-drops, grooming-band-order, grooming-issue-sheet, sprint-objectives, grooming-band-stacking, issue-sheet-relations, grooming-carry-over-band, grooming-issue-lookup, all-projects-view]
+last_updated_by: "#337"
 status: active
 verification: verified
 ---
@@ -50,6 +50,7 @@ A sprint card shows the sprint's name, dates, optional sprint goal and ranked ob
 - [issue-sheet-relations](issue-sheet-relations.md) — the sheet's Sprint fact names the sprint whose band holds the issue.
 - [grooming-carry-over-band](grooming-carry-over-band.md) — the band sits above the sprint bands and takes the ended sprints that still hold issues out of them.
 - [grooming-issue-lookup](grooming-issue-lookup.md) — a band the hide switches hide shows while it holds a found issue's row.
+- [all-projects-view](all-projects-view.md) — All Projects reuses the band rows, band filters and stored filter choices, with no edit controls.
 
 ## Decision Log
 
@@ -97,3 +98,6 @@ The new issue-sheet-relations page names this page as a neighbour, so this page 
 
 ### 2026-12-19 — #312 — A hidden band shows while it holds a found row
 A found issue goes in its sprint's band, so a band the switches hide now shows while it holds the found row, which grooming-issue-lookup records. This reverses the #132 reasoning above that a completed sprint hides even when it holds rows. The override changes only what shows, never the lead's saved switches, and it ends when the number leaves the box. This page's own text names the switches' usual effect and stays as it is, because the page is at its word cap and the override is the lookup's rule. The new grooming-issue-lookup page names this page as a neighbour, so this page names it back. Refuted alternative: show every found issue in the side sheet with its sprint named, so no hidden band comes back. It is simpler, but it lost because the story requires the band.
+
+### 2026-12-19 — #337 — Reciprocal link from all-projects-view
+The all-projects-view page names this page as a neighbour, so this page names it back.

@@ -1,8 +1,8 @@
 ---
 title: Repository Menu
 aliases: [repository menu, searchable repository menu, repo menu, repository search]
-touches: [raiden-banner, web-repository-picker, repository-context]
-last_updated_by: "#66"
+touches: [raiden-banner, web-repository-picker, repository-context, all-projects-view]
+last_updated_by: "#337"
 status: active
 verification: verified
 ---
@@ -18,6 +18,8 @@ Selecting the breadcrumb opens the menu with an empty search box that has focus.
 Typing filters the loaded list in memory, with no request. An entry matches when its owner/name text contains the typed text, ignoring case and spaces at either end. Matches keep their order, with no ranking. The first match is highlighted after each change.
 
 Up and Down move the highlight. Enter or a click picks an entry. The current repository is marked. Picking it closes the menu and changes nothing. Picking another repository makes it current and remembered, and returns focus to the breadcrumb.
+
+In the web view's banner, the menu lists All Projects above the repositories while "all projects" contains the typed text. Picking it makes All Projects current and remembered. While All Projects is chosen, the breadcrumb reads "All Projects", the option is marked and no repository is marked. Picking a repository then switches to it.
 
 Escape, Tab and a click outside close the menu and leave the repository unchanged. Escape returns focus to the breadcrumb. Opening the menu closes the avatar menu, and the reverse. The search text clears on each open.
 
@@ -38,8 +40,12 @@ When typed text matches nothing, the menu says "No repository matches". While an
 - [raiden-banner](raiden-banner.md) — the breadcrumb opens the menu, and the avatar menu closes when the menu opens.
 - [web-repository-picker](web-repository-picker.md) — the menu lists the picker's loaded list, and a pick becomes the remembered repository.
 - [repository-context](repository-context.md) — a pick sets the shared current repository, and the menu marks it as selected.
+- [all-projects-view](all-projects-view.md) — picking All Projects from the menu opens the All Projects view on Grooming.
 
 ## Decision Log
 
 ### 2026-11-24 — #66 — split from web-repository-picker: the searchable menu filters the loaded list in memory
 The picker page would pass the 400-word cap if the search rules stayed in it, so the menu's behavior moved here. The menu is a separate control with its own keys, messages and close rules. The list and its storage stay on the picker page. Filtering runs over the loaded list in memory, so typing sends no request, and the picker's completeness rules remain the only rules for the list. Refuted alternative: a text field tied to the browser's own suggestion list. It gives keys and screen-reader support for free, but it cannot promise a contains match on owner/name, cannot show a no-match message, and cannot take the design system's styles.
+
+### 2026-12-19 — #337 — All Projects is an option in the banner's repository menu only
+The menu lists All Projects first, and the breadcrumb reads All Projects while it is chosen. The option lives only in the banner's menu, and the framed web view and the extension have no banner menu, so the option cannot appear there. Matching All Projects against the typed text keeps the menu's one contains rule. The new neighbour all-projects-view is recorded in this entry. Refuted alternative: none.
