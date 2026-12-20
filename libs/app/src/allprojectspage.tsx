@@ -8,6 +8,7 @@ import type { GitHubGateway } from "./gateway.ts";
 import type { Repo } from "./repo.tsx";
 import { Eyebrow } from "./eyebrow.tsx";
 import { BandRows } from "./bandrows.tsx";
+import { SideSheetLayout, useSheetLayout } from "./sheetlayout.tsx";
 import { BandFilterMenu, DEFAULT_BAND_FILTERS, formatDate, type BandFilters } from "./bands.tsx";
 import { allBands, backlogGroups, filterBands, type AllBands, type BandGroup, type DateBand } from "./allprojectsbands.ts";
 import { SheetScope, type IssueSprintData } from "./issuesheet.tsx";
@@ -110,6 +111,9 @@ interface PageProps {
     // The band filters Grooming stores, and where a change goes to be remembered (epic #324).
     bandFilters?: BandFilters;
     onBandFilters?: (value: BandFilters) => void;
+    // The side sheet's width, shared with the single-repository page, and where a change goes.
+    sheetWidth?: number;
+    onSheetWidth?: (value: number, final: boolean) => void;
 }
 
 export const FILTER_HINT: string = "Searches loaded issues only. Pick a repository to find closed issues.";
@@ -154,11 +158,16 @@ function Group({ group, filter }: { group: BandGroup; filter: string }): VNode {
 
 // The issues with no sprint, one group per origin, each headed by the origin's name (G15). The rows
 // sit in the origin's scope, as in a band group, and nothing in them moves or edits anything (G17, G18).
+// It fills the side sheet, which the single-repository page uses too (epic #312).
 function Backlog({ origins, filter }: { origins: Origin[]; filter: string }): VNode {
     const shown: Origin[] = backlogGroups(origins, filter);
     return (
-        <section class="rd-all-backlog" data-backlog="" aria-label="Backlog">
-            <h2 class="rd-all-band__head rd-text-axis">Backlog</h2>
+        <div class="rd-all-backlog" data-backlog="">
+            {shown.length === 0 && (
+                <p class="rd-sheet__empty rd-text-small">
+                    {backlogGroups(origins, "").length === 0 ? "There are no unplanned issues." : "No unplanned issue matches the filter."}
+                </p>
+            )}
             {shown.map((origin: Origin) => (
                 <div class="rd-all-group" key={origin.key} data-backlog-group={origin.key} role="group" aria-label={origin.name}>
                     <h3 class="rd-all-group__head rd-text-axis">
@@ -178,7 +187,7 @@ function Backlog({ origins, filter }: { origins: Origin[]; filter: string }): VN
                     </WithRepo>
                 </div>
             ))}
-        </section>
+        </div>
     );
 }
 
@@ -211,14 +220,40 @@ function Bands({ origins, filters, filter }: { origins: AllBands | null; filters
     );
 }
 
-export function AllProjectsPage({ gateway, login, reachable = [], complete = false, reads, bandFilters: initialFilters, onBandFilters }: PageProps): VNode {
+interface BodyProps {
+    origins: Origin[];
+    bands: AllBands | null;
+    filters: BandFilters;
+    filter: string;
+    sheetWidth?: number;
+    onSheetWidth?: (value: number, final: boolean) => void;
+}
+
+// The bands beside the backlog's side sheet. It mounts once the data is ready, so the layout measures
+// the body it renders.
+function Body({ origins, bands, filters, filter, sheetWidth, onSheetWidth }: BodyProps): VNode {
+    const layout = useSheetLayout(sheetWidth);
+    return (
+        <SideSheetLayout
+            layout={layout}
+            showSheet
+            onSheetWidth={onSheetWidth}
+            title="Backlog"
+            label="Backlog"
+            bands={<Bands origins={bands} filters={filters} filter={filter} />}
+            sheet={<Backlog origins={origins} filter={filter} />}
+        />
+    );
+}
+
+export function AllProjectsPage({ gateway, login, reachable = [], complete = false, reads, bandFilters: initialFilters, onBandFilters, sheetWidth, onSheetWidth }: PageProps): VNode {
     const { state, retryAll, retryFailed } = useAllProjectsLoad(gateway, login, reachable, complete, reads);
     const [filter, setFilter] = useState<string>("");
     const [filters, setFilters] = useState<BandFilters>(initialFilters ?? DEFAULT_BAND_FILTERS);
     const ready: Origin[] | null = state.status === "ready" ? state.origins : null;
     const bands: AllBands | null = useMemo(() => (ready === null ? null : allBands(ready, filters, localToday())), [ready, filters]);
     return (
-        <section class="rd-page" data-page="all-projects" aria-labelledby="rd-page-all-projects">
+        <section class="rd-page rd-groom rd-groom--bands" data-page="all-projects" aria-labelledby="rd-page-all-projects">
             <Eyebrow name="Grooming" />
             <h1 class="rd-text-view-title" id="rd-page-all-projects">All Projects</h1>
             {state.status === "waiting" && <p class="rd-groom-note" role="status">Loading repositories</p>}
@@ -265,8 +300,7 @@ export function AllProjectsPage({ gateway, login, reachable = [], complete = fal
                         />
                     </div>
                     <p class="rd-all-hint rd-text-small" id="rd-all-filter-hint">{FILTER_HINT}</p>
-                    <Bands origins={bands} filters={filters} filter={filter} />
-                    <Backlog origins={state.origins} filter={filter} />
+                    <Body origins={state.origins} bands={bands} filters={filters} filter={filter} sheetWidth={sheetWidth} onSheetWidth={onSheetWidth} />
                 </>
             )}
         </section>

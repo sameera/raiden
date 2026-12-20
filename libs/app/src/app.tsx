@@ -176,6 +176,11 @@ function Shell({
                     <AllProjectsPage gateway={protectedGateway} login={auth?.login ?? undefined} reachable={list.repos} complete={list.complete} bandFilters={bandFilters} onBandFilters={(value: BandFilters) => {
                         setBandFilters(value);
                         onBandFilters?.(value);
+                    }} sheetWidth={sheetWidth} onSheetWidth={(value: number, final: boolean) => {
+                        setSheetWidth(value);
+                        if (final) {
+                            onSheetWidth?.(value);
+                        }
                     }} />
                 ) : !current ? (
                     <PickPrompt />
