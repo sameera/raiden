@@ -1,28 +1,26 @@
 ---
 title: Live Backlog Rows
 aliases: [live backlog rows, open issues hierarchy, backlog row order]
-touches: [live-backlog, grooming-sprint-bands, grooming-github-links, grooming-sprint-assignments, grooming-side-sheet, grooming-parent-drops, live-backlog-crumbs, grooming-band-order, issue-reference-display, issue-sheet-tabs]
-last_updated_by: "#296"
+touches: [live-backlog, grooming-sprint-bands, grooming-github-links, grooming-sprint-assignments, grooming-side-sheet, grooming-parent-drops, live-backlog-crumbs, issue-reference-display, issue-sheet-tabs, grooming-issue-lookup, live-backlog-row-moves]
+last_updated_by: "#312"
 status: active
 verification: verified
 ---
 
 # Live Backlog Rows
 
-The live backlog shows each loaded issue once as a row, under a crumb of its parent issues, which live-backlog-crumbs describes. Live rows have no menu or goal label. A person with the maintain or admin role can drag a row onto another sprint's band or onto the side sheet.
+The live backlog shows each loaded issue once as a row, under a crumb of its parent issues, which live-backlog-crumbs describes. Live rows have no menu or goal label.
 
 ## How It Works
 
-Rows start in tree order, sorted by number at each level. The filter works at every level. Rows cannot collapse. Each band lists only its own issues, and live-backlog-crumbs shows where their parents go.
-
-For an editor, Alt+Up and Alt+Down move a row one place inside its band or the side sheet, and focus follows it. Grooming-band-order saves the order in Raiden sprint bands and the side sheet. Project-sprint band order stays in page memory. Issues the order does not name follow the named ones, in tree order.
+Rows start in tree order, sorted by number at each level. The filter works at every level. An epic starts collapsed and hides the rows below it until the lead opens it. A loaded issue whose exact number is in the filter still shows under a collapsed epic, with the rows above it. Each band lists only its own issues, and live-backlog-crumbs shows where their parents go.
 
 ## Key Invariants
 
 1. ~~Every issue the query returns appears exactly once as a row, in the band of its sprint, under the chain of parents GitHub records for it.~~ Every issue the query returns appears exactly once as a row, in the band of its sprint or in the side sheet when it has no sprint, under the chain of parents GitHub records for it. A parent in another band or outside the query shows only as a crumb.
-2. An issue that is neither returned by the query nor above a returned issue never appears.
-3. ~~A live backlog row can be neither dragged, given an item menu, nor labelled with a goal.~~ ~~A live backlog row can be dragged only by a person with the maintain or admin role, and only to move the issue to another sprint's band.~~ A live backlog row can be dragged only by a person with the maintain or admin role, and only to move the issue to another sprint's band or to the side sheet. It is never given an item menu or labelled with a goal.
-4. Only an editor gets a keyboard move inside a band or the side sheet. It changes only the moved row's place. Every other row keeps its place, even one the filter hides.
+2. ~~An issue that is neither returned by the query nor above a returned issue never appears.~~ An issue that is neither returned by the query nor above a returned issue never appears, except a found issue: the issue of the current repository whose exact number is in the search box and that no row or crumb shows. It shows as a read-only row only while that number stays in the box.
+3. ~~A live backlog row can be neither dragged, given an item menu, nor labelled with a goal.~~ ~~A live backlog row can be dragged only by a person with the maintain or admin role, and only to move the issue to another sprint's band.~~ ~~A live backlog row can be dragged only by a person with the maintain or admin role, and only to move the issue to another sprint's band or to the side sheet. It is never given an item menu or labelled with a goal.~~ Moved to live-backlog-row-moves.
+4. ~~Only an editor gets a keyboard move inside a band or the side sheet. It changes only the moved row's place. Every other row keeps its place, even one the filter hides.~~ Moved to live-backlog-row-moves.
 
 ## Integration Points
 
@@ -33,9 +31,10 @@ For an editor, Alt+Up and Alt+Down move a row one place inside its band or the s
 - [grooming-side-sheet](grooming-side-sheet.md) — the side sheet lists the rows of the issues with no sprint, with the same crumbs, links, flag and keyboard moves.
 - [grooming-parent-drops](grooming-parent-drops.md) — a parent drop moves the subtree these rows draw, and resets the lead's order of the moved rows to hierarchy order.
 - [live-backlog-crumbs](live-backlog-crumbs.md) — each row shows under the crumb of its parents outside the band, and rows sharing a nearest such parent share one crumb.
-- [grooming-band-order](grooming-band-order.md) — an editor's Alt+Up and Alt+Down moves inside a Raiden sprint band or the side sheet save that place's order.
 - [issue-reference-display](issue-reference-display.md) — each row shows its issue's reference by that rule, with a short marked number for an issue in another repository.
 - [issue-sheet-tabs](issue-sheet-tabs.md) — the Issue View sheet shows the same type glyph as the issue's row.
+- [grooming-issue-lookup](grooming-issue-lookup.md) — a found row sits beside the rows as a read-only row, and never joins their counts or order.
+- [live-backlog-row-moves](live-backlog-row-moves.md) — an editor drags these rows to another band or the side sheet, and moves them inside a band with Alt+Up and Alt+Down.
 
 ## Decision Log
 
@@ -62,3 +61,6 @@ The new issue-reference-display page names this page as a neighbour, so this pag
 
 ### 2026-12-12 — #296 — Reciprocal link from issue-sheet-tabs
 The new issue-sheet-tabs page names this page as a neighbour, so this page names it back.
+
+### 2026-12-19 — #312 — A found issue may show although the load did not return it
+A lead can now type the number of an issue the load did not return, and Grooming shows it as a found row, which grooming-issue-lookup records. Invariant 2 is struck and rewritten to allow that one exception. This reverses the #81 position that rows show only the loaded issues and their parents. The found row is drawn beside the band's rows and never joins them, so no count, order or move can hold it. The page also said that rows cannot collapse, but an epic starts collapsed in the shipped build, so How It Works now says so. A loaded issue whose number is typed still shows under a collapsed epic, so the lead sees it without opening the epic. Split: the rewrite put this page over its word cap, so how an editor drags a row and moves it with Alt+Up and Alt+Down moved to the new live-backlog-row-moves page, with invariants 3 and 4. This page keeps which issues show as rows and how. The grooming-band-order edge moved with the keyboard moves. Nothing was dropped. The new grooming-issue-lookup page names this page as a neighbour, so this page names it back. Refuted alternative: keep the found issue in the loaded backlog for the rest of the visit, so retyping is instant. It lost because the issue would then join counts and moves.

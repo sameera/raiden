@@ -1,8 +1,8 @@
 ---
 title: Issue Reference Display
 aliases: [issue reference, short reference, foreign issue reference, issue from another repository, repository name after title, cross-repository reference]
-touches: [live-backlog-rows, live-backlog-crumbs, issue-sheet-child-issues, grooming-issue-sheet, grooming-github-links, issue-sheet-relations, issue-dependency-tree, issue-sheet-back-trail]
-last_updated_by: "#296"
+touches: [live-backlog-rows, live-backlog-crumbs, issue-sheet-child-issues, grooming-issue-sheet, grooming-github-links, issue-sheet-relations, issue-dependency-tree, issue-sheet-back-trail, grooming-issue-lookup]
+last_updated_by: "#312"
 status: active
 verification: verified
 ---
@@ -35,6 +35,7 @@ Hovering the repository name shows the full owner and name. A link to an issue i
 - [issue-sheet-relations](issue-sheet-relations.md) — the shown issue's parent shows its reference by this rule.
 - [issue-dependency-tree](issue-dependency-tree.md) — each tree node and each named blocker shows its reference by this rule.
 - [issue-sheet-back-trail](issue-sheet-back-trail.md) — the issue beside Back shows its reference by this rule.
+- [grooming-issue-lookup](grooming-issue-lookup.md) — a found row shows its reference by this rule, with a closed mark when the issue is closed.
 
 ## Decision Log
 
@@ -43,3 +44,6 @@ An issue in another repository showed its full owner, repository and number in t
 
 ### 2026-12-12 — #296 — The rule covers the parent, the dependency tree and Back
 The Issue View sheet now names a parent, dependencies and the issue Back returns to. They use the shared rule, so a lead can see that a blocker lives in another repository. The repository name never truncates, so it takes width from the title in a narrow tree node. Invariant 5 is struck and rewritten. A small change made after #248, outside any epic, gave the sheet header the short reference and made its title a link to GitHub, and this page had not recorded it. Refuted alternative: bare numbers, as the mockup showed. They are shorter, but they hide the repository.
+
+### 2026-12-19 — #312 — Reciprocal link from grooming-issue-lookup
+The new grooming-issue-lookup page names this page as a neighbour, so this page names it back.

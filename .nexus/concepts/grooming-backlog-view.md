@@ -1,8 +1,8 @@
 ---
 title: Grooming Backlog View
 aliases: [backlog filter, backlog width, backlog divider, resize backlog]
-touches: [raiden-app-shell, live-backlog, grooming-sprint-bands, grooming-side-sheet]
-last_updated_by: "#136"
+touches: [raiden-app-shell, live-backlog, grooming-sprint-bands, grooming-side-sheet, grooming-issue-lookup]
+last_updated_by: "#312"
 status: active
 verification: verified
 ---
@@ -13,7 +13,7 @@ A lead can filter the Grooming backlog by title or issue number and change its w
 
 ## How It Works
 
-The filter shows the backlog rows whose title or issue number contains the typed text. Letter case and a leading "#" are ignored. A matching row shows with its descendants, under its full chain of parents. When nothing matches, the backlog says so and says that clearing the filter shows everything. The filter is not saved and is cleared when the lead leaves Grooming.
+The filter shows the backlog rows whose title or issue number contains the typed text. When the text is an issue number that no row or crumb shows exactly, Grooming also reads that issue from GitHub as the signed-in lead and shows it as a found row. Letter case and a leading "#" are ignored. A matching row shows with its descendants, under its full chain of parents. When nothing matches, the backlog says so and says that clearing the filter shows everything. The filter is not saved and is cleared when the lead leaves Grooming.
 
 The divider between the backlog and the goals is a focusable separator that reports the backlog width. A pointer drags it. Left and Right move the divider one fixed step in their own direction, and Shift gives a larger step. The backlog column is right of the divider, so Left widens it. Home and End set the backlog to its minimum and maximum width. Double-click or Enter resets the default width. The default is the width beside the side sheet less a quarter for the goal column and less the divider.
 
@@ -32,6 +32,7 @@ The lead keeps one preferred backlog width through the shell's preference store.
 - [grooming-sprint-bands](grooming-sprint-bands.md) — the band view keeps the filter, the divider and the preferred backlog width, with the backlog column right of the divider.
 - [live-backlog](live-backlog.md) — the same filter and width apply to the live backlog, where a matching row shows with its descendants under its full chain.
 - [grooming-side-sheet](grooming-side-sheet.md) — the filter applies to the side sheet's rows, and the divider's default, fit and limits follow the width beside it.
+- [grooming-issue-lookup](grooming-issue-lookup.md) — a number in the filter that no row or crumb shows starts a GitHub lookup, and its found row shows beside the filter's matches.
 
 ## Decision Log
 
@@ -49,3 +50,6 @@ The sample page is deleted, so the filter now matches only live backlog rows, an
 
 ### 2026-11-28 — #136 — The width beside the side sheet sets the divider
 The side sheet now takes a fixed width on the right, so the divider's default, fitted width and limits are computed from the width left beside it. The side sheet sits outside the measured band area, so this needs no new measuring. Invariants 2 and 3 hold as they stand. The new grooming-side-sheet page names this page as a neighbour, so this page names it back. Refuted alternative: measure the whole Grooming area and subtract a fixed side-sheet width.
+
+### 2026-12-19 — #312 — A number with no match on screen is looked up in GitHub
+A lead often knows the number of an issue that the loaded backlog does not hold, such as a closed issue. So a number that no row or crumb shows exactly now starts a lookup, which grooming-issue-lookup records. This reverses the #82 statement that the filter matches only live backlog rows. Invariant 4 holds, because the lookup reads GitHub as the lead and sends nothing to Raiden's backend. A typed number now matches every row whose number contains those digits, as this page already said; the build had matched only the exact number. The new grooming-issue-lookup page names this page as a neighbour, so this page names it back. Refuted alternative: run the lookup only when the lead presses Enter. It sends fewer reads, but the box does not ask for Enter today.

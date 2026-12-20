@@ -63,7 +63,8 @@ async function open(o: { gateway: GitHubGateway; repo?: RepoStore; prefs?: Prefe
 const crumb = (): HTMLButtonElement => root.querySelector<HTMLButtonElement>(".rd-banner .rd-breadcrumb")!;
 const menu = (): HTMLElement | null => root.querySelector<HTMLElement>(".rd-banner .rd-search-menu");
 const search = (): HTMLInputElement => menu()!.querySelector<HTMLInputElement>("input")!;
-const options = (): HTMLElement[] => Array.from(menu()!.querySelectorAll<HTMLElement>("[role=option]"));
+// The repository entries. The All Projects entry above them has its own tests (allprojects.test.tsx).
+const options = (): HTMLElement[] => Array.from(menu()!.querySelectorAll<HTMLElement>("[role=option]")).filter((o) => o.textContent !== "All Projects");
 const labels = (): string[] => options().map((o) => o.textContent!);
 const status = (): string | null => menu()!.querySelector("[role=status]")?.textContent ?? null;
 const highlighted = (): string | null => {
@@ -184,6 +185,8 @@ describe("searching (D4, D5, G7, G8, G11)", () => {
     it("highlights the first match after each change, and Up and Down move it (G11)", async () => {
         await open({ gateway: gatewayFor(() => ROWS) });
         await openMenu();
+        expect(highlighted()).toBe("All Projects");
+        await press("ArrowDown");
         expect(highlighted()).toBe("acme/gadgets");
         await press("ArrowDown");
         expect(highlighted()).toBe("acme/widgets");
@@ -193,7 +196,8 @@ describe("searching (D4, D5, G7, G8, G11)", () => {
         expect(highlighted()).toBe("zeta/rail");
         await press("ArrowUp");
         expect(highlighted()).toBe("Beta/Raiden");
-        await type("a");
+        // "ac" matches no part of "All Projects", so the first match is a repository.
+        await type("ac");
         expect(highlighted()).toBe("acme/gadgets");
         expect(document.activeElement).toBe(search());
     });

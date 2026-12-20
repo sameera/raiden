@@ -1,8 +1,8 @@
 ---
 title: Backlog Project
 aliases: [backlog project, project read, linked project backlog, repository read fallback, backlog source]
-touches: [live-backlog, grooming-sync, grooming-sync-source, raiden-project]
-last_updated_by: "#291"
+touches: [live-backlog, grooming-sync, grooming-sync-source, raiden-project, all-projects-load]
+last_updated_by: "#337"
 status: active
 verification: verified
 ---
@@ -36,6 +36,7 @@ GitHub leaves projects the lead cannot read out of the linked list. So the recor
 - [grooming-sync](grooming-sync.md) — the sync answer names the backlog project, and a failed sync fails the backlog.
 - [grooming-sync-source](grooming-sync-source.md) — the recorded sprint project is the backlog project whenever one is recorded.
 - [raiden-project](raiden-project.md) — a Raiden Project's sync names no backlog project, and the browser starts no early project read from a remembered answer.
+- [all-projects-load](all-projects-load.md) — the backlog project the sync names decides an All Projects origin.
 
 ## Decision Log
 
@@ -44,3 +45,6 @@ A team that plans in a GitHub project now grooms the same issues its project boa
 
 ### 2026-12-13 — #291 — Reciprocal link from raiden-project
 A Raiden Project's sync names no backlog project, so its backlog lists the repository's open issues, which raiden-project records. The browser now starts an early backlog read only from a remembered answer that named no project.
+
+### 2026-12-19 — #337 — Reciprocal link from all-projects-load
+The all-projects-load page names this page as a neighbour, so this page names it back.

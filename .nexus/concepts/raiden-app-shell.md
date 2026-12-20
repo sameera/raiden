@@ -1,8 +1,8 @@
 ---
 title: Raiden App Shell
 aliases: [raiden app, raiden pages frame]
-touches: [raiden-banner, raiden-page-host, grooming-backlog-view, raiden-web-view, raiden-sidebar, github-sign-in, github-client, repository-context, web-view-sign-out, live-backlog, grooming-sprint-bands, framed-web-view, grooming-issue-sheet, roadmap-timeline, raiden-project-indicator]
-last_updated_by: "#291"
+touches: [raiden-banner, raiden-page-host, grooming-backlog-view, raiden-web-view, raiden-sidebar, github-sign-in, github-client, repository-context, web-view-sign-out, live-backlog, grooming-sprint-bands, framed-web-view, grooming-issue-sheet, roadmap-timeline, raiden-project-indicator, all-projects-view]
+last_updated_by: "#337"
 status: active
 verification: verified
 ---
@@ -49,6 +49,7 @@ Reusable controls go into the design system, each with its own guideline page: s
 - [grooming-issue-sheet](grooming-issue-sheet.md) — the shell holds the Issue View sheet's width and stores it with the other Grooming widths.
 - [roadmap-timeline](roadmap-timeline.md) — the shell shows the Timeline page when its sidebar item is selected and a person is signed in, and gives it the gateway for its requests.
 - [raiden-project-indicator](raiden-project-indicator.md) — the shell sends the choice read and every page's shared eyebrow shows the Raiden Project indicator.
+- [all-projects-view](all-projects-view.md) — the shell opens Grooming when All Projects is picked and shows the All Projects view in place of the single-repository page.
 
 ## Decision Log
 
@@ -95,3 +96,6 @@ The shell now shows the Timeline page in place of its placeholder, which roadmap
 
 ### 2026-12-13 — #291 — Reciprocal link from raiden-project-indicator
 Every page's heading line is now the shared eyebrow, a design-system component, and the shell sends the choice read that decides its Raiden Project indicator, which raiden-project-indicator records.
+
+### 2026-12-19 — #337 — Reciprocal link from all-projects-view
+The all-projects-view page names this page as a neighbour, so this page names it back.

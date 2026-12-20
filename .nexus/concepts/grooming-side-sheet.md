@@ -1,8 +1,8 @@
 ---
 title: Grooming Side Sheet
 aliases: [side sheet, unplanned issues, unplanned, no-sprint band, drawer, insertion marker, edge scroll, drop at a chosen point]
-touches: [grooming-sprint-bands, live-backlog-rows, grooming-sprint-assignments, grooming-backlog-view, grooming-sprint-moves, grooming-parent-drops, grooming-band-order, grooming-issue-sheet]
-last_updated_by: "#229"
+touches: [grooming-sprint-bands, live-backlog-rows, grooming-sprint-assignments, grooming-backlog-view, grooming-sprint-moves, grooming-parent-drops, grooming-band-order, grooming-issue-sheet, grooming-issue-lookup]
+last_updated_by: "#312"
 status: active
 verification: verified
 ---
@@ -40,6 +40,7 @@ During a drag, the page scrolls near the edges as grooming-sprint-moves describe
 - [grooming-parent-drops](grooming-parent-drops.md) — a side-sheet drop lands at the band's top or under its ancestor, and a parent takes its subtree.
 - [grooming-band-order](grooming-band-order.md) — the side sheet starts from its saved row order.
 - [grooming-issue-sheet](grooming-issue-sheet.md) — the Issue View sheet sits right of the side sheet as a column or covers it as an overlay, and its layout point moves with the side sheet's width.
+- [grooming-issue-lookup](grooming-issue-lookup.md) — a found issue with no sprint or an unknown sprint shows first in the side sheet, as a read-only row.
 
 ## Decision Log
 
@@ -51,3 +52,6 @@ Invariant 3 is struck and rewritten, because epic #143 allows only two placement
 
 ### 2026-12-06 — #229 — Reciprocal link from grooming-issue-sheet
 The new grooming-issue-sheet page names this page as a neighbour, so this page names it back.
+
+### 2026-12-19 — #312 — Reciprocal link from grooming-issue-lookup
+The new grooming-issue-lookup page names this page as a neighbour, so this page names it back.

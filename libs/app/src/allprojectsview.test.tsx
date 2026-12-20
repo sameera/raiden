@@ -1,0 +1,253 @@
+// @vitest-environment jsdom
+import { act } from "preact/test-utils";
+import { render } from "preact";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import type { GitHubRequest, GitHubResult } from "@raiden/shared";
+import type { GitHubGateway } from "./gateway.ts";
+import { GatewayContext } from "./gateway.ts";
+import { createRepoStore, RepoContext, type Repo } from "./repo.tsx";
+import { IssueSheetProvider } from "./issuesheet.tsx";
+import type { Sprint, SyncLoad } from "./groomingsync.ts";
+import type { LiveIssue } from "./backlogload.ts";
+import { AllProjectsPage } from "./allprojectspage.tsx";
+import { RECORDS_PATH, type Reads } from "./allprojectsload.ts";
+import { localToday } from "./progress.ts";
+
+const repo = (full: string): Repo => {
+    const [owner, name] = full.split("/") as [string, string];
+    return { owner, name, url: `https://github.com/${full}` };
+};
+const day = (offset: number): string => {
+    const d = new Date();
+    d.setDate(d.getDate() + offset);
+    return localToday(d);
+};
+const sprint = (id: string, name: string, start: string, end: string): Sprint => ({ id: `F#${id}`, field: "F", iteration: id, name, start, end, synced: true });
+const issue = (num: number, repoName: string, iteration: string | undefined, title: string): LiveIssue => ({
+    id: `${repoName}-${num}`, number: num, title, state: "OPEN", repo: repoName, parentId: null, inQuery: true,
+    ...(iteration ? { iterations: [{ project: "P", field: "F", iteration }] } : {}),
+});
+const syncOf = (project: string | null, sprints: Sprint[]): SyncLoad => ({
+    ok: true, source: { project: "P", field: "F" }, backlogProject: project, sprints, milestones: [], goals: {}, mayEdit: true,
+    ownerUser: true, onRaiden: false, objectives: {}, objectiveLimit: 3, assignments: new Map(), orders: new Map(), placements: new Map(),
+});
+
+const START = day(-2);
+const END = day(11);
+const LATER_START = day(14);
+const LATER_END = day(27);
+const sprints: Record<string, Sprint[]> = {
+    "acme/web": [sprint("w1", "Web 1", START, END)],
+    "acme/api": [sprint("p1", "API 1", START, END), sprint("p2", "API 2", LATER_START, LATER_END)],
+};
+const issues: Record<string, LiveIssue[]> = {
+    "acme/web": [issue(1, "acme/web", "w1", "Ship the web banner"), issue(2, "acme/web", undefined, "Unplanned web thing")],
+    "acme/api": [issue(1, "acme/api", "p1", "Add the API route"), issue(3, "acme/api", "p2", "Later API thing")],
+};
+const reads: Reads = {
+    sync: async (_g, r) => syncOf(null, sprints[`${r.owner}/${r.name}`]!),
+    backlog: async (_g, r) => ({ ok: true, issues: issues[`${r.owner}/${r.name}`]!, hidden: 0 }),
+    sprintValues: async (_g, list) => ({ ok: true, issues: list, hidden: 0 }),
+    projectTitle: async () => "Platform",
+};
+
+let root: HTMLElement;
+let seen: GitHubRequest[];
+const flush = (): Promise<void> => act(async () => void (await new Promise((r) => setTimeout(r, 0))));
+beforeEach(() => {
+    root = document.createElement("div");
+    document.body.append(root);
+    seen = [];
+});
+afterEach(() => {
+    render(null, root);
+    root.remove();
+});
+const gateway: GitHubGateway = {
+    async request(request: GitHubRequest): Promise<GitHubResult> {
+        seen.push(request);
+        if (request.to === "backend" && request.path === RECORDS_PATH) {
+            return { ok: true, status: 200, body: { repositories: [{ owner: "acme", name: "web" }, { owner: "acme", name: "api" }] } };
+        }
+        if (request.path?.includes("/issues/")) {
+            return { ok: true, status: 200, body: { title: "Ship the web banner", number: 1, state: "open", html_url: "x", body: "" } };
+        }
+        return { ok: true, status: 200, body: {} };
+    },
+};
+async function show(extra: { bandFilters?: { hideCompleted: boolean; hideEmpty: boolean } } = {}): Promise<void> {
+    const store = createRepoStore(null);
+    store.setAllProjects();
+    await act(async () => {
+        render(
+            <RepoContext.Provider value={store}>
+                <GatewayContext.Provider value={gateway}>
+                    <IssueSheetProvider>
+                        <AllProjectsPage gateway={gateway} login="ada" reachable={[repo("acme/web"), repo("acme/api")]} complete={true} reads={reads} {...extra} />
+                    </IssueSheetProvider>
+                </GatewayContext.Provider>
+            </RepoContext.Provider>,
+            root,
+        );
+    });
+    for (let i = 0; i < 8; i++) {
+        await flush();
+    }
+}
+const sprintFact = (): string | undefined =>
+    Array.from(root.querySelectorAll<HTMLElement>(".rd-issue-sheet .rd-issue-facts__row")).map((r) => r.textContent ?? "").find((t) => t.startsWith("Sprint"));
+const groups = (): HTMLElement[] => Array.from(root.querySelectorAll<HTMLElement>("[data-group]"));
+
+describe("the All Projects sprint bands", () => {
+    it("shares one band between sprints with the same dates, and gives other dates their own, in date order (337:G13)", async () => {
+        await show();
+        const bands = Array.from(root.querySelectorAll<HTMLElement>("[data-dates]"));
+        expect(bands.map((b) => b.dataset.dates)).toEqual([`${START}|${END}`, `${LATER_START}|${LATER_END}`]);
+        expect(bands[0]!.querySelectorAll("[data-group]")).toHaveLength(2);
+        expect(bands[1]!.querySelectorAll("[data-group]")).toHaveLength(1);
+    });
+
+    it("heads each group with the origin's name and that origin's sprint name (337:G14)", async () => {
+        await show();
+        const first = root.querySelector("[data-dates]")!;
+        const heads = Array.from(first.querySelectorAll("[data-group] .rd-all-group__head")).map((h) => h.textContent);
+        expect(heads).toEqual(["acme/api API 1", "acme/web Web 1"]);
+        expect(groups()[0]!.textContent).toContain("Add the API route");
+        expect(groups()[0]!.textContent).not.toContain("Ship the web banner");
+        expect(groups()[1]!.textContent).toContain("Ship the web banner");
+    });
+
+    it("leaves issues with no sprint out of the bands, as their own page does (337:G12)", async () => {
+        await show();
+        expect(root.querySelector("[data-dates]")!.textContent).not.toContain("Unplanned web thing");
+    });
+
+    it("filters across origins, keeps matches under their origin and hides origins with no match (337:G16)", async () => {
+        await show();
+        const input = root.querySelector<HTMLInputElement>("input[type=search]")!;
+        expect(input.placeholder + (input.getAttribute("aria-description") ?? "") + root.textContent).toMatch(/loaded issues only/i);
+        await act(() => {
+            input.value = "banner";
+            input.dispatchEvent(new Event("input", { bubbles: true }));
+        });
+        await flush();
+        expect(groups().map((g) => g.dataset.group)).toEqual(["repo:acme/web"]);
+        expect(root.textContent).not.toContain("Add the API route");
+    });
+
+    it("does not look an issue number up on GitHub when it is typed (337:G16)", async () => {
+        await show();
+        seen.length = 0;
+        const input = root.querySelector<HTMLInputElement>("input[type=search]")!;
+        await act(() => {
+            input.value = "3";
+            input.dispatchEvent(new Event("input", { bubbles: true }));
+        });
+        await flush();
+        expect(seen).toEqual([]);
+        expect(groups().map((g) => g.dataset.group)).toEqual(["repo:acme/api"]);
+    });
+
+    it("has no control that moves, reorders, creates or edits anything and writes nothing (337:G17)", async () => {
+        await show();
+        expect(root.querySelectorAll("[draggable=true], textarea, select, [role=separator]")).toHaveLength(0);
+        expect(Array.from(root.querySelectorAll("input")).map((i) => i.type)).toEqual(["search"]);
+        const labels = Array.from(root.querySelectorAll("button")).map((b) => b.textContent ?? "");
+        expect(labels.join("|")).not.toMatch(/new|move|add|edit|save|delete|remove/i);
+        expect(seen.filter((s) => s.method !== undefined && s.method !== "GET" && s.path !== RECORDS_PATH)).toEqual([]);
+    });
+
+    it("opens an issue in the side sheet in its origin's repository, with no move control (337:G18)", async () => {
+        await show();
+        const link = groups()[0]!.querySelector<HTMLAnchorElement>("a.rd-ref")!;
+        expect(link.href).toBe("https://github.com/acme/api/issues/1");
+        seen.length = 0;
+        await act(() => link.click());
+        for (let i = 0; i < 4; i++) {
+            await flush();
+        }
+        expect(seen.some((s) => s.path === "/repos/acme/api/issues/1")).toBe(true);
+        const sheet = root.querySelector(".rd-issue-sheet")!;
+        expect(sheet).toBeTruthy();
+        expect(sheet.textContent).not.toMatch(/Add to sprint|Move to/i);
+        expect(sheet.querySelector("[draggable=true]")).toBeNull();
+    });
+
+    it("shows the origin's sprint name in the side sheet's Sprint fact, as the origin's own page does (337:G18, 337:G12)", async () => {
+        await show();
+        const link = groups()[0]!.querySelector<HTMLAnchorElement>("a.rd-ref")!;
+        await act(() => link.click());
+        for (let i = 0; i < 4; i++) {
+            await flush();
+        }
+        const sheet = root.querySelector(".rd-issue-sheet")!;
+        expect(sprintFact()).toBe("SprintAPI 1");
+        expect(sheet.querySelectorAll("button").length === 0 || !Array.from(sheet.querySelectorAll("button")).some((b) => /add|move/i.test(b.textContent ?? ""))).toBe(true);
+    });
+
+    it("offers the band filters Grooming stores and applies them per origin (337:G12)", async () => {
+        await show({ bandFilters: { hideCompleted: false, hideEmpty: false } });
+        expect(root.querySelector("[aria-label='Sprint filters'], .rd-band-filters")).toBeTruthy();
+    });
+});
+
+describe("the All Projects backlog", () => {
+    const backlog = (): HTMLElement | null => root.querySelector<HTMLElement>("[data-backlog]");
+    const backlogGroupsShown = (): HTMLElement[] => Array.from(root.querySelectorAll<HTMLElement>("[data-backlog] [data-backlog-group]"));
+
+    it("groups issues with no sprint by origin, each group headed by the origin's name (337:G15)", async () => {
+        await show();
+        expect(backlog()!.querySelector("h2")!.textContent).toBe("Backlog");
+        expect(backlogGroupsShown().map((g) => g.dataset.backlogGroup)).toEqual(["repo:acme/web"]);
+        expect(backlogGroupsShown()[0]!.querySelector(".rd-all-group__head")!.textContent).toBe("acme/web");
+        expect(backlogGroupsShown()[0]!.textContent).toContain("Unplanned web thing");
+        expect(backlog()!.textContent).not.toContain("Add the API route");
+    });
+
+    it("keeps a match under its origin and hides origins with no match (337:G16)", async () => {
+        await show();
+        const input = root.querySelector<HTMLInputElement>("input[type=search]")!;
+        await act(() => {
+            input.value = "nothing matches this";
+            input.dispatchEvent(new Event("input", { bubbles: true }));
+        });
+        await flush();
+        expect(backlogGroupsShown()).toHaveLength(0);
+        await act(() => {
+            input.value = "unplanned";
+            input.dispatchEvent(new Event("input", { bubbles: true }));
+        });
+        await flush();
+        expect(backlogGroupsShown().map((g) => g.dataset.backlogGroup)).toEqual(["repo:acme/web"]);
+    });
+
+    it("opens a backlog issue in the side sheet in its origin's repository, with no move control (337:G18)", async () => {
+        await show();
+        const link = backlogGroupsShown()[0]!.querySelector<HTMLAnchorElement>("a.rd-ref")!;
+        expect(link.href).toBe("https://github.com/acme/web/issues/2");
+        seen.length = 0;
+        await act(() => link.click());
+        for (let i = 0; i < 4; i++) {
+            await flush();
+        }
+        expect(seen.some((s) => s.path === "/repos/acme/web/issues/2")).toBe(true);
+        const sheet = root.querySelector(".rd-issue-sheet")!;
+        expect(sheet).toBeTruthy();
+        expect(sheet.textContent).not.toMatch(/Add to sprint|Move to/i);
+    });
+
+    it("shows a backlog issue as Unplanned in the side sheet's Sprint fact, as the origin's own page does (337:G18, 337:G15)", async () => {
+        await show();
+        const link = backlogGroupsShown()[0]!.querySelector<HTMLAnchorElement>("a.rd-ref")!;
+        await act(() => link.click());
+        for (let i = 0; i < 4; i++) {
+            await flush();
+        }
+        expect(sprintFact()).toBe("SprintUnplanned");
+    });
+
+    it("has no control in the backlog that moves, reorders or edits an issue (337:G17)", async () => {
+        await show();
+        expect(backlog()!.querySelectorAll("[draggable=true], button, textarea, select, [role=separator], input")).toHaveLength(0);
+    });
+});

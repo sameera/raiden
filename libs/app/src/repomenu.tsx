@@ -20,6 +20,9 @@ let menus: number = 0;
 interface RepoMenuProps {
     // The shared repository. The breadcrumb shows it; the list marks it.
     current: Repo | null;
+    // The All Projects choice is held. When onPickAll is set, the menu lists All Projects first.
+    allProjects?: boolean;
+    onPickAll?: () => void;
     // The loaded list, read in memory. The menu never fetches (D5).
     repos: Repo[];
     loading: boolean;
@@ -31,7 +34,7 @@ interface RepoMenuProps {
 // The breadcrumb and the searchable repository menu it opens (D3): a search box with a
 // single-choice list. Focus stays in the search box; Up and Down move the highlight, Enter or a
 // click picks. Escape, a click outside, Tab and a pick close it.
-export function RepoMenu({ current, repos, loading, open, onOpenChange, onPick }: RepoMenuProps): VNode {
+export function RepoMenu({ current, allProjects = false, onPickAll, repos, loading, open, onOpenChange, onPick }: RepoMenuProps): VNode {
     const [text, setText] = useState<string>("");
     const [active, setActive] = useState<number>(0);
     const wrap = useRef<HTMLDivElement>(null);
@@ -40,7 +43,10 @@ export function RepoMenu({ current, repos, loading, open, onOpenChange, onPick }
     const list = useRef<HTMLUListElement>(null);
     const base: string = useMemo<string>(() => `rd-repo-menu-${++menus}`, []);
     const shown: Repo[] = useMemo<Repo[]>(() => matchRepos(repos, text), [repos, text]);
-    const highlight: number = shown.length === 0 ? -1 : Math.min(active, shown.length - 1);
+    // All Projects sits above the repositories while its name matches the typed text (D1).
+    const showAll: boolean = onPickAll !== undefined && "all projects".includes(text.trim().toLowerCase());
+    const total: number = shown.length + (showAll ? 1 : 0);
+    const highlight: number = total === 0 ? -1 : Math.min(active, total - 1);
 
     useEffect(() => {
         if (!open) {
@@ -69,9 +75,22 @@ export function RepoMenu({ current, repos, loading, open, onOpenChange, onPick }
             trigger.current?.focus();
         }
     };
+    const chooseAll = (): void => {
+        close(true);
+        if (!allProjects) {
+            onPickAll?.();
+        }
+    };
+    const chooseAt = (i: number): void => {
+        if (showAll && i === 0) {
+            chooseAll();
+        } else {
+            choose(shown[i - (showAll ? 1 : 0)]);
+        }
+    };
     const choose = (repo: Repo): void => {
         close(true);
-        if (!current || address(current) !== address(repo)) {
+        if (allProjects || !current || address(current) !== address(repo)) {
             onPick(repo);
         }
     };
@@ -84,6 +103,7 @@ export function RepoMenu({ current, repos, loading, open, onOpenChange, onPick }
         <div class="rd-menu-wrap rd-banner__repo" ref={wrap}>
             <RepoBreadcrumb
                 current={current}
+                allProjects={allProjects}
                 expanded={open}
                 buttonRef={trigger}
                 onOpen={() => {
@@ -117,14 +137,14 @@ export function RepoMenu({ current, repos, loading, open, onOpenChange, onPick }
                         onKeyDown={(e: KeyboardEvent) => {
                             if (e.key === "ArrowDown") {
                                 e.preventDefault();
-                                setActive(Math.min(highlight + 1, shown.length - 1));
+                                setActive(Math.min(highlight + 1, total - 1));
                             } else if (e.key === "ArrowUp") {
                                 e.preventDefault();
                                 setActive(Math.max(highlight - 1, 0));
                             } else if (e.key === "Enter") {
                                 e.preventDefault();
                                 if (highlight >= 0) {
-                                    choose(shown[highlight]);
+                                    chooseAt(highlight);
                                 }
                             } else if (e.key === "Escape") {
                                 e.preventDefault();
@@ -135,25 +155,42 @@ export function RepoMenu({ current, repos, loading, open, onOpenChange, onPick }
                             }
                         }}
                     />
-                    {message ? (
+                    {message && (
                         <p class="rd-search-menu__status rd-text-body" role="status">
                             {message}
                         </p>
-                    ) : (
+                    )}
+                    {total > 0 && (
                         <ul ref={list} id={`${base}-list`} class="rd-search-menu__list" role="listbox" aria-label="Repositories">
-                            {shown.map((repo: Repo, i: number) => (
+                            {showAll && (
+                                <li
+                                    key="all-projects"
+                                    id={optionId(0)}
+                                    role="option"
+                                    aria-selected={allProjects}
+                                    class={highlight === 0 ? "rd-search-menu__option rd-search-menu__option--active rd-text-body" : "rd-search-menu__option rd-text-body"}
+                                    onMouseDown={(e: MouseEvent) => e.preventDefault()}
+                                    onClick={chooseAll}
+                                >
+                                    All Projects
+                                </li>
+                            )}
+                            {shown.map((repo: Repo, n: number) => {
+                                const i: number = n + (showAll ? 1 : 0);
+                                return (
                                 <li
                                     key={address(repo)}
                                     id={optionId(i)}
                                     role="option"
-                                    aria-selected={current !== null && address(current) === address(repo)}
+                                    aria-selected={!allProjects && current !== null && address(current) === address(repo)}
                                     class={i === highlight ? "rd-search-menu__option rd-search-menu__option--active rd-text-body" : "rd-search-menu__option rd-text-body"}
                                     onMouseDown={(e: MouseEvent) => e.preventDefault()}
                                     onClick={() => choose(repo)}
                                 >
                                     {address(repo)}
                                 </li>
-                            ))}
+                                );
+                            })}
                         </ul>
                     )}
                 </div>

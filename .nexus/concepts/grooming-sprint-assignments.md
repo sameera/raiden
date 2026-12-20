@@ -1,8 +1,8 @@
 ---
 title: Grooming Sprint Assignments
 aliases: [sprint assignment, move issue to sprint, unsynced with GitHub flag, sprint move, no-sprint mark]
-touches: [grooming-sprint-bands, live-backlog-rows, grooming-sync, sprint-goals, raiden-sprints, grooming-side-sheet, grooming-sprint-moves, grooming-parent-drops, project-iteration-write, grooming-band-order, raiden-project, sprint-milestone-choice]
-last_updated_by: "#311"
+touches: [grooming-sprint-bands, live-backlog-rows, grooming-sync, sprint-goals, raiden-sprints, grooming-side-sheet, grooming-sprint-moves, grooming-parent-drops, project-iteration-write, grooming-band-order, raiden-project, sprint-milestone-choice, grooming-issue-lookup]
+last_updated_by: "#312"
 status: active
 verification: verified
 ---
@@ -43,6 +43,7 @@ A drop on the side sheet saves the explicit no-sprint mark, so the issue stays t
 - [grooming-band-order](grooming-band-order.md) — a drop into a Raiden sprint band or the side sheet also saves that place's order.
 - [raiden-project](raiden-project.md) — on a Raiden Project every move saves an assignment in Raiden, and no row carries the out-of-sync mark.
 - [sprint-milestone-choice](sprint-milestone-choice.md) — a sprint drag saves a milestone choice, not an issue assignment, and a milestone still takes no dropped issue.
+- [grooming-issue-lookup](grooming-issue-lookup.md) — a found issue is placed by this page's rule, but it is never moved or saved.
 
 ## Decision Log
 
@@ -66,3 +67,6 @@ On a Raiden Project no move writes an iteration, and Raiden reads no GitHub spri
 
 ### 2026-12-14 — #311 — Reciprocal link from sprint-milestone-choice
 sprint-milestone-choice added a touch to this page, so this page now lists it.
+
+### 2026-12-19 — #312 — Reciprocal link from grooming-issue-lookup
+The new grooming-issue-lookup page names this page as a neighbour, so this page names it back.

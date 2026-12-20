@@ -1,8 +1,8 @@
 ---
 title: Grooming Sync
 aliases: [sprint sync, milestone sync, raiden records, repository partition, origin marker]
-touches: [grooming-sprint-bands, github-client, github-sign-in, sprint-goals, grooming-sprint-assignments, raiden-sprints, grooming-sync-source, grooming-band-order, backlog-project, grooming-milestone-create, project-iteration-create, sprint-objectives, objective-limit, roadmap-timeline, milestone-sprint-placement, raiden-project, sprint-milestone-choice]
-last_updated_by: "#311"
+touches: [grooming-sprint-bands, github-client, github-sign-in, sprint-goals, grooming-sprint-assignments, raiden-sprints, grooming-sync-source, grooming-band-order, backlog-project, grooming-milestone-create, project-iteration-create, sprint-objectives, objective-limit, roadmap-timeline, milestone-sprint-placement, raiden-project, sprint-milestone-choice, all-projects-load]
+last_updated_by: "#337"
 status: active
 verification: verified
 ---
@@ -50,6 +50,7 @@ A sync updates renamed or re-dated items in place and deletes items GitHub no lo
 - [milestone-sprint-placement](milestone-sprint-placement.md) — the answer carries each closed milestone's close moment, which the placement rule reads as the close day.
 - [raiden-project](raiden-project.md) — the sync reads the planning choice before any project step, and on a Raiden Project syncs milestones only.
 - [sprint-milestone-choice](sprint-milestone-choice.md) — the answer carries every saved milestone choice, and a sync never changes or deletes one.
+- [all-projects-load](all-projects-load.md) — All Projects runs the same sync for each discovered repository.
 
 ## Decision Log
 
@@ -88,3 +89,6 @@ A repository on a Raiden Project must cause no GitHub project traffic, and a pag
 
 ### 2026-12-14 — #311 — Saved milestone choices ride in the answer, in records the sync never touches
 A lead's milestone choice for a sprint is kept in one record per sprint. The sync reconciles only the sprint, milestone and source prefixes, so this record is never rewritten or deleted, and invariant 3 holds. The answer lists the choices as placements. Trade-off: a choice stays stored after its sprint is deleted in GitHub, and the answer grows by one record per dragged sprint. Refuted alternative: keep the choice on the sprint's own record. It needs no new kind of record. It lost because the sync replaces those records whole, so one mistake there would erase the lead's plan.
+
+### 2026-12-19 — #337 — Reciprocal link from all-projects-load
+The all-projects-load page names this page as a neighbour, so this page names it back.

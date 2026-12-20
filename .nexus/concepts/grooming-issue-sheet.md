@@ -1,8 +1,8 @@
 ---
 title: Grooming Issue View Sheet
 aliases: [issue view, issue sheet, issue view sheet, fourth column, issue width, read an issue]
-touches: [grooming-side-sheet, grooming-sprint-bands, raiden-app-shell, issue-sheet-child-issues, issue-reference-display, issue-sheet-tabs, issue-sheet-back-trail]
-last_updated_by: "#296"
+touches: [grooming-side-sheet, grooming-sprint-bands, raiden-app-shell, issue-sheet-child-issues, issue-reference-display, issue-sheet-tabs, issue-sheet-back-trail, all-projects-view]
+last_updated_by: "#337"
 status: active
 verification: verified
 ---
@@ -36,6 +36,7 @@ The sheet's left edge is a handle. Dragging it sets the width, and the arrow key
 - [issue-reference-display](issue-reference-display.md) — the sheet header shows its reference by that rule, and its link's screen-reader name keeps the full reference.
 - [issue-sheet-tabs](issue-sheet-tabs.md) — the sheet's contents sit in three tabs, and a layout change keeps the selected tab.
 - [issue-sheet-back-trail](issue-sheet-back-trail.md) — the open sheet holds the Back trail, so a layout change keeps it.
+- [all-projects-view](all-projects-view.md) — an All Projects row opens the sheet in its origin's scope with that origin's sprint data, kept for issues reached inside and on Back.
 
 ## Decision Log
 
@@ -53,3 +54,6 @@ The new issue-reference-display page names this page as a neighbour, so this pag
 
 ### 2026-12-12 — #296 — A layout change also keeps the selected tab and the Back trail
 The sheet now has tabs and a Back trail. Both are held where the open sheet is held, because a layout change rebuilds the sheet's contents. Invariant 4 is struck and rewritten to name them. The tabs and the trail have their own pages, so this page keeps the sheet's layout, width and handle. The bullet on the child list now names the Sub-issues tab. The bullet on the header reference now matches the header as it shows today. Refuted alternative: keep the tab and the trail inside the sheet's own view. It is simpler, but a layout change would lose both.
+
+### 2026-12-19 — #337 — Reciprocal link from all-projects-view
+The all-projects-view page names this page as a neighbour, so this page names it back.

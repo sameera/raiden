@@ -810,7 +810,7 @@ export function stacks(windowWidth: number, bandArea: number): boolean {
 
 // The gap kept between a focused row and the drawer's top edge (G36).
 
-function BandFilterMenu({ filters, onChange }: { filters: BandFilters; onChange: (value: BandFilters) => void }): VNode {
+export function BandFilterMenu({ filters, onChange }: { filters: BandFilters; onChange: (value: BandFilters) => void }): VNode {
     const [open, setOpen] = useState(false);
     const wrap = useRef<HTMLDivElement>(null);
     const trigger = useRef<HTMLButtonElement>(null);

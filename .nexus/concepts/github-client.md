@@ -1,8 +1,8 @@
 ---
 title: GitHub Client
 aliases: [github gateway, shared github client, github requests]
-touches: [github-sign-in, raiden-app-shell, raiden-page-host, raiden-web-view, web-repository-picker, web-view-sign-out, live-backlog, grooming-sync, sprint-goals, sprint-objective-writes, people-copy]
-last_updated_by: "#265"
+touches: [github-sign-in, raiden-app-shell, raiden-page-host, raiden-web-view, web-repository-picker, web-view-sign-out, live-backlog, grooming-sync, sprint-goals, sprint-objective-writes, people-copy, all-projects-load]
+last_updated_by: "#337"
 status: active
 verification: verified
 ---
@@ -40,6 +40,7 @@ The client never throws. It returns plain data: a success with its status and bo
 - [sprint-goals](sprint-goals.md) — the goal write goes through this client to the team's backend, and a permission failure becomes the card's not-allowed cause.
 - [sprint-objective-writes](sprint-objective-writes.md) — each objective change goes through this client to the team's backend, and a refusal carries a reason from the fixed list.
 - [people-copy](people-copy.md) — the page reads GitHub people and teams through this client with the signed-in person's token.
+- [all-projects-load](all-projects-load.md) — every GitHub read in the All Projects load goes through the client as the signed-in person.
 
 ## Decision Log
 
@@ -72,3 +73,6 @@ Each objective change goes through the shared client to the team's backend, and 
 
 ### 2026-12-11 — #265 — Reciprocal link from people-copy
 The people copy page names this page as a neighbour: every people and teams read goes through the shared client.
+
+### 2026-12-19 — #337 — Reciprocal link from all-projects-load
+The all-projects-load page names this page as a neighbour, so this page names it back.
