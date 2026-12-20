@@ -110,6 +110,18 @@ describe("Project read: contents (epic #206, story #208)", () => {
         expect(root.querySelector(".rd-lb-unreadable")!.textContent).toMatch(/^2 project items could not be shown/);
     });
 
+    it("counts an unreadable project item as hidden and shows no number, title or link for it (337:G23)", async () => {
+        const gateway = fakeGitHub({
+            issues: [{ n: 1 }, { n: 9, title: "Secret work" }],
+            projectItems: { P: [1, { unreadable: true }] },
+            sync: SYNC,
+        });
+        await open(gateway);
+        expect(refs()).toEqual(["#1"]);
+        expect(root.querySelector(".rd-lb-unreadable")!.textContent).toMatch(/^1 project item could not be shown/);
+        expect(root.textContent).not.toContain("Secret work");
+    });
+
     it("says nothing about unreadable items when there are none (206:G13)", async () => {
         const gateway = fakeGitHub({ issues: [{ n: 1 }], projectItems: { P: [1] }, sync: SYNC });
         await open(gateway);

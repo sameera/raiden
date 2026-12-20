@@ -4,7 +4,7 @@ import { useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } fro
 import type { GitHubFailureKind, GitHubResult } from "@raiden/shared";
 import { cleanBody } from "./cleanbody.ts";
 import { useGateway, type GitHubGateway } from "./gateway.ts";
-import { useRepo } from "./repo.tsx";
+import { useRepo, WithRepo, type Repo } from "./repo.tsx";
 import { Divider } from "./grooming.tsx";
 import { ExternalLink, IssueLink, RefRepo, refParts, type RefParts } from "./links.tsx";
 import type { LiveIssue } from "./backlogload.ts";
@@ -40,10 +40,24 @@ export interface SheetTarget {
 }
 
 export interface IssueSheetApi {
-    open(target: SheetTarget, opener: HTMLElement): void;
+    // `scope` is the repository the sheet sees as current: the origin scope of the row that opened it
+    // (epic #337, D9). Unset, the sheet follows the shell's repository. `data` is that scope's own
+    // sprint data, given with the scope where no page reports any (All Projects, 341:AC3).
+    open(target: SheetTarget, opener: HTMLElement, scope?: Repo, data?: IssueSprintData): void;
 }
 
 const IssueSheetContext = createContext<IssueSheetApi | undefined>(undefined);
+
+// Makes every issue reference inside open its sheet in `repo`'s scope (epic #337, D9), with that
+// scope's sprint data when given, so the sheet's Sprint fact reads as on the scope's own page.
+export function SheetScope({ repo, sprintData, children }: { repo: Repo; sprintData?: IssueSprintData; children: ComponentChildren }): VNode {
+    const api: IssueSheetApi | undefined = useContext(IssueSheetContext);
+    const scoped = useMemo<IssueSheetApi | undefined>(
+        () => (api ? { open: (target: SheetTarget, opener: HTMLElement) => api.open(target, opener, repo, sprintData) } : undefined),
+        [api, repo.owner, repo.name, repo.url, sprintData],
+    );
+    return <IssueSheetContext.Provider value={scoped}>{children}</IssueSheetContext.Provider>;
+}
 
 // Set when the page can read GitHub. Without it an issue reference is only a link.
 export function useIssueSheet(): IssueSheetApi | undefined {
@@ -205,6 +219,10 @@ interface Shown {
     opener: HTMLElement;
     // The issues Back returns to, the last one first (epic #296, D5).
     trail: TrailEntry[];
+    // The scope the sheet opened in. It stays for every issue reached from inside the sheet (D9).
+    scope?: Repo;
+    // The scope's own sprint data, kept with the scope. It wins over the page's (epic #337, D9).
+    data?: IssueSprintData;
     // What the sheet read of this issue, noted for the trail. It redraws nothing.
     read?: { title: string; kind: WorkItemKind | null };
 }
@@ -271,9 +289,11 @@ interface IssueSheetProps {
     onTab: (tab: TabId) => void;
 }
 
-function IssueSheet({ shown, gateway, onClose, onBack, column, width, onWidth, sprintData, tab, onTab }: IssueSheetProps): VNode {
+function IssueSheet({ shown, gateway, onClose, onBack, column, width, onWidth, sprintData: pageData, tab, onTab }: IssueSheetProps): VNode {
     const { target } = shown;
-    const current = useRepo();
+    const sprintData: IssueSprintData | null = shown.data ?? pageData;
+    const shell = useRepo();
+    const current: Repo | null = shown.scope ?? shell;
     const [load, setLoad] = useState<Load>({ status: "loading" });
     const [kids, setKids] = useState<ChildLoad>({ status: "none" });
     // Kept with the request it answers, so no render can show another issue's parent.
@@ -661,12 +681,14 @@ export function IssueSheetProvider({
         () =>
             gateway
                 ? {
-                      open: (target: SheetTarget, opener: HTMLElement) => {
+                      open: (target: SheetTarget, opener: HTMLElement, scope?: Repo, data?: IssueSprintData) => {
                           const fromInside: boolean = opener.closest(".rd-issue-sheet") !== null;
                           setTab("overview");
                           setShown((prev: Shown | null) => ({
                               target,
                               opener: keepOpener(prev?.opener, opener, fromInside),
+                              scope: scope ?? (fromInside ? prev?.scope : undefined),
+                              data: scope ? data : fromInside ? prev?.data : undefined,
                               trail: prev ? pushTrail(prev.trail, { target: { ...prev.target, title: prev.read?.title ?? prev.target.title }, kind: prev.read?.kind }, fromInside) : [],
                           }));
                       },
@@ -691,7 +713,7 @@ export function IssueSheetProvider({
             setTab("overview");
             setShown((prev: Shown | null) => {
                 const step = prev && popTrail(prev.trail);
-                return step ? { target: step.entry.target, opener: prev.opener, trail: step.rest } : prev;
+                return step ? { target: step.entry.target, opener: prev.opener, trail: step.rest, scope: prev.scope, data: prev.data } : prev;
             });
         },
         [],
@@ -702,7 +724,9 @@ export function IssueSheetProvider({
     onWidthRef.current = onWidth;
     const sheet = (column: IssueColumn | null): VNode | null =>
         shown && gateway ? (
-            <IssueSheet shown={shown} gateway={gateway} onClose={close} onBack={back} column={column} width={width} sprintData={sprintData} tab={tab} onTab={setTab} onWidth={(v: number, final: boolean) => onWidthRef.current?.(v, final)} />
+            <WithRepo repo={shown.scope}>
+                <IssueSheet shown={shown} gateway={gateway} onClose={close} onBack={back} column={column} width={width} sprintData={sprintData} tab={tab} onTab={setTab} onWidth={(v: number, final: boolean) => onWidthRef.current?.(v, final)} />
+            </WithRepo>
         ) : null;
     const layout: IssueLayout = { open, width, sheet, host: setHosted, sprintData: setSprintData };
     // D3, D5: the Grooming page places the sheet in its own grid, in both layouts, at one stable

@@ -37,6 +37,13 @@ describe("startAttempt", () => {
         expect(new URL(url).searchParams.has("scope")).toBe(false);
     });
 
+    it("still asks for no scope, with All Projects reading more repositories (337:G25)", async () => {
+        for (const redirectTo of [redirect, `${redirect}?all=1`]) {
+            const { url } = await startAttempt(settings, redirectTo);
+            expect(new URL(url).searchParams.has("scope")).toBe(false);
+        }
+    });
+
     it("makes a new random state and verifier for every attempt (G7)", async () => {
         const a = await startAttempt(settings, redirect);
         const b = await startAttempt(settings, redirect);

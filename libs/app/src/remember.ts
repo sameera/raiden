@@ -26,6 +26,32 @@ export function readRemembered(value: unknown, login: string): Repo | null {
     return { owner: v.owner, name: v.name, url: v.url };
 }
 
+// The remembered choice (D3): a repository, All Projects, or nothing. The All Projects shape has
+// no owner, name or address, so an older build reads it as no remembered repository.
+export function readChoice(value: unknown, login: string): Repo | "all" | null {
+    const repo: Repo | null = readRemembered(value, login);
+    if (repo) {
+        return repo;
+    }
+    if (typeof value === "object" && value !== null) {
+        const v = value as Record<string, unknown>;
+        if (v.login === login && v.allProjects === true) {
+            return "all";
+        }
+    }
+    return null;
+}
+
+export function writeAllProjects(prefs: PreferenceStore | undefined, login: string): void {
+    void prefs?.set(REMEMBERED, { login, allProjects: true });
+}
+
+// The All Projects pick: it becomes current and is remembered for this person, in the same value.
+export function pickAllProjects(store: RepoStore | undefined, prefs: PreferenceStore | undefined, login: string): void {
+    store?.setAllProjects();
+    writeAllProjects(prefs, login);
+}
+
 export function writeRemembered(prefs: PreferenceStore | undefined, login: string, repo: Repo): void {
     const value: Remembered = { login, owner: repo.owner, name: repo.name, url: repo.url };
     void prefs?.set(REMEMBERED, value);
@@ -56,10 +82,15 @@ export function useRemembered(
         }
         let live = true;
         void prefs?.get(REMEMBERED).then((value: unknown) => {
-            const repo: Repo | null = readRemembered(value, login);
+            const choice: Repo | "all" | null = readChoice(value, login);
             // A pick made while this read was pending wins.
-            if (live && repo && store.get() === null) {
-                store.set(repo);
+            if (!live || !choice || store.get() !== null || store.allProjects()) {
+                return;
+            }
+            if (choice === "all") {
+                store.setAllProjects();
+            } else {
+                store.set(choice);
             }
         });
         return () => {

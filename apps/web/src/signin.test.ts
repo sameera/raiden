@@ -174,6 +174,15 @@ describe("web view sign-out (#60)", () => {
         expect(JSON.stringify({ ...localStorage })).not.toMatch(/"at"|"rt"|octo/);
     });
 
+    it("removes a remembered All Projects choice with the remembered repository, and reloads so nothing in memory survives (337:G22)", async () => {
+        const r = rig(RETURN);
+        seed(r);
+        r.local.setItem("raiden:repository", JSON.stringify({ login: "octo", allProjects: true }));
+        await ports(r).port.signOut!();
+        expect(r.local.getItem("raiden:repository")).toBeNull();
+        expect(r.session.getItem(SIGNED_OUT_KEY)).toBe("1");
+    });
+
     it("keeps the layout choices (G10)", async () => {
         const r = rig(RETURN);
         seed(r);

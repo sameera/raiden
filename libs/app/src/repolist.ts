@@ -111,6 +111,8 @@ export async function loadReachable(gateway: GitHubGateway): Promise<Reachable> 
 export interface RepoList {
     repos: Repo[];
     loading: boolean;
+    // True once a complete fresh list has loaded for this person. A kept list is not complete.
+    complete: boolean;
 }
 
 // Loads the reachable list while `login` is set. Only a complete load counts: `onComplete` runs
@@ -123,9 +125,11 @@ export function useRepoList(
 ): RepoList {
     const [repos, setRepos] = useState<Repo[]>([]);
     const [loading, setLoading] = useState<boolean>(false);
+    const [complete, setComplete] = useState<boolean>(false);
     const latest = useRef(onComplete);
     latest.current = onComplete;
     useEffect(() => {
+        setComplete(false);
         if (!gateway || !login) {
             setRepos([]);
             setLoading(false);
@@ -150,6 +154,7 @@ export function useRepoList(
             if (result.complete) {
                 fresh = true;
                 setRepos(result.repos);
+                setComplete(true);
                 void prefs?.set(KEPT_LIST, { login, repos: result.repos.map((r) => ({ owner: r.owner, name: r.name, url: r.url })) });
                 latest.current?.(result.repos);
             }
@@ -158,5 +163,5 @@ export function useRepoList(
             live = false;
         };
     }, [gateway, login, prefs]);
-    return { repos, loading };
+    return { repos, loading, complete };
 }
