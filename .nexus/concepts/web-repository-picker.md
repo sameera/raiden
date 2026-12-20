@@ -1,8 +1,8 @@
 ---
 title: Web View Repository Picker
 aliases: [repo picker, remembered repository, kept repository list, reachable list]
-touches: [raiden-banner, repository-context, raiden-web-view, github-client, github-sign-in, web-view-sign-out, repository-menu]
-last_updated_by: "#66"
+touches: [raiden-banner, repository-context, raiden-web-view, github-client, github-sign-in, web-view-sign-out, repository-menu, all-projects-load]
+last_updated_by: "#337"
 status: active
 verification: verified
 ---
@@ -19,9 +19,9 @@ The list is every repository the person can reach through the installations of R
 
 Picking a repository makes it the current repository and the remembered repository. The remembered repository and the kept list sit in the web view's local storage, each with the login of the person who wrote it. Sign-in resolves first. A value with another person's login is ignored and later overwritten. A value with the same login is used at once: the remembered repository becomes current and the kept list fills the menu, before GitHub answers.
 
-Sign out removes the remembered repository and the kept list.
+The remembered value can hold the All Projects choice in place of a repository, tagged with the same login. Sign out removes the remembered repository and the kept list.
 
-Only a complete list counts, meaning every request succeeded. A complete list replaces the kept list. If it lacks the current repository, the current repository becomes "none" and the remembered one is cleared. A failed or partial load changes nothing.
+Only a complete list counts, meaning every request succeeded. A complete list replaces the kept list. If it lacks the current repository, the current repository becomes "none" and the remembered one is cleared. A complete list never clears the All Projects choice. A failed or partial load changes nothing.
 
 ## Key Invariants
 
@@ -41,6 +41,7 @@ Only a complete list counts, meaning every request succeeded. A complete list re
 - [github-sign-in](github-sign-in.md) — the login from sign-in tags and checks the stored values.
 - [web-view-sign-out](web-view-sign-out.md) — sign out removes both stored values, because they hold private repository names.
 - [repository-menu](repository-menu.md) — the menu lists this list, and a pick from the menu becomes the remembered repository.
+- [all-projects-load](all-projects-load.md) — All Projects starts discovery only from a complete reachable list.
 
 ## Decision Log
 
@@ -52,3 +53,6 @@ The tag hides one person's values from the next person in Raiden, but the saved 
 
 ### 2026-11-24 — #66 — The searchable menu moves to its own page, and the picker keeps the list
 The picker page would pass the 400-word cap if the search rules stayed in it. The menu's search, keys and messages now sit on the repository-menu page. The list, the remembered repository, the complete-list rule and sign-out stay here, because they decide what a person may see and keep. The drop-down's wording becomes the breadcrumb's menu. Refuted alternative: keep the menu here and drop still-true text to fit under the cap, which would remove rules a reviewer checks. The same entry records the reciprocal link from repository-menu: the menu lists this list, and a pick from it becomes the remembered repository.
+
+### 2026-12-19 — #337 — The All Projects choice is remembered in the same value, and the list reports when it is complete
+The All Projects choice is stored in the same login-tagged value as the remembered repository, and a fresh complete list never clears it. Sign-out already removes this value and a value from another login is already ignored, so "signing out clears that choice" needs no new code; only the complete-list rule had to skip All Projects, or the first list load would undo the choice. The list now reports when a complete fresh load has arrived, and All Projects waits for it, because a kept or failed list would look empty and show the no-sprints message wrongly. The new neighbour all-projects-load is recorded in this entry. Refuted alternative: a separate stored key for All Projects, which keeps the repository value's shape but needs its own sign-out removal, its own login check and a rule for which key wins.

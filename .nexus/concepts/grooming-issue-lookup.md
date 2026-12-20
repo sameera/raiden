@@ -1,8 +1,8 @@
 ---
 title: Grooming Issue Lookup
 aliases: [find issue by number, number lookup, found issue, found row, lookup message, closed mark, global search]
-touches: [grooming-backlog-view, live-backlog, live-backlog-rows, grooming-sprint-bands, grooming-sprint-assignments, grooming-side-sheet, grooming-carry-over-band, issue-reference-display]
-last_updated_by: "#312"
+touches: [grooming-backlog-view, live-backlog, live-backlog-rows, grooming-sprint-bands, grooming-sprint-assignments, grooming-side-sheet, grooming-carry-over-band, issue-reference-display, all-projects-view]
+last_updated_by: "#337"
 status: active
 verification: verified
 ---
@@ -41,8 +41,12 @@ A missing issue, a pull request or a refused read says "not found, or you cannot
 - [grooming-side-sheet](grooming-side-sheet.md) — a found issue with no sprint or an unknown sprint shows first in the side sheet.
 - [grooming-carry-over-band](grooming-carry-over-band.md) — a collapsed carry-over band still shows the ended sprint that holds the found row.
 - [issue-reference-display](issue-reference-display.md) — a found row shows its reference by that rule, and a closed one adds a closed mark beside its type icon.
+- [all-projects-view](all-projects-view.md) — All Projects does not run the lookup, and a typed number matches loaded issues only.
 
 ## Decision Log
 
 ### 2026-12-19 — #312 — A typed number finds an issue the backlog did not load
 A lead who knows an issue's number could not reach a closed issue, or an issue outside the loaded backlog, from Grooming. Now a number with no exact match on screen is read from GitHub after a short pause, because without the pause each keystroke would send its own read. The read is one request as the signed-in lead, so GitHub's access rules decide what the lead sees, and no issue title goes to Raiden's backend. The found issue is placed by the loaded issues' sprint rule, so it cannot land where a loaded issue would not. The found row is drawn beside each band's rows, not inside the loaded backlog, so counts, order, drags, progress and the saved backlog cannot hold it. A closed row keeps its type icon, because the type must stay readable and color alone is not accessible. GitHub answers the same way for a missing issue and one the lead cannot read, so both get one message with no Try again. Answers for text that has changed are dropped. Trade-off: retyping a number reads it again, and the lead cannot tell a missing issue from a private one. Refuted alternative: look the issue up through Raiden's backend with the installation token. It lost because it sends issue titles to the backend and could show issues the lead cannot read. Refuted alternative: run the lookup only on Enter. It sends fewer reads, but the box does not ask for Enter today.
+
+### 2026-12-19 — #337 — Reciprocal link from all-projects-view
+The all-projects-view page names this page as a neighbour, so this page names it back.

@@ -1,6 +1,6 @@
 ---
 concept: grooming-carry-over-band
-source_sha: 9f1aaba45aa5d6613e292ad81c273b5a51252b9b
+source_sha: e68b484077f0d7624ce72249b2d993b8a589617d
 generated: 2026-12-19
 ---
 
