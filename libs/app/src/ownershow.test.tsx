@@ -55,6 +55,7 @@ async function open(g: FakeGitHub, page?: string): Promise<void> {
     });
     await settle();
     if (page) {
+        await act(async () => root.querySelector<HTMLButtonElement>(".rd-mobile-nav button")?.click());
         await act(async () => void [...root.querySelectorAll<HTMLElement>("button, a")].find((b) => b.textContent === page || b.getAttribute("aria-label") === page)!.click());
         await settle();
     }

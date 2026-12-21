@@ -14,6 +14,7 @@ export function useEdgeScroll(active: boolean, target: RefObject<HTMLDivElement 
         if (!active || !panel) {
             return;
         }
+        const page = panel.parentElement?.classList.contains("rd-groom__body--drawer");
         let zone: -1 | 0 | 1 = 0;
         let since: number = 0;
         let depth: number = 0;
@@ -26,11 +27,13 @@ export function useEdgeScroll(active: boolean, target: RefObject<HTMLDivElement 
         };
         const tick = (): void => {
             if (zone !== 0 && Date.now() - since >= EDGE_HOLD_MS) {
-                panel.scrollBy(0, zone * Math.round(MIN_SPEED + (MAX_SPEED - MIN_SPEED) * Math.min(1, Math.max(0, depth))));
+                (page ? window : panel).scrollBy(0, zone * Math.round(MIN_SPEED + (MAX_SPEED - MIN_SPEED) * Math.min(1, Math.max(0, depth))));
             }
         };
         const onOver = (e: DragEvent): void => {
-            const { left, right, top, bottom } = panel.getBoundingClientRect();
+            const { left, right, top, bottom } = page
+                ? { left: 0, right: window.innerWidth, top: 0, bottom: window.innerHeight }
+                : panel.getBoundingClientRect();
             const y: number = e.clientY;
             if (e.clientX < left || e.clientX >= right || y < top || y >= bottom) {
                 end();

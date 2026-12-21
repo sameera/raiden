@@ -5,9 +5,10 @@ import type { Repo } from "./repo.tsx";
 // Raiden mark, supplied by the host so this library imports nothing from an app, then the word.
 // While someone is signed in it also carries the repository breadcrumb and, at the right end,
 // the account avatar and its menu.
-export function Banner({ icon, picker, account }: { icon: string; picker?: VNode; account?: VNode }): VNode {
+export function Banner({ icon, navigation, picker, account }: { icon: string; navigation?: VNode; picker?: VNode; account?: VNode }): VNode {
     return (
         <header class="rd-banner">
+            {navigation}
             <img class="rd-banner__mark" src={icon} alt="" />
             <span class="rd-banner__word rd-text-wordmark">Raiden</span>
             {picker}

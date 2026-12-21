@@ -110,7 +110,7 @@ async function resize(width: number): Promise<void> {
 const scrolls = (): number[] => scrolled.mock.calls.map((c) => (typeof c[0] === "object" ? (c[0] as ScrollToOptions).top! : (c[1] as number)));
 
 describe("the side sheet scrolls on its own (story #139, D4)", () => {
-    it("scrolls inside itself, panel and drawer alike, without moving the backlog (AC1, G19)", async () => {
+    it("scrolls inside itself on desktop, without moving the backlog (AC1, G19)", async () => {
         await open();
         expect(CSS_TEXT).toMatch(/\.rd-bands-scroll, \.rd-sheet__pane\s*\{[^}]*overflow-y:\s*auto[^}]*overscroll-behavior:\s*contain/);
         expect(pane().closest(".rd-sheet")).toBe(sheet());
@@ -152,7 +152,7 @@ describe("the drawer below 760 pixels (story #139, D9)", () => {
         expect(sheet().classList.contains("rd-sheet--drawer")).toBe(true);
         expect(body().classList.contains("rd-groom__body--drawer")).toBe(true);
         expect(panel().nextElementSibling).toBe(sheet());
-        expect(CSS_TEXT).toMatch(/\.rd-groom__body--drawer\s*\{[^}]*grid-template-columns:\s*minmax\(0, 1fr\)[^}]*grid-template-rows:/);
+        expect(CSS_TEXT).toMatch(/\.rd-groom__body--drawer\s*\{[^}]*grid-template-columns:\s*minmax\(0, 1fr\)[^}]*grid-template-rows: auto auto/);
         expect($(".rd-bands")!.classList.contains("rd-bands--stacked")).toBe(true);
     });
 
@@ -278,7 +278,7 @@ describe("edge scroll during a drag (story #139, D5)", () => {
         await drag.end();
     });
 
-    it("puts the bottom zone just above the drawer, and never in the drawer (G21, G37)", async () => {
+    it("scrolls the document at the viewport edge on mobile", async () => {
         setWindow(500);
         boxes.set("rd-bands-scroll", { height: 480, width: 500, right: 500 });
         await open();
@@ -288,10 +288,11 @@ describe("edge scroll during a drag (story #139, D5)", () => {
         await drag.over(600);
         await wait(EDGE_HOLD_MS + 100);
         expect(scrolls()).toEqual([]);
-        await drag.over(470);
+        expect(pageScrolled).not.toHaveBeenCalled();
+        await drag.over(WINDOW_H - 10);
         await wait(EDGE_HOLD_MS + 100);
-        expect(scrolls().length).toBeGreaterThan(0);
-        expect(scrolls().every((d) => d > 0)).toBe(true);
+        expect(scrolls()).toEqual([]);
+        expect(pageScrolled).toHaveBeenCalledWith(0, expect.any(Number));
         await drag.end();
     });
 
