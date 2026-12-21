@@ -1,17 +1,18 @@
 // The Grooming side-sheet layout, shared by the single-repository page and All Projects (epic #312).
 // From 760 pixels of window width up, the side sheet is a fixed-width panel right of the bands. Below
-// that it is a drawer along the window's bottom. It scrolls on its own. This file owns that layout,
+// that it follows the bands in the document. This file owns that layout,
 // the sheet's width limits and the Issue View column. It owns no drag or drop: a page that accepts
 // drops passes its handlers in.
 import type { ComponentChildren, VNode } from "preact";
 import { useLayoutEffect, useEffect, useRef, useState } from "preact/hooks";
 import type { Ref, RefObject } from "preact";
+import { NARROW_BELOW, useNarrow } from "./viewport.ts";
 import { Divider } from "./grooming.tsx";
 import { columnMax, fitIssueWidth, isColumn, useIssueLayout } from "./issuesheet.tsx";
 
 // Below this window width the two columns stack (D11). From it up, they also stack when the width
 // beside the side sheet is under it (D3, G18).
-export const STACK_BELOW: number = 760;
+export const STACK_BELOW: number = NARROW_BELOW;
 export const DIVIDER_W: number = 16;
 export const DEFAULT_SHEET_WIDTH: number = 320;
 export const MIN_SHEET_WIDTH: number = 240;
@@ -22,7 +23,7 @@ export interface SheetLayout {
     bodyRef: RefObject<HTMLDivElement | null>;
     // The body's measured width, 0 until measured.
     bodyWidth: number;
-    // Below 760 pixels the sheet is a drawer.
+    // Below 760 pixels the sheet follows the bands.
     drawer: boolean;
     sheetWidth: number;
     sheetMax: number;
@@ -39,11 +40,10 @@ export interface SheetLayout {
 export function useSheetLayout(stored: number | undefined): SheetLayout {
     const bodyRef = useRef<HTMLDivElement>(null);
     const [bodyWidth, setBodyWidth] = useState<number>(0);
-    const [drawer, setDrawer] = useState<boolean>(window.innerWidth < STACK_BELOW);
+    const drawer = useNarrow();
     useEffect(() => {
         const measure = (): void => {
             setBodyWidth(bodyRef.current?.getBoundingClientRect().width ?? 0);
-            setDrawer(window.innerWidth < STACK_BELOW);
         };
         measure();
         window.addEventListener("resize", measure);
@@ -88,10 +88,7 @@ interface SideSheetProps {
     action?: VNode | null;
 }
 
-// The side sheet (story #137, D1, D2): the pane, its header and its rows. Its pane scrolls on its
-// own and stays in view: sticky below the host's header in the panel, fixed to the window's bottom in
-// the drawer. The switch only changes classes, so the pane, its rows and its scroll position stay
-// (D4, G20, G34).
+// Keep the rows mounted when switching between a desktop pane and the mobile stack.
 export function SideSheet({ children, drawer, over, handlers, title = "Unplanned", subtitle = "Issues with no sprint", label = "Unplanned issues", action }: SideSheetProps): VNode {
     return (
         <aside class={`rd-sheet${drawer ? " rd-sheet--drawer" : ""}${over ? " is-over" : ""}`} data-band="none" aria-label={label} {...handlers}>

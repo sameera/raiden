@@ -20,7 +20,8 @@ import { pickAllProjects, pickRepository, REMEMBERED, useRemembered } from "./re
 import type { PreferenceStore } from "./mount.tsx";
 import { dropPerson } from "./groomingcache.ts";
 import type { SavedCopyStore } from "./savedcopy.ts";
-import { Sidebar, type PageId } from "./sidebar.tsx";
+import { useNarrow } from "./viewport.ts";
+import { MobileNavigation, Sidebar, type PageId } from "./sidebar.tsx";
 import { ChoiceContext, Eyebrow, useProjectChoice } from "./eyebrow.tsx";
 
 export interface AppProps {
@@ -72,6 +73,7 @@ function Shell({
     const [sheetWidth, setSheetWidth] = useState<number | undefined>(initialSheetWidth);
     const [issueWidth, setIssueWidth] = useState<number | undefined>(initialIssueWidth);
     const [bandFilters, setBandFilters] = useState<BandFilters | undefined>(initialFilters);
+    const narrow = useNarrow();
     const [collapsed, setCollapsed] = useState<boolean>(sidebarCollapsed);
     const [alertSlot, setAlertSlot] = useState<HTMLDivElement | null>(null);
     const [page, setPage] = useState<PageId>("grooming");
@@ -142,18 +144,21 @@ function Shell({
         );
     }
 
+    const navigation = narrow ? <MobileNavigation current={page} onSelect={setPage} account={account} /> : undefined;
     const layout: VNode = (
         <div class={banner ? "rd-app rd-app--framed" : "rd-app"}>
-            <Sidebar
-                current={page}
-                onSelect={setPage}
-                account={account}
-                collapsed={collapsed}
-                onToggle={() => {
-                    setCollapsed(!collapsed);
-                    onSidebarCollapsed?.(!collapsed);
-                }}
-            />
+            {narrow ? (!banner && navigation) : (
+                <Sidebar
+                    current={page}
+                    onSelect={setPage}
+                    account={account}
+                    collapsed={collapsed}
+                    onToggle={() => {
+                        setCollapsed(!collapsed);
+                        onSidebarCollapsed?.(!collapsed);
+                    }}
+                />
+            )}
             <main class="rd-main">
                 {page === "settings" && !banner && signIn?.signOut && auth?.login ? (
                     <section class="rd-page" aria-labelledby="rd-page-settings">
@@ -227,6 +232,7 @@ function Shell({
         <div class="rd-frame">
             <div class="rd-frame__alerts" ref={setAlertSlot} />
             <Banner
+                navigation={navigation}
                 icon={banner.icon}
                 picker={
                     auth?.login ? (

@@ -33,11 +33,12 @@ afterEach(() => {
     root.remove();
 });
 
-async function openAt(width: number): Promise<void> {
+async function openAt(width: number, banner?: { icon: string }): Promise<void> {
     Object.defineProperty(window, "innerWidth", { configurable: true, value: width });
     await act(async () => {
         unmount = await mountApp(root, {
             prefs,
+            banner,
             signIn: createSignInController({ status: async () => "ada", signIn: async () => ({ login: "ada" }) }),
             gateway: fakeGitHub({ issues: [{ n: 1, title: "A very long title ".repeat(20), sprints: [["P", "F", "a"]] }], sync: SYNC }),
             repo: createRepoStore(WIDGETS),
@@ -86,15 +87,38 @@ describe("stacking (story #92)", () => {
         expect(band().style.getPropertyValue("width")).toBe("");
     });
 
-    it("keeps the expanded sidebar out of the page's width below 760px: it overlays the page (G34)", async () => {
+    it("puts the menu in the mobile banner and preserves the desktop sidebar preference", async () => {
+        stored.sidebarCollapsed = true;
+        await openAt(503, { icon: "logo.png" });
+        const toggle = root.querySelector<HTMLButtonElement>(".rd-banner .rd-mobile-nav button")!;
+        await act(async () => toggle.click());
+        expect(root.querySelector(".rd-nav--collapsed")).toBeNull();
+        const sheet = root.querySelector<HTMLElement>(".rd-mobile-nav__sheet")!;
+        expect(sheet.querySelector(".rd-nav-item")).not.toBeNull();
+        await act(async () => sheet.click());
+        expect(root.querySelector(".rd-mobile-nav__sheet")).toBeNull();
+        await act(async () => toggle.click());
+        await act(async () => void root.querySelector("main")!.dispatchEvent(new Event("pointerdown", { bubbles: true })));
+        expect(toggle.getAttribute("aria-expanded")).toBe("false");
+        Object.defineProperty(window, "innerWidth", { configurable: true, value: 760 });
+        await act(async () => void window.dispatchEvent(new Event("resize")));
+        expect(root.querySelector(".rd-mobile-nav")).toBeNull();
+        expect(root.querySelector(".rd-app > .rd-nav--collapsed")).not.toBeNull();
+        expect(stored.sidebarCollapsed).toBe(true);
+    });
+
+    it("opens navigation on demand and closes it on Escape or page selection", async () => {
         await openAt(360);
-        // The sidebar is expanded by default.
-        expect(root.querySelector(".rd-nav")!.classList.contains("rd-nav--collapsed")).toBe(false);
-        const narrow: string | undefined = CSS_TEXT.match(/@media \(max-width: 759\.98px\) \{([\s\S]*?)\n\}/)?.[1];
-        expect(narrow).toBeDefined();
-        // The expanded sidebar leaves the flow and floats over the page.
-        expect(narrow).toMatch(/\.rd-nav:not\(\.rd-nav--collapsed\)[^{]*\{[^}]*position: absolute/);
-        // The page keeps only the collapsed rail's width beside it, the same in both states.
-        expect(narrow).toMatch(/\.rd-nav:not\(\.rd-nav--collapsed\) \+ \.rd-main[^{]*\{[^}]*margin-left: 56px/);
+        const toggle = root.querySelector<HTMLButtonElement>(".rd-mobile-nav button")!;
+        expect(root.querySelector(".rd-nav")).toBeNull();
+        await act(async () => toggle.click());
+        expect(toggle.getAttribute("aria-expanded")).toBe("true");
+        await act(async () => void toggle.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true })));
+        expect(root.querySelector(".rd-nav")).toBeNull();
+        expect(document.activeElement).toBe(toggle);
+        await act(async () => toggle.click());
+        await act(async () => root.querySelector<HTMLButtonElement>('.rd-nav-item[aria-label="Settings"]')!.click());
+        expect(toggle.getAttribute("aria-expanded")).toBe("false");
+        expect(root.querySelector("#rd-page-settings")).not.toBeNull();
     });
 });

@@ -54,6 +54,7 @@ async function openTimeline(gateway: FakeGitHub, repo: RepoStore = createRepoSto
     for (let i = 0; i < 6; i++) {
         await flush();
     }
+    if (root.querySelector(".rd-mobile-nav")) await click("Navigation");
     await click("Timeline");
     for (let i = 0; i < 6; i++) {
         await flush();

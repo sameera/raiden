@@ -2,6 +2,7 @@
 // request, each time it opens, on Try again and when the repository changes. It keeps no copy and
 // writes nothing (D1, D2). It shows milestones and sprints on one sprint axis.
 import type { VNode } from "preact";
+import { useNarrow } from "./viewport.ts";
 import { Eyebrow } from "./eyebrow.tsx";
 import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import { repoPage } from "./links.tsx";
@@ -121,20 +122,6 @@ function Unscheduled({ undated, group }: { undated: Milestone[]; group?: string 
 
 const CARD_ID = "rd-tl-card";
 const CARD_WIDTH = 340;
-
-// Below this window width the list replaces the axis (D9): the sidebar overlay's breakpoint.
-const NARROW_BELOW = 760;
-
-function useNarrow(): boolean {
-    const [narrow, setNarrow] = useState<boolean>(window.innerWidth < NARROW_BELOW);
-    useEffect(() => {
-        const update = (): void => setNarrow(window.innerWidth < NARROW_BELOW);
-        update();
-        window.addEventListener("resize", update);
-        return () => window.removeEventListener("resize", update);
-    }, []);
-    return narrow;
-}
 
 function ObjectiveList({ objectives, copy }: { objectives: Objective[]; copy: PeopleCopy | null }): VNode {
     return (
