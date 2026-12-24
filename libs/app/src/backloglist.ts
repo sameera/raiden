@@ -290,6 +290,22 @@ export function placeAtGap(items: ListItem[], block: string[], before: string | 
         return { kind: "order", order: first };
     }
     const above: string | undefined = shown[(before === null ? shown.length : shown.indexOf(before)) - 1];
+    // A filter can hide the start of the group below the gap. Walk back over
+    // hidden siblings of that group, stopping at the previous visible row.
+    if (before !== null) {
+        let at = order.indexOf(before);
+        const moving = items.find((item) => item.issue.id === block[0])!;
+        const otherParents = items[at]!.parents.filter((id) => !moving.parents.includes(id));
+        while (at > 0 && order[at - 1] !== above && items[at - 1]!.parents.some((id) => otherParents.includes(id))) {
+            at--;
+        }
+        if (order[at] !== before) {
+            const candidate = insertBlock(order, block, order[at]!);
+            if (keepsParents(items, candidate, block)) {
+                return { kind: "order", order: candidate };
+            }
+        }
+    }
     if (above === undefined) {
         return { kind: "refused" };
     }
