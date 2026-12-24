@@ -8,6 +8,7 @@ A search box over a single-choice list (`rd-search-menu`), opened from a trigger
 - `div.rd-menu.rd-menu--start.rd-search-menu` opens under the trigger, aligned to its left edge.
 - Inside: `input.rd-input.rd-search-menu__input[role="combobox"]` with `aria-controls` naming the list and `aria-activedescendant` naming the highlighted entry, then `ul.rd-search-menu__list[role="listbox"]` of `li.rd-search-menu__option[role="option"]`.
 - In place of the list, `p.rd-search-menu__status[role="status"]` holds a message, so screen readers announce it.
+- Optionally, below the list, `p.rd-search-menu__note.rd-text-small` holds a standing remark, such as that some items are left out. The search box names it with `aria-describedby`. It stays when the list is empty.
 
 ## Behaviour
 

@@ -478,6 +478,13 @@ a.rd-ref:hover .rd-ref__title { color: var(--rd-accent); text-decoration: underl
     padding: var(--rd-space-1) var(--rd-space-2);
     color: var(--rd-fg-muted);
 }
+/* A standing remark about the list, below it. */
+.rd-search-menu__note {
+    margin: var(--rd-space-2) 0 0;
+    padding: var(--rd-space-2) var(--rd-space-2) 0;
+    border-top: 1px solid var(--rd-border-muted);
+    color: var(--rd-fg-muted);
+}
 
 /* ---------- Mention menu ---------- */
 /* A list of people and teams that opens under the cursor in a text field when the person types @

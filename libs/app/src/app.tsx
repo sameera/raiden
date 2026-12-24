@@ -261,6 +261,7 @@ function Shell({
                             onPickAll={() => pickAllProjects(repoStore, prefs, auth.login!)}
                             repos={pickerRepos(list.repos, exclusions.excluded)}
                             loading={list.loading || exclusions.excluded === null}
+                            excluding={exclusions.excluded !== null && pickerRepos(list.repos, exclusions.excluded).length < list.repos.length}
                             open={menu === "repo"}
                             onOpenChange={(o: boolean) => setMenu(o ? "repo" : null)}
                             onPick={(repo) => pickRepository(repoStore, prefs, auth.login!, repo)}
