@@ -125,6 +125,31 @@ describe("which issues the walk finds (epic #373, story #375)", () => {
     });
 });
 
+describe("the walk with no linked project (epic #373, story #376)", () => {
+    it("property: the saved sprint decides and no GitHub project is read (373:G1, 373:G2, 373:G15)", async () => {
+        for (let seed = 1; seed <= RUNS; seed++) {
+            const tree: Node[] = randomTree(rng(seed));
+            const base: Omit<FollowRead, "roots"> = read(tree);
+            const queries: string[] = [];
+            const got = await readFollowers({
+                ...base,
+                source: null,
+                roots: root(tree),
+                sprintOfRead: (issue: LiveIssue) => tree[Number(issue.id)]!.sprint,
+                gateway: {
+                    request(request: GitHubRequest): Promise<GitHubResult> {
+                        queries.push((request.body as { query: string }).query);
+                        return base.gateway.request(request);
+                    },
+                },
+            });
+            expect(ids(got.followers), `seed ${seed}`).toEqual(tree.filter((n) => follows(tree, n)).map((n) => n.id).sort());
+            expect(queries.every((q) => q.startsWith("query MoveChildren")), `seed ${seed}`).toBe(true);
+            expect(got.incomplete).toBe(false);
+        }
+    });
+});
+
 describe("what the page remembers of its moves (epic #373, story #375)", () => {
     it("property: an earlier move gives way to any later sprint, and never the reverse (373:G8, 373:G9)", () => {
         for (let seed = 1; seed <= RUNS; seed++) {

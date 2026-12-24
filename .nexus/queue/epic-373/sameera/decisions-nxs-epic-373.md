@@ -32,3 +32,8 @@
 - **Choice:** `LiveSource.watchPerson` counts sign-in changes, so signing back in as the same person does not revive a search.
 - **Why:** 373:G16.
 - **Refuted alternative:** compare the current login when a save starts.
+
+## 2026-12-24 — Where the sheet gets a saved child's sprint
+- **Choice:** The issue sheet reads the page's confirmed moves (`IssueSprintData.moved`) ahead of the synced assignments and the iteration reads.
+- **Why:** Confirmed saves are already kept there and dropped once a newer load holds them (373:D11).
+- **Refuted alternative:** a second memory of child sprints for the sheet.

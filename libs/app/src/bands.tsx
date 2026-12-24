@@ -14,7 +14,7 @@ import { dueDate, placement, type Choices } from "./timelinelogic.ts";
 import { CARRY_COLLAPSED, carryCount, carryGroups, carryingSprints, dropAllowed, readCarryCollapsed, type CarryGroup } from "./carryover.ts";
 import { SWITCH_CAUSE_TEXT, switchToRaiden, warningKind, type SwitchCause } from "./raidenproject.ts";
 import { readChoice } from "./projectchoice.ts";
-import { syncGrooming, type Milestone, type Objective, type Sprint, type SyncLoad } from "./groomingsync.ts";
+import { syncGrooming, type Milestone, type Objective, type Sprint, type SyncLoad, type SyncSource } from "./groomingsync.ts";
 import { DEFAULT_BACKLOG_WIDTH, Divider, fit, limits } from "./grooming.tsx";
 import type { IssueSprintData } from "./issuesheet.tsx";
 import { DIVIDER_W, SideSheetLayout, STACK_BELOW, useSheetLayout } from "./sheetlayout.tsx";
@@ -1009,13 +1009,13 @@ export function BandPage({ live, backlogWidth, onBacklogWidth, sheetWidth, onShe
     // Only a fresh sync gives the sheet sprint data: a remembered answer may name a project the
     // repository no longer uses, and the sheet reads values from the source it is given (D4, G12).
     const sheetSprintData: IssueSprintData | null = useMemo(() => sync?.ok && refresh === null
-        ? { issues, assigned, sync, mayEdit, onGiving: async (id: string, sprint: string) => {
+        ? { issues, assigned, moved, sync, mayEdit, onGiving: async (id: string, sprint: string) => {
               // A sprint the lead gives wins over an earlier move, and follows its save in flight (epic #373, G9).
               const undo: () => void = children.give(id, children.nextSeq(), sprint, true);
               await children.settled(id);
               return undo;
           }, onMoved: (id: string, sprint: string, github?: string | null) => sheetEdit.current({ kind: "move", id, band: sprint, github }) }
-        : null, [issues, assigned, sync, mayEdit, refresh === null]);
+        : null, [issues, assigned, moved, sync, mayEdit, refresh === null]);
     useEffect(() => {
         issue?.sprintData(sheetSprintData);
         return () => issue?.sprintData(null);
@@ -1167,12 +1167,12 @@ export function BandPage({ live, backlogWidth, onBacklogWidth, sheetWidth, onShe
     const unlistedSprint = (issue: LiveIssue): string | null =>
         sync?.ok ? foundBand({ ...issue, inQuery: true }, sync.sprints, sync.source, sync.assignments, moved) : null;
     // The search for the children the backlog did not load, from the moved issues and their sprints
-    // before the move (epic #373, D4). Without a linked project none is made.
+    // before the move (epic #373, D4).
     const childSearch = (roots: string[]): ChildSearch | undefined => {
-        const source = sync?.ok ? sync.source : null;
-        if (source === null) {
+        if (!sync?.ok) {
             return undefined;
         }
+        const source: SyncSource | null = sync.source;
         const from = roots.filter((id: string) => assigned.has(id)).map((id: string) => ({ id, sprint: assigned.get(id) ?? null }));
         return (seq: number, alive: () => boolean) =>
             readFollowers({

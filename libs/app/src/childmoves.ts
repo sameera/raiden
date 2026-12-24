@@ -1,4 +1,4 @@
-// The children the backlog did not load (epic #373, story #375). After a move to another band the
+// The children the backlog did not load (epic #373, stories #375, #376). After a move to another band the
 // page reads the sub-issues from GitHub as the lead, level by level (D4), and applies the rule the
 // listed rows follow (D1). This file holds that walk, and what the page remembers between moves.
 import { graphql, isRecord, type LiveIssue } from "./backlogload.ts";
@@ -29,14 +29,15 @@ export interface Follower {
 
 export interface FollowRead {
     gateway: GitHubGateway;
-    source: SyncSource;
+    // Null with no linked project: then no project is read, and saved sprints decide (D2, G15).
+    source: SyncSource | null;
     // The moved issues, each with its sprint before the move.
     roots: { id: string; sprint: string | null }[];
     // Whether the backlog shows the issue as a row.
     listed: (id: string) => boolean;
     // The sprint the page knows the issue had before the move, or undefined when it must be read.
     known: (id: string) => string | null | undefined;
-    // The sprint of an issue whose iterations were just read (D2).
+    // The sprint of an issue the backlog did not load, with its iterations when a project was read (D2).
     sprintOfRead: (issue: LiveIssue) => string | null;
     // False once the person who moved is gone: no further read is sent (G16).
     alive: () => boolean;
@@ -119,7 +120,9 @@ export async function readFollowers({ gateway, source, roots, listed, known, spr
             });
         const unknown: LiveIssue[] = below.map((b: Below) => b.issue).filter((i: LiveIssue) => i.state !== "CLOSED" && !listed(i.id) && known(i.id) === undefined);
         const sprints: Map<string, string | null> = new Map();
-        if (alive()) {
+        if (source === null) {
+            unknown.forEach((i: LiveIssue) => sprints.set(i.id, sprintOfRead(i)));
+        } else if (alive()) {
             // One batch per call, so a failed batch leaves only its own issues unknown.
             await Promise.all(
                 chunks(unknown, SPRINT_BATCH).map(async (batch: LiveIssue[]) => {
