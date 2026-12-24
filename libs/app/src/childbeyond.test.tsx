@@ -195,4 +195,30 @@ describe("the sprint the page remembers for a child the backlog did not load (ep
         await openParent();
         expect($$(".rd-issue-sheet button").filter((b) => b.textContent!.startsWith("Add all to"))).toEqual([]);
     });
+
+    async function goTo(page: string): Promise<void> {
+        await click($(`[data-label="${page}"]`)!);
+    }
+
+    it("gives way to a sprint someone else set, once a later load has it (373:G2)", async () => {
+        const gateway = await open(TREE, false, { [id(1)]: "a", [id(3)]: "a" });
+        await drag(1, "b");
+        expect(sent(gateway)).toEqual([[1, "b"], [3, "b"]]);
+        gateway.assignments[id(3)] = "a";
+        await goTo("Timeline");
+        await goTo("Grooming");
+        await drag(1, "c");
+        expect(sent(gateway).slice(2)).toEqual([[1, "c"]]);
+    });
+
+    it("lets a child follow that someone else moved together with its parent (373:G1)", async () => {
+        const gateway = await open(TREE, false, { [id(1)]: "a", [id(3)]: "a" });
+        await drag(1, "b");
+        gateway.assignments[id(1)] = "a";
+        gateway.assignments[id(3)] = "a";
+        await goTo("Timeline");
+        await goTo("Grooming");
+        await drag(1, "c");
+        expect(sent(gateway).slice(2)).toEqual([[1, "c"], [3, "c"]]);
+    });
 });

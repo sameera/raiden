@@ -5,7 +5,9 @@ import { graphql, isRecord, type LiveIssue } from "./backlogload.ts";
 import type { GitHubGateway } from "./gateway.ts";
 import type { SyncSource } from "./groomingsync.ts";
 import { loadSprintValues, SPRINT_BATCH } from "./sprintvalues.ts";
+import type { MoveBook } from "./moves.ts";
 import { createLimiter, type Limiter } from "./subtree.ts";
+import { now } from "./timing.ts";
 
 // The most saves the page runs at once (epic #143, D3, G8).
 export const SAVE_LIMIT: number = 4;
@@ -161,15 +163,34 @@ export interface Given {
     seq: number;
     sprint: string | null;
     outside: boolean;
+    // When its save was confirmed (page clock, milliseconds). Unset while the save is still to end.
+    savedAt?: number;
+    // Set once a load that began after the save finished: the moves made after this place read the
+    // issue's sprint again, for someone else may have changed it (G2).
+    forgotten?: number;
+}
+
+// Ends the record of a given sprint: its save was confirmed, or it failed or was never sent.
+export interface Giving {
+    confirm(): void;
+    undo(): void;
 }
 
 export interface ChildStore {
     // Shared by every save of the bands, also across a visit to another page (G18).
     limiter: Limiter;
     nextSeq(): number;
-    // Records the sprint, unless a later one is recorded. Returns the way to take it back.
-    give(id: string, seq: number, sprint: string | null, outside?: boolean): () => void;
+    // The moves of the page now open, kept while the lead visits another page (G13).
+    held: { key: string; book: MoveBook } | null;
+    // Records the sprint, unless a later one is recorded.
+    give(id: string, seq: number, sprint: string | null, outside?: boolean): Giving;
+    // The newest sprint given: one whose save has not ended, else the last confirmed one.
     entry(id: string): Given | undefined;
+    // The newest sprint given, as a move made at `seq` sees it: undefined when there is none, when it
+    // was given later, or when a load has replaced it.
+    sprintBefore(id: string, seq: number): string | null | undefined;
+    // A load that began at `startedAt` finished: it holds every sprint confirmed before that.
+    forget(startedAt: number): void;
     // Whether the issue was given a sprint after `seq`.
     givenAfter(id: string, seq: number): boolean;
     // Notes a save in flight, and waits for the issue's save in flight.
@@ -180,33 +201,45 @@ export interface ChildStore {
 }
 
 function createStore(): ChildStore {
-    const given: Map<string, Given> = new Map();
+    // Per issue, in the order given: at most one confirmed sprint, and those whose save has not ended.
+    const given: Map<string, Given[]> = new Map();
+    const newest = (id: string): Given | undefined => given.get(id)?.at(-1);
     const saves: Map<string, Promise<unknown>> = new Map();
     let seq: number = 0;
     let last: Promise<void> = Promise.resolve();
     return {
         limiter: createLimiter(SAVE_LIMIT),
+        held: null,
         nextSeq: () => ++seq,
         give(id, at, sprint, outside = false) {
-            const was: Given | undefined = given.get(id);
-            if (was !== undefined && was.seq > at) {
-                return () => {};
+            if ((newest(id)?.seq ?? 0) > at) {
+                return { confirm: () => {}, undo: () => {} };
             }
             const entry: Given = { seq: at, sprint, outside };
-            given.set(id, entry);
-            return () => {
-                if (given.get(id) !== entry) {
-                    return;
-                }
-                if (was === undefined) {
-                    given.delete(id);
-                } else {
-                    given.set(id, was);
-                }
+            given.set(id, [...(given.get(id) ?? []), entry]);
+            const keep = (which: (g: Given) => boolean): void => void given.set(id, given.get(id)!.filter(which));
+            return {
+                confirm: () => {
+                    entry.savedAt = now();
+                    keep((g: Given) => g === entry || g.savedAt === undefined || g.seq > entry.seq);
+                },
+                undo: () => keep((g: Given) => g !== entry),
             };
         },
-        entry: (id) => given.get(id),
-        givenAfter: (id, at) => (given.get(id)?.seq ?? 0) > at,
+        entry: newest,
+        sprintBefore: (id, at) => {
+            const last: Given | undefined = newest(id);
+            return last === undefined || last.seq >= at || (last.forgotten ?? at) < at ? undefined : last.sprint;
+        },
+        forget(startedAt) {
+            const at: number = ++seq;
+            for (const g of [...given.values()].flat()) {
+                if (g.savedAt !== undefined && g.savedAt < startedAt) {
+                    g.forgotten ??= at;
+                }
+            }
+        },
+        givenAfter: (id, at) => (newest(id)?.seq ?? 0) > at,
         track(id, save) {
             saves.set(id, save);
             return save;

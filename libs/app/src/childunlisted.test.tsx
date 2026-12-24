@@ -115,6 +115,27 @@ async function addAll(): Promise<void> {
     await settle();
 }
 
+async function goTo(page: string): Promise<void> {
+    await act(async () => void $<HTMLElement>(`[data-label="${page}"]`)!.click());
+    await settle();
+}
+
+// Holds each save of the named issues until the test answers it by number.
+function answers(...held: number[]): { move: NonNullable<FakeOptions["move"]>; answer: (n: number, result?: GitHubResult) => Promise<void> } {
+    const waiting: Map<string, (result: GitHubResult | undefined) => void> = new Map();
+    return {
+        move: (r) => {
+            const issue: string = (r.body as { issue: string }).issue;
+            return held.some((n) => id(n) === issue) ? new Promise((resolve) => void waiting.set(issue, resolve)) : undefined;
+        },
+        answer: async (n, result) => {
+            waiting.get(id(n))!(result);
+            await settle();
+        },
+    };
+}
+const REFUSED: GitHubResult = { ok: false, kind: "rate-limit" };
+
 // Parent 1 in a, with a listed child (2) and unlisted ones below it at every kind of place.
 const TREE: FakeIssue[] = [
     { n: 1, title: "Parent", ...inSprint("a") },
@@ -398,5 +419,121 @@ describe("open children missing from the GitHub project follow their parent (sto
             await saves.release();
         }
         expect(moves(gateway)).toHaveLength(10);
+    });
+
+    describe("what overlapping moves report (373:G11, 373:G12)", () => {
+        const TWO: FakeIssue[] = [TREE[0]!, out(3, 1), out(4, 1), { n: 10, title: "Second", ...inSprint("a") }, out(11, 10)];
+
+        it("names the failed children of every overlapping move, in whatever order they fail (373:G11)", async () => {
+            const saves = answers(3, 4, 11);
+            await open(TWO, { move: saves.move });
+            await drag(1, "b");
+            await drag(10, "c");
+            await saves.answer(3, REFUSED);
+            await saves.answer(11, REFUSED);
+            await saves.answer(4, REFUSED);
+            expect(text()).toContain("The moves of #3, #11 and #4 were not saved. GitHub's rate limit was reached.");
+        });
+
+        it("keeps a later move's named failure when an earlier move's read ends incomplete (373:G11, 373:G12)", async () => {
+            const reads = held();
+            let reading: number = 0;
+            await open(TWO, {
+                children: async () => (reading++ === 0 ? (await reads.wait(), { ok: false, kind: "network" }) : undefined),
+                move: (r) => ((r.body as { issue: string }).issue === id(10) ? REFUSED : undefined),
+            });
+            await drag(1, "b");
+            await drag(10, "c");
+            await reads.release();
+            expect(text()).toContain("The move of #10 was not saved.");
+            expect(text()).toContain("Other children may have been left behind.");
+        });
+
+        it("replaces the notice when a move made after everything ended fails (373:G11)", async () => {
+            await open(TWO, { move: (r) => ([id(3), id(11)].includes((r.body as { issue: string }).issue) ? REFUSED : undefined) });
+            await drag(1, "b");
+            expect(text()).toContain("The move of #3 was not saved.");
+            await drag(10, "c");
+            expect(text()).toContain("The move of #11 was not saved.");
+            expect(text()).not.toContain("#3");
+        });
+    });
+
+    it("names a listed child of another repository with its repository (373:G11)", async () => {
+        const other: string = idOf("acme/other", 9);
+        await open([TREE[0]!, { n: 9, repo: "acme/other", parent: "acme/widgets#1", inQuery: true, ...inSprint("a") }], {
+            move: (r) => ((r.body as { issue: string }).issue === other ? REFUSED : undefined),
+        });
+        expect(row(9)).not.toBeNull();
+        await drag(1, "c");
+        expect(text()).toContain("The move of #9 (acme/other) was not saved. GitHub's rate limit was reached.");
+    });
+
+    it("shows the running search, the pending saves and then the failure after a visit to another page (373:G11, 373:G13)", async () => {
+        const reads = held();
+        const saves = answers(2, 3);
+        await open([TREE[0]!, TREE[1]!, out(3, 1)], { children: () => reads.wait(), move: saves.move });
+        await drag(1, "c");
+        await goTo("Timeline");
+        await goTo("Grooming");
+        expect(text()).toContain("Checking for other children…");
+        expect(rowsIn("c")).toEqual(["1", "2"]);
+        for (let i = 0; i < 3; i++) {
+            await reads.release();
+        }
+        expect(text()).toContain("Saving 2 moves…");
+        await saves.answer(2);
+        expect(text()).toContain("Saving 1 move…");
+        await saves.answer(3, REFUSED);
+        expect(text()).toContain("The move of #3 was not saved. GitHub's rate limit was reached.");
+        expect(rowsIn("c")).toEqual(["1", "2"]);
+    });
+
+    it("names a child that failed while the lead was on another page (373:G11, 373:G13)", async () => {
+        const saves = answers(3);
+        await open([TREE[0]!, out(3, 1)], { move: saves.move });
+        await drag(1, "c");
+        await goTo("Timeline");
+        await saves.answer(3, REFUSED);
+        await goTo("Grooming");
+        expect(text()).toContain("The move of #3 was not saved.");
+    });
+
+    it("does not report a move once the lead switched repository on another page (373:G13)", async () => {
+        const saves = answers(3);
+        await open([TREE[0]!, out(3, 1)], { move: saves.move });
+        await drag(1, "c");
+        await goTo("Timeline");
+        await act(async () => void repos.set(GADGETS));
+        await settle();
+        await act(async () => void repos.set(WIDGETS));
+        await settle();
+        await saves.answer(3, REFUSED);
+        await goTo("Grooming");
+        expect(text()).not.toContain("#3");
+    });
+
+    it("takes a child along again after its skipped and failed saves, once the parent moved back (373:G1, 373:G8)", async () => {
+        const saves = answers(21, 22, 23, 24);
+        const others: FakeIssue[] = [21, 22, 23, 24].map((n) => ({ n, title: `Row ${n}`, ...inSprint("a") }));
+        const gateway = await open([TREE[0]!, out(3, 1, inSprint("a")), ...others], {
+            move: (r) => {
+                const b = r.body as { issue: string; sprint: string };
+                return b.issue === id(3) && b.sprint === "c" ? REFUSED : saves.move(r);
+            },
+        });
+        // Four saves fill the limit, so the child's first save waits until the second move makes it outdated.
+        for (const n of [21, 22, 23, 24]) {
+            await drag(n, "b");
+        }
+        await drag(1, "b");
+        await drag(1, "c");
+        for (const n of [21, 22, 23, 24]) {
+            await saves.answer(n);
+        }
+        expect(sent(gateway).filter(([n]) => n === 3)).toEqual([[3, "c"]]);
+        await drag(1, "a");
+        await drag(1, "b");
+        expect(lastSprint(gateway, 3)).toBe("b");
     });
 });

@@ -167,9 +167,46 @@ describe("what the page remembers of its moves (epic #373, story #375)", () => {
     it("property: a sprint taken back leaves what was there before it (373:G9)", () => {
         const store = childStore({});
         store.give("x", store.nextSeq(), "a");
-        const undo = store.give("x", store.nextSeq(), "b");
+        const { undo } = store.give("x", store.nextSeq(), "b");
         undo();
         expect(store.entry("x")?.sprint).toBe("a");
+    });
+
+    it("property: once every save has ended, the last confirmed sprint is remembered, whatever was skipped or failed (373:G1, 373:G4)", () => {
+        for (let seed = 1; seed <= RUNS; seed++) {
+            const r = rng(seed);
+            const store = childStore({});
+            const saves = Array.from({ length: 1 + pick(r, 6) }, (_, i) => ({ sprint: `s${i}`, given: store.give("x", store.nextSeq(), `s${i}`), ok: r() < 0.4 }));
+            for (const save of saves) {
+                if (save.ok) {
+                    save.given.confirm();
+                } else {
+                    save.given.undo();
+                }
+            }
+            expect(store.sprintBefore("x", store.nextSeq()), `seed ${seed}`).toBe(saves.filter((s) => s.ok).at(-1)?.sprint);
+        }
+    });
+
+    it("property: a load forgets only what was confirmed before it began, for moves made after it (373:G2, 373:G8, 373:G9)", () => {
+        for (let seed = 1; seed <= RUNS; seed++) {
+            const r = rng(seed);
+            const store = childStore({});
+            const at: number = store.nextSeq();
+            const given = store.give("x", at, "s");
+            const confirmed: boolean = r() < 0.5;
+            if (confirmed) {
+                given.confirm();
+            }
+            const loadCovers: boolean = r() < 0.5;
+            const earlierMove: number = store.nextSeq();
+            store.forget(loadCovers ? Infinity : -Infinity);
+            const laterMove: number = store.nextSeq();
+            expect(store.sprintBefore("x", earlierMove), `seed ${seed}`).toBe("s");
+            expect(store.sprintBefore("x", laterMove), `seed ${seed}`).toBe(confirmed && loadCovers ? undefined : "s");
+            // The order of the moves is still known.
+            expect(store.givenAfter("x", at - 1)).toBe(true);
+        }
     });
 });
 

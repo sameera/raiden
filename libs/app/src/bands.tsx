@@ -21,8 +21,8 @@ import { DIVIDER_W, SideSheetLayout, STACK_BELOW, useSheetLayout } from "./sheet
 import { assignBands, bandIds, bandItems, BandRows, shownBands } from "./bandrows.tsx";
 import { bandsShowing, foundBand, FoundRow, loadedMatch, LookupMessage, numberQuery, useFoundIssue, type Lookup } from "./foundissue.tsx";
 import { blockOf, gapAt, headerBlock, placeAtGap, type GapPlacement } from "./backloglist.ts";
-import { MOVE_MARKER, onlyMarker, useMoves, type ChildSearch } from "./moves.ts";
-import { childStore, readFollowers, type ChildStore, type Given } from "./childmoves.ts";
+import { MOVE_MARKER, moveKey, onlyMarker, useMoves, type ChildSearch } from "./moves.ts";
+import { childStore, readFollowers, type ChildStore, type Giving } from "./childmoves.ts";
 import { SPRINT_MARKER, useSprintPlaces, type SprintPlaces } from "./sprintplace.ts";
 import { useOrderSaves, type OrderSaves } from "./bandorder.ts";
 import { currentSprint, loadProgress, localToday, type Progress } from "./progress.ts";
@@ -698,6 +698,8 @@ function useGroomingLoad(live: LiveSource, repo: Repo | null, attempt: number): 
     const readyProgress: { sprint: string; progress: SprintProgress } | null = progress?.progress.status === "ready" ? progress : null;
     useEffect(() => {
         if (repo && loaded?.ok && valued?.ok) {
+            // What the page remembers of a child's sprint gives way to this load too (epic #373, G2).
+            childStore(live).forget(began.current.at);
             const dropped: boolean = storeFinished(live.login, repo, { sync: loaded, state: valued, progress: readyProgress }, began.current.at);
             if (dropped) {
                 setVersion((v: number) => v + 1);
@@ -938,7 +940,7 @@ export function BandPage({ live, backlogWidth, onBacklogWidth, sheetWidth, onShe
         return bands;
     }, [github, sync, moved]);
     // The lead's order inside each band, in page memory only, kept with the repository and person.
-    const orderKey: string = JSON.stringify([live.login, repo?.owner, repo?.name]);
+    const orderKey: string = moveKey(live.login, repo);
     const [orders, setOrders] = useState<{ key: string; bands: Record<string, string[]> }>({ key: orderKey, bands: {} });
     // Epic #149, D8, D9; epic #159, D7: every band, a project sprint's too, starts from its saved
     // order, and each change of its order is saved.
@@ -976,7 +978,7 @@ export function BandPage({ live, backlogWidth, onBacklogWidth, sheetWidth, onShe
         mayEdit,
         store: children,
         watchPerson: live.watchPerson,
-        numberOf: (id: string) => issues.find((i) => i.id === id)?.number ?? null,
+        issueOf: (id: string) => issues.find((i) => i.id === id) ?? null,
         onSaved: (id: string, band: string | null, github?: string | null) => edit({ kind: "move", id, band, github }),
         onGitHub: (key: string, id: string, sprint: string | null) =>
             setWritten((w) => ({ key, github: new Map(w.key === key ? w.github : []).set(id, sprint) })),
@@ -1006,15 +1008,21 @@ export function BandPage({ live, backlogWidth, onBacklogWidth, sheetWidth, onShe
     const [overMilestone, setOverMilestone] = useState<string | null>(null);
     const sheetEdit = useRef(edit);
     sheetEdit.current = edit;
+    // The sprints the sheet is saving, by issue, until each save ends (epic #373, G9).
+    const sheetGiving = useRef<Map<string, Giving>>(new Map());
     // Only a fresh sync gives the sheet sprint data: a remembered answer may name a project the
     // repository no longer uses, and the sheet reads values from the source it is given (D4, G12).
     const sheetSprintData: IssueSprintData | null = useMemo(() => sync?.ok && refresh === null
         ? { issues, assigned, moved, sync, mayEdit, onGiving: async (id: string, sprint: string) => {
               // A sprint the lead gives wins over an earlier move, and follows its save in flight (epic #373, G9).
-              const undo: () => void = children.give(id, children.nextSeq(), sprint, true);
+              const giving: Giving = children.give(id, children.nextSeq(), sprint, true);
+              sheetGiving.current.set(id, giving);
               await children.settled(id);
-              return undo;
-          }, onMoved: (id: string, sprint: string, github?: string | null) => sheetEdit.current({ kind: "move", id, band: sprint, github }) }
+              return giving.undo;
+          }, onMoved: (id: string, sprint: string, github?: string | null) => {
+              sheetGiving.current.get(id)?.confirm();
+              sheetEdit.current({ kind: "move", id, band: sprint, github });
+          } }
         : null, [issues, assigned, moved, sync, mayEdit, refresh === null]);
     useEffect(() => {
         issue?.sprintData(sheetSprintData);
@@ -1161,8 +1169,8 @@ export function BandPage({ live, backlogWidth, onBacklogWidth, sheetWidth, onShe
         if (listed !== undefined) {
             return listed;
         }
-        const given: Given | undefined = children.entry(issue.id);
-        return given !== undefined ? given.sprint : unlistedSprint(issue);
+        const given: string | null | undefined = children.sprintBefore(issue.id, Infinity);
+        return given !== undefined ? given : unlistedSprint(issue);
     };
     const unlistedSprint = (issue: LiveIssue): string | null =>
         sync?.ok ? foundBand({ ...issue, inQuery: true }, sync.sprints, sync.source, sync.assignments, moved) : null;
@@ -1181,13 +1189,7 @@ export function BandPage({ live, backlogWidth, onBacklogWidth, sheetWidth, onShe
                 roots: from,
                 listed: (id: string) => assigned.has(id),
                 // A sprint given before this move is what the page knows; a later one is not.
-                known: (id: string) => {
-                    if (assigned.has(id)) {
-                        return assigned.get(id)!;
-                    }
-                    const given: Given | undefined = children.entry(id);
-                    return given !== undefined && given.seq < seq ? given.sprint : undefined;
-                },
+                known: (id: string) => (assigned.has(id) ? assigned.get(id)! : children.sprintBefore(id, seq)),
                 sprintOfRead: unlistedSprint,
                 alive,
             });
