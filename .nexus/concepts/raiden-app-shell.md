@@ -1,8 +1,8 @@
 ---
 title: Raiden App Shell
 aliases: [raiden app, raiden pages frame]
-touches: [raiden-banner, raiden-page-host, grooming-backlog-view, raiden-web-view, raiden-sidebar, github-sign-in, github-client, repository-context, web-view-sign-out, live-backlog, grooming-sprint-bands, framed-web-view, grooming-issue-sheet, roadmap-timeline, raiden-project-indicator, all-projects-view]
-last_updated_by: "#337"
+touches: [raiden-banner, raiden-page-host, grooming-backlog-view, raiden-web-view, raiden-sidebar, github-sign-in, github-client, repository-context, web-view-sign-out, live-backlog, grooming-sprint-bands, framed-web-view, grooming-issue-sheet, roadmap-timeline, raiden-project-indicator, all-projects-view, picker-excluded-projects]
+last_updated_by: "#351"
 status: active
 verification: verified
 ---
@@ -13,7 +13,7 @@ The shell is the frame shared by every Raiden page. It shows the sidebar of Raid
 
 ## How It Works
 
-The shell is built with Preact in its own library. Each host mounts it, gives it the stylesheet text, gives it a preference store and gives it a repository context that the host keeps current. In the Raiden tab the framed web view is that host, and the extension no longer mounts the shell. The shell reads preferences only through that store. While the repository context is "none", the main area shows a pick prompt in place of the page. The sidebar and banner stay. It reads the sidebar choice and the backlog width in one pass before its first render, so the page does not flash the wrong state.
+The shell is built with Preact in its own library. Each host mounts it, gives it the stylesheet text, gives it a preference store and gives it a repository context that the host keeps current. In the Raiden tab the framed web view is that host, and the extension no longer mounts the shell. The shell reads preferences only through that store. While the repository context is "none", the main area shows a pick prompt in place of the page, with the exceptions repository-context lists. The sidebar and banner stay. It reads the sidebar choice and the backlog width in one pass before its first render, so the page does not flash the wrong state.
 
 Switching sidebar pages changes only what the shell shows. Nothing in the address changes.
 
@@ -50,6 +50,7 @@ Reusable controls go into the design system, each with its own guideline page: s
 - [roadmap-timeline](roadmap-timeline.md) — the shell shows the Timeline page when its sidebar item is selected and a person is signed in, and gives it the gateway for its requests.
 - [raiden-project-indicator](raiden-project-indicator.md) — the shell sends the choice read and every page's shared eyebrow shows the Raiden Project indicator.
 - [all-projects-view](all-projects-view.md) — the shell opens Grooming when All Projects is picked and shows the All Projects view in place of the single-repository page.
+- [picker-excluded-projects](picker-excluded-projects.md) — the shell reads the exclusions, gives the menu the shortened list, and draws the project list in Settings.
 
 ## Decision Log
 
@@ -99,3 +100,6 @@ Every page's heading line is now the shared eyebrow, a design-system component, 
 
 ### 2026-12-19 — #337 — Reciprocal link from all-projects-view
 The all-projects-view page names this page as a neighbour, so this page names it back.
+
+### 2026-12-24 — #351 — Settings in the web view opens without a current repository
+Outside a frame, the shell now draws Settings for any signed-in person and starts it with the project list. Before, Settings showed only the pick prompt while no repository was current, so the person could not have chosen what the picker shows. The sections that need a repository still wait for one. The new neighbour picker-excluded-projects is recorded in this entry. Refuted alternative: none.

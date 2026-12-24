@@ -1,8 +1,8 @@
 ---
 title: All Projects Load
 aliases: [all projects discovery, sprint-records check, sprint records check, origin grouping, loaded N of M]
-touches: [all-projects-view, web-repository-picker, github-client, grooming-sync, backlog-project, live-backlog]
-last_updated_by: "#337"
+touches: [all-projects-view, web-repository-picker, github-client, grooming-sync, backlog-project, live-backlog, picker-excluded-projects]
+last_updated_by: "#351"
 status: active
 verification: verified
 ---
@@ -35,8 +35,12 @@ At most four repositories load at once. The view shows "loaded N of M" until eve
 - [grooming-sync](grooming-sync.md) — each discovered repository runs the same sync its own Grooming page runs.
 - [backlog-project](backlog-project.md) — the backlog project the sync names decides the origin, and repositories sharing it form one origin.
 - [live-backlog](live-backlog.md) — each origin's backlog and sprint values come from the live backlog's reads, once per origin.
+- [picker-excluded-projects](picker-excluded-projects.md) — the load receives the full reachable list, so repositories excluded from the picker still take part.
 
 ## Decision Log
 
 ### 2026-12-19 — #337 — Discover through a backend check confirmed with GitHub, and load each origin with Grooming's own reads
 The web view sends the reachable list to a backend check that confirms each repository with GitHub as the person, in aliased batches of up to 100, and reads only confirmed partitions. Names then come only from GitHub reads made as the person, and no caller can ask whether an arbitrary repository has records. Each repository runs the same fresh sync and reads as its own page, so each origin matches that page by construction. Repositories naming the same backlog project are read once through a lead repository, which halves the cost and keeps each issue once. Loading is bounded to four at once and shown all together, so bands do not shift while the lead reads, which is the layout shift #155 rejected. Refuted alternatives: scan the whole table for partitions with sprints, which reads every team's records and handles identities the person may not be allowed to know; read stored partitions with no sync, which shows sprints a visit to the repository's own page would correct; load each repository fully and remove duplicates, which reads a shared project once per repository; show each origin as it lands, which moves bands while the lead reads.
+
+### 2026-12-24 — #351 — Reciprocal link from picker-excluded-projects
+The picker-excluded-projects page names this page as a neighbour, so this page names it back.
