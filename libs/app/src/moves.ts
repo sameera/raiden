@@ -6,13 +6,16 @@ import { useMemo, useRef, useState } from "preact/hooks";
 import type { GitHubResult } from "@raiden/shared";
 import type { GitHubGateway } from "./gateway.ts";
 import type { Repo } from "./repo.tsx";
-import { createLimiter, dropNotice, type DropFailure, type Limiter } from "./subtree.ts";
+import { dropNotice, type DropFailure } from "./subtree.ts";
+import { SAVE_LIMIT, type ChildStore, type FollowFound, type Follower } from "./childmoves.ts";
+
+export { SAVE_LIMIT };
 
 export const MOVE_PATH: string = "/grooming/move";
 // The private data a Raiden row drag carries. It is the only thing a drop accepts (D8, G6).
 export const MOVE_MARKER: string = "application/x-raiden-row";
 
-export type MoveCause = "not-allowed" | "sprint-gone" | "project-refused" | "backend-unavailable" | "other";
+export type MoveCause = "not-allowed" | "sprint-gone" | "project-refused" | "backend-unavailable" | "rate-limit" | "unknown-issue" | "foreign" | "other";
 // `github` is the issue's sprint in GitHub after the write, present only when GitHub was written
 // (epic #149, D6).
 export type MoveSave = { ok: true; github?: string | null } | { ok: false; cause: MoveCause };
@@ -25,11 +28,17 @@ function causeOf(result: GitHubResult & { ok: false }): MoveCause {
     if (result.reason === "project-write-refused") {
         return "project-refused";
     }
+    // The backend does not accept the issue (epic #373, D8).
+    if (result.reason === "unknown-issue") {
+        return "unknown-issue";
+    }
     switch (result.kind) {
         case "permission":
             return "not-allowed";
         case "network":
             return "backend-unavailable";
+        case "rate-limit":
+            return "rate-limit";
         default:
             return "other";
     }
@@ -62,6 +71,9 @@ export const MOVE_CAUSE_TEXT: Record<MoveCause, string> = {
     "sprint-gone": "That sprint no longer exists.",
     "project-refused": "Ask your team to grant Raiden permission to change project items, or ask for write access to the project.",
     "backend-unavailable": "Raiden's backend is unavailable.",
+    "rate-limit": "GitHub's rate limit was reached.",
+    "unknown-issue": "Something went wrong.",
+    foreign: "It is in another repository and not in the linked project.",
     other: "Something went wrong.",
 };
 
@@ -78,16 +90,42 @@ interface MoveBook {
     saved: Map<string, string | null>;
     targets: Map<string, string | null>;
     inFlight: Set<string>;
-    queued: Map<string, { to: string | null; drop: Drop }>;
+    queued: Map<string, Save>;
+    // The child searches still running (epic #373, D10).
+    checking: number;
 }
 
-// One drop or keyboard move: the failures its saves collect for the drop notice (D5).
+// One drop or keyboard move. Its saves collect their failures for one drop notice (D5).
 interface Drop {
-    failures: DropFailure[];
+    // Its place among the moves and the sprints the lead gave (epic #373, D6).
+    seq: number;
+    // Takes back what the page remembers of each save, for one that fails.
+    undo: Map<string, () => void>;
 }
 
-// The most saves the page runs at once (epic #143, D3, G8).
-export const SAVE_LIMIT: number = 4;
+// A child the backlog did not load, as the notice names it (epic #373, D9). `repo` is set only for
+// another repository than the move's. `still` says the person who moved is still there (G16).
+interface Child {
+    number: number;
+    repo?: string;
+    still: () => boolean;
+}
+
+interface Save {
+    to: string | null;
+    drop: Drop;
+    child?: Child;
+}
+
+// Finds the followers below the moved issues that the page may not list (epic #373, D4).
+export type ChildSearch = (seq: number, alive: () => boolean) => Promise<FollowFound>;
+
+interface Notice {
+    book: MoveBook;
+    drop: Drop;
+    failures: DropFailure[];
+    incomplete: boolean;
+}
 
 export interface Moves {
     // Each query issue's shown band, with the lead's moves applied.
@@ -95,8 +133,9 @@ export interface Moves {
     // Moves the row to the band, shows it there at once and saves it. False when nothing moved.
     move: (id: string, to: string | null) => boolean;
     // Moves every listed row to the band as one drop. Rows already there are not saved. Returns
-    // the rows whose band changed (epic #143, D2, D7).
-    moveAll: (ids: string[], to: string | null) => string[];
+    // the rows whose band changed (epic #143, D2, D7). With a search, the children it finds are
+    // saved after the rows (epic #373, D5).
+    moveAll: (ids: string[], to: string | null, search?: ChildSearch) => string[];
     // The announced status: the moves still saving, else the last drop's failures, else null.
     notice: string | null;
     dismissError: () => void;
@@ -115,6 +154,10 @@ interface MovesArgs {
     // refresh behind cached bands, so its moves stay on top of the fresh answer.
     loadKey: readonly unknown[];
     mayEdit: boolean;
+    // The save limit and what is remembered between moves (epic #373).
+    store: ChildStore;
+    // Watches the signed-in person from now on; the answer turns false once they leave (G16).
+    watchPerson?: () => () => boolean;
     // The issue's number, for the failure message.
     numberOf: (id: string) => number | null;
     // Hears a row going back to its saved band after a failed save.
@@ -127,15 +170,13 @@ interface MovesArgs {
     onSaved?: (id: string, band: string | null, github?: string | null) => void;
 }
 
-export function useMoves({ gateway, repo, pageKey, loaded, loadKey, mayEdit, numberOf, onRollback, onGitHub, onSaved }: MovesArgs): Moves {
+export function useMoves({ gateway, repo, pageKey, loaded, loadKey, mayEdit, store, watchPerson, numberOf, onRollback, onGitHub, onSaved }: MovesArgs): Moves {
     // Keyed on the load, not on `loaded`: a created record rebuilds `loaded` and must keep the moves.
-    const book: MoveBook = useMemo(() => ({ saved: new Map(), targets: new Map(), inFlight: new Set(), queued: new Map() }), [pageKey, ...loadKey]);
+    const book: MoveBook = useMemo(() => ({ saved: new Map(), targets: new Map(), inFlight: new Set(), queued: new Map(), checking: 0 }), [pageKey, ...loadKey]);
     const current = useRef<MoveBook>(book);
     current.current = book;
-    // The save limit holds across books, so a page change never lets more than four run (G8).
-    const limiter = useRef<Limiter>(createLimiter(SAVE_LIMIT));
     const [version, setVersion] = useState<number>(0);
-    const [failure, setFailure] = useState<{ book: MoveBook; drop: Drop; failures: DropFailure[] } | null>(null);
+    const [failure, setFailure] = useState<Notice | null>(null);
     const bump = (): void => setVersion((v: number) => v + 1);
     const bands: Map<string, string | null> = useMemo(() => {
         const out: Map<string, string | null> = new Map(loaded);
@@ -149,15 +190,41 @@ export function useMoves({ gateway, repo, pageKey, loaded, loadKey, mayEdit, num
         return out;
     }, [loaded, book, version]);
 
+    // Failures of one drop add up; a failure of a later drop replaces the notice (D5).
+    const report = (drop: Drop, failed: DropFailure | null, incomplete: boolean = false): void =>
+        setFailure((was) => {
+            const same: Notice = was !== null && was.book === book && was.drop === drop ? was : { book, drop, failures: [], incomplete: false };
+            return { ...same, failures: failed ? [...same.failures, failed] : same.failures, incomplete: same.incomplete || incomplete };
+        });
+
     // The repository is fixed when the move is made, so a waiting save still lands where the drop
-    // was made, even after the page changed (G9, G23).
-    const send = (at: Repo, id: string, to: string | null, drop: Drop): void => {
+    // was made, even after the page changed (G9, G23). The limit holds across books and pages, so
+    // no more than four saves run (G8).
+    const send = (at: Repo, id: string, { to, drop, child }: Save): void => {
         const key: string = pageKey;
         book.inFlight.add(id);
-        void limiter.current.run(() => saveMove(gateway, at, id, to)).then((result: MoveSave) => {
+        // Null when the save is not sent: the person left, or the lead has since given the issue
+        // another sprint (epic #373, G9, G16).
+        const saving: Promise<MoveSave | null> = store.limiter.run(async () => {
+            const newer: boolean = store.givenAfter(id, drop.seq) && (child !== undefined || store.entry(id)!.outside);
+            return newer || (child && !child.still()) ? null : store.track(id, saveMove(gateway, at, id, to));
+        });
+        void saving.then((result: MoveSave | null) => {
             book.inFlight.delete(id);
-            const next: { to: string | null; drop: Drop } | undefined = book.queued.get(id);
+            const next: Save | undefined = book.queued.get(id);
             book.queued.delete(id);
+            if (result === null) {
+                drop.undo.get(id)?.();
+                if (next !== undefined) {
+                    send(at, id, next);
+                } else {
+                    book.targets.delete(id);
+                }
+                if (current.current === book) {
+                    bump();
+                }
+                return;
+            }
             if (result.ok) {
                 book.saved.set(id, to);
                 onSaved?.(id, to, result.github);
@@ -166,8 +233,12 @@ export function useMoves({ gateway, repo, pageKey, loaded, loadKey, mayEdit, num
                 }
                 // A waiting save is sent even when the page changed since the drop (G9).
                 if (next !== undefined && next.to !== to) {
-                    send(at, id, next.to, next.drop);
+                    send(at, id, next);
                 }
+            } else {
+                // The waiting save is dropped too, so what it recorded is taken back first.
+                next?.drop.undo.get(id)?.();
+                drop.undo.get(id)?.();
             }
             // A write for an earlier repository, person or load lands, but its result is not shown (G23).
             if (current.current !== book) {
@@ -180,10 +251,51 @@ export function useMoves({ gateway, repo, pageKey, loaded, loadKey, mayEdit, num
             // Drop any waiting target and go back to the last band Raiden saved (G21, G24).
             book.targets.delete(id);
             bump();
-            onRollback?.(id);
-            const failed: DropFailure = { number: numberOf(id), cause: result.cause };
-            // Failures of one drop add up; a failure of a later drop replaces the notice (D5).
-            setFailure((was) => (was !== null && was.book === book && was.drop === drop ? { ...was, failures: [...was.failures, failed] } : { book, drop, failures: [failed] }));
+            if (loaded.has(id)) {
+                onRollback?.(id);
+            }
+            // The backend refuses an issue of another repository that is not in the project (D8).
+            const cause: MoveCause = result.cause === "unknown-issue" && child?.repo !== undefined ? "foreign" : result.cause;
+            report(drop, { number: child?.number ?? numberOf(id), ...(child?.repo !== undefined ? { repo: child.repo } : {}), cause });
+        });
+    };
+
+    // One save per issue at a time: a later one waits for it, with the newest target (D6).
+    const enqueue = (at: Repo, id: string, save: Save): void => {
+        save.drop.undo.set(id, store.give(id, save.drop.seq, save.to));
+        book.targets.set(id, save.to);
+        if (book.inFlight.has(id)) {
+            book.queued.set(id, save);
+        } else {
+            send(at, id, save);
+        }
+    };
+
+    // Finds the children below the moved issues and saves those that follow, once the earlier
+    // moves have decided theirs (epic #373, D5, D6). It goes on after a repository switch (D10).
+    const followChildren = (at: Repo, moved: string[], to: string | null, drop: Drop, search: ChildSearch): void => {
+        const still: () => boolean = watchPerson?.() ?? (() => true);
+        const own: string = `${at.owner}/${at.name}`.toLowerCase();
+        book.checking++;
+        store.order(async () => {
+            try {
+                const found: FollowFound = still() ? await search(drop.seq, still) : { followers: [], incomplete: false };
+                if (!still()) {
+                    return;
+                }
+                const followers: Follower[] = found.followers.filter((f: Follower) => f.sprint !== to && !moved.includes(f.id) && !store.givenAfter(f.id, drop.seq));
+                for (const f of followers) {
+                    enqueue(at, f.id, { to, drop, child: { number: f.number, ...(f.repo.toLowerCase() === own ? {} : { repo: f.repo }), still } });
+                }
+                if (found.incomplete && current.current === book) {
+                    report(drop, null, true);
+                }
+            } finally {
+                book.checking--;
+                if (current.current === book) {
+                    bump();
+                }
+            }
         });
     };
 
@@ -191,22 +303,20 @@ export function useMoves({ gateway, repo, pageKey, loaded, loadKey, mayEdit, num
     const shownOf = (id: string): string | null | undefined =>
         book.targets.has(id) ? book.targets.get(id) : book.saved.has(id) ? book.saved.get(id) : loaded.get(id);
 
-    const moveAll = (ids: string[], to: string | null): string[] => {
+    const moveAll = (ids: string[], to: string | null, search?: ChildSearch): string[] => {
         if (!mayEdit || !repo) {
             return [];
         }
         const at: Repo = repo;
-        const drop: Drop = { failures: [] };
+        const drop: Drop = { seq: store.nextSeq(), undo: new Map() };
         const changed: string[] = ids.filter((id: string, i: number) => loaded.has(id) && shownOf(id) !== to && ids.indexOf(id) === i);
         for (const id of changed) {
-            book.targets.set(id, to);
-            if (book.inFlight.has(id)) {
-                book.queued.set(id, { to, drop });
-            } else {
-                send(at, id, to, drop);
-            }
+            enqueue(at, id, { to, drop });
         }
         if (changed.length > 0) {
+            if (search) {
+                followChildren(at, ids, to, drop, search);
+            }
             bump();
         }
         return changed;
@@ -216,10 +326,12 @@ export function useMoves({ gateway, repo, pageKey, loaded, loadKey, mayEdit, num
 
     const saving: number = book.inFlight.size;
     const notice: string | null =
-        saving > 0
-            ? `Saving ${saving} ${saving === 1 ? "move" : "moves"}…`
-            : failure !== null && failure.book === book
-              ? dropNotice(failure.failures)
-              : null;
-    return { bands, move, moveAll, notice, dismissError: () => setFailure(null), saving: saving > 0 };
+        book.checking > 0
+            ? "Checking for other children…"
+            : saving > 0
+              ? `Saving ${saving} ${saving === 1 ? "move" : "moves"}…`
+              : failure !== null && failure.book === book
+                ? dropNotice(failure.failures, failure.incomplete)
+                : null;
+    return { bands, move, moveAll, notice, dismissError: () => setFailure(null), saving: saving > 0 || book.checking > 0 };
 }

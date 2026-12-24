@@ -152,6 +152,8 @@ export function createLimiter(limit: number): Limiter {
 // One failed save of a drop: the issue's number, when known, and the cause.
 export interface DropFailure {
     number: number | null;
+    // The issue's repository, when it is not the one open in Grooming (epic #373, D9).
+    repo?: string;
     cause: MoveCause;
 }
 
@@ -160,16 +162,16 @@ function listOf(names: string[]): string {
 }
 
 // The drop notice: every unsaved issue of one drop, grouped by cause in the order they failed (D5, G11).
-export function dropNotice(failures: DropFailure[]): string {
+// `incomplete` adds that the page could not find every child (epic #373, D7).
+export function dropNotice(failures: DropFailure[], incomplete: boolean = false): string {
     const byCause: Map<MoveCause, string[]> = new Map();
     for (const f of failures) {
         const names: string[] = byCause.get(f.cause) ?? [];
-        names.push(f.number === null ? "the issue" : `#${f.number}`);
+        names.push(f.number === null ? "the issue" : `#${f.number}${f.repo === undefined ? "" : ` (${f.repo})`}`);
         byCause.set(f.cause, names);
     }
-    return [...byCause]
-        .map(([cause, names]) =>
-            names.length === 1 ? `The move of ${names[0]} was not saved. ${MOVE_CAUSE_TEXT[cause]}` : `The moves of ${listOf(names)} were not saved. ${MOVE_CAUSE_TEXT[cause]}`,
-        )
-        .join(" ");
+    const sentences: string[] = [...byCause].map(([cause, names]) =>
+        names.length === 1 ? `The move of ${names[0]} was not saved. ${MOVE_CAUSE_TEXT[cause]}` : `The moves of ${listOf(names)} were not saved. ${MOVE_CAUSE_TEXT[cause]}`,
+    );
+    return [...sentences, ...(incomplete ? ["Other children may have been left behind."] : [])].join(" ");
 }

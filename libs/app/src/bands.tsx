@@ -21,7 +21,8 @@ import { DIVIDER_W, SideSheetLayout, STACK_BELOW, useSheetLayout } from "./sheet
 import { assignBands, bandIds, bandItems, BandRows, shownBands } from "./bandrows.tsx";
 import { bandsShowing, foundBand, FoundRow, loadedMatch, LookupMessage, numberQuery, useFoundIssue, type Lookup } from "./foundissue.tsx";
 import { blockOf, gapAt, headerBlock, placeAtGap, type GapPlacement } from "./backloglist.ts";
-import { MOVE_MARKER, onlyMarker, useMoves } from "./moves.ts";
+import { MOVE_MARKER, onlyMarker, useMoves, type ChildSearch } from "./moves.ts";
+import { childStore, readFollowers, type ChildStore, type Given } from "./childmoves.ts";
 import { SPRINT_MARKER, useSprintPlaces, type SprintPlaces } from "./sprintplace.ts";
 import { useOrderSaves, type OrderSaves } from "./bandorder.ts";
 import { currentSprint, loadProgress, localToday, type Progress } from "./progress.ts";
@@ -962,6 +963,8 @@ export function BandPage({ live, backlogWidth, onBacklogWidth, sheetWidth, onShe
     // Each row's GitHub sprint after a confirmed GitHub write, kept with the repository and person,
     // so the out-of-sync flag compares against it (epic #149, D6, G15).
     const [written, setWritten] = useState<{ key: string; github: Map<string, string | null> }>({ key: orderKey, github: new Map() });
+    // What outlives a visit to another page: the save limit and the sprints given (epic #373, D6).
+    const children: ChildStore = childStore(live);
     const { bands: assigned, moveAll, notice, dismissError, saving } = useMoves({
         gateway: live.gateway,
         repo,
@@ -971,6 +974,8 @@ export function BandPage({ live, backlogWidth, onBacklogWidth, sheetWidth, onShe
         // one. Neither starts a new book, so moves survive both.
         loadKey: [],
         mayEdit,
+        store: children,
+        watchPerson: live.watchPerson,
         numberOf: (id: string) => issues.find((i) => i.id === id)?.number ?? null,
         onSaved: (id: string, band: string | null, github?: string | null) => edit({ kind: "move", id, band, github }),
         onGitHub: (key: string, id: string, sprint: string | null) =>
@@ -1004,7 +1009,12 @@ export function BandPage({ live, backlogWidth, onBacklogWidth, sheetWidth, onShe
     // Only a fresh sync gives the sheet sprint data: a remembered answer may name a project the
     // repository no longer uses, and the sheet reads values from the source it is given (D4, G12).
     const sheetSprintData: IssueSprintData | null = useMemo(() => sync?.ok && refresh === null
-        ? { issues, assigned, sync, mayEdit, onMoved: (id: string, sprint: string, github?: string | null) => sheetEdit.current({ kind: "move", id, band: sprint, github }) }
+        ? { issues, assigned, sync, mayEdit, onGiving: async (id: string, sprint: string) => {
+              // A sprint the lead gives wins over an earlier move, and follows its save in flight (epic #373, G9).
+              const undo: () => void = children.give(id, children.nextSeq(), sprint, true);
+              await children.settled(id);
+              return undo;
+          }, onMoved: (id: string, sprint: string, github?: string | null) => sheetEdit.current({ kind: "move", id, band: sprint, github }) }
         : null, [issues, assigned, sync, mayEdit, refresh === null]);
     useEffect(() => {
         issue?.sprintData(sheetSprintData);
@@ -1151,7 +1161,36 @@ export function BandPage({ live, backlogWidth, onBacklogWidth, sheetWidth, onShe
         if (listed !== undefined) {
             return listed;
         }
-        return sync?.ok ? foundBand({ ...issue, inQuery: true }, sync.sprints, sync.source, sync.assignments, moved) : null;
+        const given: Given | undefined = children.entry(issue.id);
+        return given !== undefined ? given.sprint : unlistedSprint(issue);
+    };
+    const unlistedSprint = (issue: LiveIssue): string | null =>
+        sync?.ok ? foundBand({ ...issue, inQuery: true }, sync.sprints, sync.source, sync.assignments, moved) : null;
+    // The search for the children the backlog did not load, from the moved issues and their sprints
+    // before the move (epic #373, D4). Without a linked project none is made.
+    const childSearch = (roots: string[]): ChildSearch | undefined => {
+        const source = sync?.ok ? sync.source : null;
+        if (source === null) {
+            return undefined;
+        }
+        const from = roots.filter((id: string) => assigned.has(id)).map((id: string) => ({ id, sprint: assigned.get(id) ?? null }));
+        return (seq: number, alive: () => boolean) =>
+            readFollowers({
+                gateway: live.gateway,
+                source,
+                roots: from,
+                listed: (id: string) => assigned.has(id),
+                // A sprint given before this move is what the page knows; a later one is not.
+                known: (id: string) => {
+                    if (assigned.has(id)) {
+                        return assigned.get(id)!;
+                    }
+                    const given: Given | undefined = children.entry(id);
+                    return given !== undefined && given.seq < seq ? given.sprint : undefined;
+                },
+                sprintOfRead: unlistedSprint,
+                alive,
+            });
     };
     // Moves the dropped issue, with the issues below it that were in step with it, to another band as
     // one drop (epic #373, D1, D3). A leaf moves alone.
@@ -1166,7 +1205,7 @@ export function BandPage({ live, backlogWidth, onBacklogWidth, sheetWidth, onShe
         const block: string[] = [...new Set(roots.flatMap((root: string) => followersOf(tree, root, sprintShown, (x: string) => assigned.has(x))))]
             .filter((x: string) => assigned.has(x))
             .sort((a: string, b: string) => rank(a) - rank(b));
-        if (moveAll(block, to).length === 0) {
+        if (moveAll(block, to, childSearch(roots)).length === 0) {
             return null;
         }
         const inBlock: Set<string> = new Set(block);

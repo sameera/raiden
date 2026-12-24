@@ -148,7 +148,7 @@ func TestMoveRefusedByGitHub(t *testing.T) {
 }
 
 func TestMoveRefusesBeforeAnyWrite(t *testing.T) {
-	t.Run("a foreign or unseen issue is refused before any GitHub write (149:G4)", func(t *testing.T) {
+	t.Run("a foreign or unseen issue is refused before any GitHub write (149:G4, 373:G14, 373:G23)", func(t *testing.T) {
 		for _, issue := range []string{"I_9", "I_404"} {
 			g := moveGitHub("ADMIN")
 			res, _ := runSync(t, syncHandler(t, g, projectStore()), moveReq(webOrigin, secretToken, moveBody(issue, sp("F#a1"))))
@@ -157,7 +157,7 @@ func TestMoveRefusesBeforeAnyWrite(t *testing.T) {
 			}
 		}
 	})
-	t.Run("a sprint of another field, or no sprint of the repository, is refused before any write (149:G5)", func(t *testing.T) {
+	t.Run("a sprint of another field, or no sprint of the repository, is refused before any write (149:G5, 373:G23)", func(t *testing.T) {
 		for _, sprint := range []string{"G#g1", "F#zz", "milestone#M_1"} {
 			g := moveGitHub("ADMIN")
 			res, a := runSync(t, syncHandler(t, g, projectStore()), moveReq(webOrigin, secretToken, moveBody("I_1", sp(sprint))))
@@ -166,7 +166,7 @@ func TestMoveRefusesBeforeAnyWrite(t *testing.T) {
 			}
 		}
 	})
-	t.Run("a caller below maintain makes no write (149:G7)", func(t *testing.T) {
+	t.Run("a caller below maintain makes no write (149:G7, 373:G23)", func(t *testing.T) {
 		for _, role := range []string{"WRITE", "TRIAGE", "READ", ""} {
 			g := moveGitHub(role)
 			res, _ := runSync(t, syncHandler(t, g, projectStore()), moveReq(webOrigin, secretToken, moveBody("I_1", sp("F#a1"))))

@@ -232,7 +232,7 @@ describe("the drop notice (143:G11)", () => {
                 // The issue's cause is the sentence that follows the sentence naming it.
                 const sentence: string = text.slice(matches[0]!.index!).split(" not saved. ")[1]!;
                 expect(sentence.startsWith(
-                    { "not-allowed": "You are not allowed", "sprint-gone": "That sprint", "project-refused": "Ask your team", "backend-unavailable": "Raiden's backend", other: "Something went wrong" }[f.cause],
+                    { "not-allowed": "You are not allowed", "sprint-gone": "That sprint", "project-refused": "Ask your team", "backend-unavailable": "Raiden's backend", other: "Something went wrong", "rate-limit": "GitHub's rate limit", "unknown-issue": "Something went wrong", foreign: "It is in another repository" }[f.cause],
                 )).toBe(true);
             }
         }

@@ -186,7 +186,7 @@ describe("a child in a different sprint stays when its parent moves (story #374)
         expect(rowsIn("b")).toEqual(["9"]);
     });
 
-    it("counts an open parent the backlog did not list with the sprint saved for it, and never saves it (373:G1, 373:G2)", async () => {
+    it("counts an open parent the backlog did not list with the sprint saved for it, and saves it after the listed ones (373:G1, 373:G2)", async () => {
         const issues: FakeIssue[] = [
             { n: 1, title: "Top", ...inSprint("a") },
             { n: 2, title: "Unlisted", parent: 1, inQuery: false },
@@ -196,7 +196,8 @@ describe("a child in a different sprint stays when its parent moves (story #374)
         // The unlisted issue has no sprint: it follows, and only the child with none is in step with it.
         const gateway = await open(issues);
         await drag(1, "c");
-        expect(savedNums(gateway)).toEqual([1, 4]);
+        // Story #375: the unlisted issue is in step too, so it is saved once GitHub has answered.
+        expect(savedNums(gateway)).toEqual([1, 4, 2]);
     });
 
     it("stops at an open parent the backlog did not list whose saved sprint differs (373:G2)", async () => {

@@ -28,6 +28,9 @@ export interface IssueSprintData {
     // The page's edit gate: false for a non-editor and while last-seen data shows (epic #253, D5, G9).
     mayEdit: boolean;
     onMoved: (id: string, sprint: string, github?: string | null) => void;
+    // Hears that the lead is about to give the issue a sprint. Resolves when the save may be sent,
+    // with the way to take it back if the save fails (epic #373, G9).
+    onGiving?: (id: string, sprint: string) => Promise<() => void>;
 }
 
 // The issue the sheet is opened for: its repository ("owner/name"), its number, the title Raiden
@@ -441,10 +444,15 @@ function IssueSheet({ shown, gateway, onClose, onBack, column, width, onWidth, s
         setMoveError(null);
         const at = shown;
         const limiter: Limiter = createLimiter(SAVE_LIMIT);
-        const results = await Promise.all(mismatched.map((c) => limiter.run(async () => {
+        const giving = mismatched.map((c) => sprintData.onGiving?.(childId(c)!, parentSprint.id));
+        const results = await Promise.all(mismatched.map((c, at) => limiter.run(async () => {
             const id = childId(c)!;
             const [owner, name] = target.repo.split("/");
+            const undo = await giving[at];
             const result = await saveMove(gateway, { owner: owner!, name: name!, url: `https://github.com/${target.repo}` }, id, parentSprint.id);
+            if (!result.ok) {
+                undo?.();
+            }
             return { id, result };
         })));
         const succeeded = new Map(savedBands);
