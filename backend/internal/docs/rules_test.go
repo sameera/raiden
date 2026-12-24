@@ -141,7 +141,7 @@ func TestDesignRuleNamesSprintAssignments(t *testing.T) {
 			t.Errorf("rule 4 lacks %q: %s", want, rule)
 		}
 	}
-	if !regexp.MustCompile(`Raiden data \(sprint goals and sprint assignments\) gets edit controls`).MatchString(rule) {
+	if !regexp.MustCompile(`Raiden data \(sprint goals, sprint assignments and a sprint's milestone choice\) gets edit controls`).MatchString(rule) {
 		t.Errorf("rule 4 does not name sprint assignments as Raiden data with edit controls: %s", rule)
 	}
 }

@@ -5,8 +5,8 @@
     "targets": {
         "test": {
             "executor": "nx:run-commands",
-            "inputs": ["default", "{workspaceRoot}/scripts/go-test.ts", "{workspaceRoot}/scripts/test-report.ts"],
-            "options": { "command": "node ../scripts/go-test.ts ../dist/test-reports/backend.xml ./...", "cwd": "backend" }
+            "inputs": ["default", "{workspaceRoot}/scripts/go-test.ts", "{workspaceRoot}/scripts/test-report.ts", "{workspaceRoot}/docs/product/context.md", "{workspaceRoot}/docs/setup/github-app.md", "{workspaceRoot}/docs/system/stack.md", "{workspaceRoot}/docs/system/standards/standards.md", "{workspaceRoot}/libs/design-system/README.md"],
+            "options": { "command": "node ../scripts/go-test.ts ../dist/test-reports/backend.xml -count=1 ./...", "cwd": "backend" }
         },
         "build": {
             "executor": "nx:run-commands",
