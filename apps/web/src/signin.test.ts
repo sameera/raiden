@@ -183,6 +183,14 @@ describe("web view sign-out (#60)", () => {
         expect(r.session.getItem(SIGNED_OUT_KEY)).toBe("1");
     });
 
+    it("removes the projects left out of the picker", async () => {
+        const r = rig(RETURN);
+        seed(r);
+        r.local.setItem("raiden:excludedProjects", JSON.stringify({ login: "octo", excluded: ["a/b"] }));
+        await ports(r).port.signOut!();
+        expect(r.local.getItem("raiden:excludedProjects")).toBeNull();
+    });
+
     it("keeps the layout choices (G10)", async () => {
         const r = rig(RETURN);
         seed(r);

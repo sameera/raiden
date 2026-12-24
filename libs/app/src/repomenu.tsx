@@ -26,6 +26,8 @@ interface RepoMenuProps {
     // The loaded list, read in memory. The menu never fetches (D5).
     repos: Repo[];
     loading: boolean;
+    // A reachable project is left out of repos by the person's choice in Settings.
+    excluding?: boolean;
     open: boolean;
     onOpenChange: (open: boolean) => void;
     onPick: (repo: Repo) => void;
@@ -34,7 +36,7 @@ interface RepoMenuProps {
 // The breadcrumb and the searchable repository menu it opens (D3): a search box with a
 // single-choice list. Focus stays in the search box; Up and Down move the highlight, Enter or a
 // click picks. Escape, a click outside, Tab and a pick close it.
-export function RepoMenu({ current, allProjects = false, onPickAll, repos, loading, open, onOpenChange, onPick }: RepoMenuProps): VNode {
+export function RepoMenu({ current, allProjects = false, onPickAll, repos, loading, excluding = false, open, onOpenChange, onPick }: RepoMenuProps): VNode {
     const [text, setText] = useState<string>("");
     const [active, setActive] = useState<number>(0);
     const wrap = useRef<HTMLDivElement>(null);
@@ -126,6 +128,7 @@ export function RepoMenu({ current, allProjects = false, onPickAll, repos, loadi
                         aria-autocomplete="list"
                         aria-controls={`${base}-list`}
                         aria-activedescendant={highlight >= 0 ? optionId(highlight) : undefined}
+                        aria-describedby={excluding ? `${base}-note` : undefined}
                         placeholder="Find a repository"
                         autocomplete="off"
                         spellcheck={false}
@@ -192,6 +195,11 @@ export function RepoMenu({ current, allProjects = false, onPickAll, repos, loadi
                                 );
                             })}
                         </ul>
+                    )}
+                    {excluding && (
+                        <p id={`${base}-note`} class="rd-search-menu__note rd-text-small">
+                            More projects are available. Enable them in Settings.
+                        </p>
                     )}
                 </div>
             )}
