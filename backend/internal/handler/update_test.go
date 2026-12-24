@@ -42,6 +42,42 @@ type updateGitHub struct {
 	paths      []string
 	queries    []string
 	auths      []string
+	// The App check: what the backend asked, and how GitHub answers it. By default GitHub says
+	// the terminal App issued the token. issuedToken, when set, says which tokens it still knows.
+	checks      []appCheck
+	checkStatus int
+	checkRaw    string
+	issuedToken func(token string) bool
+}
+
+// appCheck is one question whether the terminal App issued a token. order is the number of other
+// GitHub requests made before it.
+type appCheck struct {
+	method, path, user, password, token string
+	order                               int
+}
+
+func (g *updateGitHub) answerCheck(w http.ResponseWriter, r *http.Request) {
+	var in struct {
+		AccessToken string `json:"access_token"`
+	}
+	_ = json.NewDecoder(r.Body).Decode(&in)
+	user, password, _ := r.BasicAuth()
+	g.checks = append(g.checks, appCheck{r.Method, r.URL.Path, user, password, in.AccessToken, len(g.paths)})
+	for k, v := range g.header {
+		w.Header().Set(k, v)
+	}
+	switch {
+	case g.checkStatus != 0:
+		w.WriteHeader(g.checkStatus)
+		_, _ = w.Write([]byte(g.checkRaw))
+	case g.checkRaw != "":
+		_, _ = w.Write([]byte(g.checkRaw))
+	case g.issuedToken != nil && !g.issuedToken(in.AccessToken):
+		w.WriteHeader(http.StatusNotFound)
+	default:
+		_ = json.NewEncoder(w).Encode(map[string]any{"app": map[string]any{"client_id": user}})
+	}
 }
 
 func newUpdateGitHub() *updateGitHub {
@@ -50,6 +86,10 @@ func newUpdateGitHub() *updateGitHub {
 
 func (g *updateGitHub) server() *httptest.Server {
 	return httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if strings.HasPrefix(r.URL.Path, "/applications/") {
+			g.answerCheck(w, r)
+			return
+		}
 		g.methods = append(g.methods, r.Method)
 		g.paths = append(g.paths, r.URL.Path)
 		g.auths = append(g.auths, r.Header.Get("authorization"))
@@ -100,6 +140,7 @@ func newUpdateRig(t *testing.T) *updateRig {
 	s := newMemStore()
 	h := authHandler(srv)
 	h.Store = s
+	h.Auth.TerminalClientID, h.Auth.TerminalClientSecret = terminalID, terminalSecret
 	return &updateRig{gh: gh, store: s, h: h}
 }
 
@@ -657,6 +698,8 @@ var updateFailures = []struct {
 	{"an answer with no issue and no error", 502, "github-unavailable", func(rig *updateRig, _ *events.APIGatewayV2HTTPRequest) {
 		rig.gh.raw = `{"data":{"viewer":{"id":"U_ada","login":"ada"},"repository":{"databaseId":7,"viewerPermission":"WRITE","issue":null}}}`
 	}},
+	{"no terminal App", 503, "saving-not-set-up", func(rig *updateRig, _ *events.APIGatewayV2HTTPRequest) { rig.h.Auth.TerminalClientSecret = "" }},
+	{"a sign-in from another App", 401, "sign-in-needed", func(rig *updateRig, _ *events.APIGatewayV2HTTPRequest) { rig.gh.checkStatus = 404 }},
 	{"a storage fault", 503, "store-unavailable", func(rig *updateRig, _ *events.APIGatewayV2HTTPRequest) { rig.store.failPut = true }},
 }
 
@@ -734,11 +777,11 @@ func TestUpdateRefusals(t *testing.T) {
 		}
 	})
 
-	t.Run("is off without sign-in settings", func(t *testing.T) {
+	t.Run("is off without sign-in settings (362:G20)", func(t *testing.T) {
 		rig := newUpdateRig(t)
 		rig.h.Auth = nil
 		status, got := rig.save(t, update())
-		if status != http.StatusNotFound || got["error"] != "not found" || !slices.Contains(updateReasons, "not found") {
+		if status != http.StatusServiceUnavailable || got["error"] != "saving-not-set-up" || !slices.Contains(updateReasons, "saving-not-set-up") {
 			t.Errorf("%d %v", status, got)
 		}
 	})

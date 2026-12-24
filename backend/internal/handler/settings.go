@@ -16,11 +16,12 @@ import (
 	ssmtypes "github.com/aws/aws-sdk-go-v2/service/ssm/types"
 )
 
-// The deployed function names its two settings stores in these environment values. They hold
+// The deployed function names its three settings stores in these environment values. They hold
 // store identifiers, never a setting (D6).
 const (
 	EnvClientSecretID   = "RAIDEN_CLIENT_SECRET_ID"
 	EnvSignInSettingsID = "RAIDEN_SIGNIN_SETTINGS_ID"
+	EnvTerminalSecretID = "RAIDEN_TERMINAL_SECRET_ID"
 )
 
 // SecretReader reads one secret store. found is false when the store has no value yet.
@@ -28,18 +29,20 @@ type SecretReader interface {
 	SecretString(ctx context.Context, id string) (value string, found bool, err error)
 }
 
-// signInSettings is the sign-in settings store's value: everything but the client secret.
+// signInSettings is the sign-in settings store's value: everything but the client secrets.
 type signInSettings struct {
 	ClientID         string   `json:"clientId"`
+	TerminalClientID string   `json:"terminalClientId"`
 	AllowedRedirects []string `json:"allowedRedirects"`
 	AllowedOrigins   []string `json:"allowedOrigins"`
 }
 
-// AuthFromStores reads the client secret store and the sign-in settings store once, at start.
-// An empty store leaves sign-in off (nil, nil). A store that cannot be read is an error, so the
+// AuthFromStores reads the client secret store, the sign-in settings store and the terminal App's
+// secret store once, at start. An empty store of the first two leaves sign-in off (nil, nil). An
+// empty terminal secret store, or none named, leaves only saving daily updates off. A store that cannot be read is an error, so the
 // instance fails to start and health fails instead of answering ok (D7, G11). Errors never carry
 // a store's value (G7).
-func AuthFromStores(ctx context.Context, r SecretReader, secretID, settingsID string) (*AuthConfig, error) {
+func AuthFromStores(ctx context.Context, r SecretReader, secretID, settingsID, terminalSecretID string) (*AuthConfig, error) {
 	secret, secretFound, err := r.SecretString(ctx, secretID)
 	if err != nil {
 		return nil, fmt.Errorf("read client secret store: %w", err)
@@ -47,6 +50,12 @@ func AuthFromStores(ctx context.Context, r SecretReader, secretID, settingsID st
 	raw, settingsFound, err := r.SecretString(ctx, settingsID)
 	if err != nil {
 		return nil, fmt.Errorf("read sign-in settings store: %w", err)
+	}
+	var terminalSecret string
+	if terminalSecretID != "" {
+		if terminalSecret, _, err = r.SecretString(ctx, terminalSecretID); err != nil {
+			return nil, fmt.Errorf("read terminal client secret store: %w", err)
+		}
 	}
 	if !secretFound || !settingsFound || secret == "" {
 		return nil, nil
@@ -56,10 +65,12 @@ func AuthFromStores(ctx context.Context, r SecretReader, secretID, settingsID st
 		return nil, errors.New("sign-in settings store does not hold valid settings")
 	}
 	return &AuthConfig{
-		ClientID:         s.ClientID,
-		ClientSecret:     secret,
-		AllowedRedirects: s.AllowedRedirects,
-		AllowedOrigins:   s.AllowedOrigins,
+		ClientID:             s.ClientID,
+		ClientSecret:         secret,
+		TerminalClientID:     s.TerminalClientID,
+		TerminalClientSecret: terminalSecret,
+		AllowedRedirects:     s.AllowedRedirects,
+		AllowedOrigins:       s.AllowedOrigins,
 	}, nil
 }
 
@@ -77,7 +88,7 @@ func LoadAuth(ctx context.Context, open func(context.Context) (SecretReader, err
 	if err != nil {
 		return nil, err
 	}
-	return AuthFromStores(ctx, r, secretID, settingsID)
+	return AuthFromStores(ctx, r, secretID, settingsID, os.Getenv(EnvTerminalSecretID))
 }
 
 // AWSStores reads each store from the service its identifier belongs to: a name that starts with

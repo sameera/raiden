@@ -1,4 +1,4 @@
-// Story #98: the two settings stores in the backend stack (D6, G7, G12).
+// Story #98: the settings stores in the backend stack (D6, G7, G12).
 import { mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -16,9 +16,9 @@ const template: Template = Template.fromStack(
 );
 
 describe("settings stores", () => {
-    it("creates exactly two stores with no value, which the stack never writes (D6)", () => {
+    it("creates exactly three stores with no value, which the stack never writes (D6)", () => {
         const secrets = template.findResources("AWS::SecretsManager::Secret");
-        expect(Object.keys(secrets)).toHaveLength(2);
+        expect(Object.keys(secrets)).toHaveLength(3);
         for (const s of Object.values(secrets) as any[]) {
             expect(s.Properties.SecretString).toBeUndefined();
             expect(s.Properties.GenerateSecretString).toBeUndefined();
@@ -40,13 +40,13 @@ describe("settings stores", () => {
         expect(names.some((n) => /GITHUB_CLIENT_SECRET|GITHUB_CLIENT_ID/.test(n))).toBe(false);
     });
 
-    it("lets the role read only its two stores (G12)", () => {
+    it("lets the role read only its three stores (G12)", () => {
         const statements = Object.values(template.findResources("AWS::IAM::Policy")).flatMap(
             (p: any) => p.Properties.PolicyDocument.Statement as any[],
         );
         const reads = statements.filter((s) => [s.Action].flat().some((a: string) => a.startsWith("secretsmanager:")));
         expect(reads.flatMap((s) => [s.Action].flat())).toEqual(["secretsmanager:GetSecretValue"]);
-        expect([reads[0].Resource].flat()).toHaveLength(2);
+        expect([reads[0].Resource].flat()).toHaveLength(3);
     });
 
     it("outputs the store identifiers the settings and web view commands need", () => {
@@ -65,7 +65,7 @@ describe("settings stores in SSM", () => {
         ssm.resourceCountIs("AWS::SSM::Parameter", 0);
     });
 
-    it("names the two parameters to the function and the commands", () => {
+    it("names the three parameters to the function and the commands", () => {
         ssm.hasResourceProperties("AWS::Lambda::Function", {
             Environment: {
                 Variables: Match.objectLike({
@@ -78,16 +78,34 @@ describe("settings stores in SSM", () => {
         ssm.hasOutput("SignInSettingsArn", { Value: "/raiden/signin-settings" });
     });
 
-    it("lets the role read only its two parameters", () => {
+    it("lets the role read only its three parameters", () => {
         const statements = Object.values(ssm.findResources("AWS::IAM::Policy")).flatMap(
             (p: any) => p.Properties.PolicyDocument.Statement as any[],
         );
         const actions: string[] = statements.flatMap((s) => [s.Action].flat());
         expect(actions.filter((a) => /^(ssm|secretsmanager):/.test(a))).toEqual(["ssm:GetParameter"]);
         const resources: unknown[] = [statements.find((s) => s.Action === "ssm:GetParameter").Resource].flat();
-        expect(resources).toHaveLength(2);
+        expect(resources).toHaveLength(3);
         expect(JSON.stringify(resources)).toContain("parameter/raiden/github-client-secret");
         expect(JSON.stringify(resources)).toContain("parameter/raiden/signin-settings");
+    });
+});
+
+describe("the terminal App's secret store", () => {
+    it("is named to the function, never its value, in either store (362:G30)", () => {
+        const ssm: Template = Template.fromStack(
+            new BackendStack(new App(), BACKEND_STACK, { codePath: join(dir, "lambda.zip"), secretStore: "ssm" }),
+        );
+        for (const t of [template, ssm]) {
+            t.hasResourceProperties("AWS::Lambda::Function", {
+                Environment: { Variables: Match.objectLike({ RAIDEN_TERMINAL_SECRET_ID: Match.anyValue() }) },
+            });
+            t.hasOutput("TerminalClientSecretArn", {});
+            const json: string = JSON.stringify(t.toJSON());
+            expect(json).not.toContain("GITHUB_TERMINAL_CLIENT_SECRET");
+            expect(json).not.toContain("SecretString");
+        }
+        ssm.hasOutput("TerminalClientSecretArn", { Value: "/raiden/github-terminal-client-secret" });
     });
 });
 

@@ -16,7 +16,8 @@ they never change the team's stored data.
   If it is unset, each command asks `AWS Profile [default]:`. If `AWS_ACCESS_KEY_ID` is set and `AWS_PROFILE` is not,
   the commands use those keys and do not ask.
 - **A registered GitHub App**, as [Set up the GitHub App for sign-in](github-app.md) describes. Keep its client ID and
-  client secret ready.
+  client secret ready. To let terminal tools save daily updates, also
+  [register the App for terminals](github-app.md#register-a-second-app-for-terminals).
 
 You do not need the AWS command-line tool.
 
@@ -47,7 +48,7 @@ There are two stacks:
 
 | Stack | Holds |
 |---|---|
-| `RaidenBackend` | The `raiden` DynamoDB table, the `raiden-backend` Lambda function, its function URL (the backend address), its role, its log group, and two Secrets Manager stores: `raiden/github-client-secret` and `raiden/signin-settings` (see [Choose the settings store](#choose-the-settings-store)) |
+| `RaidenBackend` | The `raiden` DynamoDB table, the `raiden-backend` Lambda function, its function URL (the backend address), its role, its log group, and three Secrets Manager stores: `raiden/github-client-secret`, `raiden/github-terminal-client-secret` and `raiden/signin-settings` (see [Choose the settings store](#choose-the-settings-store)) |
 | `RaidenWeb` | A private S3 bucket for the web view files, and a CloudFront distribution in front of it (the web view address) |
 
 The table keeps its data when its stack changes or is deleted, and its deletion protection is on. A backend update never
@@ -62,8 +63,8 @@ The GitHub App settings live in one of two AWS services. Set `RAIDEN_SECRET_STOR
 | unset, blank or `secrets-manager` | AWS Secrets Manager | billed per secret per month |
 | `ssm` | SSM Parameter Store, `SecureString`, encrypted with the account's `aws/ssm` key | no charge for standard parameters |
 
-With `ssm`, the stack creates no store. `pnpm aws:settings` creates the parameters `/raiden/github-client-secret` and
-`/raiden/signin-settings`. Deleting the stack leaves them in the account.
+With `ssm`, the stack creates no store. `pnpm aws:settings` creates the parameters `/raiden/github-client-secret`,
+`/raiden/signin-settings` and, with an App for terminals, `/raiden/github-terminal-client-secret`. Deleting the stack leaves them in the account.
 
 `pnpm aws:setup` and `pnpm aws:update-backend` apply the value. The other commands follow what is deployed.
 
@@ -73,8 +74,8 @@ With `ssm`, the stack creates no store. `pnpm aws:settings` creates the paramete
 2. Run `pnpm aws:update-backend`. Sign-in is off from here until the next step.
 3. Run `pnpm aws:settings`. No setting is copied from the old store.
 
-Switching to `ssm` deletes the two secrets. AWS may keep a deleted secret's name reserved for some days, so switching
-straight back can fail. Switching to `secrets-manager` leaves the two parameters; delete them yourself.
+Switching to `ssm` deletes the three secrets. AWS may keep a deleted secret's name reserved for some days, so switching
+straight back can fail. Switching to `secrets-manager` leaves the parameters; delete them yourself.
 
 Keep the value in the file. A backend deploy without it moves the deployment back to Secrets Manager.
 
@@ -132,13 +133,21 @@ manually. If the file is missing or incomplete, it uses the manual prompts:
 - the **client secret**, at a hidden prompt;
 - the **allowed return addresses** and the **allowed origins**. It suggests both from the web view address and the
   extension ID. Press Enter to accept a suggestion. The suggestions still add the extension's return address and
-  origin. The extension no longer uses them, so you may delete them from the suggestion; the web view's address is enough.
+  origin. The extension no longer uses them, so you may delete them from the suggestion; the web view's address is enough;
+- the **client ID of the App for terminals**. Leave it blank if the team has none: saving daily updates is then off.
+  A blank answer on a later run turns saving off again;
+- with that ID, the App's **client secret**, at a hidden prompt.
+
+The production file may supply the last two as `GITHUB_TERMINAL_CLIENT_ID` and `GITHUB_TERMINAL_CLIENT_SECRET`. The
+command refuses one without the other, and the same client ID for both Apps, and then stores nothing. It ends by saying
+whether saving daily updates is on.
 
 The command takes no arguments, so the secret never goes in your shell history. It writes nothing to disk. To script
 the manual prompts, pipe the answers to its standard input, one per line, in the order above. If the production file is
 complete, put `no` on the first line to choose the manual prompts.
 
-The client secret goes to `raiden/github-client-secret`. Everything else goes to `raiden/signin-settings`. With
+The client secret goes to `raiden/github-client-secret`, and the secret of the App for terminals to
+`raiden/github-terminal-client-secret`. Everything else goes to `raiden/signin-settings`. With
 `RAIDEN_SECRET_STORE='ssm'`, these are the parameters of the same names. The command then
 restarts the backend function, waits for the restart and checks health. The next request uses the new values. No code is
 rebuilt.
@@ -149,6 +158,9 @@ next backend update. That is expected.
 If the client ID changed, run `pnpm aws:update-web` afterwards, so the web view uses the same client ID as the backend.
 
 ## Update the backend
+
+To turn on saving daily updates on an existing deployment, run `pnpm aws:update-backend` first, then
+`pnpm aws:settings`. No web view update is needed, and nobody has to sign in again.
 
 When a release adds objective owners, update the backend before the web view: run `pnpm aws:update-backend`, then
 `pnpm aws:update-web`. A newer web view in front of an older backend cannot save owners, because the older backend
@@ -222,7 +234,7 @@ The CloudFormation execution role then creates the resources. Your credentials n
 
 | Command | Action | Resource |
 |---|---|---|
-| `pnpm aws:settings` | `secretsmanager:PutSecretValue` | `raiden/github-client-secret-*`, `raiden/signin-settings-*` |
+| `pnpm aws:settings` | `secretsmanager:PutSecretValue` | `raiden/github-client-secret-*`, `raiden/github-terminal-client-secret-*`, `raiden/signin-settings-*` |
 | `pnpm aws:settings` | `lambda:GetFunctionConfiguration`, `lambda:UpdateFunctionConfiguration`, `lambda:GetFunction` | the `raiden-backend` function |
 | `pnpm aws:setup`, `pnpm aws:update-web` | `secretsmanager:GetSecretValue` | `raiden/signin-settings-*` only |
 | `pnpm aws:setup`, `pnpm aws:update-web` | `s3:ListBucket` | the `RaidenWeb` bucket |
@@ -233,14 +245,14 @@ With `RAIDEN_SECRET_STORE='ssm'`, these replace the two `secretsmanager` rows:
 
 | Command | Action | Resource |
 |---|---|---|
-| `pnpm aws:settings` | `ssm:PutParameter` | `parameter/raiden/github-client-secret`, `parameter/raiden/signin-settings` |
+| `pnpm aws:settings` | `ssm:PutParameter` | `parameter/raiden/github-client-secret`, `parameter/raiden/github-terminal-client-secret`, `parameter/raiden/signin-settings` |
 | `pnpm aws:setup`, `pnpm aws:update-web` | `ssm:GetParameter` | `parameter/raiden/signin-settings` only |
 
 Secrets Manager adds a random suffix to each secret's ARN, so a policy names the secrets with a trailing `-*`. `lambda:GetFunction` is what the settings command calls while it waits for the function to finish its update.
 
 Every command also calls `cloudformation:DescribeStacks` to read the stack outputs.
 
-No command needs to read the client secret store. Only the backend function reads it.
+No command needs to read either client secret store. Only the backend function reads it.
 
 ## Build the extension against the deployment
 

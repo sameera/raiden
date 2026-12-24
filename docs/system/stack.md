@@ -20,7 +20,7 @@ Self-hosted per team; no multi-tenant SaaS.
 
 - **Language**: Go
 - **Runtime**: AWS Lambda (`provided.al2023`), source in `backend/`
-- **Authentication**: GitHub App (user-to-server tokens for user actions, installation tokens for background work)
+- **Authentication**: GitHub App (user-to-server tokens for user actions, installation tokens for background work), plus a second, read-only GitHub App with device flow for terminal tools
 - **External API**: GitHub Projects V2 (GraphQL) and GitHub REST
 
 ## Database

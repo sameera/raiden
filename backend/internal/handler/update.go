@@ -16,7 +16,8 @@ import (
 	"github.com/raiden/raiden/backend/internal/store"
 )
 
-// The daily update save (epic #362, stories #365 and #366). It serves programs outside a browser. It
+// The daily update save (epic #362, stories #365, #366 and #367). It serves programs outside a browser,
+// and accepts only a sign-in from the team's App for terminals. It
 // keeps one update per issue, engineer and day, in a second partition of the repository, apart from
 // the planning records. The engineer is whoever GitHub says the token belongs to, and only an
 // engineer with write access to the repository saves there. It reads GitHub with the caller's token and never writes to GitHub. The
@@ -33,19 +34,19 @@ const (
 )
 
 var (
-	errBrowser         = &syncError{http.StatusForbidden, "browser-not-accepted"}
-	errSignInNeeded    = &syncError{http.StatusUnauthorized, "sign-in-needed"}
-	errUnreadable      = &syncError{http.StatusBadRequest, "unreadable-request"}
-	errInvalidField    = &syncError{http.StatusBadRequest, "invalid-field"}
-	errNoWriteAccess   = &syncError{http.StatusForbidden, "no-write-access"}
-	errRepoUnreadable  = &syncError{http.StatusForbidden, "repository-unreadable"}
-	errIssueNotFound   = &syncError{http.StatusNotFound, "issue-not-found"}
-	errUpdatesUnrouted = &syncError{http.StatusNotFound, "not found"}
+	errBrowser        = &syncError{http.StatusForbidden, "browser-not-accepted"}
+	errSignInNeeded   = &syncError{http.StatusUnauthorized, "sign-in-needed"}
+	errUnreadable     = &syncError{http.StatusBadRequest, "unreadable-request"}
+	errInvalidField   = &syncError{http.StatusBadRequest, "invalid-field"}
+	errNoWriteAccess  = &syncError{http.StatusForbidden, "no-write-access"}
+	errRepoUnreadable = &syncError{http.StatusForbidden, "repository-unreadable"}
+	errIssueNotFound  = &syncError{http.StatusNotFound, "issue-not-found"}
+	errSavingNotSetUp = &syncError{http.StatusServiceUnavailable, "saving-not-set-up"}
 )
 
 // updateReasons is every reason a save is refused with. The published page lists each one.
 var updateReasons = []string{
-	errUpdatesUnrouted.cause, errBrowser.cause, errSignInNeeded.cause, errUnreadable.cause, errInvalidField.cause,
+	errSavingNotSetUp.cause, errBrowser.cause, errSignInNeeded.cause, errUnreadable.cause, errInvalidField.cause,
 	errRepoUnreadable.cause, errNoWriteAccess.cause,
 	errIssueNotFound.cause, errRateLimit.cause, errGitHub.cause, errStore.cause,
 }
@@ -84,6 +85,9 @@ func (h *Handler) saveUpdate(ctx context.Context, req events.APIGatewayV2HTTPReq
 		slog.InfoContext(ctx, "daily update refused", "request_id", req.RequestContext.RequestID, "cause", e.cause)
 		return failWith(e, nil)
 	}
+	if !h.Auth.savesUpdates() || h.Store == nil {
+		return refuse(errSavingNotSetUp)
+	}
 	if namesOrigin(req) {
 		return refuse(errBrowser)
 	}
@@ -97,6 +101,9 @@ func (h *Handler) saveUpdate(ctx context.Context, req events.APIGatewayV2HTTPReq
 			slog.InfoContext(ctx, "daily update refused", "request_id", req.RequestContext.RequestID, "cause", fail.cause, "field", field)
 			return respond(fail.status, map[string]string{"error": fail.cause, "field": field})
 		}
+		return refuse(fail)
+	}
+	if fail := h.Auth.terminalToken(ctx, token); fail != nil {
 		return refuse(fail)
 	}
 	gh := &graphClient{api: h.Auth.apiURL(), http: h.Auth.client(), token: token}

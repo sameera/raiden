@@ -8,13 +8,74 @@ whole. Nothing from the earlier save is kept. Raiden posts nothing to GitHub and
 No Raiden page shows updates yet, so the answer to a save is how you see what Raiden kept.
 
 **Not ready for a team yet.** Do not release or update a deployed backend from a version that has this request until
-[#367](https://github.com/sameera/raiden/issues/367) is done. It adds the check that refuses sign-ins from other
-programs.
+[#367](https://github.com/sameera/raiden/issues/367) has proved two things against real GitHub: that the role check
+works through the read-only App on a private and on a public repository, and that a sign-in renews after its first 8
+hours.
 
 ## Sign in
 
-Terminal sign-in is not built yet ([#367](https://github.com/sameera/raiden/issues/367)). To test against a local
-backend, use the GitHub token of a web view sign-in.
+Saving takes a sign-in from your team's [App for terminals](github-app.md#register-a-second-app-for-terminals) and
+from nothing else. A web view sign-in, a personal access token and the GitHub command-line tool's sign-in are all
+answered with `sign-in-needed`.
+
+The engineer gives the tool only the backend's address. You need no client secret and no personal access token. Send
+no `Origin` header on any request to Raiden. Send `accept: application/json` and a form body
+(`application/x-www-form-urlencoded`) on each request to GitHub.
+
+**Never approve a code you did not ask for.** Whoever started that sign-in gets to act as you. To end a sign-in, go to
+GitHub **Settings → Applications → Authorized GitHub Apps** and choose **Revoke** beside your team's App.
+
+### Once
+
+1. Ask the backend which App to use: `GET /updates/sign-in`. It needs no sign-in and answers
+   `{"clientId": "..."}`. It refuses with `saving-not-set-up` when the team has no App for terminals, and with
+   `browser-not-accepted` when the request names an `Origin`.
+2. Ask GitHub for a code:
+
+   ```text
+   POST https://github.com/login/device/code
+   client_id=<client ID>
+   ```
+
+   GitHub answers `device_code`, `user_code`, `verification_uri`, `expires_in` and `interval`.
+3. Show the engineer `user_code` and `verification_uri`. They open the address, type the code and approve. Keep
+   `device_code` to yourself.
+4. Every `interval` seconds, ask whether they have approved:
+
+   ```text
+   POST https://github.com/login/oauth/access_token
+   client_id=<client ID>&device_code=<device_code>&grant_type=urn:ietf:params:oauth:grant-type:device_code
+   ```
+
+   GitHub answers with `access_token`, `expires_in`, `refresh_token` and `refresh_token_expires_in`, or with `error`:
+
+   | `error` | What to do |
+   |---|---|
+   | `authorization_pending` | Ask again after `interval` seconds. |
+   | `slow_down` | Add 5 seconds to `interval` and ask again. |
+   | `expired_token` | The code lapsed. Start again at step 2. |
+   | `access_denied` | The engineer refused. Stop. |
+
+5. Keep both tokens on the engineer's machine, where only the engineer can read them.
+
+### Before a save, when the access token has lapsed
+
+The access token lasts 8 hours, so it has usually lapsed by the next day. The renewal token works once and lasts about
+6 months. Renew with GitHub itself. Raiden never sees the renewal token.
+
+```text
+POST https://github.com/login/oauth/access_token
+client_id=<client ID>&grant_type=refresh_token&refresh_token=<refresh_token>
+```
+
+- GitHub answers a new pair, and the old pair stops working. Store the new pair before you use the new access token.
+- Let only one copy of the tool renew at a time. A second renewal with the same token is refused.
+- Start a new sign-in only when GitHub refuses the renewal, with `bad_refresh_token` for example. A network fault or
+  a GitHub outage is not a refusal: try again later.
+
+When a save is answered `sign-in-needed`, renew and send it again. If the renewal is refused, sign in again. If a
+freshly renewed token is still answered `sign-in-needed`, the tool is using another App's client ID: ask the backend
+again and sign in.
 
 ## Who may save
 
@@ -88,7 +149,7 @@ it was kept for. `nextStep` and `eta` are empty strings when there is no next st
 
 ## Refusals
 
-A refused request keeps nothing. The body holds one reason in `error`, such as `{"error": "sign-in-needed"}`. A wrong
+A refused request keeps nothing. No other refusal means that a new sign-in is needed. The body holds one reason in `error`, such as `{"error": "sign-in-needed"}`. A wrong
 field also names the field: `{"error": "invalid-field", "field": "eta"}`.
 
 Raiden names the first wrong field in the order of the table above. For a next step without an ETA, or an ETA without a
@@ -96,9 +157,9 @@ next step, it names the missing one. It reports one wrong field at a time.
 
 | Status | `error` | Meaning | What to do |
 |---|---|---|---|
-| 404 | `not found` | This backend has no sign-in set up, so it saves no updates. | Ask the lead to set it up. |
+| 503 | `saving-not-set-up` | The backend has no App for terminals, or GitHub rejects its stored settings. | Ask the lead to set it up. |
 | 403 | `browser-not-accepted` | The request named an `Origin`. | Send it from outside a browser, with no `Origin` header. |
-| 401 | `sign-in-needed` | No token was sent, or GitHub rejects it because it expired or was revoked. | Sign in again. |
+| 401 | `sign-in-needed` | No token was sent, it expired or was revoked, or your team's App for terminals did not issue it. | Renew, and if GitHub refuses, sign in again. |
 | 400 | `unreadable-request` | The body is not a JSON object. | Fix the body. |
 | 400 | `invalid-field` | The field named in `field` breaks its rule. | Fix that field. |
 | 403 | `repository-unreadable` | The repository does not exist, or this sign-in cannot read it. | Check `owner` and `name`, and the App's installation. |

@@ -83,7 +83,7 @@ func TestUpdateNeedsASignIn(t *testing.T) {
 			r := updateReq(updateJSON(update()))
 			c.break_(rig, &r)
 			_, got := rig.send(t, r)
-			signIn := c.name == "no token" || c.name == "a token GitHub rejects"
+			signIn := c.name == "no token" || c.name == "a token GitHub rejects" || c.name == "a sign-in from another App"
 			return (got["error"] == "sign-in-needed") == signIn
 		})
 	})

@@ -135,10 +135,10 @@ func (h *Handler) Handle(ctx context.Context, req events.APIGatewayV2HTTPRequest
 		return respond(http.StatusNotFound, map[string]string{"error": "not found"}), nil
 	case "POST /updates", "OPTIONS /updates":
 		route = routeKey
-		if h.Auth != nil && h.Store != nil {
-			return h.saveUpdate(ctx, req), nil
-		}
-		return failWith(errUpdatesUnrouted, nil), nil
+		return h.saveUpdate(ctx, req), nil
+	case "GET /updates/sign-in", "OPTIONS /updates/sign-in":
+		route = routeKey
+		return h.terminalSetup(req), nil
 	default:
 		return respond(http.StatusNotFound, map[string]string{"error": "not found"}), nil
 	}

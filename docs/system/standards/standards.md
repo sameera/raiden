@@ -21,7 +21,7 @@ Raiden has no code yet. These are the decisions already made. Add exemplar paths
 
 ### GitHub App for authentication
 
-**Decision**: Authenticate through a GitHub App. User actions use user-to-server tokens; background sync uses installation tokens.
+**Decision**: Authenticate through the team's own two GitHub Apps. The main App signs people in to the web view. The terminal App is read-only and signs engineers in from a terminal with device flow, only to save daily updates. Only the main App has write permissions. Only the terminal App has device flow on. User actions use user-to-server tokens; background sync uses installation tokens.
 
 **Rationale**: Fine-grained permissions and webhooks; actions on GitHub stay attributable to the user.
 
