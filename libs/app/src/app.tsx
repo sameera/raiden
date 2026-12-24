@@ -16,6 +16,8 @@ import { RepoSettings } from "./reposettings.tsx";
 import { CacheSettings } from "./cachesettings.tsx";
 import { RepoContext, useAllProjects, useRepo, useRepoStore, type RepoStore } from "./repo.tsx";
 import { useRepoList } from "./repolist.ts";
+import { pickerRepos, useExcludedProjects } from "./pickerprojects.ts";
+import { PickerSettings } from "./pickersettings.tsx";
 import { pickAllProjects, pickRepository, REMEMBERED, useRemembered } from "./remember.ts";
 import type { PreferenceStore } from "./mount.tsx";
 import { dropPerson } from "./groomingcache.ts";
@@ -118,6 +120,8 @@ function Shell({
         }
     }, [allProjects]);
     useRemembered(pickable, auth?.login, prefs, repoStore);
+    // Read before the list, so the picker never shows a project the person left out.
+    const exclusions = useExcludedProjects(pickable ? auth?.login : undefined, prefs);
     const list = useRepoList(pickable ? protectedGateway : undefined, auth?.login, (fresh) => {
         // A complete list without the current repository means the person lost it (D7).
         const now = repoStore?.get();
@@ -176,6 +180,21 @@ function Shell({
                         >
                             Sign Out from Raiden
                         </button>
+                    </section>
+                ) : page === "settings" && banner && auth?.login ? (
+                    // The project list needs no current repository; the sections below it do.
+                    <section class="rd-page" aria-labelledby="rd-page-settings">
+                        <Eyebrow name="Settings" />
+                        <h1 class="rd-text-view-title" id="rd-page-settings">Settings</h1>
+                        <PickerSettings repos={list.repos} loading={list.loading} excluded={exclusions.excluded} onShow={exclusions.show} />
+                        {current && live ? (
+                            <>
+                                <RepoSettings gateway={live.gateway} login={live.login} repo={current} />
+                                <CacheSettings gateway={live.gateway} login={live.login} repo={current} />
+                            </>
+                        ) : (
+                            <PickPrompt />
+                        )}
                     </section>
                 ) : allProjects && page === "grooming" ? (
                     <AllProjectsPage gateway={protectedGateway} login={auth?.login ?? undefined} reachable={list.repos} complete={list.complete} bandFilters={bandFilters} onBandFilters={(value: BandFilters) => {
@@ -240,8 +259,8 @@ function Shell({
                             current={current}
                             allProjects={allProjects}
                             onPickAll={() => pickAllProjects(repoStore, prefs, auth.login!)}
-                            repos={list.repos}
-                            loading={list.loading}
+                            repos={pickerRepos(list.repos, exclusions.excluded)}
+                            loading={list.loading || exclusions.excluded === null}
                             open={menu === "repo"}
                             onOpenChange={(o: boolean) => setMenu(o ? "repo" : null)}
                             onPick={(repo) => pickRepository(repoStore, prefs, auth.login!, repo)}

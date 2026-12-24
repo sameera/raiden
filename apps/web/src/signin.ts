@@ -20,8 +20,8 @@ export const PENDING_KEY: string = "raiden:signin-pending";
 // Set in this tab's session storage by Sign out. It holds no secret, only the mark "1" (G21).
 export const SIGNED_OUT_KEY: string = "raiden:signed-out";
 const REFRESH_LOCK: string = "raiden:signin-refresh";
-// The picker's two stored values and the preference prefix, as the shared prefs write them.
-const PERSONAL_KEYS: string[] = ["raiden:repository", "raiden:repositories"];
+// The picker's stored values and the preference prefix, as the shared prefs write them.
+const PERSONAL_KEYS: string[] = ["raiden:repository", "raiden:repositories", "raiden:excludedProjects"];
 
 interface LockManagerLike {
     request<T>(name: string, run: () => Promise<T>): Promise<T>;
