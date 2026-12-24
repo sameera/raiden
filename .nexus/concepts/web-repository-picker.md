@@ -1,8 +1,8 @@
 ---
 title: Web View Repository Picker
 aliases: [repo picker, remembered repository, kept repository list, reachable list]
-touches: [raiden-banner, repository-context, raiden-web-view, github-client, github-sign-in, web-view-sign-out, repository-menu, all-projects-load]
-last_updated_by: "#337"
+touches: [raiden-banner, repository-context, raiden-web-view, github-client, github-sign-in, web-view-sign-out, repository-menu, all-projects-load, picker-excluded-projects]
+last_updated_by: "#351"
 status: active
 verification: verified
 ---
@@ -25,7 +25,7 @@ Only a complete list counts, meaning every request succeeded. A complete list re
 
 ## Key Invariants
 
-1. The repository menu lists every repository reachable through Raiden's GitHub App, including accounts with several hundred.
+1. The picker lists every reachable repository except those the person unticked in Settings. With nothing unticked, it lists all of them.
 2. A person never sees, or opens on, another person's kept list or remembered repository.
 3. Only a complete list replaces the kept list or clears the remembered repository.
 4. The stored values hold only a login and repository owners, names and addresses, never a token or sign-in data.
@@ -42,6 +42,7 @@ Only a complete list counts, meaning every request succeeded. A complete list re
 - [web-view-sign-out](web-view-sign-out.md) — sign out removes both stored values, because they hold private repository names.
 - [repository-menu](repository-menu.md) — the menu lists this list, and a pick from the menu becomes the remembered repository.
 - [all-projects-load](all-projects-load.md) — All Projects starts discovery only from a complete reachable list.
+- [picker-excluded-projects](picker-excluded-projects.md) — the picker leaves out the repositories the person unticked in Settings, and Settings lists the picker's full reachable list.
 
 ## Decision Log
 
@@ -56,3 +57,6 @@ The picker page would pass the 400-word cap if the search rules stayed in it. Th
 
 ### 2026-12-19 — #337 — The All Projects choice is remembered in the same value, and the list reports when it is complete
 The All Projects choice is stored in the same login-tagged value as the remembered repository, and a fresh complete list never clears it. Sign-out already removes this value and a value from another login is already ignored, so "signing out clears that choice" needs no new code; only the complete-list rule had to skip All Projects, or the first list load would undo the choice. The list now reports when a complete fresh load has arrived, and All Projects waits for it, because a kept or failed list would look empty and show the no-sprints message wrongly. The new neighbour all-projects-load is recorded in this entry. Refuted alternative: a separate stored key for All Projects, which keeps the repository value's shape but needs its own sign-out removal, its own login check and a rule for which key wins.
+
+### 2026-12-24 — #351 — The picker leaves out the repositories the person unticked
+Invariant 1 said that the menu lists every reachable repository, including accounts with several hundred. It now excepts the repositories the person unticked in Settings. The person controls which repositories the picker lists, and all are listed unless they filter. The lead accepted this change of the invariant. The load itself is unchanged: it still reads every page of every installation. The new neighbour picker-excluded-projects is recorded in this entry. Refuted alternative: none.

@@ -1,8 +1,8 @@
 ---
 title: Web View Sign-Out
 aliases: [sign out, sign-out, account menu sign out, signed-out marker]
-touches: [github-sign-in, raiden-web-view, raiden-banner, web-repository-picker, github-client, raiden-app-shell, framed-web-view, people-copy]
-last_updated_by: "#265"
+touches: [github-sign-in, raiden-web-view, raiden-banner, web-repository-picker, github-client, raiden-app-shell, framed-web-view, people-copy, picker-excluded-projects]
+last_updated_by: "#351"
 status: active
 verification: verified
 ---
@@ -15,7 +15,7 @@ A signed-in person can choose Sign out in the avatar menu of the web view's bann
 
 The shell offers Sign out only when the host supplies a sign-out step. The web view supplies one. The extension does not.
 
-Sign out takes the browser lock that the GitHub client takes around a token renewal, so it waits for a renewal under way. Under that lock it removes the stored sign-in first. It then removes the pending sign-in attempt, the remembered repository and the kept repository list. It keeps the layout choices. It sets a one-time marker in this tab. A storage error does not stop it.
+Sign out takes the browser lock that the GitHub client takes around a token renewal, so it waits for a renewal under way. Under that lock it removes the stored sign-in first. It then removes the pending sign-in attempt, the remembered repository, the kept repository list and the excluded projects. It keeps the layout choices. It sets a one-time marker in this tab. A storage error does not stop it.
 
 It sends no request to GitHub or to the backend. It does not revoke the token or the App.
 
@@ -25,7 +25,7 @@ While the marker is present, the sign-in screen says this browser may still be s
 
 ## Key Invariants
 
-1. Sign out removes the sign-in, the pending attempt, the remembered repository and the kept list, and keeps the layout choices.
+1. Sign out removes the sign-in, the pending attempt, the remembered repository, the kept list and the excluded projects, and keeps the layout choices.
 2. A token renewal never writes a sign-in back after a sign-out.
 3. Sign out sends no request, and it never revokes the token or the App at GitHub.
 4. After sign out, no page content and no repository list shows until the person signs in again.
@@ -42,6 +42,7 @@ While the marker is present, the sign-in screen says this browser may still be s
 - [raiden-app-shell](raiden-app-shell.md) — the shell shows Sign out only when the host supplies the step, and shows the sign-in screen at once.
 - [framed-web-view](framed-web-view.md) — in framed mode, Sign out sits in the sidebar and the reload keeps the fragment.
 - [people-copy](people-copy.md) — sign out removes every people copy, because it holds names and team membership as one person saw them.
+- [picker-excluded-projects](picker-excluded-projects.md) — sign out removes the stored excluded projects, so the next sign-in starts with nothing excluded.
 
 ## Decision Log
 
@@ -56,3 +57,6 @@ The extension no longer signs in, so there is no second sign-in for the web view
 
 ### 2026-12-11 — #265 — Reciprocal link from people-copy
 The people copy page names this page as a neighbour: sign out removes every people copy together with the Grooming copies.
+
+### 2026-12-24 — #351 — Sign out also removes the excluded projects
+The choice of projects left out of the picker belongs to one person in one browser. Sign out clears it, as it clears the last picked repository. The new neighbour picker-excluded-projects is recorded in this entry. Refuted alternative: none.

@@ -1,8 +1,8 @@
 ---
 title: Repository Menu
 aliases: [repository menu, searchable repository menu, repo menu, repository search]
-touches: [raiden-banner, web-repository-picker, repository-context, all-projects-view]
-last_updated_by: "#337"
+touches: [raiden-banner, web-repository-picker, repository-context, all-projects-view, picker-excluded-projects]
+last_updated_by: "#351"
 status: active
 verification: verified
 ---
@@ -13,7 +13,7 @@ The repository menu is the searchable list a person opens from the repository br
 
 ## How It Works
 
-Selecting the breadcrumb opens the menu with an empty search box that has focus. The menu lists every loaded repository as owner/name, in owner-then-name order. It scrolls within a fixed height and does not page.
+Selecting the breadcrumb opens the menu with an empty search box that has focus. The menu lists every loaded repository as owner/name, in owner-then-name order, without those the person excluded in Settings. While any is excluded, a note below the list says so. It scrolls within a fixed height and does not page.
 
 Typing filters the loaded list in memory, with no request. An entry matches when its owner/name text contains the typed text, ignoring case and spaces at either end. Matches keep their order, with no ranking. The first match is highlighted after each change.
 
@@ -41,6 +41,7 @@ When typed text matches nothing, the menu says "No repository matches". While an
 - [web-repository-picker](web-repository-picker.md) — the menu lists the picker's loaded list, and a pick becomes the remembered repository.
 - [repository-context](repository-context.md) — a pick sets the shared current repository, and the menu marks it as selected.
 - [all-projects-view](all-projects-view.md) — picking All Projects from the menu opens the All Projects view on Grooming.
+- [picker-excluded-projects](picker-excluded-projects.md) — the menu lists only the repositories the person has not excluded, and its note points to Settings.
 
 ## Decision Log
 
@@ -49,3 +50,6 @@ The picker page would pass the 400-word cap if the search rules stayed in it, so
 
 ### 2026-12-19 — #337 — All Projects is an option in the banner's repository menu only
 The menu lists All Projects first, and the breadcrumb reads All Projects while it is chosen. The option lives only in the banner's menu, and the framed web view and the extension have no banner menu, so the option cannot appear there. Matching All Projects against the typed text keeps the menu's one contains rule. The new neighbour all-projects-view is recorded in this entry. Refuted alternative: none.
+
+### 2026-12-24 — #351 — The menu omits excluded repositories and says so
+The menu receives the loaded list without the repositories the person excluded, so neither the list nor the search finds them. A note below the list says that more projects can be enabled in Settings, because a missing project could be mistaken for lost access. The new neighbour picker-excluded-projects is recorded in this entry. Refuted alternative: none.
