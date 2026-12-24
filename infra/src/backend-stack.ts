@@ -1,5 +1,5 @@
 // The backend stack: the Raiden table, the backend function, its function URL, its role, its
-// log group and its two settings stores (D2, D4, D5, D6).
+// log group and its three settings stores (D2, D4, D5, D6).
 import { CfnOutput, Duration, RemovalPolicy, Stack, type StackProps } from "aws-cdk-lib";
 import { AttributeType, BillingMode, Table } from "aws-cdk-lib/aws-dynamodb";
 import { PolicyStatement, Role, ServicePrincipal } from "aws-cdk-lib/aws-iam";
@@ -14,6 +14,8 @@ import {
     SIGNIN_SETTINGS_NAME,
     SIGNIN_SETTINGS_PARAMETER,
     TABLE_NAME,
+    TERMINAL_SECRET_NAME,
+    TERMINAL_SECRET_PARAMETER,
 } from "./names.ts";
 import type { SecretStore } from "./secret-store.ts";
 
@@ -25,15 +27,16 @@ export interface BackendStackProps extends StackProps {
     secretStore?: SecretStore;
 }
 
-// What the function, its role and the commands need to know about the two settings stores.
+// What the function, its role and the commands need to know about the three settings stores.
 interface Stores {
     clientSecretId: string;
     signInSettingsId: string;
+    terminalSecretId: string;
     read: PolicyStatement;
 }
 
-// Two stores created with no value. The stack never writes one, so a later stack change can never
-// reset what the settings command wrote, and the secret is in no template (D6, G7). The client
+// Three stores created with no value. The stack never writes one, so a later stack change can never
+// reset what the settings command wrote, and no secret is in a template (D6, G7). Each client
 // secret has a store of its own, so the web view update can read the client ID without ever reading
 // the secret (G9).
 function secretsManagerStores(stack: Stack): Stores {
@@ -41,30 +44,36 @@ function secretsManagerStores(stack: Stack): Stores {
         name: CLIENT_SECRET_NAME,
         description: "Raiden: the GitHub App's client secret. Written by pnpm aws:settings.",
     });
+    const terminalSecret: CfnSecret = new CfnSecret(stack, "TerminalClientSecret", {
+        name: TERMINAL_SECRET_NAME,
+        description: "Raiden: the client secret of the GitHub App for terminals. Written by pnpm aws:settings.",
+    });
     const signInSettings: CfnSecret = new CfnSecret(stack, "SignInSettings", {
         name: SIGNIN_SETTINGS_NAME,
         description:
-            "Raiden: the GitHub App's client ID, allowed return addresses and allowed origins. Written by pnpm aws:settings.",
+            "Raiden: the GitHub Apps' client IDs, allowed return addresses and allowed origins. Written by pnpm aws:settings.",
     });
     return {
         clientSecretId: clientSecret.ref,
         signInSettingsId: signInSettings.ref,
+        terminalSecretId: terminalSecret.ref,
         read: new PolicyStatement({
             actions: ["secretsmanager:GetSecretValue"],
-            resources: [clientSecret.ref, signInSettings.ref],
+            resources: [clientSecret.ref, signInSettings.ref, terminalSecret.ref],
         }),
     };
 }
 
 // The stack defines no parameter: CloudFormation cannot create a SecureString, so the settings
-// command creates both, encrypted with the account's default aws/ssm key.
+// command creates them, encrypted with the account's default aws/ssm key.
 function parameterStores(stack: Stack): Stores {
     return {
         clientSecretId: CLIENT_SECRET_PARAMETER,
         signInSettingsId: SIGNIN_SETTINGS_PARAMETER,
+        terminalSecretId: TERMINAL_SECRET_PARAMETER,
         read: new PolicyStatement({
             actions: ["ssm:GetParameter"],
-            resources: [CLIENT_SECRET_PARAMETER, SIGNIN_SETTINGS_PARAMETER].map((name: string) =>
+            resources: [CLIENT_SECRET_PARAMETER, SIGNIN_SETTINGS_PARAMETER, TERMINAL_SECRET_PARAMETER].map((name: string) =>
                 stack.formatArn({ service: "ssm", resource: "parameter", resourceName: name.slice(1) }),
             ),
         }),
@@ -95,7 +104,7 @@ export class BackendStack extends Stack {
         const stores: Stores =
             props.secretStore === "ssm" ? parameterStores(this) : secretsManagerStores(this);
 
-        // No managed policy: the role may use only its table, its two stores and its own logs (G12).
+        // No managed policy: the role may use only its table, its three stores and its own logs (G12).
         const role: Role = new Role(this, "Role", {
             assumedBy: new ServicePrincipal("lambda.amazonaws.com"),
         });
@@ -128,6 +137,7 @@ export class BackendStack extends Stack {
                 RAIDEN_TABLE: TABLE_NAME,
                 RAIDEN_CLIENT_SECRET_ID: stores.clientSecretId,
                 RAIDEN_SIGNIN_SETTINGS_ID: stores.signInSettingsId,
+                RAIDEN_TERMINAL_SECRET_ID: stores.terminalSecretId,
             },
         });
 
@@ -139,6 +149,7 @@ export class BackendStack extends Stack {
         new CfnOutput(this, "FunctionName", { value: fn.functionName });
         // A secret's ARN or a parameter's name, depending on the store.
         new CfnOutput(this, "ClientSecretArn", { value: stores.clientSecretId });
+        new CfnOutput(this, "TerminalClientSecretArn", { value: stores.terminalSecretId });
         new CfnOutput(this, "SignInSettingsArn", { value: stores.signInSettingsId });
     }
 }

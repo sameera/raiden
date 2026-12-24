@@ -17,13 +17,16 @@ import (
 // stateless: it exchanges and refreshes tokens and keeps nothing (G2). The secret comes from the
 // environment (or the AWS secret store that fills it), never from the repository (G1).
 type AuthConfig struct {
-	ClientID         string
-	ClientSecret     string
-	AllowedRedirects []string
-	AllowedOrigins   []string
-	GitHubURL        string // default https://github.com
-	APIURL           string // default https://api.github.com
-	HTTP             *http.Client
+	ClientID     string
+	ClientSecret string
+	// The App for terminals. Saving daily updates is on only with both.
+	TerminalClientID     string
+	TerminalClientSecret string
+	AllowedRedirects     []string
+	AllowedOrigins       []string
+	GitHubURL            string // default https://github.com
+	APIURL               string // default https://api.github.com
+	HTTP                 *http.Client
 }
 
 // AuthFromEnv reads the config from the environment. It returns nil when the secret is absent,
@@ -34,10 +37,12 @@ func AuthFromEnv() *AuthConfig {
 		return nil
 	}
 	return &AuthConfig{
-		ClientID:         os.Getenv("GITHUB_CLIENT_ID"),
-		ClientSecret:     secret,
-		AllowedRedirects: splitList(os.Getenv("RAIDEN_ALLOWED_REDIRECTS")),
-		AllowedOrigins:   splitList(os.Getenv("RAIDEN_ALLOWED_ORIGINS")),
+		ClientID:             os.Getenv("GITHUB_CLIENT_ID"),
+		ClientSecret:         secret,
+		TerminalClientID:     os.Getenv("GITHUB_TERMINAL_CLIENT_ID"),
+		TerminalClientSecret: os.Getenv("GITHUB_TERMINAL_CLIENT_SECRET"),
+		AllowedRedirects:     splitList(os.Getenv("RAIDEN_ALLOWED_REDIRECTS")),
+		AllowedOrigins:       splitList(os.Getenv("RAIDEN_ALLOWED_ORIGINS")),
 	}
 }
 

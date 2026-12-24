@@ -20,12 +20,12 @@ Self-hosted per team; no multi-tenant SaaS.
 
 - **Language**: Go
 - **Runtime**: AWS Lambda (`provided.al2023`), source in `backend/`
-- **Authentication**: GitHub App (user-to-server tokens for user actions, installation tokens for background work)
+- **Authentication**: GitHub App (user-to-server tokens for user actions, installation tokens for background work), plus a second, read-only GitHub App with device flow for terminal tools
 - **External API**: GitHub Projects V2 (GraphQL) and GitHub REST
 
 ## Database
 
-- **Primary**: DynamoDB — holds Raiden's own records: milestones and sprints (synced from GitHub or Raiden-owned), sprint goals and sprint assignments, one partition per repository
+- **Primary**: DynamoDB — holds Raiden's own records: milestones and sprints (synced from GitHub or Raiden-owned), sprint goals and sprint assignments, one partition per repository, plus a second partition per repository for daily updates
 - **Local emulation**: AWS Emulator (DynamoDB only; Lambda cannot be invoked locally). See [local-dev.md](local-dev.md)
 
 ## Infrastructure

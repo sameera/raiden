@@ -26,7 +26,7 @@ const settingsJSON = `{"clientId":"Iv1.abc","allowedRedirects":["https://d1.clou
 
 func TestAuthFromStoresReadsBothStores(t *testing.T) {
 	s := &fakeSecrets{values: map[string]string{"secret-arn": "s3cret", "settings-arn": settingsJSON}}
-	a, err := AuthFromStores(context.Background(), s, "secret-arn", "settings-arn")
+	a, err := AuthFromStores(context.Background(), s, "secret-arn", "settings-arn", "")
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
@@ -48,7 +48,7 @@ func TestAuthFromStoresEmptyStoresTurnSignInOff(t *testing.T) {
 		"secret empty":   {"settings-arn": settingsJSON},
 		"settings empty": {"secret-arn": "s3cret"},
 	} {
-		a, err := AuthFromStores(context.Background(), &fakeSecrets{values: values}, "secret-arn", "settings-arn")
+		a, err := AuthFromStores(context.Background(), &fakeSecrets{values: values}, "secret-arn", "settings-arn", "")
 		if err != nil || a != nil {
 			t.Fatalf("%s: got %+v, %v; want sign-in off", name, a, err)
 		}
@@ -57,7 +57,7 @@ func TestAuthFromStoresEmptyStoresTurnSignInOff(t *testing.T) {
 
 // G11: a store that cannot be read stops the instance, so health fails instead of answering ok.
 func TestAuthFromStoresReadErrorFails(t *testing.T) {
-	_, err := AuthFromStores(context.Background(), &fakeSecrets{err: errors.New("access denied")}, "secret-arn", "settings-arn")
+	_, err := AuthFromStores(context.Background(), &fakeSecrets{err: errors.New("access denied")}, "secret-arn", "settings-arn", "")
 	if err == nil {
 		t.Fatal("want an error when a store cannot be read")
 	}
@@ -65,7 +65,7 @@ func TestAuthFromStoresReadErrorFails(t *testing.T) {
 
 func TestAuthFromStoresBadSettingsFails(t *testing.T) {
 	s := &fakeSecrets{values: map[string]string{"secret-arn": "s3cret", "settings-arn": "{not json"}}
-	if _, err := AuthFromStores(context.Background(), s, "secret-arn", "settings-arn"); err == nil {
+	if _, err := AuthFromStores(context.Background(), s, "secret-arn", "settings-arn", ""); err == nil {
 		t.Fatal("want an error for unreadable settings")
 	}
 }
@@ -73,7 +73,7 @@ func TestAuthFromStoresBadSettingsFails(t *testing.T) {
 // G7: an error never carries the client secret.
 func TestAuthFromStoresErrorNeverCarriesSecret(t *testing.T) {
 	s := &fakeSecrets{values: map[string]string{"secret-arn": "s3cret", "settings-arn": `{"clientId": 5}`}}
-	_, err := AuthFromStores(context.Background(), s, "secret-arn", "settings-arn")
+	_, err := AuthFromStores(context.Background(), s, "secret-arn", "settings-arn", "")
 	if err == nil {
 		t.Fatal("want an error")
 	}
@@ -109,7 +109,7 @@ func TestAWSStoresPicksServiceByIdentifier(t *testing.T) {
 	secrets := &fakeSecrets{values: map[string]string{}}
 	parameters := &fakeSecrets{values: map[string]string{"/raiden/github-client-secret": "s3cret", "/raiden/signin-settings": settingsJSON}}
 	a, err := AuthFromStores(context.Background(), AWSStores{Secrets: secrets, Parameters: parameters},
-		"/raiden/github-client-secret", "/raiden/signin-settings")
+		"/raiden/github-client-secret", "/raiden/signin-settings", "")
 	if err != nil || a == nil || a.ClientSecret != "s3cret" {
 		t.Fatalf("parameters: got %+v, %v", a, err)
 	}

@@ -45,6 +45,7 @@ register the App.
    extension signs in to nothing, so it needs no callback URL.
 7. Turn **Webhook** off. Raiden does not use it here.
 8. Generate a **client secret**. Give it only to the backend (see below). Never put it in a host build.
+9. Keep **Enable Device Flow** turned **off** on this App. Only the [App for terminals](#register-a-second-app-for-terminals) signs in by typed code.
 
 ## Fix the extension ID
 
@@ -95,9 +96,32 @@ Read-only to **Read and write**. Each organization's owner must approve the new 
 sign out and sign in again, so their token carries the new permission. Nothing else in the deployment changes. Until
 then, GitHub refuses a new milestone.
 
+## Register a second App for terminals
+
+This App is optional. Terminal tools, such as a stand-up tool, sign engineers in through it to [save daily
+updates](daily-updates.md). Without it, saving is off and everything else works. It can read issues and can change
+nothing on GitHub.
+
+1. Create a second GitHub App beside the first.
+2. Set these **repository permissions**, and no other permission. Give it no organization permission:
+   - **Issues:** Read-only
+   - **Metadata:** Read-only
+3. Turn **Enable Device Flow** on.
+4. Keep **Expire user authorization tokens** turned **on**.
+5. Turn **Webhook** off. It needs no callback URL.
+6. Generate a **client secret**. Give it only to the backend. Engineers never need it.
+7. Install this App on every repository where engineers save updates, public ones included.
+8. Give the backend its client ID and client secret (see below).
+
+**Warn your engineers.** Never approve a code you did not ask for. Someone else can start a sign-in and send you its
+code. If you approve it, they hold a sign-in as you: they can read the issues you can read through this App and save
+or replace updates in your name. With the maintain or admin role, they can also change Raiden's own planning records.
+They can change nothing on GitHub. To end a sign-in, go to GitHub **Settings → Applications → Authorized GitHub Apps**
+and choose **Revoke** beside this App.
+
 ## Give the backend its settings
 
-**On AWS**, run `pnpm aws:settings`. It uses `RAIDEN_AWS_PROFILE` from `.env.backend.prod` when set (see [Choose the AWS profile](deploy-aws.md#choose-the-aws-profile)). If `.env.backend.prod` has all four settings below, it offers to use them without asking you to enter them. Otherwise, it asks for them and reads the client secret at a hidden prompt. It stores the settings in AWS Secrets Manager and restarts the backend so it uses them at once. See
+**On AWS**, run `pnpm aws:settings`. It uses `RAIDEN_AWS_PROFILE` from `.env.backend.prod` when set (see [Choose the AWS profile](deploy-aws.md#choose-the-aws-profile)). If `.env.backend.prod` has the four required settings below, it offers to use them without asking you to enter them. Otherwise, it asks for them and reads each client secret at a hidden prompt. It stores the settings in AWS Secrets Manager and restarts the backend so it uses them at once. See
 [Deploy Raiden to AWS](deploy-aws.md#change-the-settings).
 
 **For a local backend**, the backend keeps no tokens. It needs these environment values:
@@ -108,6 +132,8 @@ then, GitHub refuses a new milestone.
 | `GITHUB_CLIENT_SECRET` | The App's client secret. It stays in the backend only. |
 | `RAIDEN_ALLOWED_REDIRECTS` | Comma-separated return addresses from the step above |
 | `RAIDEN_ALLOWED_ORIGINS` | Comma-separated origins: the web view's origin |
+| `GITHUB_TERMINAL_CLIENT_ID` | Optional. The client ID of the App for terminals. |
+| `GITHUB_TERMINAL_CLIENT_SECRET` | Optional. Its client secret. Without both, saving daily updates is off. |
 
 For local checks, run `go run ./cmd/local` in `backend/` with these set.
 
@@ -175,7 +201,8 @@ role, creates the milestone in GitHub as that user. It then writes the record th
 
 **The table.** The backend keeps Raiden's records in one DynamoDB table. Name it in `RAIDEN_TABLE` (default `raiden`).
 It has a string partition key `pk` and a string sort key `sk`, as in `backend/local/table.json`. Each repository's
-records share one partition, keyed by GitHub's permanent identity for the repository.
+planning records share one partition, keyed by GitHub's permanent identity for the repository. Daily updates are held in
+a second partition per repository, which Grooming never reads or writes. See [Save a daily update](daily-updates.md).
 
 **The backend's permission on the table.** Give the Lambda's role these actions on the table, and no others:
 
@@ -183,7 +210,7 @@ records share one partition, keyed by GitHub's permanent identity for the reposi
 |---|---|
 | `dynamodb:DescribeTable` | The `/health` check |
 | `dynamodb:Query` | Reads a repository's records |
-| `dynamodb:PutItem` | Writes a synced sprint or milestone, a sprint made in Raiden, a sprint goal, an issue's sprint assignment, or a band order |
+| `dynamodb:PutItem` | Writes a synced sprint or milestone, a sprint made in Raiden, a sprint goal, an issue's sprint assignment, a band order, or a daily update |
 | `dynamodb:DeleteItem` | Deletes a sprint or milestone that GitHub no longer has, or a cleared sprint goal |
 
 **The request header.** The browser sends the signed-in user's GitHub token on the data request, in the

@@ -37,6 +37,13 @@ describe("startAttempt", () => {
         expect(new URL(url).searchParams.has("scope")).toBe(false);
     });
 
+    it("asks for no scope and names no write permission, beside terminal sign-in (362:G31)", async () => {
+        const { url } = await startAttempt(settings, redirect, { chooser: true });
+        const asked: string[] = [...new URL(url).searchParams.keys()];
+        expect(asked).not.toContain("scope");
+        expect(url).not.toContain("write");
+    });
+
     it("still asks for no scope, with All Projects reading more repositories (337:G25)", async () => {
         for (const redirectTo of [redirect, `${redirect}?all=1`]) {
             const { url } = await startAttempt(settings, redirectTo);

@@ -7,6 +7,8 @@ import { checkHealth, type Outputs } from "./setup.ts";
 
 export interface SignInSettings {
     clientId: string;
+    // The client ID of the App for terminals. Absent when the team has none.
+    terminalClientId?: string;
     allowedRedirects: string[];
     allowedOrigins: string[];
     // The Raiden extension's ID, or "" when none is set. The web view update reads it to choose
@@ -53,6 +55,16 @@ export function suggestAddresses(
     return { allowedRedirects, allowedOrigins };
 }
 
+// Blank for both means no App for terminals. Anything else must be both, for a second App.
+export function assertTerminalApp(clientId: string, terminalClientId: string, terminalClientSecret: string): void {
+    if ((terminalClientId === "") !== (terminalClientSecret === "")) {
+        throw new Error("the App for terminals needs both its client ID and its client secret; nothing was stored");
+    }
+    if (terminalClientId === clientId) {
+        throw new Error("the App for terminals must be a second App, not the same client ID; nothing was stored");
+    }
+}
+
 // Blank means no extension. Anything else must be a Chrome extension ID.
 export function assertExtensionId(id: string): void {
     if (id !== "" && !isExtensionId(id)) {
@@ -69,6 +81,8 @@ function list(s: string): string[] {
 
 interface ProductionSettings extends SignInSettings {
     clientSecret: string;
+    terminalClientId: string;
+    terminalClientSecret: string;
 }
 
 function productionSettings(source: string | null): ProductionSettings | null {
@@ -80,7 +94,9 @@ function productionSettings(source: string | null): ProductionSettings | null {
     const allowedOrigins = list(env.RAIDEN_ALLOWED_ORIGINS ?? "");
     const extensionId = (env.RAIDEN_EXTENSION_ID ?? "").trim();
     if (!clientId || !clientSecret || allowedRedirects.length === 0 || allowedOrigins.length === 0) return null;
-    return { clientId, clientSecret, allowedRedirects, allowedOrigins, extensionId };
+    const terminalClientId = (env.GITHUB_TERMINAL_CLIENT_ID ?? "").trim();
+    const terminalClientSecret = (env.GITHUB_TERMINAL_CLIENT_SECRET ?? "").trim();
+    return { clientId, clientSecret, allowedRedirects, allowedOrigins, extensionId, terminalClientId, terminalClientSecret };
 }
 
 export async function runSettings(deps: SettingsDeps, productionEnv: string | null = null): Promise<void> {
@@ -100,8 +116,11 @@ export async function runSettings(deps: SettingsDeps, productionEnv: string | nu
     let allowedRedirects: string[];
     let allowedOrigins: string[];
     let extensionId: string;
+    let terminalClientId: string;
+    let terminalClientSecret: string = "";
     if (useFile) {
-        ({ clientId, clientSecret, allowedRedirects, allowedOrigins, extensionId } = fromFile);
+        ({ clientId, clientSecret, allowedRedirects, allowedOrigins, extensionId, terminalClientId, terminalClientSecret } =
+            fromFile);
         assertExtensionId(extensionId);
     } else {
         clientId = (await deps.ask("GitHub App client ID")).trim();
@@ -113,10 +132,27 @@ export async function runSettings(deps: SettingsDeps, productionEnv: string | nu
         const suggested = suggestAddresses(webViewUrl, extensionId);
         allowedRedirects = list(await deps.ask("Allowed return addresses, comma-separated", suggested.allowedRedirects.join(",")));
         allowedOrigins = list(await deps.ask("Allowed origins, comma-separated", suggested.allowedOrigins.join(",")));
+        terminalClientId = (await deps.ask("Client ID of the App for terminals (blank if none)")).trim();
+        if (terminalClientId) {
+            terminalClientSecret = (await deps.askSecret("Client secret of the App for terminals (hidden)")).trim();
+        }
+    }
+    assertTerminalApp(clientId, terminalClientId, terminalClientSecret);
+    if (terminalClientId && !backend.TerminalClientSecretArn) {
+        throw new Error("the backend has no store for the App for terminals; run pnpm aws:update-backend first");
     }
 
-    const settings: SignInSettings = { clientId, allowedRedirects, allowedOrigins, extensionId };
+    const settings: SignInSettings = {
+        clientId,
+        terminalClientId: terminalClientId || undefined,
+        allowedRedirects,
+        allowedOrigins,
+        extensionId,
+    };
     await deps.putSecret(backend.ClientSecretArn, clientSecret);
+    if (terminalClientId) {
+        await deps.putSecret(backend.TerminalClientSecretArn!, terminalClientSecret);
+    }
     await deps.putSecret(backend.SignInSettingsArn, JSON.stringify(settings));
     deps.log("Settings stored. Restarting the backend so it reads them.");
     await deps.recycle(backend.FunctionName, deps.now());
@@ -130,4 +166,9 @@ export async function runSettings(deps: SettingsDeps, productionEnv: string | nu
             : "No extension ID is stored. No site may frame the web view until one is stored.",
     );
     deps.log("The backend now uses these settings.");
+    deps.log(
+        terminalClientId
+            ? "Saving daily updates is on."
+            : "Saving daily updates is off: no App for terminals is stored. Run this command again to add one.",
+    );
 }
