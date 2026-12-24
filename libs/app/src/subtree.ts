@@ -1,6 +1,6 @@
 // A parent-aware drop (epic #143). The pure parts: which issues move (D1), where they land (D6),
 // how many saves run at once (D3) and how a drop's failures are worded (D5).
-import type { TreeNode } from "./backlogload.ts";
+import type { LiveIssue, TreeNode } from "./backlogload.ts";
 import { MOVE_CAUSE_TEXT, type MoveCause } from "./moves.ts";
 
 // Each issue's parent in the drawn hierarchy, loops already cut. Parents the query did not return
@@ -26,7 +26,8 @@ function findNode(tree: TreeNode[], id: string): TreeNode | null {
     return null;
 }
 
-// The dropped issue, then every returned issue below it, depth first in hierarchy order. The walk
+// The dropped issue, then every returned issue below it, depth first in hierarchy order: what a drop
+// on the parent's own band pulls in (epic #373, G17). The walk
 // goes through parents the query did not return, and the tree has no loops, so each issue shows
 // once (D1, G1, G4, G5).
 export function subtreeOf(tree: TreeNode[], id: string): string[] {
@@ -44,6 +45,37 @@ export function subtreeOf(tree: TreeNode[], id: string): string[] {
         }
     };
     walk(root.children);
+    return out;
+}
+
+// The moved issue, then every listed issue below it that was in step with its nearest open parent:
+// the same sprint as that parent, or none (epic #373, D1). An open issue out of step stays, and so
+// does everything below it. A closed issue is passed through, and an open issue the backlog did
+// not list is compared like any other but not returned. `sprintOf` answers the sprint the page
+// shows before the move (D2).
+export function followersOf(tree: TreeNode[], id: string, sprintOf: (issue: LiveIssue) => string | null, listed: (id: string) => boolean): string[] {
+    const root: TreeNode | null = findNode(tree, id);
+    if (root === null) {
+        return [id];
+    }
+    const out: string[] = [id];
+    const walk = (nodes: TreeNode[], parent: string | null): void => {
+        for (const node of nodes) {
+            if (node.issue.state === "CLOSED") {
+                walk(node.children, parent);
+                continue;
+            }
+            const own: string | null = sprintOf(node.issue);
+            if (own !== null && own !== parent) {
+                continue;
+            }
+            if (listed(node.issue.id)) {
+                out.push(node.issue.id);
+            }
+            walk(node.children, own);
+        }
+    };
+    walk(root.children, sprintOf(root.issue));
     return out;
 }
 

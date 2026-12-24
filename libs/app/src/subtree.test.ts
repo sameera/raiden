@@ -2,7 +2,7 @@
 // The repository has no property-testing library, so a small seeded generator drives vitest.
 import { describe, expect, it } from "vitest";
 import { buildTree, type LiveIssue, type TreeNode } from "./backlogload.ts";
-import { anchorOf, createLimiter, dropNotice, parentMap, placeBlock, subtreeOf, type DropFailure } from "./subtree.ts";
+import { anchorOf, createLimiter, dropNotice, followersOf, parentMap, placeBlock, subtreeOf, type DropFailure } from "./subtree.ts";
 import type { MoveCause } from "./moves.ts";
 
 // A seeded pseudo-random source (mulberry32), so a failing case reruns the same way.
@@ -243,5 +243,36 @@ describe("the drop notice (143:G11)", () => {
         expect(dropNotice([{ number: 12, cause: "sprint-gone" }, { number: 15, cause: "sprint-gone" }])).toBe("The moves of #12 and #15 were not saved. That sprint no longer exists.");
         expect(dropNotice([{ number: 1, cause: "other" }, { number: 2, cause: "other" }, { number: 3, cause: "other" }])).toBe("The moves of #1, #2 and #3 were not saved. Something went wrong.");
         expect(dropNotice([{ number: null, cause: "other" }])).toBe("The move of the issue was not saved. Something went wrong.");
+    });
+});
+
+describe("which issues follow a parent to another band (epic #373, story #374)", () => {
+    it("property: an open listed issue follows exactly when it and every open issue between it and the moved one had its nearest open parent's sprint or none (373:G1, 373:G2, 373:G3)", () => {
+        for (let seed = 1; seed <= RUNS * 5; seed++) {
+            const r = rng(seed);
+            const issues: LiveIssue[] = randomIssues(r).map((i: LiveIssue) => ({ ...i, state: r() < 0.2 ? "CLOSED" : "OPEN" }));
+            const sprints: Map<string, string | null> = new Map(issues.map((i: LiveIssue) => [i.id, [null, "a", "b"][pick(r, 3)]!]));
+            const sprintOf = (issue: LiveIssue): string | null => sprints.get(issue.id) ?? null;
+            const listed = (id: string): boolean => issues.some((i: LiveIssue) => i.id === id && i.inQuery && i.state !== "CLOSED");
+            const tree: TreeNode[] = buildTree(issues);
+            const parents: Map<string, string | null> = parentMap(tree);
+            const all: Map<string, LiveIssue> = new Map(nodes(tree).map((t: TreeNode) => [t.issue.id, t.issue]));
+            for (const root of nodes(tree).filter((t: TreeNode) => listed(t.issue.id))) {
+                const id: string = root.issue.id;
+                const got: string[] = followersOf(tree, id, sprintOf, listed);
+                const expected: string[] = [...all.keys()].filter((x: string) => {
+                    const up: string[] = ancestorsOf(parents, x);
+                    if (!listed(x) || !up.includes(id)) {
+                        return false;
+                    }
+                    // The open issues from x up to the moved one, the moved one last.
+                    const line: string[] = [x, ...up.slice(0, up.indexOf(id) + 1)].filter((y: string) => all.get(y)!.state !== "CLOSED");
+                    return line.slice(0, -1).every((y: string, i: number) => sprintOf(all.get(y)!) === null || sprintOf(all.get(y)!) === sprintOf(all.get(line[i + 1]!)!));
+                });
+                expect(got[0]).toBe(id);
+                expect(got.slice(1).sort()).toEqual(expected.sort());
+                expect(new Set(got).size).toBe(got.length);
+            }
+        }
     });
 });

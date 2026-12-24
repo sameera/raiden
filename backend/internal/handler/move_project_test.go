@@ -73,7 +73,7 @@ func TestMoveIntoProjectSprint(t *testing.T) {
 }
 
 func TestMoveIntoNoSprintWithProject(t *testing.T) {
-	t.Run("clears the iteration, keeps the item and records the no-sprint mark (149:G3, 149:G1)", func(t *testing.T) {
+	t.Run("clears the iteration, keeps the item and records the no-sprint mark (149:G3, 149:G1, 373:G21)", func(t *testing.T) {
 		g := moveGitHub("ADMIN")
 		g.items = map[string]map[string]string{"I_1": {"P": "IT_1"}}
 		g.value = map[string]string{"IT_1": "a1"}
@@ -89,7 +89,7 @@ func TestMoveIntoNoSprintWithProject(t *testing.T) {
 			t.Fatalf("record %v", it)
 		}
 	})
-	t.Run("never adds an issue that is not an item (149:G3)", func(t *testing.T) {
+	t.Run("never adds an issue that is not an item (149:G3, 373:G21)", func(t *testing.T) {
 		g := moveGitHub("ADMIN")
 		s := projectStore()
 		res, _ := runSync(t, syncHandler(t, g, s), moveReq(webOrigin, secretToken, moveBody("I_2", nil)))
@@ -217,7 +217,7 @@ func TestMoveWritesAsTheLead(t *testing.T) {
 // A property over any request the page may send: extra fields naming a project, field, item or
 // iteration change nothing, and every write is one of the three forms on the sync source.
 func TestMoveWriteScopeProperty(t *testing.T) {
-	t.Run("whatever the page sends, writes are add, set or clear on the recorded project and field (149:G1, 149:G2, 149:G3)", func(t *testing.T) {
+	t.Run("whatever the page sends, writes are add, set or clear on the recorded project and field (149:G1, 149:G2, 149:G3, 373:G22)", func(t *testing.T) {
 		targets := []any{nil, "F#a1", "F#a2", "raiden:1", "G#g1", "F#zz"}
 		prop := func(pick uint8, extra string, member bool, other bool) bool {
 			g := moveGitHub("ADMIN")

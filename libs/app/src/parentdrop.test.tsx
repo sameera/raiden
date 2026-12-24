@@ -35,8 +35,11 @@ const ISSUES: FakeIssue[] = [
 ];
 const id = (n: number): string => idOf("acme/widgets", n);
 // Epic #149, D3: GitHub's iteration decides the band, so a fixture places an issue there, not in Raiden.
-const placed = (n: number, to: string | null): FakeIssue[] =>
-    ISSUES.map((i) => (i.n === n ? { ...i, sprints: to === null ? [] : ([["P", "F", to]] as [string, string, string][]) } : i));
+const placed = (n: number, to: string | null, base: FakeIssue[] = ISSUES): FakeIssue[] =>
+    base.map((i) => (i.n === n ? { ...i, sprints: to === null ? [] : ([["P", "F", to]] as [string, string, string][]) } : i));
+// Epic #373, D1: a move to another band takes only the children in step with their parent. Here
+// story 3 is in its epic's sprint, so the whole subtree follows.
+const IN_STEP: FakeIssue[] = placed(3, "a");
 const RAIDEN = { id: "raiden:r", field: "", iteration: "", name: "Old", start: "2026-09-01", end: "2026-09-14", origin: "raiden" };
 
 let root: HTMLElement;
@@ -164,8 +167,8 @@ function deferred(): {
 }
 
 describe("a dropped parent takes its children along (story #144)", () => {
-    it("moves the initiative and every returned issue below it, at every depth and from every band, to the top of the target band (AC1, AC2, AC3, 143:G1, 143:G12, 143:G13)", async () => {
-        const gateway = live();
+    it("moves the initiative and every returned issue below it, at every depth, from its sprint and from none, to the top of the target band (AC1, AC2, AC3, 143:G1, 143:G12, 143:G13)", async () => {
+        const gateway = live({ list: IN_STEP });
         await open(gateway);
         await dragOnto(row(1), band("c"));
         expect(rowsIn("c")).toEqual(["1", "2", "3", "4", "6", "8"]);
@@ -178,7 +181,7 @@ describe("a dropped parent takes its children along (story #144)", () => {
     });
 
     it("moves the children the filter hides, too (143:G1)", async () => {
-        const gateway = live();
+        const gateway = live({ list: IN_STEP });
         await open(gateway);
         const input: HTMLInputElement = $<HTMLInputElement>('input[aria-label="Filter backlog"]')!;
         await act(async () => {
@@ -191,7 +194,7 @@ describe("a dropped parent takes its children along (story #144)", () => {
     });
 
     it("takes the subtree to the Issues with no sprint band and saves only the issues whose band changed (143:G1, 143:G6)", async () => {
-        const gateway = live();
+        const gateway = live({ list: IN_STEP });
         await open(gateway);
         await dragOnto(row(2), band("none"));
         expect(rowsIn("none").slice(0, 3)).toEqual(["2", "3", "4"]);
@@ -200,7 +203,7 @@ describe("a dropped parent takes its children along (story #144)", () => {
     });
 
     it("keeps the parent, the siblings and the other ancestors where they were (143:G3)", async () => {
-        const gateway = live();
+        const gateway = live({ list: IN_STEP });
         await open(gateway);
         await dragOnto(row(2), band("c"));
         expect(rowsIn("a")).toEqual(["1", "6"]);
@@ -229,7 +232,7 @@ describe("a dropped parent takes its children along (story #144)", () => {
         expect(rowsIn("c").sort()).toEqual(["10", "11"]);
     });
 
-    it("dropping a parent on its own band pulls in its children and saves only them (D7, 143:G6)", async () => {
+    it("dropping a parent on its own band pulls in its children and saves only them (D7, 143:G6, 373:G17)", async () => {
         const gateway = live();
         await open(gateway);
         await dragOnto(row(1), band("a"));
@@ -238,14 +241,14 @@ describe("a dropped parent takes its children along (story #144)", () => {
     });
 
     it("shows the parent and every moved issue in the target band after a reload (AC4, 143:G7)", async () => {
-        const gateway = live();
+        const gateway = live({ list: IN_STEP });
         await open(gateway);
         await dragOnto(row(1), band("c"));
         await open(gateway);
         expect(rowsIn("c").sort()).toEqual(["1", "2", "3", "4", "6", "8"].sort());
     });
 
-    it("runs at most four saves at once and sends the dropped issue first (143:G8)", async () => {
+    it("runs at most four saves at once and sends the dropped issue first (143:G8, 373:G18)", async () => {
         const list: FakeIssue[] = [{ n: 1, title: "Big", sprints: [["P", "F", "a"]] }, ...Array.from({ length: 9 }, (_, i) => ({ n: 20 + i, title: `Kid ${i}`, parent: 1 }))];
         const d = deferred();
         const gateway = live({ list, move: d.move });
@@ -262,7 +265,7 @@ describe("a dropped parent takes its children along (story #144)", () => {
         expect(rowsIn("c")).toHaveLength(10);
     });
 
-    it("sends every waiting save to the drop's repository and target after the lead switches repository (143:G9, 143:G26)", async () => {
+    it("sends every waiting save to the drop's repository and target after the lead switches repository (143:G9, 143:G26, 373:G18)", async () => {
         const list: FakeIssue[] = [{ n: 1, title: "Big", sprints: [["P", "F", "a"]] }, ...Array.from({ length: 7 }, (_, i) => ({ n: 20 + i, title: `Kid ${i}`, parent: 1 }))];
         const d = deferred();
         const gateway = live({ list, move: d.move });
@@ -283,7 +286,7 @@ describe("a dropped parent takes its children along (story #144)", () => {
 
     it("shows how many moves are still saving, and clears when they have all returned (143:G22, 143:G30)", async () => {
         const d = deferred();
-        const gateway = live({ move: d.move });
+        const gateway = live({ list: IN_STEP, move: d.move });
         await open(gateway);
         await dragOnto(row(1), band("c"));
         expect(notice()?.textContent).toBe("Saving 5 moves…");
@@ -296,11 +299,12 @@ describe("a dropped parent takes its children along (story #144)", () => {
         expect(notice()).toBeNull();
     });
 
-    it("rolls back only the child whose save failed and names it (AC5, 143:G10, 143:G11, 143:G30)", async () => {
-        const gateway = live({ move: (r) => ((r.body as { issue: string }).issue === id(3) ? { ok: false, kind: "network" } : undefined) });
+    it("rolls back only the child whose save failed and names it (AC5, 143:G10, 143:G11, 143:G30, 373:G19)", async () => {
+        const gateway = live({ list: IN_STEP, move: (r) => ((r.body as { issue: string }).issue === id(3) ? { ok: false, kind: "network" } : undefined) });
         await open(gateway);
         await dragOnto(row(1), band("c"));
-        expect(rowsIn("b")).toEqual(["3", "5"]);
+        expect(rowsIn("a")).toEqual(["3"]);
+        expect(rowsIn("b")).toEqual(["5"]);
         expect(rowsIn("c")).toEqual(["1", "2", "4", "6", "8"]);
         expect(notice()?.textContent).toBe("The move of #3 was not saved. Raiden's backend is unavailable.");
         expect(notice()?.getAttribute("role")).toBe("alert");
@@ -308,6 +312,7 @@ describe("a dropped parent takes its children along (story #144)", () => {
 
     it("names every unsaved issue of the drop with its cause, not only the last (143:G11)", async () => {
         const gateway = live({
+            list: IN_STEP,
             move: (r) => {
                 const issue: string = (r.body as { issue: string }).issue;
                 return issue === id(3) || issue === id(4) ? { ok: false, kind: "permission" } : issue === id(6) ? { ok: false, kind: "other", reason: "unknown-sprint" } : undefined;
@@ -322,7 +327,7 @@ describe("a dropped parent takes its children along (story #144)", () => {
     });
 
     it("lands the moved rows directly under an ancestor already in the target band (D6, 143:G13)", async () => {
-        const gateway = live({ list: placed(1, "c") });
+        const gateway = live({ list: placed(1, "c", IN_STEP) });
         await open(gateway);
         await dragOnto(row(5), band("c"));
         expect(rowsIn("c")[0]).toBe("5");
@@ -333,11 +338,11 @@ describe("a dropped parent takes its children along (story #144)", () => {
     });
 
     it("moves a parent and all its children with Alt+Shift+Down and Alt+Shift+Up, and focus follows (AC6, 143:G21, 143:G29)", async () => {
-        const gateway = live();
+        const gateway = live({ list: IN_STEP });
         await open(gateway);
         await press(2, "ArrowDown");
         expect(rowsIn("b")).toEqual(["2", "3", "4", "5"]);
-        expect(saved(gateway)).toEqual([id(2), id(4)]);
+        expect(saved(gateway)).toEqual([id(2), id(3), id(4)]);
         expect(document.activeElement).toBe(link(2));
         // Alt+Shift+Up lands the block as the last rows under its anchor, after 6 (D6).
         await press(2, "ArrowUp");
@@ -346,7 +351,7 @@ describe("a dropped parent takes its children along (story #144)", () => {
     });
 
     it("sends only the repository, the issue's identity and the target, and writes nothing to GitHub (143:G18, 143:G20)", async () => {
-        const gateway = live();
+        const gateway = live({ list: IN_STEP });
         await open(gateway);
         const before: number = gateway.requests.length;
         await dragOnto(row(1), band("c"));
@@ -397,7 +402,7 @@ describe("existing behaviour kept by a parent drop (story #144)", () => {
     it("flags every moved row whose band differs from its GitHub sprint (143:G28)", async () => {
         // Epic #149, D4, D6: a drop into a Raiden sprint clears each moved row's iteration in GitHub,
         // so every moved row differs from GitHub, which now holds no sprint for it.
-        const gateway = live({ sync: { source: { project: "P", field: "F" }, sprints: [...SPRINTS, RAIDEN], milestones: MILESTONES, mayEdit: true } });
+        const gateway = live({ list: IN_STEP, sync: { source: { project: "P", field: "F" }, sprints: [...SPRINTS, RAIDEN], milestones: MILESTONES, mayEdit: true } });
         await open(gateway);
         await dragOnto(row(2), band("raiden:r"));
         expect(row(2).querySelector(".rd-lb-flag")?.textContent).toBe("In GitHub: no sprint");

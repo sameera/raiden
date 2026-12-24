@@ -27,7 +27,7 @@ import { useOrderSaves, type OrderSaves } from "./bandorder.ts";
 import { currentSprint, loadProgress, localToday, type Progress } from "./progress.ts";
 import { buildTree, filterTree, type BacklogCause, type BacklogLoad, type LiveIssue, type TreeNode } from "./backlogload.ts";
 import { loadSprintValues } from "./sprintvalues.ts";
-import { anchorOf, parentMap, placeBlock, subtreeOf } from "./subtree.ts";
+import { anchorOf, followersOf, parentMap, placeBlock, subtreeOf } from "./subtree.ts";
 import { loadShown, loadStarted, logTiming, now, span } from "./timing.ts";
 import { sameSource, useRememberedSync, writeRememberedSync, type BacklogHint } from "./syncmemory.ts";
 import { readSaved, removeSaved, writeSaved } from "./savedcopy.ts";
@@ -1144,7 +1144,17 @@ export function BandPage({ live, backlogWidth, onBacklogWidth, sheetWidth, onShe
         const tree: TreeNode[] = buildTree(issues);
         return { tree, parents: parentMap(tree) };
     };
-    // Moves the dropped issue's subtree to the band as one drop (D1, D7). A leaf moves alone.
+    // The sprint the page shows for an issue, unsaved moves included (epic #373, D2). One the backlog
+    // did not list has the sprint the page knows for it: a move made on this page, or Raiden's saved one.
+    const sprintShown = (issue: LiveIssue): string | null => {
+        const listed: string | null | undefined = assigned.get(issue.id);
+        if (listed !== undefined) {
+            return listed;
+        }
+        return sync?.ok ? foundBand({ ...issue, inQuery: true }, sync.sprints, sync.source, sync.assignments, moved) : null;
+    };
+    // Moves the dropped issue, with the issues below it that were in step with it, to another band as
+    // one drop (epic #373, D1, D3). A leaf moves alone.
     // Returns the block in hierarchy order and the band's order without it, or null when nothing
     // moved.
     // `roots` are the issues the drop names: one issue, or every row of a header's group (epic #159, D8).
@@ -1153,7 +1163,7 @@ export function BandPage({ live, backlogWidth, onBacklogWidth, sheetWidth, onShe
     const moveBlock = (id: string, to: string | null, roots: string[] = [id], from: string[] = []): { block: string[]; rest: string[]; parents: Map<string, string | null> } | null => {
         const { tree, parents } = hierarchy();
         const rank = (x: string): number => (from.includes(x) ? from.indexOf(x) : from.length);
-        const block: string[] = [...new Set(roots.flatMap((root: string) => subtreeOf(tree, root)))]
+        const block: string[] = [...new Set(roots.flatMap((root: string) => followersOf(tree, root, sprintShown, (x: string) => assigned.has(x))))]
             .filter((x: string) => assigned.has(x))
             .sort((a: string, b: string) => rank(a) - rank(b));
         if (moveAll(block, to).length === 0) {
@@ -1245,7 +1255,7 @@ export function BandPage({ live, backlogWidth, onBacklogWidth, sheetWidth, onShe
     // Alt+Shift+Down and Alt+Shift+Up move a row to the next or previous band, at its top or under
     // its anchor (epic #143, D6, G13), in on-screen band order: sprint bands, then the side sheet (D2). Milestone
     // headers and the "No milestone" break are not bands (story #116, D9, G18, G20). A parent
-    // takes its subtree, as a drop does (epic #143, D9).
+    // takes its children that are in step, as a drop does (epic #143, D9; epic #373, D3).
     // An ended sprint takes no moved row (epic #324, D8): the keys leave them out, and a row in the
     // carry-over band steps down to the first shown sprint band and never up.
     const bandKeys: (string | null)[] = [...entries.flatMap((e: BandEntry) => (e.kind === "sprint" && e.sprint.end >= today ? [e.sprint.id] : [])), null];
