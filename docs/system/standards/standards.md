@@ -27,7 +27,7 @@ Raiden has no code yet. These are the decisions already made. Add exemplar paths
 
 ### DynamoDB for Raiden's records
 
-**Decision**: Raiden owns its milestone, sprint, sprint goal and sprint assignment records, and keeps them in DynamoDB, one partition per repository keyed by GitHub's permanent identity for the repository. GitHub is a sync source for milestones and sprints: each milestone and sprint record is marked as synced from GitHub or as Raiden-owned. A sync overwrites and deletes synced records only, and never a Raiden-owned record or a record keyed to a sprint or an issue. GitHub stays the source of truth for issues, project items and fields.
+**Decision**: Raiden owns its milestone, sprint, sprint goal and sprint assignment records, and keeps them in DynamoDB, keyed by GitHub's permanent identity for the repository. Each repository has one partition for its planning records and a second partition for its daily updates, which no planning request or sync reads or writes. GitHub is a sync source for milestones and sprints: each milestone and sprint record is marked as synced from GitHub or as Raiden-owned. A sync overwrites and deletes synced records only, and never a Raiden-owned record or a record keyed to a sprint or an issue. GitHub stays the source of truth for issues, project items and fields.
 
 **Rationale**: Later epics attach goals and assignments to sprints and let a lead create sprints GitHub lacks. Those records need sprints and milestones Raiden holds itself. Users keep editing GitHub's own milestones and iterations in GitHub, and the next sync brings each change in.
 
@@ -60,5 +60,5 @@ Raiden has no code yet. These are the decisions already made. Add exemplar paths
 
 - [ ] New source files are `.ts` / `.tsx`
 - [ ] GitHub calls use App tokens
-- [ ] New DynamoDB records live in the repository partition and carry the synced or Raiden-owned marker where GitHub is a sync source
+- [ ] New DynamoDB records live in the repository's planning partition (daily updates in its updates partition) and carry the synced or Raiden-owned marker where GitHub is a sync source
 - [ ] No secrets in the repo

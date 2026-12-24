@@ -25,7 +25,7 @@ Self-hosted per team; no multi-tenant SaaS.
 
 ## Database
 
-- **Primary**: DynamoDB — holds Raiden's own records: milestones and sprints (synced from GitHub or Raiden-owned), sprint goals and sprint assignments, one partition per repository
+- **Primary**: DynamoDB — holds Raiden's own records: milestones and sprints (synced from GitHub or Raiden-owned), sprint goals and sprint assignments, one partition per repository, plus a second partition per repository for daily updates
 - **Local emulation**: AWS Emulator (DynamoDB only; Lambda cannot be invoked locally). See [local-dev.md](local-dev.md)
 
 ## Infrastructure

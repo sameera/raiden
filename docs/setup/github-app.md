@@ -175,7 +175,8 @@ role, creates the milestone in GitHub as that user. It then writes the record th
 
 **The table.** The backend keeps Raiden's records in one DynamoDB table. Name it in `RAIDEN_TABLE` (default `raiden`).
 It has a string partition key `pk` and a string sort key `sk`, as in `backend/local/table.json`. Each repository's
-records share one partition, keyed by GitHub's permanent identity for the repository.
+planning records share one partition, keyed by GitHub's permanent identity for the repository. Daily updates are held in
+a second partition per repository, which Grooming never reads or writes. See [Save a daily update](daily-updates.md).
 
 **The backend's permission on the table.** Give the Lambda's role these actions on the table, and no others:
 
@@ -183,7 +184,7 @@ records share one partition, keyed by GitHub's permanent identity for the reposi
 |---|---|
 | `dynamodb:DescribeTable` | The `/health` check |
 | `dynamodb:Query` | Reads a repository's records |
-| `dynamodb:PutItem` | Writes a synced sprint or milestone, a sprint made in Raiden, a sprint goal, an issue's sprint assignment, or a band order |
+| `dynamodb:PutItem` | Writes a synced sprint or milestone, a sprint made in Raiden, a sprint goal, an issue's sprint assignment, a band order, or a daily update |
 | `dynamodb:DeleteItem` | Deletes a sprint or milestone that GitHub no longer has, or a cleared sprint goal |
 
 **The request header.** The browser sends the signed-in user's GitHub token on the data request, in the
