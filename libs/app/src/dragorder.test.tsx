@@ -211,6 +211,25 @@ async function filterBy(text: string): Promise<void> {
 }
 
 describe("a drag with a filter on (159:G10, 159:G13)", () => {
+    it("moves a filtered row above the first visible group without splitting its hidden siblings", async () => {
+        const g = await open(null);
+        await filterBy("two");
+        expect(nums(sheet())).toEqual([22, 32]);
+        await drag(row(32), row(22), above(22));
+        expect(nums(sheet())).toEqual([32, 22]);
+        await filterBy("");
+        expect(savedNums(g, "")).toEqual([32, 21, 23, 22, 31, 40]);
+    });
+
+    it("moves a matching row into a sprint with no visible matches", async () => {
+        await open(null);
+        await filterBy("twenty-two");
+        await drag(row(22), band("b"), 0);
+        expect(nums(band("b"))).toEqual([22]);
+        await filterBy("");
+        expect(nums(sheet())).toEqual([21, 23, 31, 32, 40]);
+    });
+
     it("drops a header with every row of its group at the end, past rows the filter hides (159:G10, 159:G6)", async () => {
         const g = await open(null);
         // The filter hides 40, which sits after 32.
