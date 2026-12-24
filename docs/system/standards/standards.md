@@ -31,11 +31,11 @@ Raiden has no code yet. These are the decisions already made. Add exemplar paths
 
 **Rationale**: Later epics attach goals and assignments to sprints and let a lead create sprints GitHub lacks. Those records need sprints and milestones Raiden holds itself. Users keep editing GitHub's own milestones and iterations in GitHub, and the next sync brings each change in.
 
-### The lead's token on a backend request
+### A signed-in person's token on a backend request
 
-**Decision**: The backend may receive the signed-in lead's GitHub token on a data request. It never stores or logs it, and sends it only to GitHub's API.
+**Decision**: The backend may receive a signed-in person's GitHub token on a request from a Raiden page or a terminal tool. It never stores or logs it, and sends it only to GitHub's API.
 
-**Rationale**: The backend reads GitHub as the lead, so it reads nothing the lead cannot read, and GitHub confirms who is calling.
+**Rationale**: The backend reads GitHub as that person, so it reads nothing they cannot read, and GitHub confirms who is calling.
 
 ### pnpm
 

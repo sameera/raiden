@@ -8,13 +8,21 @@ whole. Nothing from the earlier save is kept. Raiden posts nothing to GitHub and
 No Raiden page shows updates yet, so the answer to a save is how you see what Raiden kept.
 
 **Not ready for a team yet.** Do not release or update a deployed backend from a version that has this request until
-[#366](https://github.com/sameera/raiden/issues/366) and [#367](https://github.com/sameera/raiden/issues/367) are done.
-They add the checks that refuse strangers and sign-ins from other programs.
+[#367](https://github.com/sameera/raiden/issues/367) is done. It adds the check that refuses sign-ins from other
+programs.
 
 ## Sign in
 
 Terminal sign-in is not built yet ([#367](https://github.com/sameera/raiden/issues/367)). To test against a local
 backend, use the GitHub token of a web view sign-in.
+
+## Who may save
+
+Raiden records an update under the GitHub account that the token belongs to. No field in the request names a person, so
+you cannot save for anyone else.
+
+That account needs the write, maintain or admin role on the repository. The read and triage roles may not save. Raiden
+asks GitHub for the role on every save. The engineer need not be assigned to the issue.
 
 ## The request
 
@@ -94,6 +102,7 @@ next step, it names the missing one. It reports one wrong field at a time.
 | 400 | `unreadable-request` | The body is not a JSON object. | Fix the body. |
 | 400 | `invalid-field` | The field named in `field` breaks its rule. | Fix that field. |
 | 403 | `repository-unreadable` | The repository does not exist, or this sign-in cannot read it. | Check `owner` and `name`, and the App's installation. |
+| 403 | `no-write-access` | The signed-in account lacks write access to the repository. | Ask for the write role there. |
 | 404 | `issue-not-found` | The repository has no issue with that number. A pull request is not an issue. | Check `issue`. A transferred issue has a new number. |
 | 429 | `rate-limit` | GitHub's rate limit is reached. | Try again later. |
 | 502 | `github-unavailable` | GitHub could not be reached or gave an unusable answer. | Try again later. |

@@ -31,18 +31,22 @@ const updateToken = "ghu_engineer_token_secret"
 // updateGitHub plays GitHub for the save request: who the token belongs to, the repository's
 // permanent identity and the issue's.
 type updateGitHub struct {
-	repoID  int
-	viewer  string
-	status  int
-	header  map[string]string
-	raw     string
-	methods []string
-	paths   []string
-	queries []string
-	auths   []string
+	repoID int
+	viewer string
+	// The engineer's role on the repository, as GitHub's viewerPermission. Empty answers null.
+	permission string
+	status     int
+	header     map[string]string
+	raw        string
+	methods    []string
+	paths      []string
+	queries    []string
+	auths      []string
 }
 
-func newUpdateGitHub() *updateGitHub { return &updateGitHub{repoID: 7, viewer: "U_ada"} }
+func newUpdateGitHub() *updateGitHub {
+	return &updateGitHub{repoID: 7, viewer: "U_ada", permission: "WRITE"}
+}
 
 func (g *updateGitHub) server() *httptest.Server {
 	return httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -66,11 +70,16 @@ func (g *updateGitHub) server() *httptest.Server {
 			return
 		}
 		number, _ := in.Variables["number"].(float64)
+		var permission any
+		if g.permission != "" {
+			permission = g.permission
+		}
 		_ = json.NewEncoder(w).Encode(map[string]any{"data": map[string]any{
 			"viewer": map[string]any{"id": g.viewer, "login": strings.TrimPrefix(g.viewer, "U_")},
 			"repository": map[string]any{
-				"databaseId": g.repoID,
-				"issue":      map[string]any{"id": "I_" + strconv.Itoa(int(number))},
+				"databaseId":       g.repoID,
+				"viewerPermission": permission,
+				"issue":            map[string]any{"id": "I_" + strconv.Itoa(int(number))},
 			},
 		}})
 	}))
@@ -629,12 +638,13 @@ var updateFailures = []struct {
 	{"a rate limit in the answer", 429, "rate-limit", func(rig *updateRig, _ *events.APIGatewayV2HTTPRequest) {
 		rig.gh.raw = `{"data":null,"errors":[{"type":"RATE_LIMITED"}]}`
 	}},
+	{"a role below write", 403, "no-write-access", func(rig *updateRig, _ *events.APIGatewayV2HTTPRequest) { rig.gh.permission = "TRIAGE" }},
 	{"a repository GitHub hides", 403, "repository-unreadable", func(rig *updateRig, _ *events.APIGatewayV2HTTPRequest) {
 		rig.gh.raw = `{"data":{"viewer":{"id":"U_ada","login":"ada"},"repository":null},"errors":[{"type":"NOT_FOUND","path":["repository"]}]}`
 	}},
 	{"a request GitHub forbids", 403, "repository-unreadable", func(rig *updateRig, _ *events.APIGatewayV2HTTPRequest) { rig.gh.status = 403 }},
 	{"an issue GitHub does not find", 404, "issue-not-found", func(rig *updateRig, _ *events.APIGatewayV2HTTPRequest) {
-		rig.gh.raw = `{"data":{"viewer":{"id":"U_ada","login":"ada"},"repository":{"databaseId":7,"issue":null}},"errors":[{"type":"NOT_FOUND","path":["repository","issue"]}]}`
+		rig.gh.raw = `{"data":{"viewer":{"id":"U_ada","login":"ada"},"repository":{"databaseId":7,"viewerPermission":"WRITE","issue":null}},"errors":[{"type":"NOT_FOUND","path":["repository","issue"]}]}`
 	}},
 	{"a GitHub outage", 502, "github-unavailable", func(rig *updateRig, _ *events.APIGatewayV2HTTPRequest) { rig.gh.status = 503 }},
 	{"an unreadable GitHub answer", 502, "github-unavailable", func(rig *updateRig, _ *events.APIGatewayV2HTTPRequest) { rig.gh.raw = `<html>` }},
@@ -642,10 +652,10 @@ var updateFailures = []struct {
 		rig.gh.raw = `{"data":{"viewer":{"id":"U_ada","login":"ada"},"repository":null},"errors":[{"type":"SERVICE_UNAVAILABLE","path":["repository"],"message":"github-detail"}]}`
 	}},
 	{"an answer with no account", 502, "github-unavailable", func(rig *updateRig, _ *events.APIGatewayV2HTTPRequest) {
-		rig.gh.raw = `{"data":{"repository":{"databaseId":7,"issue":{"id":"I_1"}}}}`
+		rig.gh.raw = `{"data":{"repository":{"databaseId":7,"viewerPermission":"WRITE","issue":{"id":"I_1"}}}}`
 	}},
 	{"an answer with no issue and no error", 502, "github-unavailable", func(rig *updateRig, _ *events.APIGatewayV2HTTPRequest) {
-		rig.gh.raw = `{"data":{"viewer":{"id":"U_ada","login":"ada"},"repository":{"databaseId":7,"issue":null}}}`
+		rig.gh.raw = `{"data":{"viewer":{"id":"U_ada","login":"ada"},"repository":{"databaseId":7,"viewerPermission":"WRITE","issue":null}}}`
 	}},
 	{"a storage fault", 503, "store-unavailable", func(rig *updateRig, _ *events.APIGatewayV2HTTPRequest) { rig.store.failPut = true }},
 }

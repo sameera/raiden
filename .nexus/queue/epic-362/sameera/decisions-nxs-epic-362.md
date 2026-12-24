@@ -12,3 +12,8 @@
 - **Choice:** `POST /updates`, flat JSON body, refusals as `{"error": reason, "field": name}`.
 - **Why:** matches the `error` key of every existing refusal.
 - **Refuted alternative:** a route under `/grooming/`; updates are not Grooming data.
+
+## 2026-12-24 — Role refusal comes before the issue refusal
+- **Choice:** a caller below write gets `no-write-access` even when the issue number is also wrong; a null role with no GitHub error is refused the same way.
+- **Why:** someone who may not save learns nothing about which issues exist, and an unknown role fails closed.
+- **Refuted alternative:** check the issue first.

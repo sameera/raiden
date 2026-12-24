@@ -16,9 +16,10 @@ import (
 	"github.com/raiden/raiden/backend/internal/store"
 )
 
-// The daily update save (epic #362, story #365). It serves programs outside a browser. It keeps one
-// update per issue, engineer and day, in a second partition of the repository, apart from the
-// planning records. It reads GitHub with the caller's token and never writes to GitHub. The
+// The daily update save (epic #362, stories #365 and #366). It serves programs outside a browser. It
+// keeps one update per issue, engineer and day, in a second partition of the repository, apart from
+// the planning records. The engineer is whoever GitHub says the token belongs to, and only an
+// engineer with write access to the repository saves there. It reads GitHub with the caller's token and never writes to GitHub. The
 // engineer's text is never logged or repeated in a refusal.
 // The published description is docs/setup/daily-updates.md.
 
@@ -36,6 +37,7 @@ var (
 	errSignInNeeded    = &syncError{http.StatusUnauthorized, "sign-in-needed"}
 	errUnreadable      = &syncError{http.StatusBadRequest, "unreadable-request"}
 	errInvalidField    = &syncError{http.StatusBadRequest, "invalid-field"}
+	errNoWriteAccess   = &syncError{http.StatusForbidden, "no-write-access"}
 	errRepoUnreadable  = &syncError{http.StatusForbidden, "repository-unreadable"}
 	errIssueNotFound   = &syncError{http.StatusNotFound, "issue-not-found"}
 	errUpdatesUnrouted = &syncError{http.StatusNotFound, "not found"}
@@ -44,7 +46,8 @@ var (
 // updateReasons is every reason a save is refused with. The published page lists each one.
 var updateReasons = []string{
 	errUpdatesUnrouted.cause, errBrowser.cause, errSignInNeeded.cause, errUnreadable.cause, errInvalidField.cause,
-	errRepoUnreadable.cause, errIssueNotFound.cause, errRateLimit.cause, errGitHub.cause, errStore.cause,
+	errRepoUnreadable.cause, errNoWriteAccess.cause,
+	errIssueNotFound.cause, errRateLimit.cause, errGitHub.cause, errStore.cause,
 }
 
 // dailyUpdate is a correctly formed save request.
@@ -209,8 +212,14 @@ func validUnicode(raw []byte) bool {
 
 const updateQuery = `query DailyUpdate($owner: String!, $name: String!, $number: Int!) {
   viewer { id login }
-  repository(owner: $owner, name: $name) { databaseId issue(number: $number) { id } }
+  repository(owner: $owner, name: $name) { databaseId viewerPermission issue(number: $number) { id } }
 }`
+
+// mayWriteUpdates says whether GitHub's viewerPermission gives the caller write access (D6). Goals
+// and planning keep their own, narrower rule.
+func mayWriteUpdates(permission string) bool {
+	return permission == "WRITE" || permission == "MAINTAIN" || permission == "ADMIN"
+}
 
 // notFoundIssue says every error is GitHub not finding the issue in the repository.
 func notFoundIssue(errs []graphError) bool {
@@ -222,8 +231,8 @@ func notFoundIssue(errs []graphError) bool {
 	return len(errs) > 0
 }
 
-// keepUpdate asks GitHub who is saving and which repository and issue are named, then writes that
-// one record. A later save for the same issue, day and engineer replaces the whole record. It
+// keepUpdate asks GitHub who is saving, their role on the repository and whether the issue is in it,
+// then writes that one record. A later save for the same issue, day and engineer replaces the whole record. It
 // answers the engineer's login.
 func keepUpdate(ctx context.Context, gh *graphClient, records store.Records, in dailyUpdate) (string, *syncError) {
 	var data struct {
@@ -232,8 +241,9 @@ func keepUpdate(ctx context.Context, gh *graphClient, records store.Records, in 
 			Login string `json:"login"`
 		} `json:"viewer"`
 		Repository *struct {
-			DatabaseID int64 `json:"databaseId"`
-			Issue      *struct {
+			DatabaseID       int64  `json:"databaseId"`
+			ViewerPermission string `json:"viewerPermission"`
+			Issue            *struct {
 				ID string `json:"id"`
 			} `json:"issue"`
 		} `json:"repository"`
@@ -251,6 +261,11 @@ func keepUpdate(ctx context.Context, gh *graphClient, records store.Records, in 
 			return "", errRepoUnreadable
 		}
 		return "", errGitHub
+	// A missing issue is the one error that still leaves the role readable.
+	case len(errs) > 0 && !notFoundIssue(errs):
+		return "", errGitHub
+	case !mayWriteUpdates(data.Repository.ViewerPermission):
+		return "", errNoWriteAccess
 	case data.Repository.Issue == nil:
 		if notFoundIssue(errs) {
 			return "", errIssueNotFound
