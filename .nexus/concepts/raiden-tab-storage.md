@@ -1,8 +1,8 @@
 ---
 title: Raiden Tab Storage
 aliases: [extension storage, content script storage, raiden preferences on github.com]
-touches: [raiden-page-host, web-view-connections, github-sign-in]
-last_updated_by: "#171"
+touches: [raiden-page-host, web-view-connections, web-view-sign-in-record]
+last_updated_by: "#362"
 status: active
 verification: verified
 ---
@@ -27,7 +27,7 @@ On install and on update, the extension deletes what versions without the frame 
 
 - [raiden-page-host](raiden-page-host.md) — the page host's content script follows this page's storage rule.
 - [web-view-connections](web-view-connections.md) — the saved addresses live in extension storage, closed to the content script.
-- [github-sign-in](github-sign-in.md) — the sign-in record an older version stored is among the items deleted.
+- [web-view-sign-in-record](web-view-sign-in-record.md) — the sign-in record an older version stored is among the items deleted.
 
 ## Decision Log
 
@@ -36,3 +36,6 @@ Split from raiden-page-host, which this epic's storage rule pushed past the word
 
 ### 2026-12-05 — #171 — Install and update delete the old sign-in data by name
 People who signed in under the old extension would keep an unused token in their browser, so install and update now delete the old items by name. Deleting by name protects the saved addresses and any later item. The cost is that an item missing from the list survives. The pending sign-in attempt is not on the list, because the old extension held it in memory only. Refuted alternative: delete everything except the saved addresses, gated on the previous version. It catches unlisted items, but the version check can be wrong, and a forgotten keep-list entry would silently delete new data.
+
+### 2026-12-24 — #362 — Reciprocal link from web-view-sign-in-record
+Where a sign-in is kept moved from github-sign-in to web-view-sign-in-record, so this page's edge now points there.
