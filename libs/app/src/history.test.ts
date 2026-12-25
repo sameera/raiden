@@ -1,6 +1,8 @@
 // Story #395 (epic #364): the pure rules of the History tab, over any history.
 import { describe, expect, it } from "vitest";
-import { dayList, runningSteps, type HistoryDay, type HistoryUpdate, type RunningStep } from "./history.ts";
+import type { Sprint } from "./groomingsync.ts";
+import type { SprintAnswer } from "./issuefacts.tsx";
+import { dayList, gapRange, historySprint, runningSteps, type GapRange, type HistoryDay, type HistorySprint, type HistoryUpdate, type RunningStep } from "./history.ts";
 
 const TODAY: string = "2026-12-20";
 
@@ -158,5 +160,87 @@ describe("the running steps", () => {
             const ended: HistoryUpdate[] = [1, 2, 3].map((engineer) => update("2026-12-23", { engineer }));
             expect(runningSteps([...updates, ...ended]), `seed ${seed}`).toEqual([]);
         }
+    });
+});
+
+const sprint = (id: string, start: string, end: string): Sprint => ({ id, field: "F", iteration: id, name: id, start, end, synced: true });
+const weekend = (date: string): boolean => [0, 6].includes(new Date(`${date}T00:00:00Z`).getUTCDay());
+
+// A sprint around today, and for two runs in three the day the issue closed.
+function span(seed: number): { current: HistorySprint; from: string; closedOn: string | null } {
+    const next = seeded(seed + 7001);
+    const from: string = day(-next(13));
+    return { current: { status: "current", sprint: sprint("S1", from, day(next(6))) }, from, closedOn: next(3) === 0 ? null : day(next(18) - 14) };
+}
+
+// The days from one date to another, both included.
+function between(from: string, to: string): string[] {
+    const out: string[] = [];
+    for (let offset = -40; offset <= 10; offset++) {
+        const at: string = day(offset);
+        if (at >= from && at <= to) {
+            out.push(at);
+        }
+    }
+    return out;
+}
+
+describe("the days with no update (story #396)", () => {
+    const silent = (days: HistoryDay[]): string[] => days.filter((d) => d.entries.length === 0).map((d) => d.day);
+
+    it("are each weekday from the sprint's start to today with nothing shown on it, in its place, for any history (364:G16, 364:G11, 364:G14)", () => {
+        for (const seed of SEEDS) {
+            const updates: HistoryUpdate[] = seed % 5 === 0 ? [] : history(seed);
+            const { current, from } = span(seed);
+            const days: HistoryDay[] = dayList(updates, TODAY, gapRange(current, TODAY, null));
+            const shown: Set<string> = new Set(updates.map((u) => (u.day > TODAY ? TODAY : u.day)));
+            expect(silent(days), `seed ${seed}`).toEqual(between(from, TODAY).filter((d) => !weekend(d) && !shown.has(d)).reverse());
+            expect(days.map((d) => d.day), `seed ${seed}`).toEqual([...new Set(days.map((d) => d.day))].sort().reverse());
+            expect(days.filter((d) => d.entries.length > 0), `seed ${seed}`).toEqual(dayList(updates, TODAY));
+        }
+    });
+
+    it("mark a day No change exactly when it has updates and all are no change, keeping each, for any history (364:G17)", () => {
+        for (const seed of SEEDS) {
+            const updates: HistoryUpdate[] = history(seed);
+            for (const d of dayList(updates, TODAY, gapRange(span(seed).current, TODAY, null))) {
+                const there: HistoryUpdate[] = updates.filter((u) => (u.day > TODAY ? TODAY : u.day) === d.day);
+                expect(d.entries, `seed ${seed} ${d.day}`).toHaveLength(there.length);
+                expect(d.noChange, `seed ${seed} ${d.day}`).toBe(there.length > 0 && there.every((u) => u.noChange));
+            }
+        }
+    });
+
+    it("never fall after the day the issue closed, for any history (364:G18)", () => {
+        for (const seed of SEEDS) {
+            const updates: HistoryUpdate[] = history(seed);
+            const { current, from, closedOn } = span(seed);
+            const closed: string = closedOn ?? day(-3);
+            const shown: Set<string> = new Set(updates.map((u) => (u.day > TODAY ? TODAY : u.day)));
+            expect(silent(dayList(updates, TODAY, gapRange(current, TODAY, closed))), `seed ${seed}`).toEqual(between(from, closed < TODAY ? closed : TODAY).filter((d) => !weekend(d) && !shown.has(d)).reverse());
+        }
+        // Closed on a day Raiden was not told: nothing is claimed.
+        expect(gapRange(span(1).current, TODAY, "")).toBeNull();
+    });
+
+    it("never fall on a weekend, outside the current sprint or while the sprint is not known, for any history (364:G19)", () => {
+        const sprints: Sprint[] = [sprint("old", day(-30), day(-17)), sprint("now", day(-6), day(3)), sprint("overlap", day(-2), day(8))];
+        const answers: SprintAnswer[] = [{ status: "sprint", name: "x" }, { status: "unplanned" }, { status: "elsewhere" }, { status: "loading" }, { status: "unknown" }];
+        for (const seed of SEEDS) {
+            const next = seeded(seed + 9001);
+            const answer: SprintAnswer = answers[next(answers.length)]!;
+            const band: string | null = ["old", "now", "overlap", null][next(4)]!;
+            const placement: HistorySprint = historySprint(answer, band, sprints, TODAY);
+            const gaps: GapRange | null = gapRange(placement, TODAY, null);
+            const found: string[] = silent(dayList(history(seed), TODAY, gaps));
+            expect(found.filter(weekend), `seed ${seed}`).toEqual([]);
+            if (answer.status !== "sprint" || band !== "now") {
+                expect(found, `seed ${seed}`).toEqual([]);
+                expect(placement.status).toBe(answer.status === "loading" || answer.status === "unknown" ? answer.status : "other");
+            } else {
+                expect(found.every((d) => d >= day(-6) && d <= TODAY), `seed ${seed}`).toBe(true);
+            }
+        }
+        expect(historySprint({ status: "sprint", name: "x" }, "now", sprints, TODAY)).toEqual({ status: "current", sprint: sprints[1] });
     });
 });

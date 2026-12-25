@@ -669,6 +669,7 @@ span.rd-banner__avatar { cursor: default; }
 .rd-history__who { font-weight: 600; color: var(--rd-fg); }
 .rd-history__words, .rd-history__step { margin: var(--rd-space-1) 0 0; white-space: pre-wrap; overflow-wrap: anywhere; }
 .rd-history__next { margin-top: var(--rd-space-2); padding-inline-start: var(--rd-space-3); border-inline-start: 2px solid var(--rd-border-muted); }
+.rd-history__note { margin: 0 0 var(--rd-space-2); color: var(--rd-fg-muted); }
 .rd-history__retry { justify-self: start; }
 
 .rd-issue-sheet__subissues { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--rd-space-3); }

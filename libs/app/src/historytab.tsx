@@ -1,10 +1,12 @@
 // The History tab of the Issue View sheet (epic #364, story #395). The read starts the first time the
 // lead opens the tab and its answer stays with the open sheet (D5). Words and next steps show as
-// plain text, exactly as saved.
+// plain text, exactly as saved. In the current sprint, the days with no update show too (story #396).
 import type { VNode } from "preact";
 import { useEffect, useState } from "preact/hooks";
 import type { GitHubGateway } from "./gateway.ts";
-import { dayList, loadHistory, runningSteps, type HistoryDay, type HistoryEntry, type HistoryRead, type HistoryUpdate, type RunningStep } from "./history.ts";
+import { dayList, gapRange, historySprint, loadHistory, runningSteps, type HistoryDay, type HistoryEntry, type HistoryRead, type HistorySprint, type HistoryUpdate, type RunningStep } from "./history.ts";
+import type { SprintAnswer } from "./issuefacts.tsx";
+import type { Sprint } from "./groomingsync.ts";
 import { localToday } from "./progress.ts";
 
 export interface HistoryView {
@@ -118,28 +120,66 @@ function Entry({ entry, listed, today }: { entry: HistoryEntry; listed: string; 
     );
 }
 
-function Updates({ updates, today, open }: { updates: HistoryUpdate[]; today: string; open: boolean }): VNode {
+// What the sheet already knows of the issue's sprint: the Sprint fact and what it came from (D6).
+export interface HistoryPlacement {
+    answer: SprintAnswer;
+    band: string | null | undefined;
+    sprints: Sprint[] | undefined;
+}
+
+const SPRINT_NOTES: Partial<Record<HistorySprint["status"], string>> = {
+    loading: "The sprint is loading. Days with no update will show once it has.",
+    unknown: "The sprint is not known, so days with no update are not shown.",
+};
+
+interface UpdatesProps {
+    updates: HistoryUpdate[];
+    today: string;
+    // Null for an open issue, "" for a closed one whose closing day GitHub did not give.
+    closedOn: string | null;
+    placement: HistoryPlacement;
+}
+
+function Updates({ updates, today, closedOn, placement }: UpdatesProps): VNode {
     // A closed issue names no step (D13).
-    const steps: RunningStep[] = open ? runningSteps(updates) : [];
+    const steps: RunningStep[] = closedOn === null ? runningSteps(updates) : [];
+    const sprint: HistorySprint = historySprint(placement.answer, placement.band, placement.sprints, today);
+    const note: string | undefined = SPRINT_NOTES[sprint.status];
     return (
         <div class="rd-history">
             {updates.length === 0 && <p class="rd-issue-sheet__empty">No updates yet</p>}
             {steps.length > 0 && <NextSteps steps={steps} today={today} />}
-            {dayList(updates, today).map((day: HistoryDay) => (
+            {note && (
+                <p class="rd-issue-sheet__status rd-text-small" role="status">
+                    {note}
+                </p>
+            )}
+            {dayList(updates, today, gapRange(sprint, today, closedOn)).map((day: HistoryDay) => (
                 <section key={day.day} class="rd-history__day">
                     <h3 class="rd-history__heading">{formatDate(day.day, today, "short")}</h3>
-                    <ul class="rd-history__list">
-                        {day.entries.map((entry: HistoryEntry) => (
-                            <Entry key={`${entry.engineer} ${entry.day}`} entry={entry} listed={day.day} today={today} />
-                        ))}
-                    </ul>
+                    {day.entries.length === 0 && <p class="rd-history__note rd-text-small">No update</p>}
+                    {day.noChange && <p class="rd-history__note rd-text-small">No change</p>}
+                    {day.entries.length > 0 && (
+                        <ul class="rd-history__list">
+                            {day.entries.map((entry: HistoryEntry) => (
+                                <Entry key={`${entry.engineer} ${entry.day}`} entry={entry} listed={day.day} today={today} />
+                            ))}
+                        </ul>
+                    )}
                 </section>
             ))}
         </div>
     );
 }
 
-export function HistoryPanel({ view, open, onRetry }: { view: HistoryView | null; open: boolean; onRetry: () => void }): VNode {
+interface HistoryPanelProps {
+    view: HistoryView | null;
+    closedOn: string | null;
+    placement: HistoryPlacement;
+    onRetry: () => void;
+}
+
+export function HistoryPanel({ view, closedOn, placement, onRetry }: HistoryPanelProps): VNode {
     const read: HistoryRead | null = view?.read ?? null;
     if (!view || !read) {
         return (
@@ -160,5 +200,5 @@ export function HistoryPanel({ view, open, onRetry }: { view: HistoryView | null
             </div>
         );
     }
-    return <Updates updates={read.updates} today={view.today} open={open} />;
+    return <Updates updates={read.updates} today={view.today} closedOn={closedOn} placement={placement} />;
 }

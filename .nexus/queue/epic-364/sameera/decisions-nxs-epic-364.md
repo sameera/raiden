@@ -12,3 +12,8 @@
 - **Choice:** `IssueSheetProvider` holds the answer and takes the signed-in login as `person`.
 - **Why:** The provider stays mounted across sign-out, and its gateway keeps one identity, so the login is what tells people apart.
 - **Refuted alternative:** Remount the provider when the login changes, which would close the open sheet.
+
+## 2026-12-25 — The sprint check takes the sheet's Sprint fact as its input
+- **Choice:** `historySprint` reads the `sprintAnswer` result and its band, and `gapRange` turns it into a date range for `dayList`.
+- **Why:** The tab and the Sprint fact cannot disagree, and the chart can reuse the check.
+- **Refuted alternative:** Look up the issue in `sprintData.assigned` again inside the tab.

@@ -8,7 +8,7 @@ import { act } from "preact/test-utils";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { GitHubRequest, GitHubResult } from "@raiden/shared";
 import { GatewayContext, type GitHubGateway } from "./gateway.ts";
-import { IssueSheetProvider, useIssueLayout, useIssueSheet } from "./issuesheet.tsx";
+import { IssueSheetProvider, useIssueLayout, useIssueSheet, type IssueSprintData } from "./issuesheet.tsx";
 import type { HistoryUpdate } from "./history.ts";
 
 const TODAY: string = "2026-12-20";
@@ -21,6 +21,7 @@ let requests: GitHubRequest[];
 let answers: Record<number, () => GitHubResult | Promise<GitHubResult>>;
 let states: Record<number, string>;
 let root: HTMLElement;
+let closed: Record<number, string>;
 
 const found = (updates: HistoryUpdate[]): GitHubResult => ({ ok: true, status: 200, body: { updates } });
 
@@ -33,7 +34,7 @@ const gateway: GitHubGateway = {
         const issue: RegExpMatchArray | null = request.path.match(/\/issues\/(\d+)$/);
         if (issue) {
             const n: number = Number(issue[1]);
-            return { ok: true, status: 200, body: { node_id: `I_${n}`, number: n, title: `Issue ${n}`, state: states[n] ?? "open", body_html: "<p>Body</p>", sub_issues_summary: { total: 0 } } };
+            return { ok: true, status: 200, body: { node_id: `I_${n}`, number: n, title: `Issue ${n}`, state: states[n] ?? "open", body_html: "<p>Body</p>", closed_at: closed[n] ?? null, sub_issues_summary: { total: 0 } } };
         }
         return { ok: false, kind: "other" };
     },
@@ -42,11 +43,13 @@ const gateway: GitHubGateway = {
 // Opens issues, and places the sheet as a column when asked, as the Grooming page does.
 let openIssue: (num: number) => void;
 let setColumn: (on: boolean) => void;
+let giveSprints: (data: IssueSprintData | null) => void;
 function Page(): VNode {
     const sheet = useIssueSheet()!;
     const layout = useIssueLayout()!;
     const [column, set] = useState<boolean>(false);
     setColumn = set;
+    giveSprints = layout.sprintData;
     useEffect(() => {
         layout.host(column);
     }, [column]);
@@ -99,6 +102,7 @@ beforeEach(async () => {
     requests = [];
     answers = {};
     states = {};
+    closed = {};
     localStorage.clear();
     sessionStorage.clear();
     root = document.createElement("div");
@@ -309,5 +313,89 @@ describe("the History tab (story #395)", () => {
                 expect((r.body as { query: string }).query.trimStart().startsWith("query")).toBe(true);
             }
         }
+    });
+});
+
+// The sprint data a page reports, with issue 4 placed in `band`, or not yet placed. A sync source
+// makes the sheet read the placement, which this gateway never answers with a sprint.
+function sprints(band: string | null | undefined, source: boolean = false): IssueSprintData {
+    const of = (id: string, start: string, end: string) => ({ id, field: "F", iteration: id, name: id, start, end, synced: true });
+    return {
+        issues: [],
+        assigned: new Map(band === undefined ? [] : [["I_4", band]]),
+        sync: {
+            ok: true,
+            source: source ? { project: "P", field: "F" } : null,
+            backlogProject: null,
+            sprints: [of("past", "2026-11-30", "2026-12-11"), of("now", "2026-12-14", "2026-12-25")],
+            milestones: [],
+            goals: {},
+            mayEdit: false,
+            ownerUser: false,
+            onRaiden: false,
+            assignments: new Map(),
+        } as unknown as IssueSprintData["sync"],
+        mayEdit: false,
+        onMoved: () => undefined,
+    };
+}
+
+describe("the days with no update in the History tab (story #396)", () => {
+    const days = (): string[] => $$("#rd-issue-panel-history .rd-history__day").map((d) => `${d.querySelector("h3")!.textContent}: ${d.querySelector(".rd-history__note")?.textContent ?? d.querySelectorAll(".rd-history__entry").length}`);
+    const openPlaced = async (data: IssueSprintData | null): Promise<void> => {
+        await act(async () => giveSprints(data));
+        await openHistory();
+    };
+
+    it("lists each silent weekday of the current sprint in its place (364:G16, 364:G19)", async () => {
+        answers[4] = () => found([update("2026-12-16"), update("2026-12-19")]);
+        await openPlaced(sprints("now"));
+        expect(days()).toEqual(["Sat, Dec 19: 1", "Fri, Dec 18: No update", "Thu, Dec 17: No update", "Wed, Dec 16: 1", "Tue, Dec 15: No update", "Mon, Dec 14: No update"]);
+    });
+
+    it("shows the sprint's silent days under No updates yet (364:G11, 364:G16)", async () => {
+        await openPlaced(sprints("now"));
+        expect(text()).toContain("No updates yet");
+        expect(days()).toHaveLength(5);
+        expect(days().every((d) => d.endsWith(": No update"))).toBe(true);
+    });
+
+    it("says No change for a day of only no-change updates and still lists them (364:G17)", async () => {
+        answers[4] = () => found([update("2026-12-17", { noChange: true }), update("2026-12-17", { noChange: true, engineer: 2, login: "bob" }), update("2026-12-16", { noChange: true }), update("2026-12-16", { engineer: 2, login: "bob" })]);
+        await openPlaced(sprints("past"));
+        expect(days()).toEqual(["Thu, Dec 17: No change", "Wed, Dec 16: 2"]);
+        expect($$("#rd-issue-panel-history .rd-history__entry")).toHaveLength(4);
+    });
+
+    it("stops the silent days at the day a closed issue closed, in the lead's time zone (364:G18)", async () => {
+        states[4] = "closed";
+        closed[4] = new Date("2026-12-16T23:30:00").toISOString();
+        await openPlaced(sprints("now"));
+        expect(days()).toEqual(["Wed, Dec 16: No update", "Tue, Dec 15: No update", "Mon, Dec 14: No update"]);
+    });
+
+    it("lists no silent day for an issue outside the current sprint (364:G19)", async () => {
+        answers[4] = () => found([update("2026-12-10")]);
+        for (const band of ["past", null]) {
+            await openPlaced(sprints(band));
+            expect(days()).toEqual(["Thu, Dec 10: 1"]);
+            expect(text()).not.toContain("sprint");
+            await click(root.querySelector('[aria-label="Close issue"]')!);
+        }
+    });
+
+    it("says the sprint is loading or not known, and lists no silent day (364:G19)", async () => {
+        answers[4] = () => found([update("2026-12-17")]);
+        await openPlaced(null);
+        expect(text()).toContain("The sprint is not known");
+        expect(text()).not.toContain("No update");
+        expect(days()).toEqual(["Thu, Dec 17: 1"]);
+        const held: typeof gateway.request = gateway.request;
+        gateway.request = (r: GitHubRequest) => (r.path === "/graphql" && (r.body as { query: string }).query.includes("nodes(ids") ? new Promise<GitHubResult>(() => undefined) : held(r));
+        await act(async () => giveSprints(sprints(undefined, true)));
+        await settle();
+        gateway.request = held;
+        expect(text()).toContain("The sprint is loading");
+        expect(days()).toEqual(["Thu, Dec 17: 1"]);
     });
 });

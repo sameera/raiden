@@ -8,7 +8,7 @@ The four views of the Issue View sheet: Overview, Sub-issues, Planning and Histo
 - The tabs wrap to a second row when the sheet is too narrow for one.
 - A tab may carry `rd-issue-tab__count`. `--danger` turns the count red while a blocker is open.
 - The Sub-issues panel uses `rd-issue-sheet__subissues` (head, progress) over the `rd-issue-sheet__children` list, or `rd-issue-sheet__empty`.
-- The History panel uses `rd-history`: `rd-history__now` (each unfinished step) over one `rd-history__day` per day. Words (`rd-history__words`) and next steps (`rd-history__step`) keep their line breaks and spaces.
+- The History panel uses `rd-history`: `rd-history__now` (each unfinished step) over one `rd-history__day` per day. `rd-history__note` says "No update" or "No change" for a whole day. Words (`rd-history__words`) and next steps (`rd-history__step`) keep their line breaks and spaces.
 
 ## The consumer provides
 

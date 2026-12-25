@@ -21,6 +21,7 @@ import { IssueDeps, type ShownNode } from "./issuedeps.tsx";
 import { IssueTrail, popTrail, pushTrail, type TrailEntry } from "./issuetrail.tsx";
 import { IssueTabPanel, IssueTabs, planningTabCount, subIssueCount, subIssueProgress, type SubIssueProgress, type TabCount, type TabId } from "./issuetabs.tsx";
 import { HistoryPanel, useIssueHistory, type IssueHistory } from "./historytab.tsx";
+import { localToday } from "./progress.ts";
 
 export interface IssueSprintData {
     issues: LiveIssue[];
@@ -138,13 +139,15 @@ interface IssueRead {
     nexus: string[];
     // The issue read names a parent, whether or not the lead can read it.
     parentNamed: boolean;
+    // When GitHub says the issue closed, or null.
+    closedAt: string | null;
 }
 
 function readIssue(result: GitHubResult): IssueRead | null {
     if (!result.ok || typeof result.body !== "object" || result.body === null) {
         return null;
     }
-    const b = result.body as { node_id?: unknown; title?: unknown; state?: unknown; state_reason?: unknown; body_html?: unknown; type?: unknown; labels?: unknown; parent_issue_url?: unknown };
+    const b = result.body as { node_id?: unknown; title?: unknown; state?: unknown; state_reason?: unknown; body_html?: unknown; type?: unknown; labels?: unknown; parent_issue_url?: unknown; closed_at?: unknown };
     if (typeof b.title !== "string" || typeof b.state !== "string") {
         return null;
     }
@@ -157,6 +160,7 @@ function readIssue(result: GitHubResult): IssueRead | null {
         kind: issueKind(b.type, b.labels),
         nexus: nexusLabels((Array.isArray(b.labels) ? (b.labels as unknown[]) : []).map((l) => (l as { name?: unknown } | null)?.name).filter((n): n is string => typeof n === "string")),
         parentNamed: typeof b.parent_issue_url === "string",
+        closedAt: typeof b.closed_at === "string" ? b.closed_at : null,
     };
 }
 
@@ -674,7 +678,12 @@ function IssueSheet({ shown, gateway, onClose, onBack, column, width, onWidth, s
                             <IssueDeps dependencies={dependencies} unknown={unknownDependencies} shown={self} />
                         </IssueTabPanel>
                         <IssueTabPanel id="history" selected={tab}>
-                            {tab === "history" && <HistoryPanel view={history.view} open={load.read.state !== "closed"} onRetry={history.retry} />}
+                            {tab === "history" && <HistoryPanel
+                                    view={history.view}
+                                    closedOn={load.read.state !== "closed" ? null : load.read.closedAt === null ? "" : localToday(new Date(load.read.closedAt))}
+                                    placement={{ answer: sprint, band: parentBand, sprints: sprintData?.sync.sprints }}
+                                    onRetry={history.retry}
+                                />}
                         </IssueTabPanel>
                     </>
                 )}

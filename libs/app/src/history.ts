@@ -1,9 +1,13 @@
 // The issue's history (epic #364, story #395). The page asks Raiden's backend for every saved update
 // of one issue (D1) and works out from that one answer the days it lists and each engineer's running
-// step (D4, D7, D8, D11, D13). The updates are never stored.
+// step (D4, D7, D8, D11, D13). Given the issue's sprint, it also lists the days with no update
+// (story #396, D6). The updates are never stored.
 import type { GitHubResult } from "@raiden/shared";
 import type { GitHubGateway } from "./gateway.ts";
 import { isRecord } from "./backlogload.ts";
+import type { Sprint } from "./groomingsync.ts";
+import type { SprintAnswer } from "./issuefacts.tsx";
+import { currentSprint } from "./progress.ts";
 
 export const HISTORY_PATH: string = "/updates/history";
 
@@ -28,7 +32,19 @@ export interface HistoryEntry extends HistoryUpdate {
 export interface HistoryDay {
     // The day the entries are listed under (D4).
     day: string;
+    // None on a day with no update.
     entries: HistoryEntry[];
+    // Every update on the day was marked as no change.
+    noChange: boolean;
+}
+
+// Whether the issue is in the current sprint, or why that cannot be said (D6).
+export type HistorySprint = { status: "current"; sprint: Sprint } | { status: "other" } | { status: "loading" } | { status: "unknown" };
+
+// The first and last date a day with no update may fall on.
+export interface GapRange {
+    from: string;
+    to: string;
 }
 
 export interface RunningStep {
@@ -137,9 +153,39 @@ function walk(updates: HistoryUpdate[]): Walked {
     return { entries, steps };
 }
 
-// The days with something to show, newest first. An update dated ahead sits under today. Engineers
-// on one day go in name order, and one engineer's updates with the later date first (D4).
-export function dayList(updates: HistoryUpdate[], today: string): HistoryDay[] {
+// `answer` and `band` are the placement behind the sheet's Sprint fact, so the two always agree (D6).
+export function historySprint(answer: SprintAnswer, band: string | null | undefined, sprints: Sprint[] | undefined, today: string): HistorySprint {
+    if (answer.status === "loading" || answer.status === "unknown") {
+        return { status: answer.status };
+    }
+    const current: Sprint | null = currentSprint(sprints ?? [], today);
+    return current && answer.status === "sprint" && current.id === band ? { status: "current", sprint: current } : { status: "other" };
+}
+
+// From the current sprint's first day to today, or to the day the issue closed. `closedOn` is null for
+// an open issue, and "" for a closed one whose day is not known, which gets no range.
+export function gapRange(placement: HistorySprint, today: string, closedOn: string | null): GapRange | null {
+    if (placement.status !== "current" || closedOn === "") {
+        return null;
+    }
+    return { from: placement.sprint.start, to: closedOn !== null && closedOn < today ? closedOn : today };
+}
+
+// Monday to Friday, from the range's first date to its last.
+function weekdays({ from, to }: GapRange): string[] {
+    const out: string[] = [];
+    for (let at = new Date(`${from}T00:00:00Z`); at.toISOString().slice(0, 10) <= to; at.setUTCDate(at.getUTCDate() + 1)) {
+        if (at.getUTCDay() !== 0 && at.getUTCDay() !== 6) {
+            out.push(at.toISOString().slice(0, 10));
+        }
+    }
+    return out;
+}
+
+// The days to list, newest first: those with something to show, and the weekdays of `gaps` with no
+// update. An update dated ahead sits under today. Engineers on one day go in name order, and one
+// engineer's updates with the later date first (D4).
+export function dayList(updates: HistoryUpdate[], today: string, gaps: GapRange | null = null): HistoryDay[] {
     const days: Map<string, HistoryEntry[]> = new Map();
     const names: Map<number, string> = new Map();
     for (const entry of walk(updates).entries) {
@@ -147,10 +193,16 @@ export function dayList(updates: HistoryUpdate[], today: string): HistoryDay[] {
         days.set(shown, [...(days.get(shown) ?? []), entry]);
         names.set(entry.engineer, entry.login);
     }
+    for (const day of gaps ? weekdays(gaps) : []) {
+        if (!days.has(day)) {
+            days.set(day, []);
+        }
+    }
     return [...days]
         .sort(([a], [b]) => b.localeCompare(a))
         .map(([day, entries]) => ({
             day,
+            noChange: entries.length > 0 && entries.every((e) => e.noChange),
             entries: entries.sort((a, b) => byName(names.get(a.engineer)!, names.get(b.engineer)!) || a.engineer - b.engineer || b.day.localeCompare(a.day)),
         }));
 }
