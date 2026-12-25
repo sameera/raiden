@@ -22,6 +22,7 @@ let answers: Record<number, () => GitHubResult | Promise<GitHubResult>>;
 let states: Record<number, string>;
 let root: HTMLElement;
 let closed: Record<number, string>;
+let kinds: Record<number, string>;
 
 const found = (updates: HistoryUpdate[]): GitHubResult => ({ ok: true, status: 200, body: { updates } });
 
@@ -34,7 +35,7 @@ const gateway: GitHubGateway = {
         const issue: RegExpMatchArray | null = request.path.match(/\/issues\/(\d+)$/);
         if (issue) {
             const n: number = Number(issue[1]);
-            return { ok: true, status: 200, body: { node_id: `I_${n}`, number: n, title: `Issue ${n}`, state: states[n] ?? "open", body_html: "<p>Body</p>", closed_at: closed[n] ?? null, sub_issues_summary: { total: 0 } } };
+            return { ok: true, status: 200, body: { node_id: `I_${n}`, number: n, title: `Issue ${n}`, state: states[n] ?? "open", body_html: "<p>Body</p>", closed_at: closed[n] ?? null, type: kinds[n] ? { name: kinds[n] } : null, sub_issues_summary: { total: 0 } } };
         }
         return { ok: false, kind: "other" };
     },
@@ -103,6 +104,7 @@ beforeEach(async () => {
     answers = {};
     states = {};
     closed = {};
+    kinds = {};
     localStorage.clear();
     sessionStorage.clear();
     root = document.createElement("div");
@@ -397,5 +399,113 @@ describe("the days with no update in the History tab (story #396)", () => {
         gateway.request = held;
         expect(text()).toContain("The sprint is loading");
         expect(days()).toEqual(["Thu, Dec 17: 1"]);
+    });
+});
+
+describe("the chart in the History tab (story #397)", () => {
+    const chart = (): HTMLElement | null => panel().querySelector<HTMLElement>(".rd-history__chart");
+    const plot = (): HTMLElement => panel().querySelector<HTMLElement>(".rd-history__plot")!;
+    const reading = (): string => panel().querySelector('.rd-history__reading[role="status"]')!.textContent!;
+    const openPlaced = async (data: IssueSprintData | null, num: number = 4): Promise<void> => {
+        await act(async () => giveSprints(data));
+        await openHistory(num);
+    };
+    const press = async (key: string): Promise<KeyboardEvent> => {
+        const event: KeyboardEvent = new KeyboardEvent("keydown", { key, bubbles: true, cancelable: true });
+        await act(async () => void plot().dispatchEvent(event));
+        return event;
+    };
+    const two = (): GitHubResult =>
+        found([
+            update("2026-12-16", { nextStep: "Write  docs", eta: "2026-12-18" }),
+            update("2026-12-15", { nextStep: "Write  docs", eta: "2026-12-17" }),
+            update("2026-12-14", { engineer: 2, login: "bob", nextStep: "Review", eta: "2026-12-30" }),
+        ]);
+
+    it("shows the sprint's weekdays for an issue in the current sprint with a step (364:G23)", async () => {
+        answers[4] = two;
+        await openPlaced(sprints("now"));
+        const labels: string[] = Array.from(chart()!.querySelectorAll(".rd-history__tick")).map((t) => t.textContent!);
+        expect(labels).toEqual(["14", "15", "16", "17", "18", "21", "22", "23", "24", "25"]);
+    });
+
+    it("shows no chart for an epic, outside the current sprint, with the sprint unknown or with no step since it began (364:G23)", async () => {
+        answers[4] = two;
+        await openPlaced(null);
+        expect(chart()).toBeNull();
+        await click(root.querySelector('[aria-label="Close issue"]')!);
+        await openPlaced(sprints("past"));
+        expect(chart()).toBeNull();
+        await click(root.querySelector('[aria-label="Close issue"]')!);
+        kinds[4] = "Epic";
+        await openPlaced(sprints("now"));
+        expect(panel().querySelector(".rd-history__day")).not.toBeNull();
+        expect(chart()).toBeNull();
+        await click(root.querySelector('[aria-label="Close issue"]')!);
+        kinds = {};
+        answers[4] = () => found([update("2026-12-16")]);
+        await openPlaced(sprints("now"));
+        expect(chart()).toBeNull();
+    });
+
+    it("is one Tab stop, and the arrow keys name each engineer's step, share and ETA on every day (364:G30)", async () => {
+        answers[4] = two;
+        await openPlaced(sprints("now"));
+        expect(chart()!.querySelectorAll("[tabindex]")).toHaveLength(1);
+        expect(plot().getAttribute("tabindex")).toBe("0");
+        expect(plot().getAttribute("aria-label")).toContain("Left and Right");
+        // It starts on the last day with a point.
+        expect(reading()).toContain("Fri, Dec 18");
+        expect(reading()).toMatch(/ada: Write  docs, 67% remaining, ETA Dec 18/);
+        expect(reading()).toMatch(/bob: Review, 100% remaining, ETA Dec 30/);
+        expect((await press("ArrowRight")).defaultPrevented).toBe(true);
+        expect(reading()).toContain("Mon, Dec 21");
+        expect(reading()).toContain("Still to come");
+        for (let i = 0; i < 20; i++) {
+            await press("ArrowLeft");
+        }
+        expect(reading()).toContain("Mon, Dec 14");
+        expect(reading()).not.toContain("ada");
+        expect(reading()).toMatch(/bob: Review, 100% remaining, ETA Dec 30/);
+    });
+
+    it("names the day the pointer is over (364:G30)", async () => {
+        answers[4] = two;
+        await openPlaced(sprints("now"));
+        const days: Element[] = Array.from(chart()!.querySelectorAll(".rd-history__hit"));
+        expect(days).toHaveLength(10);
+        await act(async () => void days[1]!.dispatchEvent(new MouseEvent("pointerenter")));
+        expect(reading()).toContain("Tue, Dec 15");
+        expect(reading()).toMatch(/ada: Write  docs, 100% remaining, ETA Dec 17/);
+    });
+
+    it("names a step that ended on the day beside the one that began (364:G30, 364:G25)", async () => {
+        answers[4] = () => found([update("2026-12-16", { nextStep: "Ship", eta: "2026-12-18" }), update("2026-12-15", { nextStep: "Build", eta: "2026-12-16" })]);
+        await openPlaced(sprints("now"));
+        for (let i = 0; i < 2; i++) {
+            await press("ArrowLeft");
+        }
+        expect(reading()).toMatch(/Build, 0% remaining, ETA Dec 16.*Ship, 100% remaining, ETA Dec 18/);
+    });
+
+    it("tells engineers apart by marker shape, name and colour (364:G31)", async () => {
+        answers[4] = two;
+        await openPlaced(sprints("now"));
+        const keys: Element[] = Array.from(chart()!.querySelectorAll(".rd-history__legend li"));
+        expect(keys.map((k) => k.textContent)).toEqual(["ada", "bob"]);
+        const marks = keys.map((k) => k.querySelector(".rd-history__marker")!);
+        expect(new Set(marks.map((m) => m.getAttribute("data-shape"))).size).toBe(2);
+        expect(new Set(marks.map((m) => m.getAttribute("data-series"))).size).toBe(2);
+        expect(chart()!.querySelectorAll("polyline.rd-history__line")).toHaveLength(2);
+    });
+
+    it("draws a dashed line to the current ETA and a fainter one to an earlier one (364:G29)", async () => {
+        answers[4] = () => found([update("2026-12-18", { nextStep: "Ship", eta: "2026-12-24" }), update("2026-12-17", { nextStep: "Ship", eta: "2026-12-22" })]);
+        await openPlaced(sprints("now"));
+        expect(chart()!.querySelectorAll(".rd-history__eta:not(.rd-history__eta--earlier)")).toHaveLength(1);
+        expect(chart()!.querySelectorAll(".rd-history__eta--earlier")).toHaveLength(1);
+        const css: string = readFileSync(fileURLToPath(new NodeURL("../../design-system/components.css", import.meta.url)), "utf8");
+        expect(css).toMatch(/\.rd-history__eta \{[^}]*stroke-dasharray/);
+        expect(css).toMatch(/\.rd-history__eta--earlier \{[^}]*opacity/);
     });
 });

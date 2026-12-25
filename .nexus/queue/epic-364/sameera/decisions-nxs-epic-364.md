@@ -17,3 +17,18 @@
 - **Choice:** `historySprint` reads the `sprintAnswer` result and its band, and `gapRange` turns it into a date range for `dayList`.
 - **Why:** The tab and the Sprint fact cannot disagree, and the chart can reuse the check.
 - **Refuted alternative:** Look up the issue in `sprintData.assigned` again inside the tab.
+
+## 2026-12-25 — The chart reads the same step walk as the list
+- **Choice:** `walk` also records each step's updates and end date, and `chart.ts` turns those into values and lines.
+- **Why:** The rules for when a step starts and ends stay in one place, so the list, the top of the tab and the chart cannot disagree.
+- **Refuted alternative:** Walk the updates again inside the chart module.
+
+## 2026-12-25 — A closed issue with an unknown closing day is drawn to its last update
+- **Choice:** The solid lines stop at the shown day of the newest update.
+- **Why:** The list claims no gap day in this case, and the chart should not claim the days either.
+- **Refuted alternative:** Draw to today, or show no chart.
+
+## 2026-12-25 — The chart is one focusable group with a live text under it
+- **Choice:** The plot takes the arrow keys, its SVG is hidden from screen readers and the day's values sit in a `role="status"` block.
+- **Why:** Screen readers then hear exactly the text the lead sees.
+- **Refuted alternative:** A `slider` role with the values in `aria-valuetext`.

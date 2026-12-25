@@ -1,10 +1,13 @@
 // The History tab of the Issue View sheet (epic #364, story #395). The read starts the first time the
 // lead opens the tab and its answer stays with the open sheet (D5). Words and next steps show as
-// plain text, exactly as saved. In the current sprint, the days with no update show too (story #396).
+// plain text, exactly as saved. In the current sprint, the days with no update show too (story #396),
+// and a chart of each step's % remaining (story #397).
 import type { VNode } from "preact";
 import { useEffect, useState } from "preact/hooks";
 import type { GitHubGateway } from "./gateway.ts";
-import { dayList, gapRange, historySprint, loadHistory, runningSteps, type HistoryDay, type HistoryEntry, type HistoryRead, type HistorySprint, type HistoryUpdate, type RunningStep } from "./history.ts";
+import { chartOf, type Chart } from "./chart.ts";
+import { HistoryChart } from "./historychart.tsx";
+import { dayList, formatDate, gapRange, historySprint, loadHistory, runningSteps, type HistoryDay, type HistoryEntry, type HistoryRead, type HistorySprint, type HistoryUpdate, type RunningStep } from "./history.ts";
 import type { SprintAnswer } from "./issuefacts.tsx";
 import type { Sprint } from "./groomingsync.ts";
 import { localToday } from "./progress.ts";
@@ -59,17 +62,6 @@ export function useIssueHistory(
         }
     }, [of, person, wanted]);
     return { view: current, retry: start };
-}
-
-// A calendar date as "Dec 4", with the year when it is not this year's.
-function formatDate(date: string, today: string, weekday?: "short"): string {
-    return new Date(`${date}T00:00:00Z`).toLocaleDateString("en-US", {
-        weekday,
-        month: "short",
-        day: "numeric",
-        year: date.slice(0, 4) === today.slice(0, 4) ? undefined : "numeric",
-        timeZone: "UTC",
-    });
 }
 
 function NextSteps({ steps, today }: { steps: RunningStep[]; today: string }): VNode {
@@ -138,13 +130,16 @@ interface UpdatesProps {
     // Null for an open issue, "" for a closed one whose closing day GitHub did not give.
     closedOn: string | null;
     placement: HistoryPlacement;
+    // An epic shows no chart (D10).
+    epic: boolean;
 }
 
-function Updates({ updates, today, closedOn, placement }: UpdatesProps): VNode {
+function Updates({ updates, today, closedOn, placement, epic }: UpdatesProps): VNode {
     // A closed issue names no step (D13).
     const steps: RunningStep[] = closedOn === null ? runningSteps(updates) : [];
     const sprint: HistorySprint = historySprint(placement.answer, placement.band, placement.sprints, today);
     const note: string | undefined = SPRINT_NOTES[sprint.status];
+    const chart: Chart | null = !epic && sprint.status === "current" ? chartOf(updates, sprint.sprint, today, closedOn) : null;
     return (
         <div class="rd-history">
             {updates.length === 0 && <p class="rd-issue-sheet__empty">No updates yet</p>}
@@ -154,6 +149,7 @@ function Updates({ updates, today, closedOn, placement }: UpdatesProps): VNode {
                     {note}
                 </p>
             )}
+            {chart && <HistoryChart chart={chart} today={today} />}
             {dayList(updates, today, gapRange(sprint, today, closedOn)).map((day: HistoryDay) => (
                 <section key={day.day} class="rd-history__day">
                     <h3 class="rd-history__heading">{formatDate(day.day, today, "short")}</h3>
@@ -176,10 +172,11 @@ interface HistoryPanelProps {
     view: HistoryView | null;
     closedOn: string | null;
     placement: HistoryPlacement;
+    epic: boolean;
     onRetry: () => void;
 }
 
-export function HistoryPanel({ view, closedOn, placement, onRetry }: HistoryPanelProps): VNode {
+export function HistoryPanel({ view, closedOn, placement, epic, onRetry }: HistoryPanelProps): VNode {
     const read: HistoryRead | null = view?.read ?? null;
     if (!view || !read) {
         return (
@@ -200,5 +197,5 @@ export function HistoryPanel({ view, closedOn, placement, onRetry }: HistoryPane
             </div>
         );
     }
-    return <Updates updates={read.updates} today={view.today} closedOn={closedOn} placement={placement} />;
+    return <Updates updates={read.updates} today={view.today} closedOn={closedOn} placement={placement} epic={epic} />;
 }

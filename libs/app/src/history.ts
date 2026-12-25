@@ -1,7 +1,7 @@
 // The issue's history (epic #364, story #395). The page asks Raiden's backend for every saved update
 // of one issue (D1) and works out from that one answer the days it lists and each engineer's running
 // step (D4, D7, D8, D11, D13). Given the issue's sprint, it also lists the days with no update
-// (story #396, D6). The updates are never stored.
+// (story #396, D6). The chart's arithmetic (story #397) is in chart.ts. The updates are never stored.
 import type { GitHubResult } from "@raiden/shared";
 import type { GitHubGateway } from "./gateway.ts";
 import { isRecord } from "./backlogload.ts";
@@ -101,22 +101,44 @@ export async function loadHistory(gateway: GitHubGateway, repo: string, issue: n
     return updates.includes(null) ? { ok: false, tooLong: false } : { ok: true, updates: updates as HistoryUpdate[] };
 }
 
-const byName = (a: string, b: string): number => {
+// A calendar date as "Dec 4", with the year when it is not this year's.
+export function formatDate(date: string, today: string, weekday?: "short"): string {
+    return new Date(`${date}T00:00:00Z`).toLocaleDateString("en-US", {
+        weekday,
+        month: "short",
+        day: "numeric",
+        year: date.slice(0, 4) === today.slice(0, 4) ? undefined : "numeric",
+        timeZone: "UTC",
+    });
+}
+
+export const byName = (a: string, b: string): number => {
     const x: string = a.toLowerCase();
     const y: string = b.toLowerCase();
     return x < y ? -1 : x > y ? 1 : 0;
 };
+
+// One step of one engineer, with every update that named it. Dates are the updates' own.
+export interface StepRun {
+    engineer: number;
+    text: string;
+    said: { day: string; eta: string; noChange: boolean }[];
+    // The date of the update that ended the step, or null while it runs.
+    endedOn: string | null;
+}
 
 interface Step {
     text: string;
     eta: string;
     firstEta: string;
     moved: boolean;
+    run: StepRun;
 }
 
 interface Walked {
     entries: HistoryEntry[];
     steps: RunningStep[];
+    runs: StepRun[];
 }
 
 // Takes each engineer's updates in own-date order. A step carries on while the updates name the same
@@ -124,21 +146,30 @@ interface Walked {
 function walk(updates: HistoryUpdate[]): Walked {
     const running: Map<number, Step> = new Map();
     const newest: Map<number, HistoryUpdate> = new Map();
+    const runs: StepRun[] = [];
     const entries: HistoryEntry[] = [...updates]
         .sort((a, b) => a.day.localeCompare(b.day))
         .map((u: HistoryUpdate): HistoryEntry => {
             newest.set(u.engineer, u);
             const step: Step | undefined = running.get(u.engineer);
+            const said = { day: u.day, eta: u.eta, noChange: u.noChange };
             if (u.nextStep === "") {
-                if (!u.blocked && !u.noChange) {
+                if (step && !u.blocked && !u.noChange) {
+                    step.run.endedOn = u.day;
                     running.delete(u.engineer);
                 }
                 return u;
             }
             if (step?.text !== u.nextStep) {
-                running.set(u.engineer, { text: u.nextStep, eta: u.eta, firstEta: u.eta, moved: false });
+                if (step) {
+                    step.run.endedOn = u.day;
+                }
+                const run: StepRun = { engineer: u.engineer, text: u.nextStep, said: [said], endedOn: null };
+                runs.push(run);
+                running.set(u.engineer, { text: u.nextStep, eta: u.eta, firstEta: u.eta, moved: false, run });
                 return u;
             }
+            step.run.said.push(said);
             if (step.eta === u.eta) {
                 return u;
             }
@@ -149,8 +180,8 @@ function walk(updates: HistoryUpdate[]): Walked {
         .map(([engineer, step]) => ({ engineer, last: newest.get(engineer)!, step }))
         // The engineer with the newest update comes first (D13).
         .sort((a, b) => b.last.day.localeCompare(a.last.day) || byName(a.last.login, b.last.login))
-        .map(({ engineer, last, step }) => ({ engineer, login: last.login, ...step }));
-    return { entries, steps };
+        .map(({ engineer, last, step: { text, eta, firstEta, moved } }) => ({ engineer, login: last.login, text, eta, firstEta, moved }));
+    return { entries, steps, runs };
 }
 
 // `answer` and `band` are the placement behind the sheet's Sprint fact, so the two always agree (D6).
@@ -171,8 +202,23 @@ export function gapRange(placement: HistorySprint, today: string, closedOn: stri
     return { from: placement.sprint.start, to: closedOn !== null && closedOn < today ? closedOn : today };
 }
 
+// Monday to Friday after one date, up to and including another. Counted by whole weeks, so a far
+// ETA costs no more than a near one.
+export function weekdaysAfter(after: string, to: string): number {
+    const from: number = Date.parse(`${after}T00:00:00Z`);
+    const days: number = Math.max(0, Math.round((Date.parse(`${to}T00:00:00Z`) - from) / 86400000));
+    let count: number = Math.floor(days / 7) * 5;
+    for (let i = 1; i <= days % 7; i++) {
+        const weekday: number = new Date(from + i * 86400000).getUTCDay();
+        if (weekday !== 0 && weekday !== 6) {
+            count++;
+        }
+    }
+    return count;
+}
+
 // Monday to Friday, from the range's first date to its last.
-function weekdays({ from, to }: GapRange): string[] {
+export function weekdays({ from, to }: GapRange): string[] {
     const out: string[] = [];
     for (let at = new Date(`${from}T00:00:00Z`); at.toISOString().slice(0, 10) <= to; at.setUTCDate(at.getUTCDate() + 1)) {
         if (at.getUTCDay() !== 0 && at.getUTCDay() !== 6) {
@@ -209,4 +255,8 @@ export function dayList(updates: HistoryUpdate[], today: string, gaps: GapRange 
 
 export function runningSteps(updates: HistoryUpdate[]): RunningStep[] {
     return walk(updates).steps;
+}
+
+export function stepRuns(updates: HistoryUpdate[]): StepRun[] {
+    return walk(updates).runs;
 }

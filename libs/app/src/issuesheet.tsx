@@ -682,6 +682,7 @@ function IssueSheet({ shown, gateway, onClose, onBack, column, width, onWidth, s
                                     view={history.view}
                                     closedOn={load.read.state !== "closed" ? null : load.read.closedAt === null ? "" : localToday(new Date(load.read.closedAt))}
                                     placement={{ answer: sprint, band: parentBand, sprints: sprintData?.sync.sprints }}
+                                    epic={load.read.kind === "epic"}
                                     onRetry={history.retry}
                                 />}
                         </IssueTabPanel>
