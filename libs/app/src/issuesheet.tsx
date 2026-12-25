@@ -20,6 +20,7 @@ import { BlockedByValue, IssueFacts, blockedByFact, sprintAnswer, type BlockedBy
 import { IssueDeps, type ShownNode } from "./issuedeps.tsx";
 import { IssueTrail, popTrail, pushTrail, type TrailEntry } from "./issuetrail.tsx";
 import { IssueTabPanel, IssueTabs, planningTabCount, subIssueCount, subIssueProgress, type SubIssueProgress, type TabCount, type TabId } from "./issuetabs.tsx";
+import { HistoryPanel, useIssueHistory, type IssueHistory } from "./historytab.tsx";
 
 export interface IssueSprintData {
     issues: LiveIssue[];
@@ -293,9 +294,10 @@ interface IssueSheetProps {
     sprintData: IssueSprintData | null;
     tab: TabId;
     onTab: (tab: TabId) => void;
+    history: IssueHistory;
 }
 
-function IssueSheet({ shown, gateway, onClose, onBack, column, width, onWidth, sprintData: pageData, tab, onTab }: IssueSheetProps): VNode {
+function IssueSheet({ shown, gateway, onClose, onBack, column, width, onWidth, sprintData: pageData, tab, onTab, history }: IssueSheetProps): VNode {
     const { target } = shown;
     const sprintData: IssueSprintData | null = shown.data ?? pageData;
     const shell = useRepo();
@@ -671,6 +673,9 @@ function IssueSheet({ shown, gateway, onClose, onBack, column, width, onWidth, s
                             />
                             <IssueDeps dependencies={dependencies} unknown={unknownDependencies} shown={self} />
                         </IssueTabPanel>
+                        <IssueTabPanel id="history" selected={tab}>
+                            {tab === "history" && <HistoryPanel view={history.view} open={load.read.state !== "closed"} onRetry={history.retry} />}
+                        </IssueTabPanel>
                     </>
                 )}
             </div>
@@ -684,17 +689,22 @@ export function IssueSheetProvider({
     children,
     width,
     onWidth,
+    person,
 }: {
     children: ComponentChildren;
     // The lead's chosen width and where a change goes to be remembered. The final flag marks the end of a drag.
     width?: number;
     onWidth?: (value: number, final: boolean) => void;
+    // Who is signed in. What one person read of an issue's history never shows to another.
+    person?: string;
 }): VNode {
     const gateway: GitHubGateway | undefined = useGateway();
     const [shown, setShown] = useState<Shown | null>(null);
     const [sprintData, setSprintData] = useState<IssueSprintData | null>(null);
     // Held with the open sheet, not inside it, so a change of layout cannot lose it (epic #296).
     const [tab, setTab] = useState<TabId>("overview");
+    // Held here for the same reason (epic #364, D5).
+    const history: IssueHistory = useIssueHistory(gateway, shown, person, tab === "history");
     const api = useMemo<IssueSheetApi | undefined>(
         () =>
             gateway
@@ -743,7 +753,7 @@ export function IssueSheetProvider({
     const sheet = (column: IssueColumn | null): VNode | null =>
         shown && gateway ? (
             <WithRepo repo={shown.scope}>
-                <IssueSheet shown={shown} gateway={gateway} onClose={close} onBack={back} column={column} width={width} sprintData={sprintData} tab={tab} onTab={setTab} onWidth={(v: number, final: boolean) => onWidthRef.current?.(v, final)} />
+                <IssueSheet shown={shown} gateway={gateway} onClose={close} onBack={back} column={column} width={width} sprintData={sprintData} tab={tab} onTab={setTab} history={history} onWidth={(v: number, final: boolean) => onWidthRef.current?.(v, final)} />
             </WithRepo>
         ) : null;
     const layout: IssueLayout = { open, width, sheet, host: setHosted, sprintData: setSprintData };

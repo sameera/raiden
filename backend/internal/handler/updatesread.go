@@ -92,25 +92,13 @@ func (h *Handler) readUpdates(ctx context.Context, req events.APIGatewayV2HTTPRe
 // savedUpdates asks GitHub, as the caller, for the repository's permanent identity, which GitHub
 // gives only to a person who can read it. Only then does it read the updates partition.
 func savedUpdates(ctx context.Context, gh *graphClient, records store.Records, owner, name string, issues []string, today string) ([]issueUpdates, *syncError) {
-	var repo struct {
-		Repository *struct {
-			DatabaseID int64 `json:"databaseId"`
-		} `json:"repository"`
-	}
-	errs, fail := gh.query(ctx, identityQuery, map[string]any{"owner": owner, "name": name}, &repo)
+	partition, errs, fail := readableUpdates(ctx, gh, identityQuery, map[string]any{"owner": owner, "name": name}, &struct{}{})
 	if fail != nil {
 		return nil, fail
 	}
-	if repo.Repository == nil {
-		if onlyNotFoundAt(errs, "repository") {
-			return nil, errCannotRead
-		}
+	if len(errs) > 0 {
 		return nil, errGitHub
 	}
-	if len(errs) > 0 || repo.Repository.DatabaseID <= 0 {
-		return nil, errGitHub
-	}
-	partition := updatesPartition + strconv.FormatInt(repo.Repository.DatabaseID, 10)
 	out := []issueUpdates{}
 	for _, issue := range issues {
 		found, err := latestUpdates(ctx, records, partition, issue, today)
@@ -125,14 +113,53 @@ func savedUpdates(ctx context.Context, gh *graphClient, records store.Records, o
 	return out, nil
 }
 
+// readableUpdates is the one rule for who may read a repository's saved updates, shared by the
+// sprint read and the history read (epic #364, D2): GitHub, asked as the caller during this request,
+// shows them the repository's permanent identity. The query must select repository { databaseId }.
+// It answers the repository's updates partition. Anything else the query selects is decoded into
+// more, and the caller judges the errors GitHub returned beside a readable repository.
+func readableUpdates(ctx context.Context, gh *graphClient, query string, variables map[string]any, more any) (string, []graphError, *syncError) {
+	var data struct {
+		Repository json.RawMessage `json:"repository"`
+	}
+	errs, fail := gh.query(ctx, query, variables, &data)
+	if fail != nil {
+		return "", nil, fail
+	}
+	var repo *struct {
+		DatabaseID int64 `json:"databaseId"`
+	}
+	if len(data.Repository) > 0 && json.Unmarshal(data.Repository, &repo) != nil {
+		return "", nil, errGitHub
+	}
+	if repo == nil {
+		if onlyNotFoundAt(errs, "repository") {
+			return "", nil, errCannotRead
+		}
+		return "", nil, errGitHub
+	}
+	if repo.DatabaseID <= 0 || json.Unmarshal(data.Repository, more) != nil {
+		return "", nil, errGitHub
+	}
+	return updatesPartition + strconv.FormatInt(repo.DatabaseID, 10), errs, nil
+}
+
+// daysAfter is the calendar date n days after day.
+func daysAfter(day string, n int) (string, error) {
+	from, err := time.Parse(time.DateOnly, day)
+	if err != nil {
+		return "", err
+	}
+	return from.AddDate(0, 0, n).Format(time.DateOnly), nil
+}
+
 // latestUpdates reads one issue's records from the newest day backwards and stops as soon as it has
 // what the page shows. It answers nil when the issue has no update to show.
 func latestUpdates(ctx context.Context, records store.Records, partition, issue, today string) (*issueUpdates, error) {
-	now, err := time.Parse(time.DateOnly, today)
+	limit, err := daysAfter(today, maxDaysAhead)
 	if err != nil {
 		return nil, err
 	}
-	limit := now.AddDate(0, 0, maxDaysAhead).Format(time.DateOnly)
 	var found *issueUpdates
 	var change *updateDay
 	seen := map[string]bool{}

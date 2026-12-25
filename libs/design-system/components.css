@@ -642,7 +642,7 @@ span.rd-banner__avatar { cursor: default; }
 .rd-issue-sheet__parent--none { color: var(--rd-fg-subtle); }
 
 /* ---------- Issue sheet tabs and sub-issue list ---------- */
-.rd-issue-tabs { display: flex; align-items: stretch; gap: var(--rd-space-1); padding: 0 var(--rd-space-4); border-bottom: 1px solid var(--rd-border); background: var(--rd-canvas); }
+.rd-issue-tabs { display: flex; flex-wrap: wrap; align-items: stretch; gap: var(--rd-space-1); padding: 0 var(--rd-space-4); border-bottom: 1px solid var(--rd-border); background: var(--rd-canvas); }
 .rd-issue-tab {
     position: relative; display: inline-flex; align-items: center; gap: 6px; height: 38px; padding: 0 var(--rd-space-2);
     border: 0; background: transparent; color: var(--rd-fg-muted); font: 600 13px/20px var(--font-sans); cursor: pointer;
@@ -660,6 +660,17 @@ span.rd-banner__avatar { cursor: default; }
 .rd-issue-tab[aria-selected="true"] .rd-issue-tab__count { background: var(--rd-brand-muted); color: var(--rd-brand-fg); }
 .rd-issue-tab .rd-issue-tab__count--danger,
 .rd-issue-tab[aria-selected="true"] .rd-issue-tab__count--danger { background: var(--rd-danger-muted); color: var(--rd-danger); }
+/* ---------- Issue sheet history ---------- */
+.rd-history { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--rd-space-4); }
+.rd-history__now { padding: var(--rd-space-3); border: 1px solid var(--rd-border); border-radius: var(--rd-radius-md); background: var(--rd-canvas); }
+.rd-history__heading { margin: 0 0 var(--rd-space-2); font-size: 0.875rem; font-weight: 600; }
+.rd-history__list { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--rd-space-3); list-style: none; margin: 0; padding: 0; }
+.rd-history__meta { display: flex; flex-wrap: wrap; align-items: center; gap: var(--rd-space-2); color: var(--rd-fg-muted); }
+.rd-history__who { font-weight: 600; color: var(--rd-fg); }
+.rd-history__words, .rd-history__step { margin: var(--rd-space-1) 0 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+.rd-history__next { margin-top: var(--rd-space-2); padding-inline-start: var(--rd-space-3); border-inline-start: 2px solid var(--rd-border-muted); }
+.rd-history__retry { justify-self: start; }
+
 .rd-issue-sheet__subissues { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--rd-space-3); }
 .rd-issue-sheet__subissues-head { display: flex; align-items: center; justify-content: space-between; gap: var(--rd-space-2); flex-wrap: wrap; }
 .rd-issue-sheet__subissues-heading { margin: 0; font-size: 0.875rem; font-weight: 600; }

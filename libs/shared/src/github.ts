@@ -34,6 +34,7 @@ export const BACKEND_REASONS = [
     "linked-project",
     "project-write-refused",
     "title-taken",
+    "history-too-long",
     "milestone-write-refused",
     "iterations-changed",
     "objective-limit",

@@ -1,0 +1,164 @@
+// The History tab of the Issue View sheet (epic #364, story #395). The read starts the first time the
+// lead opens the tab and its answer stays with the open sheet (D5). Words and next steps show as
+// plain text, exactly as saved.
+import type { VNode } from "preact";
+import { useEffect, useState } from "preact/hooks";
+import type { GitHubGateway } from "./gateway.ts";
+import { dayList, loadHistory, runningSteps, type HistoryDay, type HistoryEntry, type HistoryRead, type HistoryUpdate, type RunningStep } from "./history.ts";
+import { localToday } from "./progress.ts";
+
+export interface HistoryView {
+    // The lead's date, fixed when the read started.
+    today: string;
+    // Null while the read is under way.
+    read: HistoryRead | null;
+}
+
+interface Held extends HistoryView {
+    of: object;
+    person: string | undefined;
+    attempt: symbol;
+}
+
+export interface IssueHistory {
+    view: HistoryView | null;
+    retry: () => void;
+}
+
+// `of` stands for the issue the sheet shows: a new one drops the answer, and so does another person.
+export function useIssueHistory(
+    gateway: GitHubGateway | undefined,
+    of: { target: { repo: string; num: number } } | null,
+    person: string | undefined,
+    wanted: boolean,
+): IssueHistory {
+    const [held, setHeld] = useState<Held | null>(null);
+    const current: Held | null = held && held.of === of && held.person === person ? held : null;
+    const start = (): void => {
+        if (!gateway || !of) {
+            return;
+        }
+        const attempt: symbol = Symbol();
+        const today: string = localToday();
+        setHeld({ of, person, attempt, today, read: null });
+        void loadHistory(gateway, of.target.repo, of.target.num, today).then((read: HistoryRead) => {
+            // An answer for an earlier issue, person or attempt is dropped.
+            setHeld((now: Held | null) => (now?.attempt === attempt ? { ...now, read } : now));
+        });
+    };
+    useEffect(() => {
+        if (current) {
+            return;
+        }
+        if (wanted && of) {
+            start();
+        } else {
+            setHeld(null);
+        }
+    }, [of, person, wanted]);
+    return { view: current, retry: start };
+}
+
+// A calendar date as "Dec 4", with the year when it is not this year's.
+function formatDate(date: string, today: string, weekday?: "short"): string {
+    return new Date(`${date}T00:00:00Z`).toLocaleDateString("en-US", {
+        weekday,
+        month: "short",
+        day: "numeric",
+        year: date.slice(0, 4) === today.slice(0, 4) ? undefined : "numeric",
+        timeZone: "UTC",
+    });
+}
+
+function NextSteps({ steps, today }: { steps: RunningStep[]; today: string }): VNode {
+    return (
+        <section class="rd-history__now" aria-labelledby="rd-history-now-heading">
+            <h3 id="rd-history-now-heading" class="rd-history__heading">Next step</h3>
+            <ul class="rd-history__list">
+                {steps.map((step: RunningStep) => (
+                    <li key={step.engineer}>
+                        <span class="rd-history__who">{step.login}</span>
+                        <p class="rd-history__step">{step.text}</p>
+                        <div class="rd-history__meta rd-text-small">
+                            <span>ETA {formatDate(step.eta, today)}</span>
+                            {step.eta === today && <span class="rd-pill rd-pill--attention">ETA is today</span>}
+                            {step.eta < today && <span class="rd-pill rd-pill--danger">ETA has passed</span>}
+                            {step.moved && <span>First ETA {formatDate(step.firstEta, today)}</span>}
+                        </div>
+                    </li>
+                ))}
+            </ul>
+        </section>
+    );
+}
+
+function Entry({ entry, listed, today }: { entry: HistoryEntry; listed: string; today: string }): VNode {
+    return (
+        <li class="rd-history__entry">
+            <div class="rd-history__meta rd-text-small">
+                <span class="rd-history__who">{entry.login}</span>
+                {entry.blocked && <span class="rd-pill rd-pill--danger">Blocked</span>}
+                {entry.noChange && <span class="rd-pill">No change</span>}
+                {entry.day !== listed && <span>Dated {formatDate(entry.day, today)}</span>}
+            </div>
+            {entry.words !== "" && <p class="rd-history__words">{entry.words}</p>}
+            {entry.nextStep !== "" && (
+                <div class="rd-history__next">
+                    <div class="rd-history__meta rd-text-small">
+                        <span>Next step</span>
+                        <span>
+                            ETA {formatDate(entry.eta, today)}
+                            {entry.previousEta !== undefined && `, was ${formatDate(entry.previousEta, today)}`}
+                        </span>
+                    </div>
+                    <p class="rd-history__step">{entry.nextStep}</p>
+                </div>
+            )}
+        </li>
+    );
+}
+
+function Updates({ updates, today, open }: { updates: HistoryUpdate[]; today: string; open: boolean }): VNode {
+    // A closed issue names no step (D13).
+    const steps: RunningStep[] = open ? runningSteps(updates) : [];
+    return (
+        <div class="rd-history">
+            {updates.length === 0 && <p class="rd-issue-sheet__empty">No updates yet</p>}
+            {steps.length > 0 && <NextSteps steps={steps} today={today} />}
+            {dayList(updates, today).map((day: HistoryDay) => (
+                <section key={day.day} class="rd-history__day">
+                    <h3 class="rd-history__heading">{formatDate(day.day, today, "short")}</h3>
+                    <ul class="rd-history__list">
+                        {day.entries.map((entry: HistoryEntry) => (
+                            <Entry key={`${entry.engineer} ${entry.day}`} entry={entry} listed={day.day} today={today} />
+                        ))}
+                    </ul>
+                </section>
+            ))}
+        </div>
+    );
+}
+
+export function HistoryPanel({ view, open, onRetry }: { view: HistoryView | null; open: boolean; onRetry: () => void }): VNode {
+    const read: HistoryRead | null = view?.read ?? null;
+    if (!view || !read) {
+        return (
+            <p class="rd-issue-sheet__status rd-text-small" role="status">
+                Loading the history.
+            </p>
+        );
+    }
+    if (!read.ok) {
+        return (
+            <div class="rd-history">
+                <p class="rd-issue-sheet__status" role="alert">
+                    {read.tooLong ? "This issue's history is too long to show." : "The history could not be loaded."}
+                </p>
+                <button type="button" class="rd-btn rd-btn--sm rd-history__retry" onClick={onRetry}>
+                    Try again
+                </button>
+            </div>
+        );
+    }
+    return <Updates updates={read.updates} today={view.today} open={open} />;
+}
