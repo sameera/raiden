@@ -1,8 +1,8 @@
 ---
 title: Raiden App Shell
 aliases: [raiden app, raiden pages frame]
-touches: [raiden-banner, raiden-page-host, grooming-backlog-view, raiden-web-view, raiden-sidebar, github-sign-in, github-client, repository-context, web-view-sign-out, live-backlog, grooming-sprint-bands, framed-web-view, grooming-issue-sheet, roadmap-timeline, raiden-project-indicator, all-projects-view, picker-excluded-projects]
-last_updated_by: "#351"
+touches: [raiden-banner, raiden-page-host, grooming-backlog-view, raiden-web-view, raiden-sidebar, github-client, repository-context, web-view-sign-out, live-backlog, grooming-sprint-bands, framed-web-view, grooming-issue-sheet, roadmap-timeline, raiden-project-indicator, all-projects-view, picker-excluded-projects, web-view-sign-in-record]
+last_updated_by: "#362"
 status: active
 verification: verified
 ---
@@ -39,7 +39,6 @@ Reusable controls go into the design system, each with its own guideline page: s
 - [raiden-web-view](raiden-web-view.md) — the web view mounts the shell with the banner option set.
 - [raiden-banner](raiden-banner.md) — the shell draws the banner when the host sets the option, and the banner holds the repository breadcrumb and the avatar.
 - [raiden-sidebar](raiden-sidebar.md) — the shell draws the sidebar, keeps its collapsed choice through the preference store, and tells it which page is current.
-- [github-sign-in](github-sign-in.md) — the shell shows the sign-in control, and the username or, in the web view, the avatar and menu, and does not block pages.
 - [github-client](github-client.md) — the shell receives the GitHub gateway from the host and gives it to pages.
 - [repository-context](repository-context.md) — the shell provides the shared current repository and shows the pick prompt while it is "none".
 - [web-view-sign-out](web-view-sign-out.md) — the shell shows Sign out only when the host supplies the step, and shows the sign-in screen at once.
@@ -51,6 +50,7 @@ Reusable controls go into the design system, each with its own guideline page: s
 - [raiden-project-indicator](raiden-project-indicator.md) — the shell sends the choice read and every page's shared eyebrow shows the Raiden Project indicator.
 - [all-projects-view](all-projects-view.md) — the shell opens Grooming when All Projects is picked and shows the All Projects view in place of the single-repository page.
 - [picker-excluded-projects](picker-excluded-projects.md) — the shell reads the exclusions, gives the menu the shortened list, and draws the project list in Settings.
+- [web-view-sign-in-record](web-view-sign-in-record.md) — the shell shows only the sign-in screen until a person is signed in, then the username or, in the web view, the avatar and menu.
 
 ## Decision Log
 
@@ -103,3 +103,6 @@ The all-projects-view page names this page as a neighbour, so this page names it
 
 ### 2026-12-24 — #351 — Settings in the web view opens without a current repository
 Outside a frame, the shell now draws Settings for any signed-in person and starts it with the project list. Before, Settings showed only the pick prompt while no repository was current, so the person could not have chosen what the picker shows. The sections that need a repository still wait for one. The new neighbour picker-excluded-projects is recorded in this entry. Refuted alternative: none.
+
+### 2026-12-24 — #362 — Reciprocal link from web-view-sign-in-record
+The sign-in screen and the signed-in account display moved from github-sign-in to web-view-sign-in-record, so this page's edge now points there. The old edge said the shell does not block pages, which has been wrong since #47: the shell shows only the sign-in screen until a person is signed in.

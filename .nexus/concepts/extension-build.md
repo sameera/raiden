@@ -1,8 +1,8 @@
 ---
 title: Extension Build
 aliases: [shared extension build, extension key, extension id, release extension, extension permissions]
-touches: [web-view-hosting, backend-settings, web-view-connections, built-in-web-view-addresses]
-last_updated_by: "#251"
+touches: [web-view-hosting, web-view-connections, built-in-web-view-addresses, backend-settings-command]
+last_updated_by: "#362"
 status: active
 verification: verified
 ---
@@ -37,9 +37,9 @@ One team builds the extension. Every team whose people use that build enters its
 ## Integration Points
 
 - [web-view-hosting](web-view-hosting.md) — the hosting lets a web view be framed only by the extension ID this build's key fixes.
-- [backend-settings](backend-settings.md) — each team enters the shared build's extension ID through the settings command.
 - [web-view-connections](web-view-connections.md) — team addresses reach the extension as saved addresses at run time, or as built-in addresses from the build.
 - [built-in-web-view-addresses](built-in-web-view-addresses.md) — the build checks the built-in addresses and puts them in the frame page and the settings page.
+- [backend-settings-command](backend-settings-command.md) — each team enters the shared build's extension ID through the settings command.
 
 ## Decision Log
 
@@ -48,3 +48,6 @@ The extension no longer calls a backend, so a built-in backend address and clien
 
 ### 2026-12-08 — #251 — Optional built-in web view addresses
 A team can now build several web view addresses into the extension, so they work with no setup, and addresses saved at run time keep working. This relaxes the #171 rule that no team value is built in: a build with built-in addresses is specific to the teams it lists, and each listed web view must still allow that build's extension ID. Without built-in addresses, one build still serves every team. The addresses are one setting of owner and address pairs, because the settings file holds flat strings, and one setting gives one build input and one exported override. The check runs where the settings file is loaded, so the build and the release check share it and a malformed pair fails both early. Only the frame page and the settings page hold the addresses.
+
+### 2026-12-24 — #362 — Reciprocal link from backend-settings-command
+The settings command moved from backend-settings to backend-settings-command, so this page's edge now points there.

@@ -1,21 +1,21 @@
 ---
 title: Grooming Sync
-aliases: [sprint sync, milestone sync, raiden records, repository partition, origin marker]
-touches: [grooming-sprint-bands, github-client, github-sign-in, sprint-goals, grooming-sprint-assignments, raiden-sprints, grooming-sync-source, grooming-band-order, backlog-project, grooming-milestone-create, project-iteration-create, sprint-objectives, objective-limit, roadmap-timeline, milestone-sprint-placement, raiden-project, sprint-milestone-choice, all-projects-load]
-last_updated_by: "#337"
+aliases: [sprint sync, milestone sync, synced records]
+touches: [grooming-sprint-bands, github-client, github-sign-in, sprint-goals, grooming-sprint-assignments, raiden-sprints, grooming-sync-source, grooming-band-order, backlog-project, grooming-milestone-create, project-iteration-create, sprint-objectives, objective-limit, roadmap-timeline, milestone-sprint-placement, raiden-project, sprint-milestone-choice, all-projects-load, raiden-records]
+last_updated_by: "#362"
 status: active
 verification: verified
 ---
 
 # Grooming Sync
 
-When Grooming or the Timeline opens, Raiden's backend reads the repository's milestones and sprints from GitHub as the signed-in lead, updates Raiden's own records of them, and returns every record for the repository. Raiden owns these records. The sync writes nothing to GitHub. A milestone or sprint created from Grooming is recorded in the same synced form the sync would write.
+When Grooming or the Timeline opens, Raiden's backend reads the repository's milestones and sprints from GitHub as the signed-in lead, updates Raiden's own records of them, and returns every planning record for the repository. Daily updates are not in the answer. Raiden owns these records. The sync writes nothing to GitHub. A milestone or sprint created from Grooming is recorded in the same synced form the sync would write.
 
 ## How It Works
 
 The browser sends the lead's token and the repository's owner and name to the backend. The backend refuses an unknown origin or a request with no token before it reads anything. It reads GitHub with the token, so it sees only what the lead can see, and it drops the token when the request ends.
 
-Records are held in one partition per repository, keyed by GitHub's permanent identity for the repository. Each milestone and sprint record is marked as synced from GitHub or as Raiden-owned. Milestones are every milestone, open and closed. A closed milestone's record keeps the moment GitHub closed it, and an open or reopened milestone's record keeps none. Synced sprints are every active and completed iteration of one iteration field on one linked project. Sprints a lead makes in Raiden are kept beside them, marked Raiden-owned, and a sync never changes them.
+Milestones are every milestone, open and closed. A closed milestone's record keeps the moment GitHub closed it, and an open or reopened milestone's record keeps none. Synced sprints are every active and completed iteration of one iteration field on one linked project. Sprints a lead makes in Raiden are kept beside them, marked Raiden-owned, and a sync never changes them.
 
 That project and field are the sync source, which grooming-sync-source picks and keeps.
 
@@ -28,7 +28,7 @@ A sync updates renamed or re-dated items in place and deletes items GitHub no lo
 1. The backend never stores, logs or returns the token, and sends it only to GitHub's API.
 2. When GitHub refuses the caller for the repository, no record of that repository is read or written.
 3. A sync creates, changes or deletes only records marked as synced. It never touches a Raiden-owned record or a record keyed to a sprint or an issue.
-4. A repository's records stay reachable after a rename or a transfer.
+4. ~~A repository's records stay reachable after a rename or a transfer.~~ Moved to raiden-records.
 5. A sync sends no write request to GitHub.
 
 ## Integration Points
@@ -51,6 +51,7 @@ A sync updates renamed or re-dated items in place and deletes items GitHub no lo
 - [raiden-project](raiden-project.md) — the sync reads the planning choice before any project step, and on a Raiden Project syncs milestones only.
 - [sprint-milestone-choice](sprint-milestone-choice.md) — the answer carries every saved milestone choice, and a sync never changes or deletes one.
 - [all-projects-load](all-projects-load.md) — All Projects runs the same sync for each discovered repository.
+- [raiden-records](raiden-records.md) — the sync works only in the repository's planning partition, and changes only the records marked as synced.
 
 ## Decision Log
 
@@ -92,3 +93,6 @@ A lead's milestone choice for a sprint is kept in one record per sprint. The syn
 
 ### 2026-12-19 — #337 — Reciprocal link from all-projects-load
 The all-projects-load page names this page as a neighbour, so this page names it back.
+
+### 2026-12-24 — #362 — The sync leaves daily updates alone, and record storage moved to raiden-records
+Daily updates are kept in a second partition for each repository, which the sync never reads or writes. The sync answers with the whole planning partition, so updates stored there would slow every Grooming load as they grow. The added rule pushed this page past the word cap. How Raiden's records are partitioned, keyed and marked moved to the new raiden-records page. Refuted alternative: keep updates in the planning partition, which gives one place per repository but makes every planning request read them.

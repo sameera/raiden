@@ -81,6 +81,7 @@ func namesOrigin(req events.APIGatewayV2HTTPRequest) bool {
 }
 
 func (h *Handler) saveUpdate(ctx context.Context, req events.APIGatewayV2HTTPRequest) events.APIGatewayV2HTTPResponse {
+	savedAt := time.Now().UTC()
 	refuse := func(e *syncError) events.APIGatewayV2HTTPResponse {
 		slog.InfoContext(ctx, "daily update refused", "request_id", req.RequestContext.RequestID, "cause", e.cause)
 		return failWith(e, nil)
@@ -107,7 +108,7 @@ func (h *Handler) saveUpdate(ctx context.Context, req events.APIGatewayV2HTTPReq
 		return refuse(fail)
 	}
 	gh := &graphClient{api: h.Auth.apiURL(), http: h.Auth.client(), token: token}
-	login, fail := keepUpdate(ctx, gh, h.Store, in)
+	login, fail := keepUpdate(ctx, gh, h.Store, in, savedAt)
 	if fail != nil {
 		return refuse(fail)
 	}
@@ -241,7 +242,7 @@ func notFoundIssue(errs []graphError) bool {
 // keepUpdate asks GitHub who is saving, their role on the repository and whether the issue is in it,
 // then writes that one record. A later save for the same issue, day and engineer replaces the whole record. It
 // answers the engineer's login.
-func keepUpdate(ctx context.Context, gh *graphClient, records store.Records, in dailyUpdate) (string, *syncError) {
+func keepUpdate(ctx context.Context, gh *graphClient, records store.Records, in dailyUpdate, savedAt time.Time) (string, *syncError) {
 	var data struct {
 		Viewer struct {
 			ID    string `json:"id"`
@@ -289,6 +290,7 @@ func keepUpdate(ctx context.Context, gh *graphClient, records store.Records, in 
 			"issue": issue, "issueNumber": strconv.Itoa(in.Issue), "day": in.Day,
 			"engineer": data.Viewer.ID, "login": data.Viewer.Login,
 			"words": in.Words, "nextStep": in.NextStep, "eta": in.ETA,
+			"savedAt": savedAt.Format(time.RFC3339Nano),
 			"blocked": strconv.FormatBool(in.Blocked), "noChange": strconv.FormatBool(in.NoChange),
 		},
 	}

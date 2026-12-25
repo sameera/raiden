@@ -63,7 +63,7 @@ export function inlineSprintSource(project: string, source: SyncSource | null): 
 // of the answer, and the item counts as unreadable. The same error at such an item's field value
 // is accepted too, as the item is not read (not yet seen on real GitHub). Any other error still
 // fails the read.
-function itemDenied(error: Record<string, unknown>): boolean {
+export function itemDenied(error: Record<string, unknown>): boolean {
     const path: unknown = error.path;
     return (
         (error.type === "FORBIDDEN" || error.type === "NOT_FOUND") &&
@@ -78,7 +78,7 @@ function itemDenied(error: Record<string, unknown>): boolean {
 }
 
 // The project itself is unreadable: GitHub answers a null node with NOT_FOUND at the node.
-function projectMissing(error: Record<string, unknown>): boolean {
+export function projectMissing(error: Record<string, unknown>): boolean {
     return error.type === "NOT_FOUND" && Array.isArray(error.path) && error.path.length === 1 && error.path[0] === "node";
 }
 

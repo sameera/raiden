@@ -429,11 +429,8 @@
 /* As a column the handle sits inside the sheet, not over the side sheet beside it. */
 .rd-issue-sheet--column .rd-issue-sheet__handle { inset-inline-start: 0; }
 .rd-issue-sheet__head { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--rd-space-2); padding: var(--rd-space-3) var(--rd-space-4); border-bottom: 1px solid var(--rd-border); background: var(--rd-canvas-subtle); }
-/* The title is a link to the issue on GitHub, laid out like every issue reference. The title wraps
-   instead of truncating. */
 .rd-issue-sheet__heading { flex: 1 1 12rem; min-width: 0; margin: 0; font-size: 1rem; }
 .rd-issue-sheet__link { align-items: baseline; }
-.rd-issue-sheet__title { white-space: normal; overflow-wrap: anywhere; }
 .rd-issue-sheet__content { flex: 1 1 0; min-height: 0; overflow-y: auto; padding: var(--rd-space-4); overscroll-behavior: contain; }
 .rd-issue-sheet__status { margin: 0 0 var(--rd-space-3); color: var(--rd-fg-muted); }
 .rd-issue-sheet__github { margin: var(--rd-space-4) 0 0; }
@@ -460,7 +457,14 @@ ol.rd-band__objectives:not(.rd-band__objectives-edit *) { list-style: decimal in
 .rd-band__objective-confirm { display: inline-flex; align-items: baseline; gap: var(--rd-space-1); white-space: nowrap; }
 .rd-band__objective-field { flex: 1; min-width: 0; font: inherit; }
 .rd-settings-projects, .rd-settings-repo { margin: var(--rd-space-4) 0; }
-.rd-settings-projects ul { list-style: none; margin: 0; padding: 0; }
+.rd-settings-projects ul {
+    column-width: 18rem;
+    column-gap: var(--rd-space-6);
+    list-style: none;
+    margin: 0;
+    padding: 0;
+}
+.rd-settings-projects li { break-inside: avoid; }
 .rd-settings-projects label { display: inline-flex; align-items: center; gap: var(--rd-space-2); padding: var(--rd-space-1) 0; cursor: pointer; overflow-wrap: anywhere; }
 .rd-settings-repo__row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--rd-space-2); }
 .rd-band__handle { cursor: grab; color: var(--rd-fg-muted); user-select: none; }
@@ -636,3 +640,22 @@ ol.rd-band__objectives:not(.rd-band__objectives-edit *) { list-style: decimal in
 .rd-all-group__head { margin: 0; display: flex; flex-wrap: wrap; gap: var(--rd-space-2); align-items: baseline; font-weight: 600; }
 .rd-all-group__sprint { color: var(--rd-fg-muted); font-weight: 400; }
 .rd-all-backlog { display: flex; flex-direction: column; gap: var(--rd-space-2); }
+
+/* Active Sprint: epic groups, and each issue's saved update under it. */
+.rd-active__group { --toggle-space: calc(16px + var(--rd-space-2)); padding: var(--rd-space-2) 0; }
+.rd-active__group + .rd-active__group { border-top: 1px solid var(--rd-border-muted); }
+.rd-active__name { display: flex; flex: 1; min-width: 0; margin: 0; }
+.rd-active__head .rd-pill, .rd-active__row .rd-pill { flex: none; }
+.rd-active__row + .rd-active__row { border-top: 1px dotted var(--rd-border-muted); }
+/* Reserve the toggle column, then indent children one more column under their epic. */
+.rd-active__group > .rd-lb-list { padding-inline-start: var(--toggle-space); }
+.rd-active__group:not([data-epic="none"]) > .rd-lb-list { padding-inline-start: calc(2 * var(--toggle-space)); }
+.rd-active__own, .rd-active__update, .rd-active__pick { padding: 0 var(--rd-space-3) var(--rd-space-1); }
+.rd-active__own, .rd-active__pick { padding-inline-start: calc(var(--rd-space-3) + var(--toggle-space)); }
+.rd-active__day, .rd-active__meta, .rd-active__none { color: var(--rd-fg-muted); margin: 0; }
+.rd-active__meta { display: flex; flex-wrap: wrap; gap: var(--rd-space-2); }
+.rd-active__words { margin: 0 0 var(--rd-space-1); white-space: pre-wrap; overflow-wrap: anywhere; }
+.rd-active__blocked { padding: 0 var(--rd-space-2); border-radius: var(--rd-radius-full); background: var(--rd-danger-muted); color: var(--rd-danger); }
+.rd-active__last { margin-top: var(--rd-space-1); padding-left: var(--rd-space-3); border-left: 2px solid var(--rd-border-muted); }
+.rd-active__missing { display: flex; flex-wrap: wrap; align-items: center; gap: var(--rd-space-2); }
+.rd-active__missing p { margin: 0; color: var(--rd-fg-muted); }

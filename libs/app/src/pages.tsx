@@ -10,6 +10,7 @@ interface Placeholder {
 const PLACEHOLDERS: Record<PageId, Placeholder> = {
     goal: { title: "Sprint goal", text: "The sprint goal page shows the current goal here. It is not built yet." },
     grooming: { title: "Grooming", text: "The grooming page is not built yet." },
+    active: { title: "Active Sprint", text: "Active Sprint needs a GitHub sign-in. Sign in to see the current sprint's issues." },
     timeline: { title: "Timeline", text: "The timeline shows epics and stories over sprints here. It is not built yet." },
     settings: { title: "Settings", text: "Raiden settings show here. They are not built yet." },
 };

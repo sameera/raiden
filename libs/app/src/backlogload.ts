@@ -286,13 +286,17 @@ export interface AncestorRound {
 
 // Reads every ancestor still unknown, all together, until every chain ends. Each round reads the
 // ids found by the one before it, in batches sent at once. The visited set ends the rounds when
-// GitHub reports a loop of parents (D2, G14).
+// GitHub reports a loop of parents (D2, G14). With `skipHidden`, an issue GitHub reports but will not
+// show is no failure: its chain ends there (epic #363, D3).
 export async function readAncestors(
     gateway: GitHubGateway,
     issues: Map<string, LiveIssue>,
     unknown: Set<string>,
     rounds: AncestorRound[],
+    skipHidden: boolean = false,
 ): Promise<void> {
+    const hidden = (e: Record<string, unknown>): boolean =>
+        skipHidden && (e.type === "NOT_FOUND" || e.type === "FORBIDDEN") && Array.isArray(e.path) && e.path.length === 2 && e.path[0] === "nodes" && typeof e.path[1] === "number";
     const visited: Set<string> = new Set();
     for (let round = 0; unknown.size > 0; round++) {
         if (round >= MAX_ROUNDS) {
@@ -306,16 +310,21 @@ export async function readAncestors(
             batches.push(ids.slice(at, at + PAGE));
         }
         const roundDone: () => number = span(`backlog ancestor round ${round + 1}`);
-        const answers = await Promise.all(batches.map((batch) => graphql(gateway, ANCESTORS, { ids: batch })));
+        const answers = await Promise.all(batches.map((batch) => graphql(gateway, ANCESTORS, { ids: batch }, hidden)));
         if (ids.length > 0) {
             rounds.push({ ids: ids.length, requests: batches.length, ms: roundDone() });
         }
         // Read in batch order once all have arrived, so the result does not depend on timing.
-        answers.forEach(({ data }, i) => {
+        answers.forEach(({ data, errors }, i) => {
             if (!Array.isArray(data.nodes) || data.nodes.length !== batches[i]!.length) {
                 throw new LoadFailed("other");
             }
-            data.nodes.forEach((node: unknown) => readIssue(node, false, issues, unknown));
+            const refused: Set<unknown> = new Set(errors.map((e) => (e.path as unknown[])[1]));
+            data.nodes.forEach((node: unknown, at: number) => {
+                if (!(node === null && refused.has(at))) {
+                    readIssue(node, false, issues, unknown);
+                }
+            });
         });
         for (const id of [...unknown]) {
             if (visited.has(id) || issues.has(id)) {

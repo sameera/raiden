@@ -18,6 +18,13 @@ export function GroomingIcon(): VNode {
         </svg>
     );
 }
+export function ActiveSprintIcon(): VNode {
+    return (
+        <svg {...SVG} stroke-linecap="round" stroke-linejoin="round">
+            <path d="M1.5 8h3l2-4.5 3 9 2-4.5h3" />
+        </svg>
+    );
+}
 export function TimelineIcon(): VNode {
     return (
         <svg {...SVG} stroke-linecap="round">
