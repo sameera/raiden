@@ -1,10 +1,10 @@
 import type { ComponentChildren, VNode } from "preact";
 import { useLayoutEffect, useRef, useState } from "preact/hooks";
-import { GoalIcon, GroomingIcon, SettingsIcon, SidebarIcon, TimelineIcon } from "./icons.tsx";
+import { ActiveSprintIcon, GoalIcon, GroomingIcon, SettingsIcon, SidebarIcon, TimelineIcon } from "./icons.tsx";
 import { Tooltip } from "./tooltip.tsx";
 import { PROJECT_NAME, SPRINT } from "./sample.ts";
 
-export type PageId = "goal" | "grooming" | "timeline" | "settings";
+export type PageId = "goal" | "grooming" | "active" | "timeline" | "settings";
 
 interface NavItemProps {
     page: PageId;
@@ -69,6 +69,9 @@ export function Sidebar({ current, onSelect, collapsed, onToggle, account }: Sid
             </NavItem>
             <NavItem page="grooming" icon={<GroomingIcon />} label="Grooming" {...item}>
                 Grooming
+            </NavItem>
+            <NavItem page="active" icon={<ActiveSprintIcon />} label="Active Sprint" {...item}>
+                Active Sprint
             </NavItem>
             <div class="rd-nav__group">Roadmap</div>
             <NavItem page="timeline" icon={<TimelineIcon />} label="Timeline" {...item}>

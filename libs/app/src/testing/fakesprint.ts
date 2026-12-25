@@ -1,0 +1,174 @@
+// A small GitHub and backend for the Active Sprint tests: one repository, its sprints, Raiden's
+// saved assignments and at most one linked project. It answers both the Active Sprint reads and
+// Grooming's own reads from the same world, so the two can be compared.
+import type { GitHubRequest, GitHubResult } from "@raiden/shared";
+import type { GitHubGateway } from "../gateway.ts";
+
+export interface FakeIssue {
+    number: number;
+    state?: "OPEN" | "CLOSED";
+    repo?: string;
+    // The sprint number of the issue's iteration on the linked project.
+    iteration?: number | null;
+    // Whether the linked project holds an item for the issue, and whether that item is archived.
+    inProject?: boolean;
+    archived?: boolean;
+    // GitHub reports the issue but will not show it.
+    hidden?: boolean;
+    title?: string;
+}
+
+export interface FakeSprint {
+    number: number;
+    start: string;
+    end: string;
+    // From the linked project, or made in Raiden.
+    origin?: "github" | "raiden";
+    name?: string;
+}
+
+export interface FakeWorld {
+    sprints: FakeSprint[];
+    issues: FakeIssue[];
+    // Saved assignments: issue number to sprint number, or null for the no-sprint mark.
+    assignments?: [number, number | null][];
+    // The linked project supplies sprints and lists the backlog.
+    linked?: boolean;
+    // A backlog project with no sprint source.
+    backlogOnly?: boolean;
+    onRaiden?: boolean;
+    fieldName?: string;
+    // Items or nodes per answer.
+    pageSize?: number;
+    // Fails a request: the answer it returns replaces the fake's.
+    fail?: (request: GitHubRequest, operation: string) => GitHubResult | Promise<GitHubResult> | undefined;
+}
+
+export interface FakeSprintGitHub extends GitHubGateway {
+    requests: GitHubRequest[];
+    operations: string[];
+    world: FakeWorld;
+}
+
+export const REPO: string = "acme/widgets";
+export const PROJECT: string = "PVT_1";
+export const FIELD: string = "F_1";
+
+export const sprintId = (s: FakeSprint): string => (s.origin === "raiden" ? `R_${s.number}` : `${FIELD}#it${s.number}`);
+export const sprintName = (s: FakeSprint): string => s.name ?? `Sprint ${s.number}`;
+export const issueId = (number: number): string => `I_${number}`;
+
+export function fakeSprintGitHub(world: FakeWorld): FakeSprintGitHub {
+    const requests: GitHubRequest[] = [];
+    const operations: string[] = [];
+    const ok = (body: unknown): GitHubResult => ({ ok: true, status: 200, body });
+    const size = (): number => world.pageSize ?? 100;
+    const find = (id: string): FakeIssue | undefined => world.issues.find((i) => issueId(i.number) === id);
+    const node = (i: FakeIssue): Record<string, unknown> => ({
+        id: issueId(i.number), number: i.number, title: i.title ?? `Issue ${i.number}`, state: i.state ?? "OPEN",
+        issueType: null, labels: { nodes: [] }, repository: { nameWithOwner: i.repo ?? REPO }, parent: null,
+    });
+    const value = (i: FakeIssue): unknown => (i.iteration ? { iterationId: `it${i.iteration}`, field: { id: FIELD } } : null);
+    const hasItem = (i: FakeIssue): boolean => i.inProject ?? true;
+    const projectItems = (i: FakeIssue): unknown => ({
+        pageInfo: { hasNextPage: false },
+        nodes: hasItem(i) ? [{ project: { id: PROJECT }, isArchived: i.archived ?? false, fieldValueByName: value(i), fieldValues: { pageInfo: { hasNextPage: false }, nodes: value(i) ? [value(i)] : [] } }] : [],
+    });
+    const page = <T>(all: T[], cursor: unknown): { slice: T[]; pageInfo: { hasNextPage: boolean; endCursor: string | null } } => {
+        const at: number = typeof cursor === "string" ? Number(cursor) : 0;
+        const end: number = at + size();
+        return { slice: all.slice(at, end), pageInfo: { hasNextPage: end < all.length, endCursor: end < all.length ? String(end) : null } };
+    };
+    // GitHub's item filter: `is:open`, and `<field>:"<sprint name>"`.
+    const passes = (i: FakeIssue, filter: string): boolean => {
+        if (filter.includes("is:open") && (i.state ?? "OPEN") !== "OPEN") {
+            return false;
+        }
+        const named: RegExpMatchArray | null = filter.match(/:"([^"]*)"/);
+        if (!named) {
+            return true;
+        }
+        const sprint: FakeSprint | undefined = world.sprints.find((s) => s.origin !== "raiden" && s.number === i.iteration);
+        return sprint !== undefined && sprintName(sprint) === named[1];
+    };
+    const items = (variables: Record<string, unknown>, archived: boolean): GitHubResult => {
+        const filter: string = typeof variables.filter === "string" ? variables.filter : "";
+        const all: FakeIssue[] = world.issues.filter((i) => hasItem(i) && (archived || !i.archived) && passes(i, filter));
+        const { slice, pageInfo } = page(all, variables.cursor);
+        const errors: unknown[] = slice.flatMap((i, at) => (i.hidden ? [{ type: "NOT_FOUND", path: ["node", "items", "nodes", at, "content"] }] : []));
+        const nodes: unknown[] = slice.map((i) => ({
+            isArchived: i.archived ?? false,
+            content: i.hidden ? null : { __typename: "Issue", ...node(i) },
+            fieldValueByName: value(i),
+            fieldValues: { pageInfo: { hasNextPage: false }, nodes: value(i) ? [value(i)] : [] },
+        }));
+        return ok({ data: { node: { items: { pageInfo, nodes } } }, ...(errors.length ? { errors } : {}) });
+    };
+    const answer = (request: GitHubRequest, operation: string): GitHubResult => {
+        const body = (request.body ?? {}) as { query?: string; variables?: Record<string, unknown> };
+        const variables: Record<string, unknown> = body.variables ?? {};
+        if (operation === "sync") {
+            const linked: boolean = world.linked === true;
+            return ok({
+                source: linked ? { project: PROJECT, field: FIELD, fieldName: world.fieldName ?? "Sprint" } : null,
+                backlogProject: linked || world.backlogOnly ? PROJECT : null,
+                onRaiden: world.onRaiden === true,
+                sprints: world.sprints.map((s) => ({
+                    id: sprintId(s), name: sprintName(s), start: s.start, end: s.end, origin: s.origin ?? "github",
+                    ...(s.origin === "raiden" ? {} : { field: FIELD, iteration: `it${s.number}` }),
+                })),
+                milestones: [],
+                assignments: (world.assignments ?? []).map(([issue, sprint]) => ({
+                    issue: issueId(issue),
+                    sprint: sprint === null ? null : sprintId(world.sprints.find((s) => s.number === sprint)!),
+                })),
+            });
+        }
+        if (operation === "/grooming/choice") {
+            return ok({ onRaiden: world.onRaiden === true });
+        }
+        if (operation === "ActiveSprintItems") {
+            return items(variables, body.query!.includes("ARCHIVED, NOT_ARCHIVED"));
+        }
+        if (operation === "ProjectBacklog") {
+            return items(variables, false);
+        }
+        if (operation === "ActiveSprintAssigned" || operation === "SprintValues" || operation === "Ancestors") {
+            const ids: string[] = variables.ids as string[];
+            const errors: unknown[] = [];
+            const nodes: unknown[] = ids.map((id, at) => {
+                const i: FakeIssue | undefined = find(id);
+                if (!i || i.hidden) {
+                    errors.push({ type: "NOT_FOUND", path: ["nodes", at] });
+                    return null;
+                }
+                return { ...node(i), projectItems: projectItems(i) };
+            });
+            return ok({ data: { nodes }, ...(errors.length ? { errors } : {}) });
+        }
+        if (operation === "Backlog") {
+            const all: FakeIssue[] = world.issues.filter((i) => !i.hidden && (i.repo ?? REPO) === REPO && (i.state ?? "OPEN") === "OPEN");
+            const { slice, pageInfo } = page(all, variables.cursor);
+            return ok({ data: { repository: { id: "R" }, search: { issueCount: all.length, pageInfo, nodes: slice.map(node) } } });
+        }
+        // The issue sheet's REST reads and anything else.
+        const rest: RegExpMatchArray | null = request.path.match(/^\/repos\/([^/]+\/[^/]+)\/issues\/(\d+)(\/sub_issues)?$/);
+        if (rest) {
+            const i: FakeIssue | undefined = world.issues.find((x) => x.number === Number(rest[2]));
+            return ok(rest[3] ? [] : { node_id: issueId(Number(rest[2])), title: i?.title ?? `Issue ${rest[2]}`, state: (i?.state ?? "OPEN").toLowerCase(), body_html: "" });
+        }
+        return { ok: false, kind: "other" };
+    };
+    return {
+        requests,
+        operations,
+        world,
+        async request(request: GitHubRequest): Promise<GitHubResult> {
+            const query: string = (request.body as { query?: string } | undefined)?.query ?? "";
+            const operation: string = request.to === "backend" ? (request.path === "/grooming/sync" ? "sync" : request.path) : (query.match(/query (\w+)/)?.[1] ?? "rest");
+            requests.push(request);
+            operations.push(operation);
+            return (await world.fail?.(request, operation)) ?? answer(request, operation);
+        },
+    };
+}
