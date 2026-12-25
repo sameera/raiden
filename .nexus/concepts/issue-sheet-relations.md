@@ -1,8 +1,8 @@
 ---
 title: Issue View Sheet Parent and Planning Facts
 aliases: [issue parent, top level, planning facts, blocked by fact, relations read, issue dependencies, not visible parent, sprint fact]
-touches: [issue-sheet-tabs, issue-dependency-tree, issue-sheet-child-issues, grooming-sprint-bands, issue-reference-display]
-last_updated_by: "#296"
+touches: [issue-sheet-tabs, issue-dependency-tree, issue-sheet-child-issues, grooming-sprint-bands, issue-reference-display, grooming-unlisted-children]
+last_updated_by: "#373"
 status: active
 verification: verified
 ---
@@ -37,8 +37,12 @@ Sub-issues shows how many are done, or the total alone when the list is not comp
 - [issue-sheet-child-issues](issue-sheet-child-issues.md) — the Sub-issues fact and the child list's heading use the same done count.
 - [grooming-sprint-bands](grooming-sprint-bands.md) — the Sprint fact names the sprint whose band holds the issue.
 - [issue-reference-display](issue-reference-display.md) — the parent shows its reference by that rule.
+- [grooming-unlisted-children](grooming-unlisted-children.md) — the Sprint fact shows a confirmed move of an issue the backlog did not load at once, before a reload.
 
 ## Decision Log
 
 ### 2026-12-12 — #296 — Parent and dependencies come from one query and never claim an unknown absence
 Saying an issue is top level or unblocked while the answer is unknown would mislead a lead about its place and readiness. One query returns the parent, the dependencies and each blocker's own blockers, so a failure hides all of them together. An unlisted sub-issue's state is unknown, so a done count over the total could be too low. What GitHub answers for a relation the lead cannot read was not checked with a real account that lacks access. Refuted alternative: a separate request for the parent, each side and each blocker's blockers. Each would fail on its own, but every issue shown would cost three requests plus one per blocker.
+
+### 2026-12-24 — #373 — Reciprocal link from grooming-unlisted-children
+The sheet read an unlisted issue's saved sprint from the last sync, so after a parent move it would have shown the old sprint. It now uses the page's confirmed move first. The new grooming-unlisted-children page names this page as a neighbour, so this page names it back.

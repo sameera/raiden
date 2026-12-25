@@ -1,8 +1,8 @@
 ---
 title: Grooming Sprint Assignments
 aliases: [sprint assignment, move issue to sprint, unsynced with GitHub flag, sprint move, no-sprint mark]
-touches: [grooming-sprint-bands, live-backlog-rows, grooming-sync, sprint-goals, raiden-sprints, grooming-side-sheet, grooming-sprint-moves, grooming-parent-drops, project-iteration-write, grooming-band-order, raiden-project, sprint-milestone-choice, grooming-issue-lookup]
-last_updated_by: "#312"
+touches: [grooming-sprint-bands, live-backlog-rows, grooming-sync, sprint-goals, raiden-sprints, grooming-side-sheet, grooming-sprint-moves, grooming-parent-drops, project-iteration-write, grooming-band-order, raiden-project, sprint-milestone-choice, grooming-issue-lookup, grooming-unlisted-children, grooming-move-saves]
+last_updated_by: "#373"
 status: active
 verification: verified
 ---
@@ -26,7 +26,7 @@ A drop on the side sheet saves the explicit no-sprint mark, so the issue stays t
 3. A move writes only that issue's assignment or iteration, a move into a project sprint writes no assignment, and a sprint sync never changes one.
 4. ~~A row shows in the band of its usable Raiden sprint, or else of its iteration on the sync source, and carries the flag exactly when the two differ.~~ With a linked project, an iteration naming a project sprint decides the band, then a Raiden-sprint assignment, else no sprint. Without one, the assignment decides.
 5. Moved to grooming-sprint-moves.
-6. ~~A drag moves only the dragged issue. After moves that all succeed, the saved sprint is the row's last band.~~ A drag of a parent also moves its subtree.
+6. ~~A drag moves only the dragged issue. After moves that all succeed, the saved sprint is the row's last band.~~ ~~A drag of a parent also moves its subtree.~~ A drag of a parent to another band also moves the open issues below it that were in step with it, as grooming-parent-drops describes.
 7. A move sends only the repository, the issue's identity and the target, never an issue's title.
 
 ## Integration Points
@@ -44,6 +44,8 @@ A drop on the side sheet saves the explicit no-sprint mark, so the issue stays t
 - [raiden-project](raiden-project.md) — on a Raiden Project every move saves an assignment in Raiden, and no row carries the out-of-sync mark.
 - [sprint-milestone-choice](sprint-milestone-choice.md) — a sprint drag saves a milestone choice, not an issue assignment, and a milestone still takes no dropped issue.
 - [grooming-issue-lookup](grooming-issue-lookup.md) — a found issue is placed by this page's rule, but it is never moved or saved.
+- [grooming-unlisted-children](grooming-unlisted-children.md) — each child the backlog did not load is placed by this page's rule and saved through its one-issue save.
+- [grooming-move-saves](grooming-move-saves.md) — that page decides when each one-issue save runs and how its failure is reported.
 
 ## Decision Log
 
@@ -70,3 +72,6 @@ sprint-milestone-choice added a touch to this page, so this page now lists it.
 
 ### 2026-12-19 — #312 — Reciprocal link from grooming-issue-lookup
 The new grooming-issue-lookup page names this page as a neighbour, so this page names it back.
+
+### 2026-12-24 — #373 — A drag of a parent moves only the children in step with it
+Invariant 6 is rewritten, because a parent move now leaves a child that was in a different sprint from its parent. The backend does not change: each moved issue, loaded or not, still sends this page's one-issue save, so the role, issue and sprint checks run for each. The new grooming-unlisted-children page names this page as a neighbour, so this page names it back, and names the new grooming-move-saves page for the same reason. Refuted alternative: one backend request that finds and moves the children. The work would survive a closed page, but the page would have to send its unsaved sprints, and a large initiative could outlast one request.

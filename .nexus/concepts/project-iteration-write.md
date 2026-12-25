@@ -1,8 +1,8 @@
 ---
 title: Project Iteration Write
 aliases: [iteration write, move write, project write, project-write-refused]
-touches: [grooming-sprint-assignments, grooming-sync-source, github-sign-in, project-iteration-create, raiden-github-writes, raiden-project]
-last_updated_by: "#291"
+touches: [grooming-sprint-assignments, grooming-sync-source, github-sign-in, project-iteration-create, raiden-github-writes, raiden-project, grooming-unlisted-children]
+last_updated_by: "#373"
 status: active
 verification: verified
 ---
@@ -36,6 +36,7 @@ Any refusal from GitHub becomes one fixed failure cause. Its text says the team 
 - [project-iteration-create](project-iteration-create.md) — a sprint create that adds an iteration reuses this write's fixed refusal cause.
 - [raiden-github-writes](raiden-github-writes.md) — this write's three forms are three of Raiden's five GitHub writes, under the App's organization Projects permission.
 - [raiden-project](raiden-project.md) — on a Raiden Project a move ignores the recorded sync source and makes no GitHub write.
+- [grooming-unlisted-children](grooming-unlisted-children.md) — a child that follows its parent into a project sprint is added to the project and given the iteration by this write.
 
 ## Decision Log
 
@@ -50,3 +51,6 @@ Epic #214 adds two GitHub writes: create a milestone and add an iteration to the
 
 ### 2026-12-13 — #291 — Reciprocal link from raiden-project
 On a Raiden Project a move reads the planning choice first, ignores the recorded sync source, and saves in Raiden only, which raiden-project records. A move in any other repository writes as before.
+
+### 2026-12-24 — #373 — Reciprocal link from grooming-unlisted-children
+A parent move now also sends this write for children the backlog did not load. The write itself, its checks and its three forms do not change. The new grooming-unlisted-children page names this page as a neighbour, so this page names it back.

@@ -1,8 +1,8 @@
 ---
 title: Grooming Sprint Moves
 aliases: [sprint move, drop a row, Alt+Shift move, edge scroll, drag scroll, move rollback]
-touches: [grooming-sprint-assignments, grooming-side-sheet, grooming-parent-drops, grooming-carry-over-band, live-backlog-row-moves]
-last_updated_by: "#312"
+touches: [grooming-sprint-assignments, grooming-side-sheet, grooming-parent-drops, grooming-carry-over-band, live-backlog-row-moves, grooming-move-saves]
+last_updated_by: "#373"
 status: active
 verification: verified
 ---
@@ -13,7 +13,7 @@ An editor moves an issue to another sprint in Grooming by dragging its row or wi
 
 ## How It Works
 
-A drop puts the row at the top of the target band, from another band or from the side sheet. Alt+Shift+Down and Alt+Shift+Up go to the next and previous band. The side sheet is the last stop in that order. Ended sprints are not stops, and from the carry-over band Alt+Shift+Down goes to the first shown sprint band. When an ancestor of the row shows in the target band, the row lands under it instead, and a parent takes its subtree, as grooming-parent-drops describes.
+A drop puts the row at the top of the target band, from another band or from the side sheet. Alt+Shift+Down and Alt+Shift+Up go to the next and previous band. The side sheet is the last stop in that order. Ended sprints are not stops, and from the carry-over band Alt+Shift+Down goes to the first shown sprint band. When an ancestor of the row shows in the target band, the row lands under it instead, and a parent takes the children that were in step with it, as grooming-parent-drops describes.
 
 A move shows at once. Each row sends one save at a time. A failed save puts the row back in its last saved band and announces why. There is no undo.
 
@@ -34,6 +34,7 @@ During any row drag, holding the pointer near the top or bottom of the visible b
 - [grooming-parent-drops](grooming-parent-drops.md) — which rows move with a dropped or Alt+Shift-moved row, and where they land when an ancestor shows in the band.
 - [grooming-carry-over-band](grooming-carry-over-band.md) — a carried issue leaves the band by a drag or an Alt+Shift move, and the band takes no drop from outside.
 - [live-backlog-row-moves](live-backlog-row-moves.md) — a drag of a live row to another band or the side sheet is the sprint move this page describes.
+- [grooming-move-saves](grooming-move-saves.md) — each drop or key press sends its saves under that page's limit, and a failed save's reason shows in its notice.
 
 ## Decision Log
 
@@ -51,3 +52,6 @@ A carried issue is moved out of the carry-over band by a drag or an Alt+Shift mo
 
 ### 2026-12-19 — #312 — Reciprocal link from live-backlog-row-moves
 The new live-backlog-row-moves page names this page as a neighbour, so this page names it back.
+
+### 2026-12-24 — #373 — A moved parent takes only the children in step with it
+A drop and each Alt+Shift key press are each one move, and each compares a child with its parent just before that move. What the page shows at that moment then explains what follows, which grooming-parent-drops records. Refuted alternative: compare a run of key presses with its start. It lost because the page would need a rule for when a run ends. The new grooming-move-saves page names this page as a neighbour, so this page names it back.

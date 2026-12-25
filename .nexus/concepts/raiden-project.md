@@ -1,8 +1,8 @@
 ---
 title: Raiden Project
 aliases: [raiden project, planning choice, switch to raiden, manage the project in raiden, personal repository, iteration warning, not-switchable]
-touches: [grooming-sync, grooming-sync-source, raiden-sprints, project-iteration-write, backlog-project, grooming-sprint-assignments, grooming-sprint-progress, raiden-project-indicator]
-last_updated_by: "#291"
+touches: [grooming-sync, grooming-sync-source, raiden-sprints, project-iteration-write, backlog-project, grooming-sprint-assignments, grooming-sprint-progress, raiden-project-indicator, grooming-unlisted-children]
+last_updated_by: "#373"
 status: active
 verification: verified
 ---
@@ -39,8 +39,12 @@ After the switch, the sync, a sprint create and an issue move skip every project
 - [grooming-sprint-assignments](grooming-sprint-assignments.md) — on a Raiden Project every move saves an assignment in Raiden, and no row carries the out-of-sync mark.
 - [grooming-sprint-progress](grooming-sprint-progress.md) — on a Raiden Project the current sprint keeps its glow and shows no progress bar.
 - [raiden-project-indicator](raiden-project-indicator.md) — every Raiden page shows the indicator once the choice is known to be on, and a switch shows it with no reload.
+- [grooming-unlisted-children](grooming-unlisted-children.md) — on a Raiden Project the search for unlisted children reads only Raiden's saved sprints, and their moves write nothing to GitHub.
 
 ## Decision Log
 
 ### 2026-12-13 — #291 — Raiden Project for personal repositories
 Raiden's GitHub App cannot reach personal projects, so a personal repository showed a red warning on every visit with no way to accept planning in Raiden. The choice is a record of its own under the repository's permanent identity, so it survives a rename and a transfer, and no sync can undo it. The backend alone checks the owner type and the role, because a request can be sent without the page. Switching copies, converts and deletes nothing, and the sync skips the sprint step, which removes the only path that could delete a sprint. Refuted alternative: store an "in Raiden" value in the sync source record. It added no record, but a sync may replace or delete that record, so an ordinary load could undo the lead's choice.
+
+### 2026-12-24 — #373 — Reciprocal link from grooming-unlisted-children
+The search for children the backlog did not load follows this page's rule that a Raiden Project reads and writes no GitHub project. Sub-issue links are not project data, so the search still reads those from GitHub. The new grooming-unlisted-children page names this page as a neighbour, so this page names it back.
