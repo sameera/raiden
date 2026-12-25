@@ -134,6 +134,17 @@ func latestUpdates(ctx context.Context, records store.Records, partition, issue,
 	var found *issueUpdates
 	var change *updateDay
 	seen := map[string]bool{}
+	displaced := map[string]bool{}
+	anyChange := func() bool {
+		return slices.ContainsFunc(found.Entries, func(e updateEntry) bool { return !e.NoChange })
+	}
+	// addChange keeps one entry of the last change. All of them have the same shown day.
+	addChange := func(shown string, entry updateEntry) {
+		if change == nil {
+			change = &updateDay{Day: shown}
+		}
+		change.Entries = append(change.Entries, entry)
+	}
 	err = records.QueryNewest(ctx, partition, updatePrefix+issue+"#", func(it store.Item) bool {
 		day := it.Attrs["day"]
 		if day > limit {
@@ -152,18 +163,19 @@ func latestUpdates(ctx context.Context, records store.Records, partition, issue,
 			if who := it.Attrs["engineer"]; !seen[who] {
 				seen[who] = true
 				found.Entries = append(found.Entries, entry)
+			} else if !entry.NoChange && !displaced[who] {
+				// The later update hides this change. It is still the last one if nobody shows a change.
+				displaced[who] = true
+				addChange(shown, entry)
 			}
 			return true
 		}
 		// Past the latest day. An earlier change is wanted only when nobody reported one there.
-		if slices.ContainsFunc(found.Entries, func(e updateEntry) bool { return !e.NoChange }) || (change != nil && shown != change.Day) {
+		if anyChange() || (change != nil && shown != change.Day) {
 			return false
 		}
 		if !entry.NoChange {
-			if change == nil {
-				change = &updateDay{Day: shown}
-			}
-			change.Entries = append(change.Entries, entry)
+			addChange(shown, entry)
 		}
 		return true
 	})
@@ -176,7 +188,8 @@ func latestUpdates(ctx context.Context, records store.Records, partition, issue,
 		})
 	}
 	byName(found.Entries)
-	if change != nil {
+	// A displaced change is not wanted when a shown entry, read after it, reports one.
+	if change != nil && !anyChange() {
 		byName(change.Entries)
 		found.LastChange = change
 	}

@@ -47,3 +47,8 @@
 - **Choice:** The page keeps treating a GraphQL error as "pull requests not read" and adds no other check.
 - **Why:** A sign-in through an App with only Issues and Metadata read got `200` with `FORBIDDEN` "Resource not accessible by integration" and a null entry on two private repositories (awzmator #17, blackbox #2, merged closing PRs, `includeClosedPrs: true`), and got the pull requests with no error on public ones (including the open draft on raiden #384); the with-permission baseline was a `gh` OAuth sign-in, not the main App.
 - **Refuted alternative:** Read the App's permissions from `GET /user/installations`.
+
+## 2026-12-25 — A displaced same-day change is the last change
+- **Choice:** When every shown entry is no change, a change that the same engineer's later update displaced from the shown day is returned as the last change, under that shown day.
+- **Why:** The row must not say no change was reported when one was (385:AC3), although D7's mechanism speaks of an earlier day for the last change.
+- **Refuted alternative:** Show the displaced change under its own saved date, which can be a day or two ahead of the lead's.

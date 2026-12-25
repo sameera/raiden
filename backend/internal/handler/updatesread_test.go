@@ -185,6 +185,18 @@ func TestUpdatesReadNoChange(t *testing.T) {
 			t.Fatalf("got %+v", got)
 		}
 	})
+	t.Run("keeps a change that the engineer's later update of the shown day displaces (363:G19)", func(t *testing.T) {
+		h, _, _ := rig(t,
+			kept{issue: "I_1", day: "2026-12-14", engineer: "ada", words: "older change"},
+			kept{issue: "I_1", day: "2026-12-20", engineer: "ada", words: "built it"},
+			kept{issue: "I_1", day: "2026-12-21", engineer: "ada", noChange: true},
+		)
+		got := readAnswer(t, h, today, "I_1")["I_1"]
+		want := &answeredDay{Day: today, Entries: []answeredEntry{{Login: "ada", Words: "built it"}}}
+		if got.Day != today || len(got.Entries) != 1 || !got.Entries[0].NoChange || !reflect.DeepEqual(got.LastChange, want) {
+			t.Fatalf("got %+v %+v", got, got.LastChange)
+		}
+	})
 	t.Run("sends no earlier change when every update is no change (363:G20)", func(t *testing.T) {
 		h, _, _ := rig(t,
 			kept{issue: "I_1", day: "2026-12-14", engineer: "ada", noChange: true},
@@ -245,6 +257,21 @@ func expected(h history) *answeredIssue {
 		allNoChange = allNoChange && k.noChange
 	}
 	byName(out.Entries)
+	// A change that the same engineer's later update displaced from the latest day is the last one.
+	displaced := map[string]kept{}
+	for _, k := range usable {
+		if allNoChange && !k.noChange && shown(k) == latest && k.day > displaced[k.engineer].day {
+			displaced[k.engineer] = k
+		}
+	}
+	if len(displaced) > 0 {
+		out.LastChange = &answeredDay{Day: latest}
+		for _, k := range displaced {
+			out.LastChange.Entries = append(out.LastChange.Entries, answeredEntry{Login: k.engineer, Words: k.words})
+		}
+		byName(out.LastChange.Entries)
+		return out
+	}
 	last := ""
 	for _, k := range usable {
 		if allNoChange && !k.noChange && shown(k) < latest {
