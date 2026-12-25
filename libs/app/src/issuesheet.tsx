@@ -542,7 +542,7 @@ function IssueSheet({ shown, gateway, onClose, onBack, column, width, onWidth, s
                     <ExternalLink class="rd-ref rd-issue-sheet__link" href={target.href} label={`${head.fullRef} ${title}`}>
                         {load.status === "done" && <span class="rd-ref__icon" data-kind={load.read.kind ?? "unknown"} role="img" aria-label={load.read.kind ?? "Issue"}><WorkItemIcon kind={load.read.kind} /></span>}
                         <span class="rd-ref__num rd-issue-sheet__num">{head.num}</span>
-                        <span class="rd-ref__title rd-issue-sheet__title">{title}</span>
+                        <span class="rd-ref__title rd-issue-sheet__title" title={title}>{title}</span>
                         <RefRepo parts={head} repo={target.repo} />
                     </ExternalLink>
                 </h2>
