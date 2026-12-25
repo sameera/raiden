@@ -1,8 +1,8 @@
 ---
 title: Grooming Sprint Assignments
 aliases: [sprint assignment, move issue to sprint, unsynced with GitHub flag, sprint move, no-sprint mark]
-touches: [grooming-sprint-bands, live-backlog-rows, grooming-sync, sprint-goals, raiden-sprints, grooming-side-sheet, grooming-sprint-moves, grooming-parent-drops, project-iteration-write, grooming-band-order, raiden-project, sprint-milestone-choice, grooming-issue-lookup, grooming-unlisted-children, grooming-move-saves]
-last_updated_by: "#373"
+touches: [grooming-sprint-bands, live-backlog-rows, grooming-sync, sprint-goals, raiden-sprints, grooming-side-sheet, grooming-sprint-moves, grooming-parent-drops, project-iteration-write, grooming-band-order, raiden-project, sprint-milestone-choice, grooming-issue-lookup, grooming-unlisted-children, grooming-move-saves, active-sprint-page]
+last_updated_by: "#363"
 status: active
 verification: verified
 ---
@@ -46,6 +46,7 @@ A drop on the side sheet saves the explicit no-sprint mark, so the issue stays t
 - [grooming-issue-lookup](grooming-issue-lookup.md) — a found issue is placed by this page's rule, but it is never moved or saved.
 - [grooming-unlisted-children](grooming-unlisted-children.md) — each child the backlog did not load is placed by this page's rule and saved through its one-issue save.
 - [grooming-move-saves](grooming-move-saves.md) — that page decides when each one-issue save runs and how its failure is reported.
+- [active-sprint-page](active-sprint-page.md) — that page places issues by this rule and reads Raiden sprints from these assignments.
 
 ## Decision Log
 
@@ -75,3 +76,6 @@ The new grooming-issue-lookup page names this page as a neighbour, so this page 
 
 ### 2026-12-24 — #373 — A drag of a parent moves only the children in step with it
 Invariant 6 is rewritten, because a parent move now leaves a child that was in a different sprint from its parent. The backend does not change: each moved issue, loaded or not, still sends this page's one-issue save, so the role, issue and sprint checks run for each. The new grooming-unlisted-children page names this page as a neighbour, so this page names it back, and names the new grooming-move-saves page for the same reason. Refuted alternative: one backend request that finds and moves the children. The work would survive a closed page, but the page would have to send its unsaved sprints, and a large initiative could outlast one request.
+
+### 2026-12-25 — #363 — Reciprocal link from active-sprint-page
+The Active Sprint page applies the same placement rule, so it agrees with Grooming.

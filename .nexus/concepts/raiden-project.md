@@ -1,8 +1,8 @@
 ---
 title: Raiden Project
 aliases: [raiden project, planning choice, switch to raiden, manage the project in raiden, personal repository, iteration warning, not-switchable]
-touches: [grooming-sync, grooming-sync-source, raiden-sprints, project-iteration-write, backlog-project, grooming-sprint-assignments, grooming-sprint-progress, raiden-project-indicator, grooming-unlisted-children]
-last_updated_by: "#373"
+touches: [grooming-sync, grooming-sync-source, raiden-sprints, project-iteration-write, backlog-project, grooming-sprint-assignments, grooming-sprint-progress, raiden-project-indicator, grooming-unlisted-children, active-sprint-page]
+last_updated_by: "#363"
 status: active
 verification: verified
 ---
@@ -40,6 +40,7 @@ After the switch, the sync, a sprint create and an issue move skip every project
 - [grooming-sprint-progress](grooming-sprint-progress.md) — on a Raiden Project the current sprint keeps its glow and shows no progress bar.
 - [raiden-project-indicator](raiden-project-indicator.md) — every Raiden page shows the indicator once the choice is known to be on, and a switch shows it with no reload.
 - [grooming-unlisted-children](grooming-unlisted-children.md) — on a Raiden Project the search for unlisted children reads only Raiden's saved sprints, and their moves write nothing to GitHub.
+- [active-sprint-page](active-sprint-page.md) — on a Raiden Project that page reads the sprint from saved assignments only.
 
 ## Decision Log
 
@@ -48,3 +49,6 @@ Raiden's GitHub App cannot reach personal projects, so a personal repository sho
 
 ### 2026-12-24 — #373 — Reciprocal link from grooming-unlisted-children
 The search for children the backlog did not load follows this page's rule that a Raiden Project reads and writes no GitHub project. Sub-issue links are not project data, so the search still reads those from GitHub. The new grooming-unlisted-children page names this page as a neighbour, so this page names it back.
+
+### 2026-12-25 — #363 — Reciprocal link from active-sprint-page
+The Active Sprint page sends no GitHub project request on a Raiden Project.

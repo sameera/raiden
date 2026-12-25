@@ -1,42 +1,41 @@
 ---
 title: Grooming Issue View Sheet
-aliases: [issue view, issue sheet, issue view sheet, fourth column, issue width, read an issue]
-touches: [grooming-side-sheet, grooming-sprint-bands, raiden-app-shell, issue-sheet-child-issues, issue-reference-display, issue-sheet-tabs, issue-sheet-back-trail, all-projects-view]
-last_updated_by: "#337"
+aliases: [issue view, issue sheet, issue view sheet, fourth column, read an issue]
+touches: [grooming-side-sheet, grooming-sprint-bands, issue-sheet-child-issues, issue-reference-display, issue-sheet-tabs, issue-sheet-back-trail, all-projects-view, issue-sheet-width, active-sprint-page]
+last_updated_by: "#363"
 status: active
 verification: verified
 ---
 
 # Grooming Issue View Sheet
 
-On Grooming, a plain click on an issue opens the Issue View sheet, which shows the issue without leaving Raiden. On a wide window the sheet is a fourth column beside the Unplanned side sheet, and otherwise it covers the side sheet. The lead can drag or key the sheet's width, and Raiden keeps that width across reloads.
+On Grooming and on the Active Sprint page, a plain click on an issue opens the Issue View sheet, which shows the issue without leaving Raiden. On Grooming, on a wide window the sheet is a fourth column beside the Unplanned side sheet, and otherwise it covers the side sheet; on the Active Sprint page the sheet always opens over the page at the right edge, and shows no control that changes a sprint.
 
 ## How It Works
 
 The sheet is a fourth column when the bands would still keep at least 800 pixels after the Unplanned side sheet, its divider and a sheet at its 520-pixel default. With the side sheet at its default width, that point is about 1656 pixels. As a column, the sheet takes width from the bands, and closing it gives the width back. Below that point the sheet covers the Unplanned side sheet. Below 760 pixels it covers the window. The same open sheet changes layout when the window crosses the point.
 
-The sheet's left edge is a handle. Dragging it sets the width, and the arrow keys change it by 16 pixels, or 64 with Shift. The width is never below 360 pixels and never above the room the layout has. The lead's width is stored with the other Grooming widths. The shown width is fitted to the limits, and fitting never changes the stored width.
-
 ## Key Invariants
 
-1. The sheet is a column exactly when the Grooming width, minus the side sheet's shown width, its divider and 520 pixels, is at least 800 pixels. The lead's width never decides the layout.
+1. ~~The sheet is a column exactly when the Grooming width, minus the side sheet's shown width, its divider and 520 pixels, is at least 800 pixels.~~ On Grooming, the sheet is a column exactly when the Grooming width, minus the side sheet's shown width, its divider and 520 pixels, is at least 800 pixels. On the Active Sprint page it is never a column. The lead's width never decides the layout.
 2. As a column, the sheet covers no part of the side sheet, the bands or the backlog.
 3. Closing the column returns its width to the bands.
 4. ~~Crossing the layout point keeps the sheet open with the same issue, body and scroll.~~ Crossing the layout point keeps the sheet open with the same issue, body, selected tab, Back trail and scroll.
-5. The shown width stays between 360 pixels and the room the layout has: the width that leaves the bands 800 pixels as a column, the window's width as an overlay.
-6. The handle is a focusable separator. Left widens the sheet and Right narrows it.
-7. The sheet reopens at the lead's stored width after closing and after a reload, in the web view and the extension.
+5. Moved to issue-sheet-width.
+6. Moved to issue-sheet-width.
+7. Moved to issue-sheet-width.
 
 ## Integration Points
 
 - [grooming-side-sheet](grooming-side-sheet.md) — the sheet sits right of the side sheet as a column, covers it as an overlay, and its layout point moves with the side sheet's width.
 - [grooming-sprint-bands](grooming-sprint-bands.md) — as a column the sheet takes width from the bands, which always keep at least 800 pixels.
-- [raiden-app-shell](raiden-app-shell.md) — the shell holds the sheet's width and stores it with the other Grooming widths.
 - [issue-sheet-child-issues](issue-sheet-child-issues.md) — the sheet shows the child-issues list in its Sub-issues tab, and a child click replaces the shown issue in this sheet.
 - [issue-reference-display](issue-reference-display.md) — the sheet header shows its reference by that rule, and its link's screen-reader name keeps the full reference.
 - [issue-sheet-tabs](issue-sheet-tabs.md) — the sheet's contents sit in three tabs, and a layout change keeps the selected tab.
 - [issue-sheet-back-trail](issue-sheet-back-trail.md) — the open sheet holds the Back trail, so a layout change keeps it.
 - [all-projects-view](all-projects-view.md) — an All Projects row opens the sheet in its origin's scope with that origin's sprint data, kept for issues reached inside and on Back.
+- [issue-sheet-width](issue-sheet-width.md) — the lead resizes this sheet, and the width never decides its layout.
+- [active-sprint-page](active-sprint-page.md) — that page opens the sheet over its list, read-only for sprints.
 
 ## Decision Log
 
@@ -57,3 +56,6 @@ The sheet now has tabs and a Back trail. Both are held where the open sheet is h
 
 ### 2026-12-19 — #337 — Reciprocal link from all-projects-view
 The all-projects-view page names this page as a neighbour, so this page names it back.
+
+### 2026-12-25 — #363 — The sheet opens over the Active Sprint page, and width moves out
+The sheet already works on any page that can read GitHub, and the new page changes no sprint. This departs from the earlier aim of not covering content when there is room, which still holds on Grooming. Width, its handle and the shell link moved to issue-sheet-width, because this page passed its word cap. Refuted alternative: a column there too, but the column rule is built from Grooming's bands and side sheet.

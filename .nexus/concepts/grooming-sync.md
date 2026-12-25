@@ -1,15 +1,15 @@
 ---
 title: Grooming Sync
 aliases: [sprint sync, milestone sync, synced records]
-touches: [grooming-sprint-bands, github-client, github-sign-in, sprint-goals, grooming-sprint-assignments, raiden-sprints, grooming-sync-source, grooming-band-order, backlog-project, grooming-milestone-create, project-iteration-create, sprint-objectives, objective-limit, roadmap-timeline, milestone-sprint-placement, raiden-project, sprint-milestone-choice, all-projects-load, raiden-records]
-last_updated_by: "#362"
+touches: [grooming-sprint-bands, github-client, github-sign-in, sprint-goals, grooming-sprint-assignments, raiden-sprints, grooming-sync-source, grooming-band-order, backlog-project, grooming-milestone-create, project-iteration-create, sprint-objectives, objective-limit, roadmap-timeline, milestone-sprint-placement, raiden-project, sprint-milestone-choice, all-projects-load, raiden-records, active-sprint-page]
+last_updated_by: "#363"
 status: active
 verification: verified
 ---
 
 # Grooming Sync
 
-When Grooming or the Timeline opens, Raiden's backend reads the repository's milestones and sprints from GitHub as the signed-in lead, updates Raiden's own records of them, and returns every planning record for the repository. Daily updates are not in the answer. Raiden owns these records. The sync writes nothing to GitHub. A milestone or sprint created from Grooming is recorded in the same synced form the sync would write.
+When Grooming, the Timeline or the Active Sprint page opens, Raiden's backend reads the repository's milestones and sprints from GitHub as the signed-in lead, updates Raiden's own records of them, and returns every planning record for the repository. Daily updates are not in the answer. Raiden owns these records. The sync writes nothing to GitHub. A milestone or sprint created from Grooming is recorded in the same synced form the sync would write.
 
 ## How It Works
 
@@ -52,6 +52,7 @@ A sync updates renamed or re-dated items in place and deletes items GitHub no lo
 - [sprint-milestone-choice](sprint-milestone-choice.md) — the answer carries every saved milestone choice, and a sync never changes or deletes one.
 - [all-projects-load](all-projects-load.md) — All Projects runs the same sync for each discovered repository.
 - [raiden-records](raiden-records.md) — the sync works only in the repository's planning partition, and changes only the records marked as synced.
+- [active-sprint-page](active-sprint-page.md) — the Active Sprint page runs this same sync before it reads the sprint's issues.
 
 ## Decision Log
 
@@ -96,3 +97,6 @@ The all-projects-load page names this page as a neighbour, so this page names it
 
 ### 2026-12-24 — #362 — The sync leaves daily updates alone, and record storage moved to raiden-records
 Daily updates are kept in a second partition for each repository, which the sync never reads or writes. The sync answers with the whole planning partition, so updates stored there would slow every Grooming load as they grow. The added rule pushed this page past the word cap. How Raiden's records are partitioned, keyed and marked moved to the new raiden-records page. Refuted alternative: keep updates in the planning partition, which gives one place per repository but makes every planning request read them.
+
+### 2026-12-25 — #363 — The Active Sprint page runs the same sync
+The sync must answer first, because it says whether a GitHub project may be read at all. Refuted alternative: reuse the answer Grooming already loaded, which can be old.
