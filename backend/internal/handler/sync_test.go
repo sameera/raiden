@@ -235,6 +235,8 @@ func (g *graphGitHub) server(t *testing.T) *httptest.Server {
 				"viewerPermission": g.permission,
 				"owner":            map[string]any{"__typename": ownerType},
 			}}})
+		case strings.HasPrefix(in.Query, "query IssueHistory"):
+			g.history(write, in.Variables)
 		case strings.HasPrefix(in.Query, "query Projects"):
 			if g.projectsStatus != 0 {
 				w.WriteHeader(g.projectsStatus)

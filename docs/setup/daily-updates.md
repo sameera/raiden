@@ -16,9 +16,10 @@ hours.
 
 ## Who can read an engineer's words
 
-Anyone who can read the repository on GitHub can read its updates in Raiden. That includes the read role. On a
-public repository, this is any signed-in GitHub user who knows your team's Raiden address. Write nothing in an update
-that those people must not see, about people, customers or security for example.
+Anyone who can read the repository on GitHub can read every saved update on an issue, with its next step and ETA,
+however old. The History tab of the issue sheet shows them. That includes the read role. On a public repository, this
+is any signed-in GitHub user who knows your team's Raiden address. Write nothing in an update that those people must
+not see, about people, customers or security for example.
 
 They also see when Raiden received each update, so over time they can see when an engineer works.
 

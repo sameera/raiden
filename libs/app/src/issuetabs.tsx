@@ -1,11 +1,12 @@
 import type { ComponentChildren, VNode } from "preact";
 
-export type TabId = "overview" | "subissues" | "planning";
+export type TabId = "overview" | "subissues" | "planning" | "history";
 
 export const TABS: readonly { id: TabId; name: string }[] = [
     { id: "overview", name: "Overview" },
     { id: "subissues", name: "Sub-issues" },
     { id: "planning", name: "Planning" },
+    { id: "history", name: "History" },
 ];
 
 // The tab Left or Right moves to from the given one, wrapping, or null for any other key.

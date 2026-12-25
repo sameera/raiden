@@ -196,10 +196,10 @@ function random(seed: number): (n: number) => number {
 }
 
 describe("the tabs of the Issue View sheet (story #298)", () => {
-    it("opens on Overview with the three tabs, and shows only the picked tab's panel (296:G6)", async () => {
+    it("opens on Overview with its tabs, and shows only the picked tab's panel (296:G6)", async () => {
         await openSheet();
-        expect(tabs().map((t) => t.textContent!.replace(/\s*\d+$/, ""))).toEqual(["Overview", "Sub-issues", "Planning"]);
-        expect(panels()).toHaveLength(3);
+        expect(tabs().map((t) => t.textContent!.replace(/\s*\d+$/, ""))).toEqual(["Overview", "Sub-issues", "Planning", "History"]);
+        expect(panels()).toHaveLength(4);
         expect(selected()).toBe("Overview");
         for (const name of ["Sub-issues", "Planning", "Overview"]) {
             await click(tab(name));
@@ -210,7 +210,7 @@ describe("the tabs of the Issue View sheet (story #298)", () => {
     it("moves selection and focus together with Left and Right, wrapping at both ends (296:G6)", async () => {
         await openSheet();
         tab("Overview").focus();
-        const walk: [string, string][] = [["ArrowRight", "Sub-issues"], ["ArrowRight", "Planning"], ["ArrowRight", "Overview"], ["ArrowLeft", "Planning"], ["ArrowLeft", "Sub-issues"]];
+        const walk: [string, string][] = [["ArrowRight", "Sub-issues"], ["ArrowRight", "Planning"], ["ArrowRight", "History"], ["ArrowRight", "Overview"], ["ArrowLeft", "History"], ["ArrowLeft", "Planning"]];
         for (const [name, expected] of walk) {
             await key(document.activeElement!, name);
             expect(selected()).toBe(expected);
@@ -375,7 +375,7 @@ describe("the tabs of the Issue View sheet (story #298)", () => {
         childAnswers["acme/widgets#4"] = () => new Promise<GitHubResult>(() => {});
         await openSheet();
         expect($(".rd-issue-sheet__state")!.textContent).toBe("Open");
-        expect(tabs()).toHaveLength(3);
+        expect(tabs()).toHaveLength(4);
         expect(visible()[0]!.textContent).toContain("Body of Loose");
         await click(tab("Sub-issues"));
         expect(visible()[0]!.textContent).toBe("Loading the sub-issues.");
@@ -395,7 +395,7 @@ describe("the tabs of the Issue View sheet (story #298)", () => {
             childAnswers["acme/widgets#4"] = answer;
             await openSheet();
             expect($(".rd-issue-sheet__state")!.textContent).toBe("Open");
-            expect(tabs()).toHaveLength(3);
+            expect(tabs()).toHaveLength(4);
             expect(visible()[0]!.textContent).toContain("Body of Loose");
             await click(tab("Sub-issues"));
             expect(visible()[0]!.textContent).toMatch(/child issues could not be loaded/i);

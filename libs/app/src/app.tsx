@@ -299,6 +299,7 @@ function Shell({
         <GatewayContext.Provider value={protectedGateway}>
             <ChoiceContext.Provider value={choice}>
             <IssueSheetProvider
+                person={auth?.login ?? undefined}
                 width={issueWidth}
                 onWidth={(value: number, final: boolean) => {
                     setIssueWidth(value);
