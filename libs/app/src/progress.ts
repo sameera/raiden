@@ -52,12 +52,17 @@ const MAX_PAGES: number = 200;
 // filter returned exactly the items the full read counts.
 const SIMPLE_FIELD: RegExp = /^[A-Za-z0-9_-]+$/;
 const SAFE_VALUE: RegExp = /^[^"\\\n]+$/;
-export function progressFilter(repo: Repo, source: SyncSource, sprint: Sprint): string | null {
+export function sprintFilter(source: SyncSource, sprint: Sprint): string | null {
     const field: string | undefined = source.fieldName;
     if (!field || !SIMPLE_FIELD.test(field) || !SAFE_VALUE.test(sprint.name)) {
         return null;
     }
-    return `repo:${repo.owner}/${repo.name} ${field.toLowerCase()}:"${sprint.name}"`;
+    return `${field.toLowerCase()}:"${sprint.name}"`;
+}
+
+export function progressFilter(repo: Repo, source: SyncSource, sprint: Sprint): string | null {
+    const filter: string | null = sprintFilter(source, sprint);
+    return filter === null ? null : `repo:${repo.owner}/${repo.name} ${filter}`;
 }
 
 export type ProgressLoad = { ok: true; progress: Progress } | { ok: false; cause: BacklogCause };

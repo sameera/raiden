@@ -13,6 +13,7 @@ import { GroomingPage } from "./grooming.tsx";
 import type { BandFilters } from "./bands.tsx";
 import { PlaceholderPage } from "./pages.tsx";
 import { TimelinePage } from "./timeline.tsx";
+import { ActiveSprintPage } from "./activesprint.tsx";
 import { AllProjectsPage } from "./allprojectspage.tsx";
 import { RepoSettings } from "./reposettings.tsx";
 import { CacheSettings } from "./cachesettings.tsx";
@@ -247,6 +248,8 @@ function Shell({
                             onBandFilters?.(value);
                         }}
                     />
+                ) : page === "active" && live ? (
+                    <ActiveSprintPage live={live} />
                 ) : page === "timeline" && live ? (
                     <TimelinePage live={live} onOpenGrooming={() => setPage("grooming")} />
                 ) : (

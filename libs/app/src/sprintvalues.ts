@@ -15,9 +15,10 @@ const ITEMS: number = 50;
 export const ITERATION: string = "... on ProjectV2ItemFieldIterationValue { iterationId field { ... on ProjectV2IterationField { id } } }";
 
 // One issue's project items: the value of the field with the name in $field, or every value.
-export function projectItemsSelection(byName: boolean): string {
+// `archived` also asks whether each item is archived.
+export function projectItemsSelection(byName: boolean, archived: boolean = false): string {
     const value: string = byName ? `fieldValueByName(name: $field) { ${ITERATION} }` : `fieldValues(first: ${ITEMS}) { pageInfo { hasNextPage } nodes { ${ITERATION} } }`;
-    return `projectItems(first: ${ITEMS}) { pageInfo { hasNextPage } nodes { project { id } ${value} } }`;
+    return `projectItems(first: ${ITEMS}) { pageInfo { hasNextPage } nodes { ${archived ? "isArchived " : ""}project { id } ${value} } }`;
 }
 
 // The field's value by its name, one value per project item. GitHub has no read by field identity,

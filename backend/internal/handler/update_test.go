@@ -405,12 +405,15 @@ func TestUpdateKeptApartFromPlanning(t *testing.T) {
 	t.Run("a stored update carries no expiry (362:G5)", func(t *testing.T) {
 		rig := newUpdateRig(t)
 		rig.save(t, update())
+		if _, err := time.Parse(time.RFC3339Nano, rig.only(t).Attrs["savedAt"]); err != nil {
+			t.Fatal(err)
+		}
 		var names []string
 		for name := range rig.only(t).Attrs {
 			names = append(names, name)
 		}
 		slices.Sort(names)
-		want := []string{"blocked", "day", "engineer", "eta", "issue", "issueNumber", "login", "nextStep", "noChange", "words"}
+		want := []string{"blocked", "day", "engineer", "eta", "issue", "issueNumber", "login", "nextStep", "noChange", "savedAt", "words"}
 		if !slices.Equal(names, want) {
 			t.Errorf("stored attributes %v, want %v", names, want)
 		}

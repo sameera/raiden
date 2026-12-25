@@ -1,0 +1,191 @@
+// The Active Sprint list (epic #363, stories #385 and #386): each issue under its epic with a status
+// badge and the latest saved update. The engineer's words show as plain text, exactly as saved. "No updates yet" shows only
+// after a successful read (D7).
+import type { VNode } from "preact";
+import { useState } from "preact/hooks";
+import { badgeOf, type Badge, type ClosingPull } from "./activebadges.ts";
+import { groupByEpic, pickUpdate, type EpicGroup, type GroupPick } from "./activegroups.ts";
+import type { LiveIssue } from "./backlogload.ts";
+import { LiveRef } from "./livebacklog.tsx";
+import type { Repo } from "./repo.tsx";
+import type { IssueUpdates, UpdateDay, UpdateEntry } from "./updatesread.ts";
+
+// A calendar date as "Dec 4".
+export function shortDate(date: string): string {
+    return new Date(`${date}T00:00:00Z`).toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "UTC" });
+}
+
+function savedLabel(entry: UpdateEntry, day: string): string {
+    return entry.savedAt
+        ? new Date(entry.savedAt).toLocaleString("en-US", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })
+        : shortDate(entry.savedDay ?? day);
+}
+
+function savedTime(entry: UpdateEntry, day: string): number {
+    if (entry.savedAt) {
+        return Date.parse(entry.savedAt);
+    }
+    return new Date((entry.savedDay ?? day) + "T24:00:00").getTime();
+}
+
+// Step through local midnights so weekend boundaries follow daylight saving changes.
+export function stale(since: number, now: number): boolean {
+    let remaining = 26 * 60 * 60 * 1000;
+    while (since < now) {
+        const next = new Date(since);
+        const weekday = next.getDay();
+        next.setHours(24, 0, 0, 0);
+        const end = Math.min(next.getTime(), now);
+        if (weekday !== 0 && weekday !== 6) {
+            remaining -= end - since;
+            if (remaining < 0) {
+                return true;
+            }
+        }
+        since = end;
+    }
+    return false;
+}
+
+// The engineer's name, the two marks and the words of one update.
+function Entry({ entry, about }: { entry: UpdateEntry; about?: string }): VNode {
+    return (
+        <div class="rd-active__entry">
+            <div class="rd-active__meta rd-text-small">
+                {about !== undefined && <span>{about}</span>}
+                <span class="rd-active__who">{entry.login}</span>
+                {entry.blocked && <span class="rd-active__blocked">Blocked</span>}
+                {entry.noChange && <span>No change</span>}
+            </div>
+            {entry.words !== "" && <p class="rd-active__words">{entry.words}</p>}
+        </div>
+    );
+}
+
+const BADGE_PILL: Record<Badge, string> = {
+    "To do": "",
+    "Needs design": "rd-pill--attention",
+    "In progress": "rd-pill--brand",
+    "In review": "rd-pill--success",
+    Done: "rd-pill--done",
+};
+
+// Null while the pull requests load; "unread" when they could not be read.
+export type Pulls = Map<string, ClosingPull[]> | "unread" | null;
+
+// The issue's one status badge. A closed issue needs no pull request to read Done.
+function Status({ issue, pulls }: { issue: LiveIssue; pulls: Pulls }): VNode {
+    if (pulls === null && issue.state !== "CLOSED") {
+        return <span class="rd-active__none rd-text-small">Loading status…</span>;
+    }
+    const badge: Badge = badgeOf(issue, pulls === null || pulls === "unread" ? [] : (pulls.get(issue.id) ?? []));
+    return <span class={`rd-pill ${BADGE_PILL[badge]} rd-active__badge`}>{badge}</span>;
+}
+
+function Day({ update, label }: { update: UpdateDay; label?: string }): VNode {
+    return (
+        <>
+            {label && <div class="rd-active__day rd-text-small">{label}</div>}
+            {update.entries.map((entry, at) => (
+                <Entry key={at} entry={entry} about={savedLabel(entry, update.day)} />
+            ))}
+        </>
+    );
+}
+
+// An issue's latest day, with the last change under it when the latest day reports none (D9).
+function Updates({ issue, update }: { issue: LiveIssue; update: IssueUpdates | undefined }): VNode {
+    if (!update) {
+        return <p class="rd-active__none rd-text-small">No updates yet</p>;
+    }
+    const latest = update.entries.reduce((a, b) => savedTime(b, update.day) > savedTime(a, update.day) ? b : a);
+    const overdue = issue.state === "OPEN" && stale(savedTime(latest, update.day), Date.now());
+    return (
+        <>
+            {overdue && <div class="rd-active__blocked rd-text-small">No updates since {savedLabel(latest, update.day)}</div>}
+            <Day update={update} label={overdue ? "Last update" : undefined} />
+            {update.entries.every((e) => e.noChange) &&
+                (update.lastChange ? (
+                    <div class="rd-active__last">
+                        <Day update={update.lastChange} label="Last change" />
+                    </div>
+                ) : (
+                    <p class="rd-active__none rd-text-small">No change has been reported</p>
+                ))}
+        </>
+    );
+}
+
+function Pick({ rows, updates }: { rows: LiveIssue[]; updates: Map<string, IssueUpdates> }): VNode {
+    const pick: GroupPick | null = pickUpdate(rows, updates);
+    return (
+        <div class="rd-active__pick">
+            {pick ? <Entry entry={pick.entry} about={`#${pick.issue.number} · ${savedLabel(pick.entry, pick.day)}`} /> : <p class="rd-active__none rd-text-small">No updates yet</p>}
+        </div>
+    );
+}
+
+// `updates` is null while they load and when they could not be read; nothing is said about them then.
+export function ActiveList({ issues, above, updates, pulls, current }: { issues: LiveIssue[]; above: LiveIssue[]; updates: Map<string, IssueUpdates> | null; pulls: Pulls; current: Repo | null }): VNode {
+    // Groups start open on each visit (D5).
+    const [collapsed, setCollapsed] = useState<Set<string>>(new Set());
+    const toggle = (id: string): void =>
+        setCollapsed((previous) => {
+            const next: Set<string> = new Set(previous);
+            if (!next.delete(id)) {
+                next.add(id);
+            }
+            return next;
+        });
+    return (
+        <ul class="rd-lb-list">
+            {groupByEpic(issues, above, pulls instanceof Map ? pulls : undefined).map((group: EpicGroup) => {
+                const epic: LiveIssue | null = group.epic;
+                // Only an epic group with rows can be collapsed (D10).
+                const foldable: boolean = epic !== null && group.rows.length > 0;
+                const folded: boolean = epic !== null && collapsed.has(epic.id);
+                return (
+                    <li class="rd-active__group" key={epic?.id ?? "none"} data-epic={epic?.number ?? "none"}>
+                        <div class="rd-bl-row rd-active__head">
+                            {foldable ? (
+                                <button type="button" class="rd-lb-toggle" aria-label={`${folded ? "Expand" : "Collapse"} epic #${epic!.number}`} aria-expanded={!folded} onClick={() => toggle(epic!.id)}>
+                                    {folded ? "▸" : "▾"}
+                                </button>
+                            ) : (
+                                <span class="rd-lb-toggle-space" aria-hidden="true" />
+                            )}
+                            <h2 class="rd-active__name rd-text-body-strong">
+                                {epic ? <LiveRef issue={epic} current={current} closed={epic.state === "CLOSED"} /> : "Issues with no epic"}
+                            </h2>
+                            {epic && <Status issue={epic} pulls={pulls} />}
+                        </div>
+                        {epic && group.inSprint && updates && (
+                            <div class="rd-active__own">
+                                <Updates issue={epic} update={updates.get(epic.id)} />
+                            </div>
+                        )}
+                        {folded ? (
+                            updates && <Pick rows={group.rows} updates={updates} />
+                        ) : (
+                            <ul class="rd-lb-list">
+                                {group.rows.map((issue) => (
+                                    <li class="rd-lb-row rd-active__row" key={issue.id} data-num={issue.number}>
+                                        <div class="rd-bl-row">
+                                            <LiveRef issue={issue} current={current} closed={issue.state === "CLOSED"} />
+                                            <Status issue={issue} pulls={pulls} />
+                                        </div>
+                                        {updates && (
+                                            <div class="rd-active__update">
+                                                <Updates issue={issue} update={updates.get(issue.id)} />
+                                            </div>
+                                        )}
+                                    </li>
+                                ))}
+                            </ul>
+                        )}
+                    </li>
+                );
+            })}
+        </ul>
+    );
+}
