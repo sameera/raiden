@@ -61,6 +61,18 @@ function firstEpic(from: LiveIssue, all: LiveIssue[]): LiveIssue | null {
 }
 
 describe("epic groups", () => {
+    it("orders epic badges while preserving story rank across statuses", () => {
+        const epic = (n: number, extra: Partial<LiveIssue> = {}) => issue(n, { issueType: "Epic", ...extra });
+        const groups = groupByEpic(
+            [epic(1, { state: "CLOSED" }), epic(2), epic(3, { labels: ["in-progress"] }), epic(4, { labels: ["needs-design"] }),
+             issue(7, { parentId: "I_5", state: "CLOSED" }), issue(6, { parentId: "I_5" })],
+            [epic(5)],
+            new Map([["I_2", [{ state: "OPEN", draft: false }]]]),
+        );
+        expect(groups.map((g) => g.epic?.number)).toEqual([5, 4, 3, 2, 1]);
+        expect(groups[0]!.rows.map((i) => i.number)).toEqual([7, 6]);
+    });
+
     it("puts each issue under its first epic, each sprint issue once and nothing else, for any tree (363:G11, 363:G12, 363:G13, 363:G14, 363:G15)", () => {
         for (let seed = 1; seed <= 500; seed++) {
             const { sprint, above } = forest(seeded(seed));
@@ -85,7 +97,7 @@ describe("epic groups", () => {
             }
             const none: number = groups.findIndex((g) => g.epic === null);
             expect(none === -1 || none === groups.length - 1, `seed ${seed}`).toBe(true);
-            const numbers: number[] = heads.map((g) => g.epic!.number);
+            const numbers = heads.map((g) => g.epic!.number + (g.epic!.state === "CLOSED" ? all.length : 0));
             expect(numbers).toEqual([...numbers].sort((a, b) => a - b));
         }
     });

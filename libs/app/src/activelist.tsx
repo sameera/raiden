@@ -139,7 +139,7 @@ export function ActiveList({ issues, above, updates, pulls, current }: { issues:
         });
     return (
         <ul class="rd-lb-list">
-            {groupByEpic(issues, above).map((group: EpicGroup) => {
+            {groupByEpic(issues, above, pulls instanceof Map ? pulls : undefined).map((group: EpicGroup) => {
                 const epic: LiveIssue | null = group.epic;
                 // Only an epic group with rows can be collapsed (D10).
                 const foldable: boolean = epic !== null && group.rows.length > 0;

@@ -76,9 +76,9 @@ const updateRequests = (gateway: FakeSprintGitHub): GitHubRequest[] => gateway.r
 const failing = (operationName: string, when: () => boolean): FakeWorld["fail"] => (_, operation) => (when() && operation === operationName ? { ok: false, kind: "rate-limit" } : undefined);
 
 describe("epic groups", () => {
-    it("heads each group with the nearest epic, in number order, and ends with the issues that have none (363:G11, 363:G12, 363:G15)", async () => {
+    it("heads each group with the nearest epic, in status order, and ends with the issues that have none (363:G11, 363:G12, 363:G15)", async () => {
         await open(fakeSprintGitHub(world()));
-        expect(groups().map((g) => g.dataset.epic)).toEqual(["5", "20", "none"]);
+        expect(groups().map((g) => g.dataset.epic)).toEqual(["20", "5", "none"]);
         expect(head(5).textContent).toContain("Old epic");
         expect(rowsOf(5)).toEqual([11, 12]);
         expect(rowsOf(20)).toEqual([21]);

@@ -1,5 +1,6 @@
 // The Active Sprint page's epic groups (epic #363, story #385, D5) and the update a collapsed group
 // shows (D10).
+import { badgeOf, type Badge, type ClosingPull } from "./activebadges.ts";
 import type { LiveIssue } from "./backlogload.ts";
 import type { IssueUpdates, UpdateEntry } from "./updatesread.ts";
 import { workItemKind } from "./workitemicon.tsx";
@@ -21,10 +22,12 @@ export interface GroupPick {
 const isEpic = (issue: LiveIssue): boolean => workItemKind(issue.issueType ?? null, issue.labels ?? []) === "epic";
 const byNumber = (a: LiveIssue, b: LiveIssue): number => a.number - b.number || a.repo.localeCompare(b.repo);
 
+const statusOrder: Record<Badge, number> = { "To do": 0, "Needs design": 1, "In progress": 2, "In review": 3, Done: 4 };
+
 // Groups the sprint's issues under the first epic above each one. `above` holds the issues outside
 // the sprint that the chains pass through. An epic in the sprint heads its own group and is never a
-// row. Groups go in the epic's number order, and the issues with no epic are last.
-export function groupByEpic(sprint: LiveIssue[], above: LiveIssue[]): EpicGroup[] {
+// row. Rows retain sprint rank. Epics sort by badge, then number, with ungrouped rows last.
+export function groupByEpic(sprint: LiveIssue[], above: LiveIssue[], pulls?: Map<string, ClosingPull[]>): EpicGroup[] {
     const listed: Set<string> = new Set(sprint.map((i) => i.id));
     const byId: Map<string, LiveIssue> = new Map([...above, ...sprint].map((i) => [i.id, i]));
     const epicAbove = (issue: LiveIssue): LiveIssue | null => {
@@ -46,7 +49,7 @@ export function groupByEpic(sprint: LiveIssue[], above: LiveIssue[]): EpicGroup[
         return group;
     };
     const none: LiveIssue[] = [];
-    for (const issue of [...sprint].sort(byNumber)) {
+    for (const issue of sprint) {
         if (isEpic(issue)) {
             groupOf(issue);
             continue;
@@ -58,7 +61,8 @@ export function groupByEpic(sprint: LiveIssue[], above: LiveIssue[]): EpicGroup[
             none.push(issue);
         }
     }
-    const headed: EpicGroup[] = [...groups.values()].sort((a, b) => byNumber(a.epic!, b.epic!));
+    const status = (epic: LiveIssue): number => statusOrder[badgeOf(epic, pulls?.get(epic.id) ?? [])];
+    const headed: EpicGroup[] = [...groups.values()].sort((a, b) => status(a.epic!) - status(b.epic!) || byNumber(a.epic!, b.epic!));
     return none.length > 0 ? [...headed, { epic: null, inSprint: false, rows: none }] : headed;
 }
 

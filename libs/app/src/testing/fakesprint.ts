@@ -50,6 +50,7 @@ export interface FakeUpdates {
 export interface FakeWorld {
     sprints: FakeSprint[];
     issues: FakeIssue[];
+    orders?: { band: string; issues: string[] }[];
     // Saved assignments: issue number to sprint number, or null for the no-sprint mark.
     assignments?: [number, number | null][];
     // The linked project supplies sprints and lists the backlog.
@@ -143,6 +144,7 @@ export function fakeSprintGitHub(world: FakeWorld): FakeSprintGitHub {
                     ...(s.origin === "raiden" ? {} : { field: FIELD, iteration: `it${s.number}` }),
                 })),
                 milestones: [],
+                orders: world.orders,
                 assignments: (world.assignments ?? []).map(([issue, sprint]) => ({
                     issue: issueId(issue),
                     sprint: sprint === null ? null : sprintId(world.sprints.find((s) => s.number === sprint)!),

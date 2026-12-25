@@ -35,12 +35,23 @@ export function nextSprint(sprints: Sprint[], today: string): Sprint | null {
     return later[0] ?? null;
 }
 
-// The candidates Grooming's rule places in the sprint, each once, in issue number order.
+// The candidates Grooming's rule places in the sprint, each once, in sprint order.
 function inSprint(candidates: LiveIssue[], sprint: Sprint, sync: SyncAnswer): LiveIssue[] {
     const byId: Map<string, LiveIssue> = new Map(candidates.map((i) => [i.id, i]));
     const issues: LiveIssue[] = [...byId.values()];
     const bands: Map<string, string | null> = shownBands(assignBands(issues, sync.sprints, sync.source), sync.sprints, sync.assignments, sync.source !== null);
-    return issues.filter((i) => bands.get(i.id) === sprint.id).sort((a, b) => a.number - b.number || a.repo.localeCompare(b.repo));
+    const members = issues.filter((i) => bands.get(i.id) === sprint.id);
+    // Project reads already follow GitHub item order. Assignment reads carry no rank.
+    if (!sync.source || !sprint.synced) {
+        members.sort((a, b) => a.number - b.number || a.repo.localeCompare(b.repo));
+    }
+    const order = sync.orders.get(sprint.id);
+    if (!order) {
+        return members;
+    }
+    // Stable sort keeps the fallback order for issues Raiden hasn't ranked.
+    const rank = new Map(order.map((id, index) => [id, index]));
+    return members.sort((a, b) => (rank.get(a.id) ?? order.length) - (rank.get(b.id) ?? order.length));
 }
 
 // With no backlog project, Grooming lists the repository's own issues only.

@@ -104,6 +104,19 @@ async function groomingOpen(world: FakeWorld): Promise<number[]> {
 
 const WORLDS: number[] = Array.from({ length: 200 }, (_, at) => at + 1);
 const NOW: FakeSprint = { number: 1, start: "2026-11-16", end: "2026-11-29" };
+
+it("uses saved ranks first, then project order or issue number", async () => {
+    for (const linked of [true, false]) {
+        const sprint: FakeSprint = linked ? NOW : { ...NOW, origin: "raiden" };
+        const gateway = fakeSprintGitHub({
+            linked, sprints: [sprint],
+            issues: [3, 1, 2].map((number) => ({ number, iteration: 1 })),
+            assignments: linked ? [] : [[3, 1], [1, 1], [2, 1]],
+            orders: [{ band: sprintId(sprint), issues: [issueId(2)] }],
+        });
+        expect((await load(gateway)).issues.map((i) => i.number)).toEqual(linked ? [2, 3, 1] : [2, 1, 3]);
+    }
+});
 const many = (count: number, extra: Partial<FakeIssue> = {}): FakeIssue[] =>
     Array.from({ length: count }, (_, at) => ({ number: at + 1, state: at % 2 === 0 ? "OPEN" : "CLOSED", iteration: 1, ...extra }));
 
