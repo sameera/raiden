@@ -68,7 +68,7 @@ function itemsQuery(byName: boolean): string {
     ... on ProjectV2 {
       items(first: ${PAGE}, after: $cursor, query: $filter, archivedStates: [ARCHIVED, NOT_ARCHIVED]) {
         pageInfo { hasNextPage endCursor }
-        nodes { isArchived content { __typename ... on Issue { ${QUERY_SELECTION} } } ${value} }
+        nodes { type isArchived content { __typename ... on Issue { ${QUERY_SELECTION} } } ${value} }
       }
     }
   }
@@ -115,11 +115,12 @@ async function readProjectSprint(gateway: GitHubGateway, repo: Repo, sync: SyncA
             throw new LoadFailed("other");
         }
         const nodes: unknown[] = list.nodes;
-        // An accepted content error must point at an item whose content really is null.
+        // An accepted item error, at the content or at a value, must point at an item whose content
+        // really is null. Otherwise a readable issue would be taken to have no sprint.
         for (const error of errors) {
             const path: unknown[] = error.path as unknown[];
             const item: unknown = nodes[path[3] as number];
-            if (!isRecord(item) || (path[4] === "content" && item.content !== null)) {
+            if (!isRecord(item) || item.content !== null) {
                 throw new LoadFailed("other");
             }
         }
@@ -130,8 +131,9 @@ async function readProjectSprint(gateway: GitHubGateway, repo: Repo, sync: SyncA
             const values: IterationValue[] = itemValues(item, source, byName);
             const content: unknown = item.content;
             if (content === null) {
-                // Under the filter GitHub has already said the item is in the sprint.
-                if (filter !== null || values.some((v) => v.field === sprint.field && v.iteration === sprint.iteration)) {
+                // Under the filter GitHub has already said the item is in the sprint. A hidden pull
+                // request is no missing issue, but only that type says so: a REDACTED item counts.
+                if (item.type !== "PULL_REQUEST" && (filter !== null || values.some((v) => v.field === sprint.field && v.iteration === sprint.iteration))) {
                     unreadable++;
                 }
                 continue;

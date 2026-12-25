@@ -244,6 +244,18 @@ describe("issues GitHub will not show", () => {
     });
 });
 
+describe("a hidden pull request", () => {
+    it("is not counted as a missing issue, while a redacted item still is (363:G7)", async () => {
+        // By name with GitHub's filter, by name without it, and every value of each item.
+        for (const fieldName of ["Sprint", "My Sprint", ""]) {
+            const issues: FakeIssue[] = [{ number: 1, iteration: 1 }, { number: 2, iteration: 1, hidden: true }, { number: 3, iteration: 1, hidden: true, hiddenPull: true }];
+            const answer = await load(fakeSprintGitHub({ linked: true, fieldName, sprints: [NOW], issues }));
+            expect(numbers(answer.issues), fieldName).toEqual([1]);
+            expect(answer.unreadable, fieldName).toBe(1);
+        }
+    });
+});
+
 describe("a failed list read", () => {
     it("names one cause and returns no issue, whichever request fails (363:G6)", async () => {
         for (const linked of [true, false]) {
@@ -266,6 +278,35 @@ describe("a failed list read", () => {
             fail: (_, operation) => (operation === "ActiveSprintItems" ? { ok: true, status: 200, body: { data: { node: null }, errors: [{ type: "SOMETHING", path: ["node"] }] } } : undefined),
         });
         expect(await loadActiveSprint(gateway, WIDGETS, TODAY)).toEqual({ ok: false, cause: "other" });
+    });
+});
+
+describe("a refused sprint value", () => {
+    // By name with GitHub's filter, by name without it, and every value of each item.
+    const FIELD_NAMES: string[] = ["Sprint", "My Sprint", ""];
+    const REFUSALS: ("FORBIDDEN" | "NOT_FOUND")[] = ["FORBIDDEN", "NOT_FOUND"];
+
+    it("fails the load when GitHub shows the issue, as Grooming does (363:G1, 363:G6)", async () => {
+        for (const fieldName of FIELD_NAMES) {
+            for (const valueRefused of REFUSALS) {
+                const gateway = fakeSprintGitHub({ linked: true, fieldName, sprints: [NOW], issues: [{ number: 1, iteration: 1 }, { number: 2, iteration: 1, valueRefused }] });
+                expect(await loadActiveSprint(gateway, WIDGETS, TODAY), `${fieldName} ${valueRefused}`).toEqual({ ok: false, cause: "other" });
+            }
+        }
+    });
+
+    it("is accepted when GitHub will not show the issue either (363:G1, 363:G6)", async () => {
+        for (const fieldName of FIELD_NAMES) {
+            for (const valueRefused of REFUSALS) {
+                const gateway = fakeSprintGitHub({ linked: true, fieldName, sprints: [NOW], issues: [{ number: 1, iteration: 1 }, { number: 2, iteration: 1, hidden: true, valueRefused }] });
+                const answer = await load(gateway);
+                expect(numbers(answer.issues), `${fieldName} ${valueRefused}`).toEqual([1]);
+                // Only the filtered read still knows the item is in the sprint.
+                if (fieldName === "Sprint") {
+                    expect(answer.unreadable, valueRefused).toBe(1);
+                }
+            }
+        }
     });
 });
 

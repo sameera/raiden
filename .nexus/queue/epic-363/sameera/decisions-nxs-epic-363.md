@@ -57,3 +57,8 @@
 - **Choice:** Keep D8 and D10 for selecting updates. Use the latest save among the displayed day's engineers for freshness.
 - **Why:** A timestamp answers when the server received the update while the engineer's day still identifies the daily report.
 - **Refuted alternative:** Reorder reports by receipt time, which would let a backfill replace today's report.
+
+## 2026-12-25 — Hidden pull requests skipped by item type, filter unchanged
+- **Choice:** The sprint read skips a hidden item only when GitHub types it `PULL_REQUEST`; a `REDACTED` item still counts.
+- **Why:** `is:issue` could not be shown to keep hidden issues, and `is:open is:issue` was seen to drop them, so an unreadable `REDACTED` pull request may still be counted.
+- **Refuted alternative:** Add `is:issue` to the page's sprint filter.

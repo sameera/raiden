@@ -15,6 +15,10 @@ export interface FakeIssue {
     archived?: boolean;
     // GitHub reports the issue but will not show it.
     hidden?: boolean;
+    // The entry is a hidden pull request that GitHub still types as one. Any other hidden item is REDACTED.
+    hiddenPull?: boolean;
+    // GitHub refuses the item's sprint value: a null value and an error at it in the items reads.
+    valueRefused?: "FORBIDDEN" | "NOT_FOUND";
     title?: string;
     // The number of the issue above it, which need not be in the sprint.
     parent?: number;
@@ -117,16 +121,23 @@ export function fakeSprintGitHub(world: FakeWorld): FakeSprintGitHub {
         const sprint: FakeSprint | undefined = world.sprints.find((s) => s.origin !== "raiden" && s.number === i.iteration);
         return sprint !== undefined && sprintName(sprint) === named[1];
     };
-    const items = (variables: Record<string, unknown>, archived: boolean): GitHubResult => {
+    const items = (query: string, variables: Record<string, unknown>, archived: boolean): GitHubResult => {
+        // The value the query asks for, if it asks for one.
+        const asked: "fieldValueByName" | "fieldValues" | null = query.includes("fieldValueByName(") ? "fieldValueByName" : query.includes("fieldValues(") ? "fieldValues" : null;
         const filter: string = typeof variables.filter === "string" ? variables.filter : "";
         const all: FakeIssue[] = world.issues.filter((i) => hasItem(i) && (archived || !i.archived) && passes(i, filter));
         const { slice, pageInfo } = page(all, variables.cursor);
-        const errors: unknown[] = slice.flatMap((i, at) => (i.hidden ? [{ type: "NOT_FOUND", path: ["node", "items", "nodes", at, "content"] }] : []));
+        const errors: unknown[] = slice.flatMap((i, at) => [
+            ...(i.hidden ? [{ type: "NOT_FOUND", path: ["node", "items", "nodes", at, "content"] }] : []),
+            ...(i.valueRefused && asked ? [{ type: i.valueRefused, path: ["node", "items", "nodes", at, asked] }] : []),
+        ]);
         const nodes: unknown[] = slice.map((i) => ({
+            type: i.hidden ? (i.hiddenPull ? "PULL_REQUEST" : "REDACTED") : "ISSUE",
             isArchived: i.archived ?? false,
             content: i.hidden ? null : { __typename: "Issue", ...node(i) },
             fieldValueByName: value(i),
             fieldValues: { pageInfo: { hasNextPage: false }, nodes: value(i) ? [value(i)] : [] },
+            ...(i.valueRefused && asked ? { [asked]: null } : {}),
         }));
         return ok({ data: { node: { items: { pageInfo, nodes } } }, ...(errors.length ? { errors } : {}) });
     };
@@ -177,10 +188,10 @@ export function fakeSprintGitHub(world: FakeWorld): FakeSprintGitHub {
             return ok({ data: { nodes } });
         }
         if (operation === "ActiveSprintItems") {
-            return items(variables, body.query!.includes("ARCHIVED, NOT_ARCHIVED"));
+            return items(body.query!, variables, body.query!.includes("ARCHIVED, NOT_ARCHIVED"));
         }
         if (operation === "ProjectBacklog") {
-            return items(variables, false);
+            return items(body.query!, variables, false);
         }
         if (operation === "ActiveSprintAssigned" || operation === "SprintValues" || operation === "Ancestors") {
             const ids: string[] = variables.ids as string[];
