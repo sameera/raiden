@@ -1,6 +1,6 @@
 ---
 concept: daily-updates
-source_sha: 2f09060e7b365394c959d74881ec33c45f6120a8
+source_sha: ae5627f031afc117ec5540bbf45ab7f4f3a8b92a
 generated: 2026-12-25
 ---
 
@@ -16,3 +16,4 @@ generated: 2026-12-25
 - `docs/setup/daily-updates.md` — the published page: sign-in steps, fields, limits, answer and refusals
 - `docs/system/standards/standards.md` — the rules for the updates partition and for a signed-in person's token
 - `backend/project.json` — the published page is an input of the backend tests
+- `backend/internal/handler/history.go` — returns every saved update of one issue

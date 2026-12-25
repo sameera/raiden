@@ -2,14 +2,14 @@
 title: Daily Updates
 aliases: [daily update, dsu, stand-up update, save request, blocked mark, no-change mark, update refusal]
 touches: [terminal-sign-in, raiden-records, daily-update-reading]
-last_updated_by: "#363"
+last_updated_by: "#364"
 status: active
 verification: verified
 ---
 
 # Daily Updates
 
-An engineer's terminal tool saves one daily update for each issue, engineer and day, and Raiden's backend keeps it in its own records. An update holds the engineer's words, an optional next step with the date the engineer expects to finish it (its ETA), and an optional blocked or no-change mark. Raiden records when it received each update, and the Active Sprint page shows the latest words.
+An engineer's terminal tool saves one daily update for each issue, engineer and day, and Raiden's backend keeps it in its own records. An update holds the engineer's words, an optional next step with the date the engineer expects to finish it (its ETA), and an optional blocked or no-change mark. Raiden records when it received each update, the Active Sprint page shows the latest words, and the History tab shows every update.
 
 ## How It Works
 
@@ -35,7 +35,7 @@ Raiden answers with the update it kept, only after storing it. One published set
 
 - [terminal-sign-in](terminal-sign-in.md) — a save accepts only a sign-in that the team's terminal App issued, and is off until that App is set up.
 - [raiden-records](raiden-records.md) — updates are kept in the repository's second partition, apart from its planning records.
-- [daily-update-reading](daily-update-reading.md) — saved updates, with their save times, are returned to Raiden's pages through this read.
+- [daily-update-reading](daily-update-reading.md) — Raiden's pages get saved updates here: the latest words with save times, or one issue's whole history with next steps and ETAs.
 
 ## Decision Log
 
@@ -53,3 +53,6 @@ Stand-up notes were pasted into chat and lost, so Raiden now keeps them. They ar
 
 ### 2026-12-25 — #363 — Saved updates now show in Raiden, with their save time
 Updates could be saved but no page showed them. Each save now also keeps the time Raiden received it, and a later save replaces that time with the rest. Refuted alternative: the tool sends the time, which would change every tool.
+
+### 2026-12-25 — #364 — Every saved update now shows, with its next step and ETA
+The Active Sprint page shows only the latest words, so a next step and its ETA were saved but shown nowhere. The issue sheet's History tab now shows them for every update. The published page tells engineers so, because they decide from that page what to write. Engineers may write less openly in a next step. Refuted alternative: none.
