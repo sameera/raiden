@@ -1,8 +1,8 @@
 ---
 title: Issue View Sheet Tabs
 aliases: [sheet tabs, overview tab, sub-issues tab, planning tab, tab count, type glyph, issue strip, state chip]
-touches: [grooming-issue-sheet, issue-sheet-child-issues, issue-sheet-relations, issue-sheet-back-trail, live-backlog-rows]
-last_updated_by: "#296"
+touches: [grooming-issue-sheet, issue-sheet-child-issues, issue-sheet-relations, issue-sheet-back-trail, live-backlog-rows, grooming-unlisted-children]
+last_updated_by: "#373"
 status: active
 verification: verified
 ---
@@ -38,6 +38,7 @@ Three reads fill the sheet: the issue, its sub-issues, and its parent with its d
 - [issue-sheet-relations](issue-sheet-relations.md) — the strip shows the labels and parent, and the Planning tab takes its count from the dependencies.
 - [issue-sheet-back-trail](issue-sheet-back-trail.md) — every move and every Back selects Overview.
 - [live-backlog-rows](live-backlog-rows.md) — the sheet shows the same type glyph as the issue's backlog row.
+- [grooming-unlisted-children](grooming-unlisted-children.md) — a sprint the add-all button gives a child wins over an earlier parent move, and waits for that child's save in flight.
 
 ## Decision Log
 
@@ -46,3 +47,6 @@ A lead had to open GitHub to learn an issue's type, parent or blockers. Tabs let
 
 ### 2026-12-19 — #334 — Nexus pipeline labels show in the strip after the state chip
 A lead had to open GitHub to learn whether an issue still needed refinement or a design. The three pipeline labels now show in the strip, directly after the state chip and before the parent, so the open or closed state and the pipeline stage read together. Only those three labels show, because the type glyph already shows the issue's type. Refuted alternative: none.
+
+### 2026-12-24 — #373 — Reciprocal link from grooming-unlisted-children
+The button that adds all sub-issues to a sprint and a parent move can now save the same unlisted child. The button's save waits for the one in flight, so the lead's later choice stays. The new grooming-unlisted-children page names this page as a neighbour, so this page names it back.

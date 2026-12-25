@@ -2,7 +2,7 @@
 title: Live Backlog Rows
 aliases: [live backlog rows, open issues hierarchy, backlog row order]
 touches: [live-backlog, grooming-sprint-bands, grooming-github-links, grooming-sprint-assignments, grooming-side-sheet, grooming-parent-drops, live-backlog-crumbs, issue-reference-display, issue-sheet-tabs, grooming-issue-lookup, live-backlog-row-moves]
-last_updated_by: "#312"
+last_updated_by: "#373"
 status: active
 verification: verified
 ---
@@ -29,7 +29,7 @@ Rows start in tree order, sorted by number at each level. The filter works at ev
 - [grooming-github-links](grooming-github-links.md) — each row's reference links to the issue's page in the issue's own repository.
 - [grooming-sprint-assignments](grooming-sprint-assignments.md) — an editor drags a row or moves it with Alt+Shift to change its issue's sprint, and a row shows the flag when its sprints differ.
 - [grooming-side-sheet](grooming-side-sheet.md) — the side sheet lists the rows of the issues with no sprint, with the same crumbs, links, flag and keyboard moves.
-- [grooming-parent-drops](grooming-parent-drops.md) — a parent drop moves the subtree these rows draw, and resets the lead's order of the moved rows to hierarchy order.
+- [grooming-parent-drops](grooming-parent-drops.md) — a parent drop moves the rows that were in step with their parent, and resets the lead's order of the moved rows to hierarchy order.
 - [live-backlog-crumbs](live-backlog-crumbs.md) — each row shows under the crumb of its parents outside the band, and rows sharing a nearest such parent share one crumb.
 - [issue-reference-display](issue-reference-display.md) — each row shows its issue's reference by that rule, with a short marked number for an issue in another repository.
 - [issue-sheet-tabs](issue-sheet-tabs.md) — the Issue View sheet shows the same type glyph as the issue's row.
@@ -64,3 +64,6 @@ The new issue-sheet-tabs page names this page as a neighbour, so this page names
 
 ### 2026-12-19 — #312 — A found issue may show although the load did not return it
 A lead can now type the number of an issue the load did not return, and Grooming shows it as a found row, which grooming-issue-lookup records. Invariant 2 is struck and rewritten to allow that one exception. This reverses the #81 position that rows show only the loaded issues and their parents. The found row is drawn beside the band's rows and never joins them, so no count, order or move can hold it. The page also said that rows cannot collapse, but an epic starts collapsed in the shipped build, so How It Works now says so. A loaded issue whose number is typed still shows under a collapsed epic, so the lead sees it without opening the epic. Split: the rewrite put this page over its word cap, so how an editor drags a row and moves it with Alt+Up and Alt+Down moved to the new live-backlog-row-moves page, with invariants 3 and 4. This page keeps which issues show as rows and how. The grooming-band-order edge moved with the keyboard moves. Nothing was dropped. The new grooming-issue-lookup page names this page as a neighbour, so this page names it back. Refuted alternative: keep the found issue in the loaded backlog for the rest of the visit, so retyping is instant. It lost because the issue would then join counts and moves.
+
+### 2026-12-24 — #373 — A row can stay when the parent above it moves
+A parent drop now moves only the rows that were in step with their parent, which grooming-parent-drops records. A row drawn under the dragged parent can stay behind, because it or an issue between them was in a different sprint. Refuted alternative: none for this page.
