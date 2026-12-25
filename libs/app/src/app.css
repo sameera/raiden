@@ -648,6 +648,7 @@ ol.rd-band__objectives:not(.rd-band__objectives-edit *) { list-style: decimal in
 .rd-active__group { padding: var(--rd-space-2) 0; }
 .rd-active__group + .rd-active__group { border-top: 1px solid var(--rd-border-muted); }
 .rd-active__name { display: flex; flex: 1; min-width: 0; margin: 0; }
+.rd-active__head .rd-pill, .rd-active__row .rd-pill { flex: none; }
 .rd-active__row + .rd-active__row { border-top: 1px dotted var(--rd-border-muted); }
 /* Updates line up with the reference, past the toggle's width. */
 .rd-active__own, .rd-active__update, .rd-active__pick { padding: 0 var(--rd-space-3) var(--rd-space-1) calc(var(--rd-space-3) + 16px + var(--rd-space-2)); }

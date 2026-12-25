@@ -13,6 +13,10 @@ register the App.
    - **Issues:** Read and write
    - **Projects:** Read-only
    - **Metadata:** Read-only
+   - **Pull requests:** Read-only
+
+   Pull requests read-only lets the Active Sprint page show that an issue is In review. It lets Raiden change no pull
+   request.
 
    Raiden needs write on Issues only because GitHub has no milestone-only permission: GitHub offers no narrower
    permission for milestones. Raiden uses it only to create milestones. The same access would also let a lead's
@@ -77,6 +81,12 @@ A user token reaches only repositories where the App is **installed**. On any ot
 
 When you add a permission to an App that is already installed, GitHub asks each
 organization's owner to approve the new permission. It does not apply to an organization until its owner approves.
+
+**Upgrading a deployment set up before Active Sprint showed status badges.** Add the repository **Pull requests**
+entry, set to Read-only. Each organization's owner must approve the new permission. After that, every person must sign
+out and sign in again, so their token carries it. Nothing else in the deployment changes, and no write permission is
+added. Until then, the Active Sprint badges come from labels, and an issue in review can read In progress, Needs design
+or To do.
 
 **Upgrading a deployment set up before the owner menu.** Add the organization **Members** entry, set to Read-only. Each
 organization's owner must approve the new permission. After that, every lead must sign out and sign in again, so

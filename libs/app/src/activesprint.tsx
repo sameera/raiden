@@ -1,17 +1,20 @@
-// The Active Sprint page (epic #363, stories #384 and #385). It reads everything again each time it opens, on
+// The Active Sprint page (epic #363, stories #384, #385 and #386). It reads everything again each time it opens, on
 // Try again and when the repository changes, keeps the answer in page memory only and writes
-// nothing (D1). The list shows as soon as it is complete; the updates load after it and can fail and
-// be tried again alone. An issue opens in the issue sheet, which offers no sprint change here (D4).
+// nothing (D1). The list shows as soon as it is complete; the updates and pull requests load after it
+// and each can fail and be tried again alone. An issue opens in the issue sheet, which offers no sprint change here (D4).
 import type { VNode } from "preact";
 import { useEffect, useMemo, useState } from "preact/hooks";
+import { groupByEpic } from "./activegroups.ts";
 import { ActiveList, shortDate } from "./activelist.tsx";
+import type { LiveIssue } from "./backlogload.ts";
 import { Eyebrow } from "./eyebrow.tsx";
 import { useIssueLayout, type IssueSprintData } from "./issuesheet.tsx";
 import { MESSAGES, type LiveSource, type LoadCause } from "./livebacklog.tsx";
 import { localToday } from "./progress.ts";
 import { useRepo, type Repo } from "./repo.tsx";
+import { loadPulls } from "./pullsread.ts";
 import { loadActiveSprint, type ActiveLoad } from "./sprintread.ts";
-import { loadUpdates, type IssueUpdates } from "./updatesread.ts";
+import { loadUpdates } from "./updatesread.ts";
 
 const CAUSES: Record<LoadCause, string> = {
     ...MESSAGES,
@@ -19,6 +22,8 @@ const CAUSES: Record<LoadCause, string> = {
     "backend-unavailable": "Raiden's backend is not available, so the sprint could not load.",
     other: "The sprint's issues could not load.",
 };
+
+type LoadedSprint = Extract<ActiveLoad, { ok: true }>;
 
 // The load for the current repository, person and attempt. Each change starts a new ticket, and an
 // answer stored under an earlier ticket reads as loading.
@@ -42,19 +47,19 @@ function useActiveLoad(live: LiveSource, repo: Repo | null, attempt: number): Ac
     return state !== null && state.ticket === ticket ? state.load : null;
 }
 
-// The listed issues' updates, read after the list. Null while they load; `missing` when they could
-// not be read. A new load or a new attempt drops the earlier answer.
-function useUpdates(live: LiveSource, load: ActiveLoad | null, attempt: number): { updates: Map<string, IssueUpdates> | null; missing: boolean } {
+// A read that follows the list. Null while it loads; `failed` when it could not be read. A new load
+// or a new attempt drops the earlier answer.
+function useAfterList<T>(load: ActiveLoad | null, attempt: number, read: (load: LoadedSprint) => Promise<T | null>): { answer: T | null; failed: boolean } {
     const ticket: object = useMemo(() => ({}), [load, attempt]);
-    const [state, setState] = useState<{ ticket: object; updates: Map<string, IssueUpdates> | null } | null>(null);
+    const [state, setState] = useState<{ ticket: object; answer: T | null } | null>(null);
     useEffect(() => {
         if (!load?.ok) {
             return;
         }
         let active = true;
-        void loadUpdates(live.gateway, load.issues, load.today).then((updates) => {
+        void read(load).then((answer: T | null) => {
             if (active) {
-                setState({ ticket, updates });
+                setState({ ticket, answer });
             }
         });
         return () => {
@@ -62,7 +67,13 @@ function useUpdates(live: LiveSource, load: ActiveLoad | null, attempt: number):
         };
     }, [ticket]);
     const answered: boolean = state !== null && state.ticket === ticket;
-    return { updates: answered ? state!.updates : null, missing: answered && state!.updates === null };
+    return { answer: answered ? state!.answer : null, failed: answered && state!.answer === null };
+}
+
+// The issues that carry a badge: the sprint's own, and the epics that head them from outside it.
+function badged(load: LoadedSprint): LiveIssue[] {
+    const epics: LiveIssue[] = groupByEpic(load.issues, load.above).flatMap((group) => (group.epic && !group.inSprint ? [group.epic] : []));
+    return [...load.issues, ...epics];
 }
 
 export function ActiveSprintPage({ live }: { live: LiveSource }): VNode {
@@ -70,7 +81,9 @@ export function ActiveSprintPage({ live }: { live: LiveSource }): VNode {
     const [attempt, setAttempt] = useState<number>(0);
     const load: ActiveLoad | null = useActiveLoad(live, repo, attempt);
     const [updateAttempt, setUpdateAttempt] = useState<number>(0);
-    const { updates, missing } = useUpdates(live, load, updateAttempt);
+    const { answer: updates, failed: missing } = useAfterList(load, updateAttempt, (l) => loadUpdates(live.gateway, l.issues, l.today));
+    const [pullAttempt, setPullAttempt] = useState<number>(0);
+    const { answer: pulls, failed: unread } = useAfterList(load, pullAttempt, (l) => loadPulls(live.gateway, badged(l)));
     const layout = useIssueLayout();
     // What the issue sheet needs to name an issue's sprint. It never gets the right to edit (D4).
     const sheetData: IssueSprintData | null = useMemo(
@@ -134,10 +147,20 @@ export function ActiveSprintPage({ live }: { live: LiveSource }): VNode {
                             </button>
                         </div>
                     )}
+                    {unread && (
+                        <div class="rd-active__missing">
+                            <p class="rd-text-small" role="status">
+                                In review may be missing, because Raiden could not read the pull requests.
+                            </p>
+                            <button type="button" class="rd-btn" onClick={() => setPullAttempt((n: number) => n + 1)}>
+                                Try again
+                            </button>
+                        </div>
+                    )}
                     {load.issues.length === 0 ? (
                         <p class="rd-page__placeholder">No issues to show in this sprint.</p>
                     ) : (
-                        <ActiveList issues={load.issues} above={load.above} updates={updates} current={repo} />
+                        <ActiveList issues={load.issues} above={load.above} updates={updates} pulls={unread ? "unread" : pulls} current={repo} />
                     )}
                 </>
             )}

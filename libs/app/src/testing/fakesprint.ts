@@ -20,6 +20,8 @@ export interface FakeIssue {
     parent?: number;
     issueType?: string;
     labels?: string[];
+    // The pull requests that will close the issue. Open unless a state says otherwise.
+    pulls?: { draft: boolean; state?: "OPEN" | "MERGED" | "CLOSED" }[];
 }
 
 export interface FakeSprint {
@@ -160,6 +162,16 @@ export function fakeSprintGitHub(world: FakeWorld): FakeSprintGitHub {
         }
         if (operation === "/grooming/choice") {
             return ok({ onRaiden: world.onRaiden === true });
+        }
+        if (operation === "ActiveSprintPulls") {
+            const nodes: unknown[] = (variables.ids as string[]).map((id) => ({
+                id,
+                closedByPullRequestsReferences: {
+                    pageInfo: { hasNextPage: false },
+                    nodes: (find(id)?.pulls ?? []).map((p) => ({ state: p.state ?? "OPEN", isDraft: p.draft })),
+                },
+            }));
+            return ok({ data: { nodes } });
         }
         if (operation === "ActiveSprintItems") {
             return items(variables, body.query!.includes("ARCHIVED, NOT_ARCHIVED"));

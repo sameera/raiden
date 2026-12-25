@@ -1,8 +1,9 @@
-// The Active Sprint list (epic #363, story #385): each issue under its epic with the latest saved
-// update. The engineer's words show as plain text, exactly as saved. "No updates yet" shows only
+// The Active Sprint list (epic #363, stories #385 and #386): each issue under its epic with a status
+// badge and the latest saved update. The engineer's words show as plain text, exactly as saved. "No updates yet" shows only
 // after a successful read (D7).
 import type { VNode } from "preact";
 import { useState } from "preact/hooks";
+import { badgeOf, type Badge, type ClosingPull } from "./activebadges.ts";
 import { groupByEpic, pickUpdate, type EpicGroup, type GroupPick } from "./activegroups.ts";
 import type { LiveIssue } from "./backlogload.ts";
 import { LiveRef } from "./livebacklog.tsx";
@@ -27,6 +28,26 @@ function Entry({ entry, about }: { entry: UpdateEntry; about?: string }): VNode 
             {entry.words !== "" && <p class="rd-active__words">{entry.words}</p>}
         </div>
     );
+}
+
+const BADGE_PILL: Record<Badge, string> = {
+    "To do": "",
+    "Needs design": "rd-pill--attention",
+    "In progress": "rd-pill--brand",
+    "In review": "rd-pill--success",
+    Done: "rd-pill--done",
+};
+
+// Null while the pull requests load; "unread" when they could not be read.
+export type Pulls = Map<string, ClosingPull[]> | "unread" | null;
+
+// The issue's one status badge. A closed issue needs no pull request to read Done.
+function Status({ issue, pulls }: { issue: LiveIssue; pulls: Pulls }): VNode {
+    if (pulls === null && issue.state !== "CLOSED") {
+        return <span class="rd-active__none rd-text-small">Loading status…</span>;
+    }
+    const badge: Badge = badgeOf(issue, pulls === null || pulls === "unread" ? [] : (pulls.get(issue.id) ?? []));
+    return <span class={`rd-pill ${BADGE_PILL[badge]} rd-active__badge`}>{badge}</span>;
 }
 
 function Day({ update, label }: { update: UpdateDay; label: string }): VNode {
@@ -70,7 +91,7 @@ function Pick({ rows, updates }: { rows: LiveIssue[]; updates: Map<string, Issue
 }
 
 // `updates` is null while they load and when they could not be read; nothing is said about them then.
-export function ActiveList({ issues, above, updates, current }: { issues: LiveIssue[]; above: LiveIssue[]; updates: Map<string, IssueUpdates> | null; current: Repo | null }): VNode {
+export function ActiveList({ issues, above, updates, pulls, current }: { issues: LiveIssue[]; above: LiveIssue[]; updates: Map<string, IssueUpdates> | null; pulls: Pulls; current: Repo | null }): VNode {
     // Groups start open on each visit (D5).
     const [collapsed, setCollapsed] = useState<Set<string>>(new Set());
     const toggle = (id: string): void =>
@@ -101,6 +122,7 @@ export function ActiveList({ issues, above, updates, current }: { issues: LiveIs
                             <h2 class="rd-active__name rd-text-body-strong">
                                 {epic ? <LiveRef issue={epic} current={current} closed={epic.state === "CLOSED"} /> : "Issues with no epic"}
                             </h2>
+                            {epic && <Status issue={epic} pulls={pulls} />}
                         </div>
                         {epic && group.inSprint && updates && (
                             <div class="rd-active__own">
@@ -115,6 +137,7 @@ export function ActiveList({ issues, above, updates, current }: { issues: LiveIs
                                     <li class="rd-lb-row rd-active__row" key={issue.id} data-num={issue.number}>
                                         <div class="rd-bl-row">
                                             <LiveRef issue={issue} current={current} closed={issue.state === "CLOSED"} />
+                                            <Status issue={issue} pulls={pulls} />
                                         </div>
                                         {updates && (
                                             <div class="rd-active__update">

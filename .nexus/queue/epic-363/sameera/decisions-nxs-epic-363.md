@@ -32,3 +32,13 @@
 - **Choice:** The ancestor read accepts a not-found or forbidden issue and ends the chain there, without adding to the hidden count.
 - **Why:** G7 counts the sprint's issues only, and D3 says a hidden issue is no failure.
 - **Refuted alternative:** Add hidden ancestors to the "not shown" note.
+
+## 2026-12-25 — Pull request read fails as a whole
+- **Choice:** Any GraphQL error, a missing node or a second page of closing pull requests fails the whole read, and every open issue falls back to its labels.
+- **Why:** A partial answer could show a wrong badge with no warning.
+- **Refuted alternative:** Keep the badges of the issues that did answer.
+
+## 2026-12-25 — R1 check not run; no second sign of a missing permission
+- **Choice:** The page treats only an error or unreadable answer from GitHub as "pull requests not read".
+- **Why:** Checking what GitHub answers without the permission needs a change to the team's main App registration, which this checkout cannot make.
+- **Refuted alternative:** Read the permission from `GET /user/installations` before anyone has seen GitHub stay silent.
