@@ -2,7 +2,7 @@
 title: Grooming Side Sheet
 aliases: [side sheet, unplanned issues, unplanned, no-sprint band, drawer, insertion marker, edge scroll, drop at a chosen point]
 touches: [grooming-sprint-bands, live-backlog-rows, grooming-sprint-assignments, grooming-backlog-view, grooming-sprint-moves, grooming-parent-drops, grooming-band-order, grooming-issue-sheet, grooming-issue-lookup]
-last_updated_by: "#312"
+last_updated_by: "#373"
 status: active
 verification: verified
 ---
@@ -37,7 +37,7 @@ During a drag, the page scrolls near the edges as grooming-sprint-moves describe
 - [grooming-sprint-assignments](grooming-sprint-assignments.md) — a drop from the side sheet saves the sprint through the existing move save, and a drop on it saves the no-sprint mark.
 - [grooming-backlog-view](grooming-backlog-view.md) — the divider's default, fitted width and limits follow the band area's width beside the side sheet.
 - [grooming-sprint-moves](grooming-sprint-moves.md) — a drag from the side sheet is a sprint move, and edge scroll stops above the drawer.
-- [grooming-parent-drops](grooming-parent-drops.md) — a side-sheet drop lands at the band's top or under its ancestor, and a parent takes its subtree.
+- [grooming-parent-drops](grooming-parent-drops.md) — a side-sheet drop lands at the band's top or under its ancestor, and a parent takes the children that were in step with it.
 - [grooming-band-order](grooming-band-order.md) — the side sheet starts from its saved row order.
 - [grooming-issue-sheet](grooming-issue-sheet.md) — the Issue View sheet sits right of the side sheet as a column or covers it as an overlay, and its layout point moves with the side sheet's width.
 - [grooming-issue-lookup](grooming-issue-lookup.md) — a found issue with no sprint or an unknown sprint shows first in the side sheet, as a read-only row.
@@ -55,3 +55,6 @@ The new grooming-issue-sheet page names this page as a neighbour, so this page n
 
 ### 2026-12-19 — #312 — Reciprocal link from grooming-issue-lookup
 The new grooming-issue-lookup page names this page as a neighbour, so this page names it back.
+
+### 2026-12-24 — #373 — A side-sheet drop follows the in-step rule
+A drop from or on the side sheet is a move to another band, so a parent takes only the children that were in step with it, as grooming-parent-drops records. One rule for every kind of move means the result does not depend on how the lead made it. Refuted alternative: none for this page.
