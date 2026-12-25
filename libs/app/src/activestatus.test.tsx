@@ -148,6 +148,20 @@ describe("badges on the page", () => {
         }
     });
 
+    it("says In review may be missing when GitHub forbids the pull requests of a private repository (363:G30)", async () => {
+        // GitHub's answer to an App with no Pull requests permission: success, a null entry and an error.
+        const forbidden = (ids: string[]): unknown => ({
+            data: {
+                nodes: ids.map((id) => ({ id, closedByPullRequestsReferences: { pageInfo: { hasNextPage: false }, nodes: [null] } })),
+            },
+            errors: [{ type: "FORBIDDEN", path: ["nodes", 0, "closedByPullRequestsReferences", "nodes", 0], message: "Resource not accessible by integration" }],
+        });
+        const ids: string[] = ["I_12", "I_13", "I_14", "I_15", "I_16", "I_20", "I_30", "I_5"];
+        await open(fakeSprintGitHub(world({ fail: (_, operation) => (operation === "ActiveSprintPulls" ? { ok: true, status: 200, body: forbidden(ids) } : undefined) })));
+        expect(text()).toContain("In review may be missing");
+        expect(row(12)).toEqual(["In progress"]);
+    });
+
     it("asks only about open issues and open epics (363:G26)", async () => {
         const gateway = fakeSprintGitHub(world());
         await open(gateway);

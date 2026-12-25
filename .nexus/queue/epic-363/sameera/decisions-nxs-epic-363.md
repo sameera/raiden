@@ -42,3 +42,8 @@
 - **Choice:** The page treats only an error or unreadable answer from GitHub as "pull requests not read".
 - **Why:** Checking what GitHub answers without the permission needs a change to the team's main App registration, which this checkout cannot make.
 - **Refuted alternative:** Read the permission from `GET /user/installations` before anyone has seen GitHub stay silent.
+
+## 2026-12-25 — R1 check run; GitHub reports the missing permission, so no second sign
+- **Choice:** The page keeps treating a GraphQL error as "pull requests not read" and adds no other check.
+- **Why:** A sign-in through an App with only Issues and Metadata read got `200` with `FORBIDDEN` "Resource not accessible by integration" and a null entry on two private repositories (awzmator #17, blackbox #2, merged closing PRs, `includeClosedPrs: true`), and got the pull requests with no error on public ones (including the open draft on raiden #384); the with-permission baseline was a `gh` OAuth sign-in, not the main App.
+- **Refuted alternative:** Read the App's permissions from `GET /user/installations`.
