@@ -1,11 +1,12 @@
-// The Active Sprint page's read (epic #363, story #384, D2, D3): every open and closed issue in the
+// The Active Sprint page's read (epic #363, stories #384 and #385, D2, D3): every open and closed issue in the
 // current sprint. A sprint from the linked project is read from the project's items. Any other
 // sprint is read from Raiden's saved assignments, by issue identity. Both apply Grooming's
-// placement rule, and the answer counts only when every request succeeded.
+// placement rule, then reads the issues above each one, and the answer counts only when every
+// request succeeded.
 import type { GitHubGateway } from "./gateway.ts";
 import type { Repo } from "./repo.tsx";
 import { syncGrooming, type Sprint, type SyncLoad, type SyncSource } from "./groomingsync.ts";
-import { graphql, isRecord, LoadFailed, QUERY_SELECTION, readIssue, type IterationValue, type LiveIssue } from "./backlogload.ts";
+import { graphql, isRecord, LoadFailed, QUERY_SELECTION, readAncestors, readIssue, type IterationValue, type LiveIssue } from "./backlogload.ts";
 import { itemDenied, projectMissing } from "./projectbacklog.ts";
 import { ITERATION, iterationOf, projectItemsSelection, readValues } from "./sprintvalues.ts";
 import { assignBands, shownBands } from "./bandrows.tsx";
@@ -17,9 +18,10 @@ const PAGE: number = 100;
 export type SyncAnswer = Extract<SyncLoad, { ok: true }>;
 
 // `sprint` is null when no sprint includes today; `next` then names the one that starts next.
-// `unreadable` counts the sprint's issues GitHub reported but would not show.
+// `unreadable` counts the sprint's issues GitHub reported but would not show. `above` holds the
+// issues outside the sprint that sit above its issues. `today` is the lead's date of this load.
 export type ActiveLoad =
-    | { ok: true; sync: SyncAnswer; sprint: Sprint | null; next: Sprint | null; issues: LiveIssue[]; unreadable: number }
+    | { ok: true; sync: SyncAnswer; sprint: Sprint | null; next: Sprint | null; issues: LiveIssue[]; above: LiveIssue[]; unreadable: number; today: string }
     | { ok: false; cause: LoadCause };
 
 interface SprintRead {
@@ -216,7 +218,16 @@ async function readAssignedSprint(gateway: GitHubGateway, repo: Repo, sync: Sync
     return { candidates, unreadable };
 }
 
-// One load of the page's list: the Grooming sync, then the current sprint's issues.
+// The issues outside the sprint that sit above its issues, level by level until each chain ends.
+async function readAbove(gateway: GitHubGateway, issues: LiveIssue[]): Promise<LiveIssue[]> {
+    const known: Map<string, LiveIssue> = new Map(issues.map((i) => [i.id, i]));
+    const unknown: Set<string> = new Set(issues.map((i) => i.parentId).filter((id): id is string => id !== null && !known.has(id)));
+    const listed: Set<string> = new Set(known.keys());
+    await readAncestors(gateway, known, unknown, [], true);
+    return [...known.values()].filter((i) => !listed.has(i.id));
+}
+
+// One load of the page's list: the Grooming sync, the current sprint's issues, then what is above them.
 export async function loadActiveSprint(gateway: GitHubGateway, repo: Repo, today: string): Promise<ActiveLoad> {
     const answer: SyncLoad = await syncGrooming(gateway, repo);
     if (!answer.ok) {
@@ -226,17 +237,25 @@ export async function loadActiveSprint(gateway: GitHubGateway, repo: Repo, today
     const sync: SyncAnswer = answer.onRaiden ? { ...answer, source: null, backlogProject: null } : answer;
     const sprint: Sprint | null = currentSprint(sync.sprints, today);
     if (!sprint) {
-        return { ok: true, sync, sprint: null, next: nextSprint(sync.sprints, today), issues: [], unreadable: 0 };
+        return { ok: true, sync, sprint: null, next: nextSprint(sync.sprints, today), issues: [], above: [], unreadable: 0, today };
     }
+    let issues: LiveIssue[];
+    let unreadable: number;
     try {
         const read: SprintRead =
             sync.source !== null && sprint.synced ? await readProjectSprint(gateway, repo, sync, sync.source, sprint) : await readAssignedSprint(gateway, repo, sync, sprint);
-        return { ok: true, sync, sprint, next: null, issues: inSprint(read.candidates, sprint, sync), unreadable: read.unreadable };
+        issues = inSprint(read.candidates, sprint, sync);
+        unreadable = read.unreadable;
     } catch (error) {
         if (!(error instanceof LoadFailed)) {
             return { ok: false, cause: "other" };
         }
         // The only thing the project read cannot read is the project itself.
         return { ok: false, cause: error.cause === "cannot-read" && sync.source !== null && sprint.synced ? "cannot-read-project" : error.cause };
+    }
+    try {
+        return { ok: true, sync, sprint, next: null, issues, above: await readAbove(gateway, issues), unreadable, today };
+    } catch (error) {
+        return { ok: false, cause: error instanceof LoadFailed ? error.cause : "other" };
     }
 }

@@ -1,0 +1,133 @@
+// The Active Sprint list (epic #363, story #385): each issue under its epic with the latest saved
+// update. The engineer's words show as plain text, exactly as saved. "No updates yet" shows only
+// after a successful read (D7).
+import type { VNode } from "preact";
+import { useState } from "preact/hooks";
+import { groupByEpic, pickUpdate, type EpicGroup, type GroupPick } from "./activegroups.ts";
+import type { LiveIssue } from "./backlogload.ts";
+import { LiveRef } from "./livebacklog.tsx";
+import type { Repo } from "./repo.tsx";
+import type { IssueUpdates, UpdateDay, UpdateEntry } from "./updatesread.ts";
+
+// A calendar date as "Dec 4".
+export function shortDate(date: string): string {
+    return new Date(`${date}T00:00:00Z`).toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "UTC" });
+}
+
+// The engineer's name, the two marks and the words of one update.
+function Entry({ entry, about }: { entry: UpdateEntry; about?: string }): VNode {
+    return (
+        <div class="rd-active__entry">
+            <div class="rd-active__meta rd-text-small">
+                {about !== undefined && <span>{about}</span>}
+                <span class="rd-active__who">{entry.login}</span>
+                {entry.blocked && <span class="rd-active__blocked">Blocked</span>}
+                {entry.noChange && <span>No change</span>}
+            </div>
+            {entry.words !== "" && <p class="rd-active__words">{entry.words}</p>}
+        </div>
+    );
+}
+
+function Day({ update, label }: { update: UpdateDay; label: string }): VNode {
+    return (
+        <>
+            <div class="rd-active__day rd-text-small">{label}</div>
+            {update.entries.map((entry, at) => (
+                <Entry key={at} entry={entry} />
+            ))}
+        </>
+    );
+}
+
+// An issue's latest day, with the last change under it when the latest day reports none (D9).
+function Updates({ update }: { update: IssueUpdates | undefined }): VNode {
+    if (!update) {
+        return <p class="rd-active__none rd-text-small">No updates yet</p>;
+    }
+    return (
+        <>
+            <Day update={update} label={shortDate(update.day)} />
+            {update.entries.every((e) => e.noChange) &&
+                (update.lastChange ? (
+                    <div class="rd-active__last">
+                        <Day update={update.lastChange} label={`Last change · ${shortDate(update.lastChange.day)}`} />
+                    </div>
+                ) : (
+                    <p class="rd-active__none rd-text-small">No change has been reported</p>
+                ))}
+        </>
+    );
+}
+
+function Pick({ rows, updates }: { rows: LiveIssue[]; updates: Map<string, IssueUpdates> }): VNode {
+    const pick: GroupPick | null = pickUpdate(rows, updates);
+    return (
+        <div class="rd-active__pick">
+            {pick ? <Entry entry={pick.entry} about={`#${pick.issue.number} · ${shortDate(pick.day)}`} /> : <p class="rd-active__none rd-text-small">No updates yet</p>}
+        </div>
+    );
+}
+
+// `updates` is null while they load and when they could not be read; nothing is said about them then.
+export function ActiveList({ issues, above, updates, current }: { issues: LiveIssue[]; above: LiveIssue[]; updates: Map<string, IssueUpdates> | null; current: Repo | null }): VNode {
+    // Groups start open on each visit (D5).
+    const [collapsed, setCollapsed] = useState<Set<string>>(new Set());
+    const toggle = (id: string): void =>
+        setCollapsed((previous) => {
+            const next: Set<string> = new Set(previous);
+            if (!next.delete(id)) {
+                next.add(id);
+            }
+            return next;
+        });
+    return (
+        <ul class="rd-lb-list">
+            {groupByEpic(issues, above).map((group: EpicGroup) => {
+                const epic: LiveIssue | null = group.epic;
+                // Only an epic group with rows can be collapsed (D10).
+                const foldable: boolean = epic !== null && group.rows.length > 0;
+                const folded: boolean = epic !== null && collapsed.has(epic.id);
+                return (
+                    <li class="rd-active__group" key={epic?.id ?? "none"} data-epic={epic?.number ?? "none"}>
+                        <div class="rd-bl-row rd-active__head">
+                            {foldable ? (
+                                <button type="button" class="rd-lb-toggle" aria-label={`${folded ? "Expand" : "Collapse"} epic #${epic!.number}`} aria-expanded={!folded} onClick={() => toggle(epic!.id)}>
+                                    {folded ? "▸" : "▾"}
+                                </button>
+                            ) : (
+                                <span class="rd-lb-toggle-space" aria-hidden="true" />
+                            )}
+                            <h2 class="rd-active__name rd-text-body-strong">
+                                {epic ? <LiveRef issue={epic} current={current} closed={epic.state === "CLOSED"} /> : "Issues with no epic"}
+                            </h2>
+                        </div>
+                        {epic && group.inSprint && updates && (
+                            <div class="rd-active__own">
+                                <Updates update={updates.get(epic.id)} />
+                            </div>
+                        )}
+                        {folded ? (
+                            updates && <Pick rows={group.rows} updates={updates} />
+                        ) : (
+                            <ul class="rd-lb-list">
+                                {group.rows.map((issue) => (
+                                    <li class="rd-lb-row rd-active__row" key={issue.id} data-num={issue.number}>
+                                        <div class="rd-bl-row">
+                                            <LiveRef issue={issue} current={current} closed={issue.state === "CLOSED"} />
+                                        </div>
+                                        {updates && (
+                                            <div class="rd-active__update">
+                                                <Updates update={updates.get(issue.id)} />
+                                            </div>
+                                        )}
+                                    </li>
+                                ))}
+                            </ul>
+                        )}
+                    </li>
+                );
+            })}
+        </ul>
+    );
+}

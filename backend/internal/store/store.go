@@ -51,6 +51,9 @@ type Item struct {
 // repository, keyed by GitHub's permanent identity for it (D2).
 type Records interface {
 	Query(ctx context.Context, pk string) ([]Item, error)
+	// QueryNewest gives the records whose sort key starts with prefix, last key first, until visit
+	// answers false.
+	QueryNewest(ctx context.Context, pk, prefix string, visit func(Item) bool) error
 	Put(ctx context.Context, pk string, item Item) error
 	Delete(ctx context.Context, pk, sk string) error
 	// PutGuarded saves the item only when the stored record's RevAttr is still `was`, where an
@@ -77,24 +80,60 @@ func (d Dynamo) Query(ctx context.Context, pk string) ([]Item, error) {
 			return nil, err
 		}
 		for _, raw := range res.Items {
-			it := Item{Attrs: map[string]string{}}
-			for k, v := range raw {
-				s, ok := v.(*types.AttributeValueMemberS)
-				if !ok {
-					continue
-				}
-				switch k {
-				case "pk":
-				case "sk":
-					it.SK = s.Value
-				default:
-					it.Attrs[k] = s.Value
-				}
-			}
-			out = append(out, it)
+			out = append(out, itemOf(raw))
 		}
 		if len(res.LastEvaluatedKey) == 0 {
 			return out, nil
+		}
+		start = res.LastEvaluatedKey
+	}
+}
+
+func itemOf(raw map[string]types.AttributeValue) Item {
+	it := Item{Attrs: map[string]string{}}
+	for k, v := range raw {
+		s, ok := v.(*types.AttributeValueMemberS)
+		if !ok {
+			continue
+		}
+		switch k {
+		case "pk":
+		case "sk":
+			it.SK = s.Value
+		default:
+			it.Attrs[k] = s.Value
+		}
+	}
+	return it
+}
+
+// The records read at a time by QueryNewest. Its caller usually needs only the first few.
+const newestPage = 25
+
+func (d Dynamo) QueryNewest(ctx context.Context, pk, prefix string, visit func(Item) bool) error {
+	var start map[string]types.AttributeValue
+	for {
+		res, err := d.Client.Query(ctx, &dynamodb.QueryInput{
+			TableName:              aws.String(TableName()),
+			KeyConditionExpression: aws.String("pk = :pk AND begins_with(sk, :prefix)"),
+			ExpressionAttributeValues: map[string]types.AttributeValue{
+				":pk":     &types.AttributeValueMemberS{Value: pk},
+				":prefix": &types.AttributeValueMemberS{Value: prefix},
+			},
+			ScanIndexForward:  aws.Bool(false),
+			Limit:             aws.Int32(newestPage),
+			ExclusiveStartKey: start,
+		})
+		if err != nil {
+			return err
+		}
+		for _, raw := range res.Items {
+			if !visit(itemOf(raw)) {
+				return nil
+			}
+		}
+		if len(res.LastEvaluatedKey) == 0 {
+			return nil
 		}
 		start = res.LastEvaluatedKey
 	}

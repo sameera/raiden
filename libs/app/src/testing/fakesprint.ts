@@ -16,6 +16,10 @@ export interface FakeIssue {
     // GitHub reports the issue but will not show it.
     hidden?: boolean;
     title?: string;
+    // The number of the issue above it, which need not be in the sprint.
+    parent?: number;
+    issueType?: string;
+    labels?: string[];
 }
 
 export interface FakeSprint {
@@ -25,6 +29,19 @@ export interface FakeSprint {
     // From the linked project, or made in Raiden.
     origin?: "github" | "raiden";
     name?: string;
+}
+
+export interface FakeEntry {
+    login: string;
+    words?: string;
+    blocked?: boolean;
+    noChange?: boolean;
+}
+
+export interface FakeUpdates {
+    day: string;
+    entries: FakeEntry[];
+    lastChange?: { day: string; entries: FakeEntry[] };
 }
 
 export interface FakeWorld {
@@ -38,6 +55,8 @@ export interface FakeWorld {
     backlogOnly?: boolean;
     onRaiden?: boolean;
     fieldName?: string;
+    // The backend's saved updates, by issue number, as the updates read answers them.
+    updates?: Record<number, FakeUpdates>;
     // Items or nodes per answer.
     pageSize?: number;
     // Fails a request: the answer it returns replaces the fake's.
@@ -66,7 +85,10 @@ export function fakeSprintGitHub(world: FakeWorld): FakeSprintGitHub {
     const find = (id: string): FakeIssue | undefined => world.issues.find((i) => issueId(i.number) === id);
     const node = (i: FakeIssue): Record<string, unknown> => ({
         id: issueId(i.number), number: i.number, title: i.title ?? `Issue ${i.number}`, state: i.state ?? "OPEN",
-        issueType: null, labels: { nodes: [] }, repository: { nameWithOwner: i.repo ?? REPO }, parent: null,
+        issueType: i.issueType ? { name: i.issueType } : null,
+        labels: { nodes: (i.labels ?? []).map((name) => ({ name })) },
+        repository: { nameWithOwner: i.repo ?? REPO },
+        parent: i.parent === undefined ? null : { id: issueId(i.parent) },
     });
     const value = (i: FakeIssue): unknown => (i.iteration ? { iterationId: `it${i.iteration}`, field: { id: FIELD } } : null);
     const hasItem = (i: FakeIssue): boolean => i.inProject ?? true;
@@ -122,6 +144,18 @@ export function fakeSprintGitHub(world: FakeWorld): FakeSprintGitHub {
                     issue: issueId(issue),
                     sprint: sprint === null ? null : sprintId(world.sprints.find((s) => s.number === sprint)!),
                 })),
+            });
+        }
+        if (operation === "/updates/read") {
+            const asked: string[] = (request.body as { issues: string[] }).issues;
+            const full = (entries: FakeEntry[]): unknown[] => entries.map((e) => ({ words: "", blocked: false, noChange: false, ...e }));
+            return ok({
+                issues: asked.flatMap((id) => {
+                    const found: FakeUpdates | undefined = world.updates?.[Number(id.slice(2))];
+                    return found
+                        ? [{ issue: id, day: found.day, entries: full(found.entries), ...(found.lastChange ? { lastChange: { day: found.lastChange.day, entries: full(found.lastChange.entries) } } : {}) }]
+                        : [];
+                }),
             });
         }
         if (operation === "/grooming/choice") {

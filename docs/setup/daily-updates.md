@@ -5,12 +5,21 @@ finish it. A program outside a browser, such as a stand-up tool, saves it with o
 
 Raiden keeps one update for each issue, engineer and day. A second save for the same three replaces the first one
 whole. Nothing from the earlier save is kept. Raiden posts nothing to GitHub and deletes no update because of its age.
-No Raiden page shows updates yet, so the answer to a save is how you see what Raiden kept.
+The Active Sprint page shows an issue's latest words. It does not show the next step or the ETA.
 
 **Not ready for a team yet.** Do not release or update a deployed backend from a version that has this request until
 [#367](https://github.com/sameera/raiden/issues/367) has proved two things against real GitHub: that the role check
 works through the read-only App on a private and on a public repository, and that a sign-in renews after its first 8
 hours.
+
+## Who can read an engineer's words
+
+Anyone who can read the repository on GitHub can read its updates in Raiden. That includes the read role. On a
+public repository, this is any signed-in GitHub user who knows your team's Raiden address. Write nothing in an update
+that those people must not see, about people, customers or security for example.
+
+Raiden asks GitHub on each request whether the person can read the repository. A person who loses access reads
+nothing from the next request on. Words already on their screen stay until they close the page.
 
 ## Sign in
 

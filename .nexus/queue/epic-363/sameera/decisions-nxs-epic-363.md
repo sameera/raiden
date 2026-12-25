@@ -17,3 +17,18 @@
 - **Choice:** Property tests generate worlds with a small seeded generator under vitest.
 - **Why:** The repository has no property-testing library, and the story adds no dependency.
 - **Refuted alternative:** Add fast-check.
+
+## 2026-12-25 — "Issues with no epic" does not collapse
+- **Choice:** Only an epic group with rows has a collapse control.
+- **Why:** AC5 and D10's purpose speak of epic groups, and the last group has no epic to name the control after.
+- **Refuted alternative:** Collapse the last group like the others.
+
+## 2026-12-25 — Updates read as a new prefix query on the store
+- **Choice:** `store.Records` gains `QueryNewest`, which reads one sort key prefix backwards in small pages until the caller stops it.
+- **Why:** D7 reads each issue from its newest day and stops early, which the whole-partition `Query` cannot do.
+- **Refuted alternative:** Query the whole updates partition once and filter in the handler.
+
+## 2026-12-25 — Hidden epics above the sprint are skipped, not counted
+- **Choice:** The ancestor read accepts a not-found or forbidden issue and ends the chain there, without adding to the hidden count.
+- **Why:** G7 counts the sprint's issues only, and D3 says a hidden issue is no failure.
+- **Refuted alternative:** Add hidden ancestors to the "not shown" note.
