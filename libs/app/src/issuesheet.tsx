@@ -24,10 +24,16 @@ import { IssueTabPanel, IssueTabs, planningTabCount, subIssueCount, subIssueProg
 export interface IssueSprintData {
     issues: LiveIssue[];
     assigned: Map<string, string | null>;
+    // The sprints the page saved since its last sync, for issues the backlog did not load too
+    // (epic #373, D11).
+    moved?: Map<string, string | null>;
     sync: Extract<SyncLoad, { ok: true }>;
     // The page's edit gate: false for a non-editor and while last-seen data shows (epic #253, D5, G9).
     mayEdit: boolean;
     onMoved: (id: string, sprint: string, github?: string | null) => void;
+    // Hears that the lead is about to give the issue a sprint. Resolves when the save may be sent,
+    // with the way to take it back if the save fails (epic #373, G9).
+    onGiving?: (id: string, sprint: string) => Promise<() => void>;
 }
 
 // The issue the sheet is opened for: its repository ("owner/name"), its number, the title Raiden
@@ -401,7 +407,13 @@ function IssueSheet({ shown, gateway, onClose, onBack, column, width, onWidth, s
         return () => { live = false; };
     }, [shown, parentId, placed, sprintData?.sync, gateway]);
     const extraRead: boolean = parentId !== null && extraParent?.id === parentId;
-    const parentBand: string | null | undefined = placed ? sprintData!.assigned.get(parentId!) : extraRead ? extraParent!.band : undefined;
+    // A sprint saved on the page is newer than the sync and the read above (epic #373, G10).
+    const parentMoved: string | null | undefined = parentId === null ? undefined : sprintData?.moved?.get(parentId);
+    const parentBand: string | null | undefined = placed
+        ? sprintData!.assigned.get(parentId!)
+        : parentMoved !== undefined
+          ? parentMoved
+          : extraRead ? extraParent!.band : undefined;
     const parentSprint: Sprint | undefined = sprintData?.sync.sprints.find((s) => s.id === parentBand);
     const childId = (child: Child): string | null => child.id ?? sprintData?.issues.find((i) => i.repo.toLowerCase() === child.repo.toLowerCase() && i.number === child.num)?.id ?? null;
     // Children outside the backlog still have an iteration. Read those values by GitHub identity.
@@ -428,6 +440,7 @@ function IssueSheet({ shown, gateway, onClose, onBack, column, width, onWidth, s
         if (!id) return undefined;
         if (savedBands.has(id)) return savedBands.get(id)!;
         if (sprintData?.assigned.has(id)) return sprintData.assigned.get(id)!;
+        if (sprintData?.moved?.has(id)) return sprintData.moved.get(id)!;
         if (extraBands?.has(id)) return extraBands.get(id)!;
         return extraBands && !sprintData?.sync.source ? sprintData?.sync.assignments.get(id) ?? null : undefined;
     };
@@ -441,10 +454,15 @@ function IssueSheet({ shown, gateway, onClose, onBack, column, width, onWidth, s
         setMoveError(null);
         const at = shown;
         const limiter: Limiter = createLimiter(SAVE_LIMIT);
-        const results = await Promise.all(mismatched.map((c) => limiter.run(async () => {
+        const giving = mismatched.map((c) => sprintData.onGiving?.(childId(c)!, parentSprint.id));
+        const results = await Promise.all(mismatched.map((c, at) => limiter.run(async () => {
             const id = childId(c)!;
             const [owner, name] = target.repo.split("/");
+            const undo = await giving[at];
             const result = await saveMove(gateway, { owner: owner!, name: name!, url: `https://github.com/${target.repo}` }, id, parentSprint.id);
+            if (!result.ok) {
+                undo?.();
+            }
             return { id, result };
         })));
         const succeeded = new Map(savedBands);
@@ -496,7 +514,7 @@ function IssueSheet({ shown, gateway, onClose, onBack, column, width, onWidth, s
         sprints: sprintData?.sync.sprints,
         band: parentBand,
         own: !current || target.repo.toLowerCase() === `${current.owner}/${current.name}`.toLowerCase(),
-        pending: parentId === null ? load.status === "loading" : !!sprintData && !placed && !extraRead,
+        pending: parentId === null ? load.status === "loading" : !!sprintData && !placed && parentMoved === undefined && !extraRead,
     });
     const dependencies = relations?.of === shown && relations.read.status === "done" ? relations.read.dependencies : undefined;
     const counts: Partial<Record<TabId, TabCount>> = {

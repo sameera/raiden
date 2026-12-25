@@ -24,6 +24,9 @@ export interface LiveSource {
     prefs?: PreferenceStore;
     // The host's saved Grooming copy. Without it the page keeps its last load in page memory only.
     saved?: SavedCopyStore;
+    // Watches the signed-in person from now on; the answer turns false once they sign out or
+    // change (epic #373, G16).
+    watchPerson?: () => () => boolean;
 }
 
 // null while the load runs. A failure may be the backlog's or the Grooming sync's (D5).

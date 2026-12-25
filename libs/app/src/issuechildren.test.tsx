@@ -229,7 +229,7 @@ describe("adding sub-issues to the parent's sprint", () => {
         await mountWith(issues, mayEdit, move);
     }
 
-    it("adds only children outside the parent's sprint and hides the action after saving", async () => {
+    it("adds only children outside the parent's sprint and hides the action after saving (373:G17)", async () => {
         childAnswer = () => childList([child(31), child(32), child(33)]);
         await remount([
             { n: 4, title: "Parent", sprints: [["P", "F", "a"]] },

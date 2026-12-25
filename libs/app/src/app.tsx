@@ -3,7 +3,9 @@ import { useEffect, useMemo, useRef, useState } from "preact/hooks";
 import { IssueSheetProvider } from "./issuesheet.tsx";
 import { GatewayContext, type GitHubGateway } from "./gateway.ts";
 import { Account } from "./account.tsx";
-import { useSignIn, type SignInController } from "./signin.ts";
+import { childStore } from "./childmoves.ts";
+import { leaveMoves, moveKey } from "./moves.ts";
+import { useSignIn, watchPerson, type SignInController } from "./signin.ts";
 import { Banner } from "./banner.tsx";
 import { RepoMenu } from "./repomenu.tsx";
 import { AccountMenu } from "./accountmenu.tsx";
@@ -132,9 +134,15 @@ function Shell({
     }, prefs);
     // The live backlog reads GitHub as the signed-in person, through the shell's gateway (G1).
     const live = useMemo(
-        () => (protectedGateway && signIn && auth?.login ? { gateway: protectedGateway, login: auth.login, prefs, saved } : undefined),
+        () => (protectedGateway && signIn && auth?.login ? { gateway: protectedGateway, login: auth.login, prefs, saved, watchPerson: () => watchPerson(signIn) } : undefined),
         [protectedGateway, signIn, auth?.login, prefs, saved],
     );
+    // A repository switch lets go of the moves shown for the last one, on whichever page it is made (epic #373, D10).
+    useEffect(() => {
+        if (live) {
+            leaveMoves(childStore(live), moveKey(live.login, current));
+        }
+    }, [live, current?.owner, current?.name]);
     // Each page opening asks the server whether the repository is on a Raiden Project (D8).
     const choice = useProjectChoice(auth?.login ? protectedGateway : undefined, auth?.login ?? undefined, current, page, projectIcon ?? banner?.icon);
     const account = signIn && auth ? <Account signIn={signIn} state={auth} showUser={!banner} /> : undefined;

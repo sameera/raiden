@@ -306,7 +306,7 @@ func TestSyncLeavesAssignmentsAlone(t *testing.T) {
 // Epic #143, D2: a parent drop sends one ordinary save per moved issue, and the backend checks
 // each one on its own for the caller's role, the issue's repository and the target sprint.
 func TestMoveChecksEachSaveOfADrop(t *testing.T) {
-	t.Run("143:G19 every save of a drop checks the role, the repository and the sprint", func(t *testing.T) {
+	t.Run("143:G19 every save of a drop checks the role, the repository and the sprint (373:G23)", func(t *testing.T) {
 		s := seeded()
 		h := syncHandler(t, moveGitHub("ADMIN"), s)
 		for _, issue := range []string{"I_1", "I_2"} {

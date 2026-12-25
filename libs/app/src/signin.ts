@@ -99,6 +99,29 @@ export function createSignInController(port: SignInPort, initial: { notice?: boo
     };
 }
 
+const changes: WeakMap<SignInController, { login: string | null; count: number }> = new WeakMap();
+
+// Watches the signed-in person from now on. The answer is false once they sign out or another
+// person signs in, and stays false if they come back (epic #373, G16).
+export function watchPerson(controller: SignInController): () => boolean {
+    let seen = changes.get(controller);
+    if (seen === undefined) {
+        const first = { login: controller.get().login, count: 0 };
+        controller.subscribe(() => {
+            const login: string | null = controller.get().login;
+            if (login !== first.login) {
+                first.login = login;
+                first.count++;
+            }
+        });
+        changes.set(controller, first);
+        seen = first;
+    }
+    const at: number = seen.count;
+    const now = seen;
+    return () => now.count === at;
+}
+
 export function useSignIn(controller: SignInController | undefined): SignInState | null {
     const [state, setState] = useState<SignInState | null>(controller?.get() ?? null);
     useEffect(() => {

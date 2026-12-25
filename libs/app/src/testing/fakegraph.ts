@@ -27,6 +27,8 @@ export interface FakeIssue {
     // GitHub reports that not all of one project item's field values were returned, in the sprint
     // values read that reads every value.
     moreFieldValues?: boolean;
+    // GitHub counts one more sub-issue of this issue than it lists (epic #373).
+    moreChildren?: boolean;
 }
 
 // One item of a project: an issue of the current repository (a number), an issue of another
@@ -73,6 +75,8 @@ export interface FakeOptions {
     // What Raiden's backend answers to a switch to a Raiden Project, when it returns a result.
     // Otherwise the choice is saved and every later sync answer of this fake says so (story #292).
     switch?: (request: GitHubRequest) => GitHubResult | undefined | Promise<GitHubResult | undefined>;
+    // Answers a sub-issue read after a move instead of the fake, when it returns a result (epic #373).
+    children?: (request: GitHubRequest) => GitHubResult | undefined | Promise<GitHubResult | undefined>;
     // What Raiden's backend answers to a choice read, when it returns a result. Otherwise it answers
     // whether the fake holds the planning choice (story #294).
     choice?: (request: GitHubRequest) => GitHubResult | undefined | Promise<GitHubResult | undefined>;
@@ -104,6 +108,8 @@ export interface FakeSync {
 export interface FakeGitHub extends GitHubGateway {
     // Requests to GitHub's API.
     requests: GitHubRequest[];
+    // The sub-issue reads after a move, kept apart like `backend` (epic #373).
+    childReads: GitHubRequest[];
     // Requests to Raiden's backend, kept apart so GitHub request indexes stay as they were.
     backend: GitHubRequest[];
     // Choice reads sent to Raiden's backend, kept apart from `backend` for the same reason (story #294).
@@ -203,6 +209,7 @@ export function fakeGitHub(o: FakeOptions): FakeGitHub {
     const gateway: FakeGitHub = {
         requests: [],
         backend: [],
+        childReads: [],
         choiceReads: [],
         goals: typeof o.sync === "object" ? { ...(o.sync.goals ?? {}) } : {},
         assignments: typeof o.sync === "object" ? { ...(o.sync.assignments ?? {}) } : {},
@@ -380,6 +387,28 @@ export function fakeGitHub(o: FakeOptions): FakeGitHub {
                 const none = { totalCount: 0, nodes: [] };
                 const relations = { parent, issueDependenciesSummary: { blockedBy: 0, totalBlockedBy: 0 }, blockedBy: none, blocking: none };
                 return { ok: true, status: 200, body: { data: { repository: { issue: relations } } } };
+            }
+            if (asked.query.startsWith("query MoveChildren")) {
+                gateway.childReads.push(request);
+                const forcedRead = await o.children?.(request);
+                if (forcedRead) {
+                    return forcedRead;
+                }
+                const nodes = (asked.variables.ids as string[]).map((id) => {
+                    const issue = byId.get(id);
+                    if (!issue) {
+                        return null;
+                    }
+                    const below = [...byId.values()].filter((c) => parentId(c) === id);
+                    return {
+                        id,
+                        subIssues: {
+                            totalCount: below.length + (issue.moreChildren ? 1 : 0),
+                            nodes: below.map((c) => ({ id: idOf(c.repo, c.n), number: c.n, title: c.title ?? `Issue ${c.n}`, state: c.state ?? "OPEN", repository: { nameWithOwner: c.repo } })),
+                        },
+                    };
+                });
+                return { ok: true, status: 200, body: { data: { nodes } } };
             }
             const index: number = gateway.requests.length;
             gateway.requests.push(request);
