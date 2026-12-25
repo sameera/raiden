@@ -1,8 +1,8 @@
 ---
 title: AWS Deployment
 aliases: [deploy to aws, aws setup, backend update, web view update, raiden deployment]
-touches: [web-view-hosting, backend-settings]
-last_updated_by: "#131"
+touches: [web-view-hosting, backend-settings, backend-settings-command]
+last_updated_by: "#362"
 status: active
 verification: verified
 ---
@@ -13,7 +13,7 @@ A lead deploys the Raiden backend and the web view into the team's own AWS accou
 
 ## How It Works
 
-The deployment has two parts whose stacks pass no values to each other. The backend part holds the table, the backend function, its public HTTPS address, its role and, with Secrets Manager, the two settings stores. The hosting part holds a private file bucket and a CloudFront distribution in front of it.
+The deployment has two parts whose stacks pass no values to each other. The backend part holds the table, the backend function, its public HTTPS address, its role and, with Secrets Manager, the three settings stores. The hosting part holds a private file bucket and a CloudFront distribution in front of it.
 
 Setup runs the deployment tool's one-time account bootstrap when the account has none. It deploys both parts and fails unless the backend answers health with ok. It prints the backend address and the web view address. Once settings exist, setup also runs the web view update. A repeat run on an unchanged deployment changes nothing.
 
@@ -28,13 +28,14 @@ The web view update deploys only the hosting part, passing it the stored extensi
 3. A backend update changes nothing in the hosting, and a web view update changes nothing in the backend or its settings.
 4. A failed build, upload or deploy leaves the previous backend serving, and the command exits with an error.
 5. The repository's build, test and type-check commands need no AWS credentials and never change an AWS account.
-6. The backend's role may use only its table, its two settings stores and its own logs.
+6. The backend's role may use only its table, its three settings stores and its own logs.
 7. The web view update refuses to build or upload when no client ID is set.
 
 ## Integration Points
 
 - [web-view-hosting](web-view-hosting.md) — the web view update builds the web view against the deployment and uploads it to the hosting.
-- [backend-settings](backend-settings.md) — the backend part creates the two empty settings stores when they are in Secrets Manager, and the web view update reads the client ID and extension ID from one of them.
+- [backend-settings](backend-settings.md) — the backend part creates the three empty settings stores when they are in Secrets Manager, and the web view update reads the client ID and extension ID from one of them.
+- [backend-settings-command](backend-settings-command.md) — the command needs the deployed backend and its stores, and an older deployment must run the backend update before it adds a terminal App.
 
 ## Decision Log
 
@@ -49,3 +50,6 @@ Secrets Manager bills per secret, so a team may keep its settings in SSM Paramet
 
 ### 2026-12-06 — #131 — One release command raises the version and deploys
 A lead needed a way to raise the release version without editing it by hand. One release command takes the next patch number after the last release tag, writes it into the package and the extension, runs the checks, deploys, and only then pushes the commit and the tag. The extension's version in Chrome is now the release version instead of a count of commits. Refuted alternative: none.
+
+### 2026-12-24 — #362 — A third settings store for the terminal App's secret
+The backend part now creates a third empty store, and the backend's role may read it. An existing deployment runs the backend update first, then the settings command. The web view needs no update. The third store is separate so that the format of the existing secret store does not change. The settings command now has its own page, backend-settings-command, and this entry records that new neighbour. Refuted alternative: keep both client secrets in one store, which would break the web view's sign-in after going back to an earlier backend.

@@ -1,6 +1,6 @@
 ---
 concept: raiden-app-shell
-source_sha: b6fb7238ea3e28202408a32311e840f8f73c983f
+source_sha: 5cc96a873a771595e9eaf7a2346a5a8c703f0163
 generated: 2026-12-24
 ---
 
