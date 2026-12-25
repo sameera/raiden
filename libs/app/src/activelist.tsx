@@ -15,6 +15,38 @@ export function shortDate(date: string): string {
     return new Date(`${date}T00:00:00Z`).toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "UTC" });
 }
 
+function savedLabel(entry: UpdateEntry, day: string): string {
+    return entry.savedAt
+        ? new Date(entry.savedAt).toLocaleString("en-US", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })
+        : shortDate(entry.savedDay ?? day);
+}
+
+function savedTime(entry: UpdateEntry, day: string): number {
+    if (entry.savedAt) {
+        return Date.parse(entry.savedAt);
+    }
+    return new Date((entry.savedDay ?? day) + "T24:00:00").getTime();
+}
+
+// Step through local midnights so weekend boundaries follow daylight saving changes.
+export function stale(since: number, now: number): boolean {
+    let remaining = 26 * 60 * 60 * 1000;
+    while (since < now) {
+        const next = new Date(since);
+        const weekday = next.getDay();
+        next.setHours(24, 0, 0, 0);
+        const end = Math.min(next.getTime(), now);
+        if (weekday !== 0 && weekday !== 6) {
+            remaining -= end - since;
+            if (remaining < 0) {
+                return true;
+            }
+        }
+        since = end;
+    }
+    return false;
+}
+
 // The engineer's name, the two marks and the words of one update.
 function Entry({ entry, about }: { entry: UpdateEntry; about?: string }): VNode {
     return (
@@ -50,29 +82,32 @@ function Status({ issue, pulls }: { issue: LiveIssue; pulls: Pulls }): VNode {
     return <span class={`rd-pill ${BADGE_PILL[badge]} rd-active__badge`}>{badge}</span>;
 }
 
-function Day({ update, label }: { update: UpdateDay; label: string }): VNode {
+function Day({ update, label }: { update: UpdateDay; label?: string }): VNode {
     return (
         <>
-            <div class="rd-active__day rd-text-small">{label}</div>
+            {label && <div class="rd-active__day rd-text-small">{label}</div>}
             {update.entries.map((entry, at) => (
-                <Entry key={at} entry={entry} />
+                <Entry key={at} entry={entry} about={savedLabel(entry, update.day)} />
             ))}
         </>
     );
 }
 
 // An issue's latest day, with the last change under it when the latest day reports none (D9).
-function Updates({ update }: { update: IssueUpdates | undefined }): VNode {
+function Updates({ issue, update }: { issue: LiveIssue; update: IssueUpdates | undefined }): VNode {
     if (!update) {
         return <p class="rd-active__none rd-text-small">No updates yet</p>;
     }
+    const latest = update.entries.reduce((a, b) => savedTime(b, update.day) > savedTime(a, update.day) ? b : a);
+    const overdue = issue.state === "OPEN" && stale(savedTime(latest, update.day), Date.now());
     return (
         <>
-            <Day update={update} label={shortDate(update.day)} />
+            {overdue && <div class="rd-active__blocked rd-text-small">No updates since {savedLabel(latest, update.day)}</div>}
+            <Day update={update} label={overdue ? "Last update" : undefined} />
             {update.entries.every((e) => e.noChange) &&
                 (update.lastChange ? (
                     <div class="rd-active__last">
-                        <Day update={update.lastChange} label={`Last change · ${shortDate(update.lastChange.day)}`} />
+                        <Day update={update.lastChange} label="Last change" />
                     </div>
                 ) : (
                     <p class="rd-active__none rd-text-small">No change has been reported</p>
@@ -85,7 +120,7 @@ function Pick({ rows, updates }: { rows: LiveIssue[]; updates: Map<string, Issue
     const pick: GroupPick | null = pickUpdate(rows, updates);
     return (
         <div class="rd-active__pick">
-            {pick ? <Entry entry={pick.entry} about={`#${pick.issue.number} · ${shortDate(pick.day)}`} /> : <p class="rd-active__none rd-text-small">No updates yet</p>}
+            {pick ? <Entry entry={pick.entry} about={`#${pick.issue.number} · ${savedLabel(pick.entry, pick.day)}`} /> : <p class="rd-active__none rd-text-small">No updates yet</p>}
         </div>
     );
 }
@@ -126,7 +161,7 @@ export function ActiveList({ issues, above, updates, pulls, current }: { issues:
                         </div>
                         {epic && group.inSprint && updates && (
                             <div class="rd-active__own">
-                                <Updates update={updates.get(epic.id)} />
+                                <Updates issue={epic} update={updates.get(epic.id)} />
                             </div>
                         )}
                         {folded ? (
@@ -141,7 +176,7 @@ export function ActiveList({ issues, above, updates, pulls, current }: { issues:
                                         </div>
                                         {updates && (
                                             <div class="rd-active__update">
-                                                <Updates update={updates.get(issue.id)} />
+                                                <Updates issue={issue} update={updates.get(issue.id)} />
                                             </div>
                                         )}
                                     </li>

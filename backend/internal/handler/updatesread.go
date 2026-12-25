@@ -33,6 +33,8 @@ const (
 var issueIdentity = regexp.MustCompile(`^[A-Za-z0-9_=+/-]{1,200}$`)
 
 type updateEntry struct {
+	SavedAt  string `json:"savedAt,omitempty"`
+	SavedDay string `json:"savedDay,omitempty"`
 	Login    string `json:"login"`
 	Words    string `json:"words"`
 	Blocked  bool   `json:"blocked"`
@@ -152,8 +154,12 @@ func latestUpdates(ctx context.Context, records store.Records, partition, issue,
 		}
 		shown := min(day, today)
 		entry := updateEntry{
-			Login: it.Attrs["login"], Words: it.Attrs["words"],
+			SavedAt: it.Attrs["savedAt"],
+			Login:   it.Attrs["login"], Words: it.Attrs["words"],
 			Blocked: it.Attrs["blocked"] == "true", NoChange: it.Attrs["noChange"] == "true",
+		}
+		if entry.SavedAt == "" && day != shown {
+			entry.SavedDay = day
 		}
 		if found == nil {
 			found = &issueUpdates{Issue: issue, updateDay: updateDay{Day: shown}}

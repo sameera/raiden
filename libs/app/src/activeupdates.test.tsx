@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 // The Active Sprint page's epic groups and updates (epic #363, story #385).
 import { act } from "preact/test-utils";
+import { stale } from "./activelist.tsx";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { GitHubRequest, GitHubResult } from "@raiden/shared";
 import { mountApp, type PreferenceStore } from "./mount.tsx";
@@ -182,6 +183,7 @@ describe("updates on a row", () => {
         await open(gateway);
         expect(rowsOf(5)).toEqual([11, 12]);
         expect(text()).toContain("The updates are missing");
+        expect(text()).not.toContain("No updates since");
         expect(text()).not.toContain("No updates yet");
         const before: number = gateway.requests.length;
         broken = false;
@@ -195,6 +197,7 @@ describe("updates on a row", () => {
     it("counts an answer it cannot read as missing updates (363:G21, 363:G22)", async () => {
         await open(fakeSprintGitHub(world({ fail: (_, operation) => (operation === "/updates/read" ? { ok: true, status: 200, body: { issues: [{ issue: "I_11" }] } } : undefined) })));
         expect(text()).toContain("The updates are missing");
+        expect(text()).not.toContain("No updates since");
         expect(text()).not.toContain("No updates yet");
     });
 
@@ -213,6 +216,7 @@ describe("updates on a row", () => {
         const gateway = fakeSprintGitHub(world({ issues, updates: { 100: said("first batch") }, fail: (r, operation) => (operation === "/updates/read" && (r.body as { issues: string[] }).issues.length === 10 ? { ok: false, kind: "other" } : undefined) }));
         await open(gateway);
         expect(text()).toContain("The updates are missing");
+        expect(text()).not.toContain("No updates since");
         expect(text()).not.toContain("first batch");
     });
 
@@ -281,5 +285,32 @@ describe("updates are fresh and private", () => {
         expect(root.textContent).not.toContain("private words");
         expect(root.textContent).not.toContain("private-engineer");
         expect(kept()).not.toContain("private");
+    });
+});
+
+describe("save times (#392)", () => {
+    it("excludes the weekend across a clock change and allows exactly 26 weekday hours", () => {
+        const friday = new Date(2026, 9, 30, 10).getTime();
+        const monday = new Date(2026, 10, 2, 12).getTime();
+        expect(stale(friday, monday)).toBe(false);
+        expect(stale(friday, monday + 1)).toBe(true);
+    });
+
+    it("uses the latest engineer's save, including no change, and keeps the last change", async () => {
+        const old = { login: "ada", noChange: true, savedAt: new Date(2026, 10, 19, 9, 15).toISOString() };
+        const fresh = { login: "bob", noChange: true, savedAt: new Date(2026, 10, 19, 10).toISOString() };
+        const update = { day: "2026-11-19", entries: [old], lastChange: said("Built it", "2026-11-17") };
+        await open(fakeSprintGitHub(world({
+            issues: [issue(11), issue(12, { state: "CLOSED" }), issue(13), issue(14), issue(15)],
+            updates: { 11: update, 12: update, 13: { ...update, entries: [fresh, old] }, 14: said("legacy", "2026-11-18"), 15: said("recent") },
+        })));
+        for (const want of ["No updates since Nov 19, 9:15 AM", "Last update", "No change", "Last change", "Built it"]) {
+            expect(row(11).textContent).toContain(want);
+        }
+        expect(row(12).textContent).not.toContain("No updates since");
+        expect(row(13).textContent).not.toContain("No updates since");
+        expect(row(13).textContent).toContain("Nov 19, 10:00 AM");
+        expect(row(14).querySelector(".rd-active__blocked")?.textContent).toBe("No updates since Nov 18");
+        expect(row(15).textContent).not.toContain("No updates since");
     });
 });

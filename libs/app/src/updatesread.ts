@@ -14,6 +14,8 @@ export interface UpdateEntry {
     words: string;
     blocked: boolean;
     noChange: boolean;
+    savedAt?: string;
+    savedDay?: string; // Original legacy date when D8 folded it into today.
 }
 
 export interface UpdateDay {
@@ -31,11 +33,23 @@ function readEntry(value: unknown): UpdateEntry {
     if (!isRecord(value) || typeof value.login !== "string" || typeof value.words !== "string" || typeof value.blocked !== "boolean" || typeof value.noChange !== "boolean") {
         throw new Error("unreadable updates");
     }
-    return { login: value.login, words: value.words, blocked: value.blocked, noChange: value.noChange };
+    const { savedAt, savedDay } = value;
+    if (savedAt !== undefined && (typeof savedAt !== "string" || !Number.isFinite(Date.parse(savedAt)))) {
+        throw new Error("unreadable save time");
+    }
+    if (savedDay !== undefined && (typeof savedDay !== "string" || !validDay(savedDay))) {
+        throw new Error("unreadable save date");
+    }
+    return { savedAt, savedDay, login: value.login, words: value.words, blocked: value.blocked, noChange: value.noChange };
+}
+
+function validDay(day: string): boolean {
+    const date = new Date(day + "T00:00:00Z");
+    return Number.isFinite(date.getTime()) && date.toISOString().slice(0, 10) === day;
 }
 
 function readDay(value: unknown): UpdateDay {
-    if (!isRecord(value) || typeof value.day !== "string" || !Array.isArray(value.entries) || value.entries.length === 0) {
+    if (!isRecord(value) || typeof value.day !== "string" || !validDay(value.day) || !Array.isArray(value.entries) || value.entries.length === 0) {
         throw new Error("unreadable updates");
     }
     return { day: value.day, entries: value.entries.map(readEntry) };

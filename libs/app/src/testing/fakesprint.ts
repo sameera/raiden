@@ -38,6 +38,7 @@ export interface FakeEntry {
     words?: string;
     blocked?: boolean;
     noChange?: boolean;
+    savedAt?: string;
 }
 
 export interface FakeUpdates {

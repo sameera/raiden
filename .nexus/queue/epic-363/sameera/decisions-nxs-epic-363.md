@@ -52,3 +52,8 @@
 - **Choice:** When every shown entry is no change, a change that the same engineer's later update displaced from the shown day is returned as the last change, under that shown day.
 - **Why:** The row must not say no change was reported when one was (385:AC3), although D7's mechanism speaks of an earlier day for the last change.
 - **Refuted alternative:** Show the displaced change under its own saved date, which can be a day or two ahead of the lead's.
+
+## 2026-12-25 — Save times and daily grouping (#392)
+- **Choice:** Keep D8 and D10 for selecting updates. Use the latest save among the displayed day's engineers for freshness.
+- **Why:** A timestamp answers when the server received the update while the engineer's day still identifies the daily report.
+- **Refuted alternative:** Reorder reports by receipt time, which would let a backfill replace today's report.

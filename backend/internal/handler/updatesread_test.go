@@ -79,6 +79,7 @@ func readBody(day string, issues ...string) string {
 }
 
 type answeredEntry struct {
+	SavedAt           string
 	Login, Words      string
 	Blocked, NoChange bool
 }
@@ -474,4 +475,15 @@ func TestPublishedPageSaysWhoReadsUpdates(t *testing.T) {
 			t.Error("the page still says no page shows updates")
 		}
 	})
+}
+
+func TestReadSaveTime(t *testing.T) {
+	h, s, _ := rig(t, kept{issue: "I_1", day: today, engineer: "ada", noChange: true})
+	const stamp = "2026-12-20T14:00:00Z"
+	for _, item := range s.parts[readPartition] {
+		item.Attrs["savedAt"] = stamp
+	}
+	if got := readAnswer(t, h, today, "I_1")["I_1"].Entries[0].SavedAt; got != stamp {
+		t.Fatalf("savedAt = %q", got)
+	}
 }
