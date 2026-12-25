@@ -1,8 +1,8 @@
 ---
 title: Raiden Repository Records
 aliases: [raiden records, repository partition, planning partition, updates partition, origin marker]
-touches: [grooming-sync, daily-updates]
-last_updated_by: "#362"
+touches: [grooming-sync, daily-updates, daily-update-reading]
+last_updated_by: "#363"
 status: active
 verification: verified
 ---
@@ -29,8 +29,12 @@ A page that shows daily updates must read them separately, because no planning a
 
 - [grooming-sync](grooming-sync.md) — the sync updates the synced records in the planning partition and returns that partition's planning records.
 - [daily-updates](daily-updates.md) — each saved update is one record in the updates partition.
+- [daily-update-reading](daily-update-reading.md) — that read returns updates from the second partition, apart from every planning request.
 
 ## Decision Log
 
 ### 2026-12-24 — #362 — split from grooming-sync
 Daily updates get their own partition for each repository. Every planning request reads the whole planning partition, and updates grow every day. The record estimates about 4.6 MB a year for 10 engineers, and the table returns at most 1 MB per read, so each planning request would need about five more reads after a year. Refuted alternative: keep updates in the planning partition, as the project standard said. It keeps one place per repository, but every Grooming load and goal save would slow down as updates pile up. The second partition pushed grooming-sync past the word cap, so where Raiden keeps its records has its own page. A task that adds a kind of record loads this page, and a task about reading GitHub loads grooming-sync.
+
+### 2026-12-25 — #363 — Reciprocal link from daily-update-reading
+Raiden's pages now read the updates partition through a request of its own.

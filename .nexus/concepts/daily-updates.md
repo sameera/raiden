@@ -1,15 +1,15 @@
 ---
 title: Daily Updates
 aliases: [daily update, dsu, stand-up update, save request, blocked mark, no-change mark, update refusal]
-touches: [terminal-sign-in, raiden-records]
-last_updated_by: "#362"
+touches: [terminal-sign-in, raiden-records, daily-update-reading]
+last_updated_by: "#363"
 status: active
 verification: verified
 ---
 
 # Daily Updates
 
-An engineer's terminal tool saves one daily update for each issue, engineer and day, and Raiden's backend keeps it in its own records. An update holds the engineer's words, an optional next step with the date the engineer expects to finish it (its ETA), and an optional blocked or no-change mark. No Raiden page shows updates yet.
+An engineer's terminal tool saves one daily update for each issue, engineer and day, and Raiden's backend keeps it in its own records. An update holds the engineer's words, an optional next step with the date the engineer expects to finish it (its ETA), and an optional blocked or no-change mark. Raiden records when it received each update, and the Active Sprint page shows the latest words.
 
 ## How It Works
 
@@ -35,6 +35,7 @@ Raiden answers with the update it kept, only after storing it. One published set
 
 - [terminal-sign-in](terminal-sign-in.md) — a save accepts only a sign-in that the team's terminal App issued, and is off until that App is set up.
 - [raiden-records](raiden-records.md) — updates are kept in the repository's second partition, apart from its planning records.
+- [daily-update-reading](daily-update-reading.md) — saved updates, with their save times, are returned to Raiden's pages through this read.
 
 ## Decision Log
 
@@ -49,3 +50,6 @@ Stand-up notes were pasted into chat and lost, so Raiden now keeps them. They ar
 - **Refusals:** each kind has one fixed reason, so an outage or a wrong setting never looks like a lost sign-in. Refuted alternative: separate reasons for expired, revoked and wrong-App tokens. GitHub's answer does not say which one applies.
 - **No expiry:** the lead decided to keep every update. Refuted alternative: delete after 180 days. No story asks for it and the number was never settled.
 - **Release:** saving was held back until all three stories were done, because the later ones add the checks that keep strangers and other programs out. The published page still tells teams not to deploy it. #379 must first prove, against real GitHub, the role check through the read-only App and a renewal after 8 hours. Refuted alternative: put every check into the first story, which would hold most of the epic.
+
+### 2026-12-25 — #363 — Saved updates now show in Raiden, with their save time
+Updates could be saved but no page showed them. Each save now also keeps the time Raiden received it, and a later save replaces that time with the rest. Refuted alternative: the tool sends the time, which would change every tool.

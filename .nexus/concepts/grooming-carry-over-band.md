@@ -1,8 +1,8 @@
 ---
 title: Grooming Carry-over Band
 aliases: [carry-over band, carried over, carried issue, carry count, carry group, ended sprint with open issues]
-touches: [grooming-sprint-bands, milestone-sprint-placement, grooming-milestone-headers, grooming-sprint-moves, grooming-band-order, grooming-issue-lookup, all-projects-view]
-last_updated_by: "#337"
+touches: [grooming-sprint-bands, milestone-sprint-placement, grooming-milestone-headers, grooming-sprint-moves, grooming-issue-lookup, all-projects-view, grooming-saved-order-display]
+last_updated_by: "#363"
 status: active
 verification: verified
 ---
@@ -38,9 +38,9 @@ A lead moves an issue out to a sprint band or the side sheet. The band takes no 
 - [milestone-sprint-placement](milestone-sprint-placement.md) — the band groups sprints by the Timeline's form of the placement rule, which counts closed milestones.
 - [grooming-milestone-headers](grooming-milestone-headers.md) — a milestone not yet due keeps its header for its current sprints, while the band shows its ended sprints under its name.
 - [grooming-sprint-moves](grooming-sprint-moves.md) — a carried issue leaves the band by a drag or an Alt+Shift move; Alt+Shift+Down goes to the first shown sprint band.
-- [grooming-band-order](grooming-band-order.md) — a saved row order for an ended sprint still applies to its rows inside the band.
 - [grooming-issue-lookup](grooming-issue-lookup.md) — the band, while collapsed, still shows the ended sprint that holds a found row.
 - [all-projects-view](all-projects-view.md) — All Projects applies the carry-over rule inside each origin.
+- [grooming-saved-order-display](grooming-saved-order-display.md) — a saved row order for an ended sprint still applies to its rows inside the band.
 
 ## Decision Log
 
@@ -52,3 +52,6 @@ A found row, which grooming-issue-lookup records, must show even when its sprint
 
 ### 2026-12-19 — #337 — Reciprocal link from all-projects-view
 The all-projects-view page names this page as a neighbour, so this page names it back.
+
+### 2026-12-25 — #363 — Reciprocal link from grooming-saved-order-display
+The link about saved row order moved from grooming-band-order to the page that now says how an order applies.

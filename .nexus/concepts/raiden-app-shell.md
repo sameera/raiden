@@ -1,8 +1,8 @@
 ---
 title: Raiden App Shell
 aliases: [raiden app, raiden pages frame]
-touches: [raiden-banner, raiden-page-host, grooming-backlog-view, raiden-web-view, raiden-sidebar, github-client, repository-context, web-view-sign-out, live-backlog, grooming-sprint-bands, framed-web-view, grooming-issue-sheet, roadmap-timeline, raiden-project-indicator, all-projects-view, picker-excluded-projects, web-view-sign-in-record]
-last_updated_by: "#362"
+touches: [raiden-banner, raiden-page-host, grooming-backlog-view, raiden-web-view, raiden-sidebar, github-client, repository-context, web-view-sign-out, live-backlog, grooming-sprint-bands, framed-web-view, roadmap-timeline, raiden-project-indicator, all-projects-view, picker-excluded-projects, web-view-sign-in-record, issue-sheet-width]
+last_updated_by: "#363"
 status: active
 verification: verified
 ---
@@ -45,12 +45,12 @@ Reusable controls go into the design system, each with its own guideline page: s
 - [live-backlog](live-backlog.md) — the shell gives Grooming the gateway and the signed-in person for the live backlog.
 - [grooming-sprint-bands](grooming-sprint-bands.md) — Grooming is the first page the shell shows on every load: the band view, or a sign-in note without a live connection.
 - [framed-web-view](framed-web-view.md) — the framed web view mounts the shell with no banner and supplies a sign-out step, so the sidebar shows Sign out.
-- [grooming-issue-sheet](grooming-issue-sheet.md) — the shell holds the Issue View sheet's width and stores it with the other Grooming widths.
 - [roadmap-timeline](roadmap-timeline.md) — the shell shows the Timeline page when its sidebar item is selected and a person is signed in, and gives it the gateway for its requests.
 - [raiden-project-indicator](raiden-project-indicator.md) — the shell sends the choice read and every page's shared eyebrow shows the Raiden Project indicator.
 - [all-projects-view](all-projects-view.md) — the shell opens Grooming when All Projects is picked and shows the All Projects view in place of the single-repository page.
 - [picker-excluded-projects](picker-excluded-projects.md) — the shell reads the exclusions, gives the menu the shortened list, and draws the project list in Settings.
 - [web-view-sign-in-record](web-view-sign-in-record.md) — the shell shows only the sign-in screen until a person is signed in, then the username or, in the web view, the avatar and menu.
+- [issue-sheet-width](issue-sheet-width.md) — the shell holds the Issue View sheet's width and stores it with the other Grooming widths.
 
 ## Decision Log
 
@@ -106,3 +106,6 @@ Outside a frame, the shell now draws Settings for any signed-in person and start
 
 ### 2026-12-24 — #362 — Reciprocal link from web-view-sign-in-record
 The sign-in screen and the signed-in account display moved from github-sign-in to web-view-sign-in-record, so this page's edge now points there. The old edge said the shell does not block pages, which has been wrong since #47: the shell shows only the sign-in screen until a person is signed in.
+
+### 2026-12-25 — #363 — Reciprocal link from issue-sheet-width
+The shell's link about the sheet's width moved from grooming-issue-sheet to issue-sheet-width, which now holds the width.

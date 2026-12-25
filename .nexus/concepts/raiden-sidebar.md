@@ -1,15 +1,15 @@
 ---
 title: Raiden Sidebar
 aliases: [sidebar, collapsed sidebar, sidebar rail, sidebar tooltip]
-touches: [raiden-app-shell, roadmap-timeline]
-last_updated_by: "#264"
+touches: [raiden-app-shell, roadmap-timeline, active-sprint-page]
+last_updated_by: "#363"
 status: active
 verification: verified
 ---
 
 # Raiden Sidebar
 
-The sidebar lists the Raiden pages in groups: Sprint goal, Grooming, Timeline and Settings. Selecting an item shows its page, and every item shows a tooltip with its name. No item shows a count.
+The sidebar lists the Raiden pages in groups: Sprint goal, Grooming, Active Sprint, Timeline and Settings. Selecting an item shows its page, and every item shows a tooltip with its name. No item shows a count.
 
 ## How It Works
 
@@ -33,6 +33,7 @@ The sidebar item and the tooltip are design-system controls, each with its own g
 
 - [raiden-app-shell](raiden-app-shell.md) — the shell draws the sidebar, keeps its collapsed choice through the preference store, and tells it which page is current.
 - [roadmap-timeline](roadmap-timeline.md) — the Timeline item now selects a working page, and that page's Open Grooming button selects the Grooming item without changing the address.
+- [active-sprint-page](active-sprint-page.md) — the Active Sprint item selects that page.
 
 ## Decision Log
 
@@ -50,3 +51,6 @@ The count described epics planned into sample goals, and the sample goals and th
 
 ### 2026-12-11 — #264 — Reciprocal link from roadmap-timeline
 The Timeline item now opens the Timeline page, which roadmap-timeline records. Its empty state has an Open Grooming button that selects the Grooming item, and invariant 1 holds for it: the address does not change.
+
+### 2026-12-25 — #363 — Active Sprint joins the sidebar
+The running sprint needs its own page, so it sits beside Grooming. Refuted alternative: none.

@@ -1,8 +1,8 @@
 ---
 title: Grooming Band Order
-aliases: [band order, saved order, reorder band, band order record, row order save]
-touches: [grooming-sprint-bands, grooming-side-sheet, grooming-sync, grooming-sprint-assignments, grooming-carry-over-band, live-backlog-row-moves]
-last_updated_by: "#312"
+aliases: [band order, reorder band, band order record, row order save]
+touches: [grooming-sprint-bands, grooming-side-sheet, grooming-sync, grooming-sprint-assignments, live-backlog-row-moves, grooming-saved-order-display]
+last_updated_by: "#363"
 status: active
 verification: verified
 ---
@@ -17,17 +17,17 @@ Raiden keeps one order record per place in the repository's records. Each record
 
 The page keeps at most one save in flight per place. The newest order waits behind it. A failed save keeps the order on screen and shows a notice. It does not roll back.
 
-The Grooming sync returns every order record with the repository's records. Each Raiden sprint band and the side sheet start from their record. Rows the record does not name come after the named rows, in their default order. Rows the record names that the place does not show are ignored. A row whose parent is a row in the place always shows under that parent. A reorder moves a row only among its siblings. A gap in another parent's rows takes no drop, and a single row that cannot stop there passes the whole group. Order inside a project-sprint band stays in page memory until its own epic ships.
+The Grooming sync returns every order record with the repository's records. A reorder moves a row only among its siblings. A gap in another parent's rows takes no drop, and a single row that cannot stop there passes the whole group. Order inside a project-sprint band stays in page memory until its own epic ships.
 
 ## Key Invariants
 
 1. After a reorder of a Raiden sprint band or the side sheet and a reload, anyone with access to the repository sees the rows in that order.
-2. ~~An issue that joined a band after its order was saved shows after the rows the saved order names.~~ It shows after the rows the saved order names, or under its parent row.
+2. Moved to grooming-saved-order-display.
 3. Raiden saves no order for a project-sprint band, and the backend refuses a request to save one.
 4. Only a lead with the maintain or admin role can reorder. The page offers reordering to nobody else, and the backend refuses an order save from anyone else.
 5. The Grooming sync never changes or deletes a saved order.
 6. A saved order never writes to GitHub.
-7. A row never shows under a parent that is not its own.
+7. Moved to grooming-saved-order-display.
 
 ## Integration Points
 
@@ -35,8 +35,8 @@ The Grooming sync returns every order record with the repository's records. Each
 - [grooming-side-sheet](grooming-side-sheet.md) — the side sheet starts from its saved order.
 - [grooming-sync](grooming-sync.md) — the sync's answer carries every saved order, and a sync never changes one.
 - [grooming-sprint-assignments](grooming-sprint-assignments.md) — a drop into a Raiden sprint band or the side sheet also saves its order.
-- [grooming-carry-over-band](grooming-carry-over-band.md) — a saved row order for an ended sprint still applies to its rows inside the band.
 - [live-backlog-row-moves](live-backlog-row-moves.md) — an editor's Alt+Up and Alt+Down moves inside a band are the reorders this page saves.
+- [grooming-saved-order-display](grooming-saved-order-display.md) — that page says how a saved record orders the rows a page shows.
 
 ## Decision Log
 
@@ -51,3 +51,6 @@ An ended sprint's saved row order still applies to its rows inside the carry-ove
 
 ### 2026-12-19 — #312 — The keyboard-move link moves to live-backlog-row-moves
 Live-backlog-rows split, and its Alt+Up and Alt+Down moves now live on the new live-backlog-row-moves page. So this page's edge to live-backlog-rows moves to live-backlog-row-moves, with the same interaction.
+
+### 2026-12-25 — #363 — Applying a saved order moves out
+This page passed its word cap once Active Sprint used saved orders. It keeps saving and permission, and grooming-saved-order-display holds how a record orders rows. Refuted alternative: split by band and side sheet, which every reorder task would have to load together.
