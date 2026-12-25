@@ -48,7 +48,10 @@ async function start(): Promise<void> {
     // Framed, sign-in goes through a popup. Otherwise the whole page goes to GitHub and back.
     const port = framed ? framedSignInPort(deps as unknown as FramedSignInDeps, gateway) : webSignInPort(deps, gateway);
     await boot(document, window, {
-        css: `${tokensCss}\n${componentsCss}\n${appCss}`,
+        // Cover the viewport when a timeline tooltip extends the scroll area past the host.
+        css: `${tokensCss}\n${componentsCss}\n${appCss}
+            :host::before { content: ""; position: fixed; inset: 0; z-index: -1; background: var(--rd-canvas); }
+        `,
         prefs: webPreferences(),
         saved,
         people,
