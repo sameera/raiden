@@ -460,7 +460,14 @@ ol.rd-band__objectives:not(.rd-band__objectives-edit *) { list-style: decimal in
 .rd-band__objective-confirm { display: inline-flex; align-items: baseline; gap: var(--rd-space-1); white-space: nowrap; }
 .rd-band__objective-field { flex: 1; min-width: 0; font: inherit; }
 .rd-settings-projects, .rd-settings-repo { margin: var(--rd-space-4) 0; }
-.rd-settings-projects ul { list-style: none; margin: 0; padding: 0; }
+.rd-settings-projects ul {
+    column-width: 18rem;
+    column-gap: var(--rd-space-6);
+    list-style: none;
+    margin: 0;
+    padding: 0;
+}
+.rd-settings-projects li { break-inside: avoid; }
 .rd-settings-projects label { display: inline-flex; align-items: center; gap: var(--rd-space-2); padding: var(--rd-space-1) 0; cursor: pointer; overflow-wrap: anywhere; }
 .rd-settings-repo__row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--rd-space-2); }
 .rd-band__handle { cursor: grab; color: var(--rd-fg-muted); user-select: none; }
