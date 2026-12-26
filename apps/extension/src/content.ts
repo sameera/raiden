@@ -1,4 +1,4 @@
-import { OPEN_OVERFLOW, RAIDEN_LINK, findRepoNav, isRaidenAddress, raidenHref, sync, syncRaiden, type RepoNav, type PageEnv } from "@raiden/shared";
+import { OPEN_OVERFLOW, RAIDEN_LINK, isRaidenAddress, raidenHref, sync, syncRaiden, type PageEnv } from "@raiden/shared";
 import { frameRuntime } from "./frame-runtime.ts";
 
 // The Raiden tab shows an extension page that frames the owner's web view (#169 D1). This script
@@ -40,27 +40,27 @@ window.addEventListener("click", (event: MouseEvent) => {
     if (!link) {
         return;
     }
-    const repo: RepoNav | null = findRepoNav(document);
     const path: string = location.pathname.replace(/\/+$/, "");
-    if (!repo || (path !== repo.base && !path.startsWith(`${repo.base}/`))) {
-        // The old bar can briefly outlive its repository URL.
+    // GitHub can update the URL before the Code link. Record the click in the
+    // current URL so syncRaiden mounts only when the bar matches that repository.
+    const base: string | undefined = path.match(/^\/[^/]+\/[^/]+/)?.[0];
+    if (!base) {
         event.preventDefault();
         return;
     }
-    // The click can precede the observer's next animation frame.
-    const href: string = raidenHref(repo.base);
+    const href: string = raidenHref(base);
     if (link.getAttribute("href") !== href) {
         link.setAttribute("href", href);
     }
-    if (path !== repo.base || event.button !== 0 || event.metaKey || event.ctrlKey || event.altKey || event.shiftKey) {
+    if (path !== base || event.button !== 0 || event.metaKey || event.ctrlKey || event.altKey || event.shiftKey) {
         return;
     }
     event.preventDefault();
     event.stopPropagation();
     if (link.closest('[role="menu"]')) {
-        repo.nav.querySelector<HTMLButtonElement>(OPEN_OVERFLOW)?.click();
+        document.querySelector<HTMLButtonElement>(`nav[aria-label="Repository"] ${OPEN_OVERFLOW}`)?.click();
     }
-    if (!isRaidenAddress(location, repo.base)) {
+    if (!isRaidenAddress(location, base)) {
         history.pushState(history.state, "", href);
     }
     run();

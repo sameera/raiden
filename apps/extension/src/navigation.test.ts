@@ -36,5 +36,16 @@ it("opens the current repository on the first Code-page click even before the ne
     history.back();
     await vi.waitFor(() => expect(document.querySelector("[data-raiden-host]")).toBeNull());
     expect(document.querySelector("main")!.style.display).toBe("");
+
+    // This time the URL changes first, and the Code link catches up after the click.
+    history.replaceState({}, "", "/sameera/other");
+    tab.click();
+    expect(location.pathname + location.search).toBe("/sameera/other?raiden=1");
+    expect(document.querySelector("[data-raiden-host]")).toBeNull();
+    document.querySelector("a[data-tab-item=code]")!.setAttribute("href", "/sameera/other");
+    await vi.waitFor(() => {
+        const root = document.querySelector("[data-raiden-host]")?.shadowRoot;
+        expect(root?.querySelector("iframe")?.src).toContain("#repo=sameera/other&");
+    });
     vi.unstubAllGlobals();
 });
