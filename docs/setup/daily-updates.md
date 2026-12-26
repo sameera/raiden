@@ -14,6 +14,19 @@ Raiden records when it receives each update, by its own clock. The tool sends no
 works through the read-only App on a private and on a public repository, and that a sign-in renews after its first 8
 hours.
 
+## Which issue to name
+
+Name the epic: the first epic above the story you worked on, whether or not that epic is in the sprint. Send the
+epic's own repository and number, which can differ from the story's. One update there is enough for all the stories
+under it.
+
+Naming a story as well is optional. The Active Sprint page shows the update on the story, and never asks for one.
+
+When an issue has no epic above it, name the issue itself.
+
+The epic's repository decides [who may save](#who-may-save) and [who can read](#who-can-read-an-engineers-words). If
+you cannot write to it, you cannot save on the epic.
+
 ## Who can read an engineer's words
 
 Who can read updates depends on whether the repository is public:

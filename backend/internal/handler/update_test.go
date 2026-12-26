@@ -870,6 +870,20 @@ func TestUpdatePublishedPage(t *testing.T) {
 		}
 	})
 
+	t.Run("says which issue to name (408:G12)", func(t *testing.T) {
+		flat := flatten(docSection(t, page, "Which issue to name"))
+		for _, want := range []string{
+			"Name the epic: the first epic above the story you worked on, whether or not that epic is in the sprint.",
+			"Send the epic's own repository and number",
+			"Naming a story as well is optional.",
+			"When an issue has no epic above it, name the issue itself.",
+		} {
+			if !strings.Contains(flat, want) {
+				t.Errorf("the page lacks %q", want)
+			}
+		}
+	})
+
 	t.Run("the standards name both partitions (362:G35)", func(t *testing.T) {
 		for _, path := range []string{"docs/system/standards/standards.md", "docs/system/stack.md", "docs/setup/github-app.md"} {
 			if !strings.Contains(readDoc(t, path), "a second partition") {
