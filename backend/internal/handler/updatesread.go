@@ -17,10 +17,10 @@ import (
 )
 
 // The updates read (epic #363, story #385; D6, D7, D8, D9, D13). It gives Raiden's own pages the
-// saved updates of the issues they list, after GitHub confirms that the caller can read the
-// repository. For each issue it answers the latest day's entries and, when all of them are no change,
-// the last change. It never answers a next step, an ETA or an engineer's permanent identity, and the
-// engineer's words are never logged.
+// saved updates of the issues they list, after GitHub confirms that the caller may read them (epic
+// #393). A request that names no issue asks only that. For each issue it answers the latest day's
+// entries and, when all of them are no change, the last change. It never answers a next step, an
+// ETA or an engineer's permanent identity, and the engineer's words are never logged.
 
 const (
 	// The most issues one request may name.
@@ -28,6 +28,16 @@ const (
 	// The most days ahead of the lead's date an update may be and still count as today's (D8).
 	maxDaysAhead = 2
 )
+
+// errNotMember refuses a person who can read a public repository but is not a member of it.
+var errNotMember = &syncError{http.StatusForbidden, "not-a-member"}
+
+// What each updates read asks GitHub about the repository, for readableUpdates to judge.
+const readerFields = "databaseId visibility viewerPermission"
+
+const updatesRepoQuery = `query UpdatesRepo($owner: String!, $name: String!) {
+  repository(owner: $owner, name: $name) { ` + readerFields + ` }
+}`
 
 // An issue identity, which is part of a sort key, so it holds no "#".
 var issueIdentity = regexp.MustCompile(`^[A-Za-z0-9_=+/-]{1,200}$`)
@@ -76,7 +86,7 @@ func (h *Handler) readUpdates(ctx context.Context, req events.APIGatewayV2HTTPRe
 		Today  string   `json:"today"`
 	}
 	if err := json.Unmarshal([]byte(req.Body), &in); err != nil || !namePart.MatchString(in.Owner) || !namePart.MatchString(in.Name) ||
-		in.Name == ".." || in.Owner == ".." || !realDate(in.Today) || len(in.Issues) == 0 || len(in.Issues) > maxReadIssues ||
+		in.Name == ".." || in.Owner == ".." || !realDate(in.Today) || in.Issues == nil || len(in.Issues) > maxReadIssues ||
 		slices.ContainsFunc(in.Issues, func(id string) bool { return !issueIdentity.MatchString(id) }) {
 		return failWith(errBadRequest, cors)
 	}
@@ -89,10 +99,9 @@ func (h *Handler) readUpdates(ctx context.Context, req events.APIGatewayV2HTTPRe
 	return authRespond(http.StatusOK, map[string][]issueUpdates{"issues": issues}, cors)
 }
 
-// savedUpdates asks GitHub, as the caller, for the repository's permanent identity, which GitHub
-// gives only to a person who can read it. Only then does it read the updates partition.
+// savedUpdates reads the updates partition only after readableUpdates allows the caller.
 func savedUpdates(ctx context.Context, gh *graphClient, records store.Records, owner, name string, issues []string, today string) ([]issueUpdates, *syncError) {
-	partition, errs, fail := readableUpdates(ctx, gh, identityQuery, map[string]any{"owner": owner, "name": name}, &struct{}{})
+	partition, errs, fail := readableUpdates(ctx, gh, updatesRepoQuery, map[string]any{"owner": owner, "name": name}, &struct{}{})
 	if fail != nil {
 		return nil, fail
 	}
@@ -114,10 +123,11 @@ func savedUpdates(ctx context.Context, gh *graphClient, records store.Records, o
 }
 
 // readableUpdates is the one rule for who may read a repository's saved updates, shared by the
-// sprint read and the history read (epic #364, D2): GitHub, asked as the caller during this request,
-// shows them the repository's permanent identity. The query must select repository { databaseId }.
-// It answers the repository's updates partition. Anything else the query selects is decoded into
-// more, and the caller judges the errors GitHub returned beside a readable repository.
+// sprint read and the history read (epic #364, D2; epic #393, D1). GitHub is asked as the caller
+// during this request. A private or internal repository is open to everyone who can read it, a public
+// one only to its members. The query must select repository { readerFields }. It answers the
+// repository's updates partition. Anything else the query selects is decoded into more, and the
+// caller judges the errors GitHub returned beside the repository.
 func readableUpdates(ctx context.Context, gh *graphClient, query string, variables map[string]any, more any) (string, []graphError, *syncError) {
 	var data struct {
 		Repository json.RawMessage `json:"repository"`
@@ -127,7 +137,9 @@ func readableUpdates(ctx context.Context, gh *graphClient, query string, variabl
 		return "", nil, fail
 	}
 	var repo *struct {
-		DatabaseID int64 `json:"databaseId"`
+		DatabaseID       int64  `json:"databaseId"`
+		Visibility       string `json:"visibility"`
+		ViewerPermission string `json:"viewerPermission"`
 	}
 	if len(data.Repository) > 0 && json.Unmarshal(data.Repository, &repo) != nil {
 		return "", nil, errGitHub
@@ -141,7 +153,32 @@ func readableUpdates(ctx context.Context, gh *graphClient, query string, variabl
 	if repo.DatabaseID <= 0 || json.Unmarshal(data.Repository, more) != nil {
 		return "", nil, errGitHub
 	}
+	if fail := mayReadUpdates(repo.Visibility, repo.ViewerPermission); fail != nil {
+		return "", nil, fail
+	}
+	// The role is judged above. An error that hid it says nothing about the rest of the answer.
+	errs = slices.DeleteFunc(errs, func(e graphError) bool {
+		return len(e.Path) == 2 && e.Path[0] == "repository" && e.Path[1] == "viewerPermission"
+	})
 	return updatesPartition + strconv.FormatInt(repo.DatabaseID, 10), errs, nil
+}
+
+// mayReadUpdates judges GitHub's visibility and viewerPermission. Only a clear read role on a public
+// repository means that the person is not a member. Any other unclear answer is a failure (D2).
+func mayReadUpdates(visibility, permission string) *syncError {
+	switch visibility {
+	case "PRIVATE", "INTERNAL":
+		return nil
+	case "PUBLIC":
+		switch permission {
+		// GitHub is renaming TRIAGE_PLUS to MODERATE and may answer either name until April 2027.
+		case "TRIAGE", "TRIAGE_PLUS", "MODERATE", "WRITE", "MAINTAIN", "ADMIN":
+			return nil
+		case "READ":
+			return errNotMember
+		}
+	}
+	return errGitHub
 }
 
 // daysAfter is the calendar date n days after day.

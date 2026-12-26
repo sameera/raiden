@@ -21,7 +21,7 @@ const maxHistoryAnswer = 6_000_000
 var errHistoryTooLong = &syncError{http.StatusRequestEntityTooLarge, "history-too-long"}
 
 const historyQuery = `query IssueHistory($owner: String!, $name: String!, $number: Int!) {
-  repository(owner: $owner, name: $name) { databaseId issue(number: $number) { id } }
+  repository(owner: $owner, name: $name) { ` + readerFields + ` issue(number: $number) { id } }
 }`
 
 type historyUpdate struct {
@@ -82,8 +82,9 @@ func (h *Handler) readHistory(ctx context.Context, req events.APIGatewayV2HTTPRe
 }
 
 // issueHistory asks GitHub, as the caller, for the permanent identities of the repository and the
-// issue, the same ones a save keys its record by. Only then does it read the updates partition. It
-// answers newest day first and leaves out updates dated more than two days ahead.
+// issue, the same ones a save keys its record by. It reads the updates partition only after
+// readableUpdates allows the caller. It answers newest day first and leaves out updates dated more
+// than two days ahead.
 func issueHistory(ctx context.Context, gh *graphClient, records store.Records, owner, name string, number int, today string) ([]historyUpdate, *syncError) {
 	var found struct {
 		Issue *struct {

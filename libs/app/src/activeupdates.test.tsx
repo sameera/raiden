@@ -72,7 +72,7 @@ const head = (epic: number | "none"): HTMLElement => group(epic).querySelector<H
 const row = (num: number): HTMLElement => root.querySelector<HTMLElement>(`.rd-active .rd-lb-row[data-num="${num}"]`)!;
 const rowsOf = (epic: number | "none"): number[] => [...group(epic).querySelectorAll<HTMLElement>(".rd-lb-row")].map((r) => Number(r.dataset.num));
 const text = (): string => root.querySelector(".rd-active")!.textContent ?? "";
-const updateRequests = (gateway: FakeSprintGitHub): GitHubRequest[] => gateway.requests.filter((r) => r.path === "/updates/read");
+const updateRequests = (gateway: FakeSprintGitHub): GitHubRequest[] => gateway.requests.filter((_, at) => gateway.operations[at] === "/updates/read");
 const failing = (operationName: string, when: () => boolean): FakeWorld["fail"] => (_, operation) => (when() && operation === operationName ? { ok: false, kind: "rate-limit" } : undefined);
 
 describe("epic groups", () => {

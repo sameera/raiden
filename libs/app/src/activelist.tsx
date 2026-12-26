@@ -1,6 +1,6 @@
 // The Active Sprint list (epic #363, stories #385 and #386): each issue under its epic with a status
 // badge and the latest saved update. The engineer's words show as plain text, exactly as saved. "No updates yet" shows only
-// after a successful read (D7).
+// after a successful read (D7), and never for an issue whose repository refused the person (epic #393, D4).
 import type { VNode } from "preact";
 import { useState } from "preact/hooks";
 import { badgeOf, type Badge, type ClosingPull } from "./activebadges.ts";
@@ -8,7 +8,7 @@ import { groupByEpic, pickUpdate, type EpicGroup, type GroupPick } from "./activ
 import type { LiveIssue } from "./backlogload.ts";
 import { LiveRef } from "./livebacklog.tsx";
 import type { Repo } from "./repo.tsx";
-import type { IssueUpdates, UpdateDay, UpdateEntry } from "./updatesread.ts";
+import { NOT_SHOWN, type IssueUpdates, type SprintUpdates, type UpdateDay, type UpdateEntry } from "./updatesread.ts";
 
 // A calendar date as "Dec 4".
 export function shortDate(date: string): string {
@@ -93,10 +93,14 @@ function Day({ update, label }: { update: UpdateDay; label?: string }): VNode {
     );
 }
 
+function NoUpdate({ notShown }: { notShown: boolean }): VNode {
+    return <p class="rd-active__none rd-text-small">{notShown ? "Updates are not shown" : "No updates yet"}</p>;
+}
+
 // An issue's latest day, with the last change under it when the latest day reports none (D9).
-function Updates({ issue, update }: { issue: LiveIssue; update: IssueUpdates | undefined }): VNode {
-    if (!update) {
-        return <p class="rd-active__none rd-text-small">No updates yet</p>;
+function Updates({ issue, update }: { issue: LiveIssue; update: IssueUpdates | typeof NOT_SHOWN | undefined }): VNode {
+    if (!update || update === NOT_SHOWN) {
+        return <NoUpdate notShown={update === NOT_SHOWN} />;
     }
     const latest = update.entries.reduce((a, b) => savedTime(b, update.day) > savedTime(a, update.day) ? b : a);
     const overdue = issue.state === "OPEN" && stale(savedTime(latest, update.day), Date.now());
@@ -116,17 +120,17 @@ function Updates({ issue, update }: { issue: LiveIssue; update: IssueUpdates | u
     );
 }
 
-function Pick({ rows, updates }: { rows: LiveIssue[]; updates: Map<string, IssueUpdates> }): VNode {
+function Pick({ rows, updates }: { rows: LiveIssue[]; updates: SprintUpdates }): VNode {
     const pick: GroupPick | null = pickUpdate(rows, updates);
     return (
         <div class="rd-active__pick">
-            {pick ? <Entry entry={pick.entry} about={`#${pick.issue.number} · ${savedLabel(pick.entry, pick.day)}`} /> : <p class="rd-active__none rd-text-small">No updates yet</p>}
+            {pick ? <Entry entry={pick.entry} about={`#${pick.issue.number} · ${savedLabel(pick.entry, pick.day)}`} /> : <NoUpdate notShown={rows.some((r) => updates.get(r.id) === NOT_SHOWN)} />}
         </div>
     );
 }
 
 // `updates` is null while they load and when they could not be read; nothing is said about them then.
-export function ActiveList({ issues, above, updates, pulls, current }: { issues: LiveIssue[]; above: LiveIssue[]; updates: Map<string, IssueUpdates> | null; pulls: Pulls; current: Repo | null }): VNode {
+export function ActiveList({ issues, above, updates, pulls, current }: { issues: LiveIssue[]; above: LiveIssue[]; updates: SprintUpdates | null; pulls: Pulls; current: Repo | null }): VNode {
     // Groups start open on each visit (D5).
     const [collapsed, setCollapsed] = useState<Set<string>>(new Set());
     const toggle = (id: string): void =>

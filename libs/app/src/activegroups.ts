@@ -2,7 +2,7 @@
 // shows (D10).
 import { badgeOf, type Badge, type ClosingPull } from "./activebadges.ts";
 import type { LiveIssue } from "./backlogload.ts";
-import type { IssueUpdates, UpdateEntry } from "./updatesread.ts";
+import { NOT_SHOWN, type IssueUpdates, type SprintUpdates, type UpdateEntry } from "./updatesread.ts";
 import { workItemKind } from "./workitemicon.tsx";
 
 export interface EpicGroup {
@@ -68,10 +68,11 @@ export function groupByEpic(sprint: LiveIssue[], above: LiveIssue[], pulls?: Map
 
 // The most recent update among the rows: the latest day, then a change before no change, then the
 // lowest issue number, then the engineer's name. Raiden keeps no save time, so the order is fixed.
-export function pickUpdate(rows: LiveIssue[], updates: Map<string, IssueUpdates>): GroupPick | null {
+// A row whose updates are not shown counts for nothing.
+export function pickUpdate(rows: LiveIssue[], updates: SprintUpdates): GroupPick | null {
     const candidates: GroupPick[] = rows.flatMap((issue) => {
-        const found: IssueUpdates | undefined = updates.get(issue.id);
-        return found ? found.entries.map((entry) => ({ issue, day: found.day, entry })) : [];
+        const found: IssueUpdates | typeof NOT_SHOWN | undefined = updates.get(issue.id);
+        return found && found !== NOT_SHOWN ? found.entries.map((entry) => ({ issue, day: found.day, entry })) : [];
     });
     candidates.sort(
         (a, b) =>

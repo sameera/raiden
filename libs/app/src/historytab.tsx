@@ -10,6 +10,7 @@ import { HistoryChart } from "./historychart.tsx";
 import { dayList, formatDate, gapRange, historySprint, loadHistory, runningSteps, type HistoryDay, type HistoryEntry, type HistoryRead, type HistorySprint, type HistoryUpdate, type RunningStep } from "./history.ts";
 import type { SprintAnswer } from "./issuefacts.tsx";
 import type { Sprint } from "./groomingsync.ts";
+import { NOT_A_MEMBER } from "./notmember.ts";
 import { localToday } from "./progress.ts";
 
 export interface HistoryView {
@@ -185,11 +186,19 @@ export function HistoryPanel({ view, closedOn, placement, epic, onRetry }: Histo
             </p>
         );
     }
+    // Trying again cannot give the person a role, so this one has no button (epic #393, D5).
+    if (!read.ok && read.why === "not-a-member") {
+        return (
+            <p class="rd-issue-sheet__status" role="status">
+                {NOT_A_MEMBER}
+            </p>
+        );
+    }
     if (!read.ok) {
         return (
             <div class="rd-history">
                 <p class="rd-issue-sheet__status" role="alert">
-                    {read.tooLong ? "This issue's history is too long to show." : "The history could not be loaded."}
+                    {read.why === "too-long" ? "This issue's history is too long to show." : "The history could not be loaded."}
                 </p>
                 <button type="button" class="rd-btn rd-btn--sm rd-history__retry" onClick={onRetry}>
                     Try again

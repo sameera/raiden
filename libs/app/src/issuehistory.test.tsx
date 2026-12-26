@@ -10,6 +10,7 @@ import type { GitHubRequest, GitHubResult } from "@raiden/shared";
 import { GatewayContext, type GitHubGateway } from "./gateway.ts";
 import { IssueSheetProvider, useIssueLayout, useIssueSheet, type IssueSprintData } from "./issuesheet.tsx";
 import type { HistoryUpdate } from "./history.ts";
+import { NOT_A_MEMBER } from "./notmember.ts";
 
 const TODAY: string = "2026-12-20";
 
@@ -234,6 +235,39 @@ describe("the History tab (story #395)", () => {
         await openHistory();
         expect(panel().querySelector('[role="alert"]')!.textContent).toContain("too long");
         expect(retry()).toBeDefined();
+    });
+
+    it("tells a person who is not a member what to ask for, with no Try again, and keeps the other tabs (393:G12, 393:G14)", async () => {
+        answers[4] = () => ({ ok: false, kind: "permission", reason: "not-a-member" });
+        await openHistory();
+        expect(text()).toBe(NOT_A_MEMBER);
+        expect(NOT_A_MEMBER).toContain("Only members can see updates on a public repository.");
+        expect(NOT_A_MEMBER).toContain("Ask for the triage role");
+        expect(NOT_A_MEMBER).toContain("on a personal repository, to be added as a collaborator");
+        expect(panel().querySelector("button, [role=\"alert\"]")).toBeNull();
+        await click(tab("Overview"));
+        expect(root.querySelector("#rd-issue-panel-overview")!.textContent).toContain("Body");
+        await click(tab("Planning"));
+        expect(selected()).toContain("Planning");
+    });
+
+    it("shows the failure and Try again, never the explanation, for every other failure (393:G13)", async () => {
+        const failures: GitHubResult[] = [
+            ...(["network", "rate-limit", "permission", "sign-in-needed", "other"] as const).map((kind): GitHubResult => ({ ok: false, kind })),
+            { ok: false, kind: "other", reason: "history-too-long" },
+            { ok: true, status: 200, body: {} },
+        ];
+        let at: number = 0;
+        answers[4] = () => failures[at]!;
+        await openHistory();
+        for (; at < failures.length; at++) {
+            if (at > 0) {
+                await click(retry()!);
+            }
+            expect(panel().querySelector("[role=\"alert\"]")!.textContent, `failure ${at}`).toMatch(/could not be loaded|too long/);
+            expect(text()).not.toContain("members");
+            expect(retry()).toBeDefined();
+        }
     });
 
     it("says No updates yet only after a read found none (364:G11)", async () => {

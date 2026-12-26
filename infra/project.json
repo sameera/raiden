@@ -18,7 +18,8 @@
             "inputs": [
                 "default",
                 "{workspaceRoot}/backend/**/*",
-                "{workspaceRoot}/scripts/emulator.sh"
+                "{workspaceRoot}/scripts/emulator.sh",
+                "{workspaceRoot}/docs/setup/deploy-aws.md"
             ],
             "options": {
                 "command": "vitest run --root infra --reporter=default --reporter=junit --outputFile.junit=../dist/test-reports/infra.xml",

@@ -2,7 +2,8 @@
 // current sprint. A sprint from the linked project is read from the project's items. Any other
 // sprint is read from Raiden's saved assignments, by issue identity. Both apply Grooming's
 // placement rule, then reads the issues above each one, and the answer counts only when every
-// request succeeded.
+// request succeeded. No issue is read until Raiden has said that the person may read the repository's
+// updates (epic #393, D3).
 import type { GitHubGateway } from "./gateway.ts";
 import type { Repo } from "./repo.tsx";
 import { syncGrooming, type Sprint, type SyncLoad, type SyncSource } from "./groomingsync.ts";
@@ -12,6 +13,7 @@ import { ITERATION, iterationOf, projectItemsSelection, readValues } from "./spr
 import { assignBands, shownBands } from "./bandrows.tsx";
 import { currentSprint, sprintFilter } from "./progress.ts";
 import type { LoadCause } from "./livebacklog.tsx";
+import { askAccess } from "./updatesread.ts";
 
 const PAGE: number = 100;
 
@@ -20,9 +22,11 @@ export type SyncAnswer = Extract<SyncLoad, { ok: true }>;
 // `sprint` is null when no sprint includes today; `next` then names the one that starts next.
 // `unreadable` counts the sprint's issues GitHub reported but would not show. `above` holds the
 // issues outside the sprint that sit above its issues. `today` is the lead's date of this load.
+// "not-a-member" is a public repository whose updates the person may not read.
 export type ActiveLoad =
     | { ok: true; sync: SyncAnswer; sprint: Sprint | null; next: Sprint | null; issues: LiveIssue[]; above: LiveIssue[]; unreadable: number; today: string }
-    | { ok: false; cause: LoadCause };
+    | { ok: false; cause: LoadCause }
+    | { ok: false; cause: "not-a-member" };
 
 interface SprintRead {
     // Every issue the read found that the backlog would list, with its iteration values.
@@ -240,11 +244,20 @@ async function readAbove(gateway: GitHubGateway, issues: LiveIssue[]): Promise<L
     return [...known.values()].filter((i) => !listed.has(i.id));
 }
 
-// One load of the page's list: the Grooming sync, the current sprint's issues, then what is above them.
+// One load of the page's list: the Grooming sync and the access question at once, the current sprint's issues, then what is above them.
 export async function loadActiveSprint(gateway: GitHubGateway, repo: Repo, today: string): Promise<ActiveLoad> {
-    const answer: SyncLoad = await syncGrooming(gateway, repo);
+    const syncing: Promise<SyncLoad> = syncGrooming(gateway, repo);
+    const access = await askAccess(gateway, repo, today);
+    // The refusal wins over any other failure, so it does not wait for the sync.
+    if (access === "not-a-member") {
+        return { ok: false, cause: access };
+    }
+    const answer: SyncLoad = await syncing;
     if (!answer.ok) {
         return answer;
+    }
+    if (access !== null) {
+        return { ok: false, cause: access };
     }
     // A Raiden Project reads no GitHub project, whatever else the answer carries.
     const sync: SyncAnswer = answer.onRaiden ? { ...answer, source: null, backlogProject: null } : answer;

@@ -71,11 +71,11 @@ async function open(gateway: FakeSprintGitHub, repo?: RepoStore, signIn?: SignIn
 }
 
 describe("opening Active Sprint", () => {
-    it("opens from the item under Grooming without changing the address, as the one current item (363:G46)", async () => {
+    it("opens from the first item, above Grooming, without changing the address, as the one current item (363:G46)", async () => {
         const before: string = location.href;
         await open(fakeSprintGitHub(world()));
         const labels = [...root.querySelectorAll(".rd-nav-item")].map((e) => e.getAttribute("aria-label"));
-        expect(labels.slice(1, 3)).toEqual(["Grooming", "Active Sprint"]);
+        expect(labels.slice(0, 2)).toEqual(["Active Sprint", "Grooming"]);
         expect(page()).not.toBeNull();
         expect(location.href).toBe(before);
         expect([...root.querySelectorAll(".rd-nav-item[aria-current=\"page\"]")].map((e) => e.getAttribute("aria-label"))).toEqual(["Active Sprint"]);

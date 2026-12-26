@@ -101,6 +101,16 @@ describe("GitHub client: the backend route (D1, G1)", () => {
         },
     );
 
+    it.each(["/updates/read", "/updates/history"])("carries the not-a-member cause of %s, apart from an unreadable repository (393:G5)", async (path: string) => {
+        const ask = async (error: string): Promise<unknown> => {
+            const { fetchFn } = fake(() => new Response(JSON.stringify({ error }), { status: 403 }));
+            const client = createGitHubClient({ settings, records: memory(signed), fetch: fetchFn, now: () => 0 });
+            return client.request({ to: "backend", path, method: "POST", body: {} });
+        };
+        expect(await ask("not-a-member")).toEqual({ ok: false, kind: "permission", reason: "not-a-member" });
+        expect(await ask("cannot-read")).toEqual({ ok: false, kind: "permission" });
+    });
+
     it("never passes on an unknown cause text from the backend", async () => {
         const { fetchFn } = fake(() => new Response(JSON.stringify({ error: "token ghu_123 bad" }), { status: 403 }));
         const client = createGitHubClient({ settings, records: memory(signed), fetch: fetchFn, now: () => 0 });

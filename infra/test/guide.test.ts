@@ -44,6 +44,16 @@ describe("deployment guide", () => {
         expect(section(/update the web view/i)).toContain("pnpm aws:update-web");
     });
 
+    it("says to update the backend before the web view for members-only updates, and what rolling back opens (393:G20)", () => {
+        const flat: string = section(/update the backend/i).replace(/\s+/g, " ");
+        const start: number = flat.indexOf("When a release limits daily updates on a public repository to its members");
+        expect(start).toBeGreaterThanOrEqual(0);
+        const text: string = flat.slice(start);
+        expect(text).toMatch(/^[^:]*update the backend before the web view: run `pnpm aws:update-backend`, then `pnpm aws:update-web`/);
+        expect(text).toContain("A newer web view in front of an older backend cannot open Active Sprint for anyone");
+        expect(text).toContain("Rolling the backend back opens the updates on a public repository to every signed-in GitHub user again");
+    });
+
     it("gives the recovery for new backend code that fails its health check (R2)", () => {
         expect(section(/update the backend/i)).toMatch(/previous commit/i);
     });

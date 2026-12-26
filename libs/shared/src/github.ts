@@ -27,6 +27,7 @@ export type GitHubFailureKind = "sign-in-needed" | "network" | "rate-limit" | "p
 // an iteration create after which an earlier iteration was missing or changed (story #217).
 // "objective-limit", "unknown-objective" and "objectives-changed" are a refused objective change (epic #263).
 // "unknown-milestone", "milestone-closed" and "milestone-undated" are a refused sprint placement (epic #311).
+// "not-a-member" is a refused read of the daily updates of a public repository (epic #393).
 export const BACKEND_REASONS = [
     "project-unreadable",
     "unknown-sprint",
@@ -35,6 +36,7 @@ export const BACKEND_REASONS = [
     "project-write-refused",
     "title-taken",
     "history-too-long",
+    "not-a-member",
     "milestone-write-refused",
     "iterations-changed",
     "objective-limit",
