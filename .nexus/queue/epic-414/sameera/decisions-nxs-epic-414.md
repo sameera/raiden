@@ -12,3 +12,8 @@
 - **Choice:** An issue is marked when its placed sprint ended before today, and only listed issues have a placed sprint.
 - **Why:** The rule needs no current sprint, so it also holds between sprints (#417), and an unlisted epic or initiative can never be marked.
 - **Refuted alternative:** Mark every listed issue whose sprint is not the current one.
+
+## 2026-12-26 — One read path with and without a current sprint
+- **Choice:** `loadActiveSprint` takes a null sprint through the same reads, join and placement, and the page draws one branch with the message above it.
+- **Why:** Notes, retries, the list and the failure causes then cannot differ between sprints (417, D9).
+- **Refuted alternative:** A separate carried-only load and page branch for days without a sprint.

@@ -131,7 +131,8 @@ describe("the current sprint's issues", () => {
             const listed: string[] = answer.issues.map((i) => i.id);
             expect(new Set(listed).size, `seed ${seed}`).toBe(listed.length);
             if (!answer.sprint) {
-                expect(listed, `seed ${seed}`).toEqual([]);
+                // Between sprints only carried issues are listed (epic #414, D9).
+                expect(answer.issues.filter((i) => i.state !== "OPEN" || answer.placed.get(i.id)!.end >= TODAY), `seed ${seed}`).toEqual([]);
                 continue;
             }
             // The expectation, stated over the world itself.

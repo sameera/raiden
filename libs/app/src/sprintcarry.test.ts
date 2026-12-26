@@ -548,3 +548,53 @@ describe("what the carried issues leave as it was", () => {
         }
     });
 });
+
+// The same worlds between sprints: every sprint that includes today starts later instead.
+function betweenSprints(seed: number): FakeWorld {
+    const world: FakeWorld = randomWorld(seed);
+    return { ...world, sprints: world.sprints.map((s) => (s.start <= TODAY && TODAY <= s.end ? { ...s, start: day(20), end: day(30) } : s)) };
+}
+
+describe("between two sprints", () => {
+    it("reads the carried issues Grooming's carry-over band shows, in every mode, across worlds (414:G19, 414:G1)", async () => {
+        const seen: Set<Mode> = new Set();
+        for (const seed of WORLDS) {
+            const world: FakeWorld = betweenSprints(seed);
+            const want: number[] = await groomingCarried(world);
+            const gateway = fakeSprintGitHub(world);
+            const answer = await load(gateway);
+            expect(answer.sprint, `seed ${seed}`).toBeNull();
+            expect(answer.next, `seed ${seed}`).not.toBeNull();
+            expect(numbers(answer.issues), `seed ${seed}`).toEqual(want);
+            expect(numbers(carried(answer)), `seed ${seed}`).toEqual(want);
+            if (world.onRaiden) {
+                expect(gateway.operations, `seed ${seed}`).not.toContain("ActiveSprintItems");
+                expect(gateway.requests.some((r) => (r.body as { query?: string }).query?.includes("projectItems")), `seed ${seed}`).toBe(false);
+            }
+            if (want.length > 0) {
+                seen.add(MODES[seed % 4]!);
+            }
+        }
+        expect([...seen].sort()).toEqual([...MODES].sort());
+    });
+
+    it("reads no issue when no sprint has ended (414:G20)", async () => {
+        for (const linked of [true, false]) {
+            const gateway = fakeSprintGitHub({ linked, sprints: [linked ? LATER : raiden(LATER)], issues: [{ number: 1, iteration: 4 }], assignments: [[1, 4]] });
+            expect((await load(gateway)).issues).toEqual([]);
+            expect(gateway.operations).toEqual(["sync", "access"]);
+        }
+    });
+
+    it("counts every hidden issue saved for or naming an ended sprint as one that may be closed (414:G22)", async () => {
+        for (const linked of [true, false]) {
+            const answer = await load(fakeSprintGitHub({
+                linked,
+                sprints: linked ? [PAST, LATER] : [raiden(PAST), raiden(LATER)],
+                issues: [{ number: 1, iteration: 2, hidden: true }, { number: 2, iteration: 4, hidden: true }],
+                assignments: linked ? [] : [[1, 2]],
+            }));
+            expect([answer.unreadable, answer.unreadableEnded], `linked ${linked}`).toEqual([0, 1]);
+        }
+    });
+});

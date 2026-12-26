@@ -1,5 +1,6 @@
-// The Active Sprint page (epic #363, stories #384, #385 and #386). With a current sprint it lists that sprint's
-// issues and the open ones carried over from ended sprints (epic #414, story #415). It reads everything again each time it opens, on
+// The Active Sprint page (epic #363, stories #384, #385 and #386). It lists the current sprint's
+// issues and the open ones carried over from ended sprints (epic #414, story #415). With no current
+// sprint it says so, names the next one and lists the carried issues below (story #417, D9). It reads everything again each time it opens, on
 // Try again and when the repository changes, keeps the answer in page memory only and writes
 // nothing (D1). The list shows as soon as it is complete; the updates and pull requests load after it
 // and each can fail and be tried again alone. A person who is not a member of a public repository sees
@@ -139,12 +140,13 @@ export function ActiveSprintPage({ live }: { live: LiveSource }): VNode {
                         Try again
                     </button>
                 </>
-            ) : !load.sprint ? (
-                <p class="rd-page__placeholder" role="status">
-                    {`There is no current sprint. ${load.next ? `The next sprint, ${load.next.name}, starts ${shortDate(load.next.start)}.` : "No next sprint is planned."}`}
-                </p>
             ) : (
                 <>
+                    {!load.sprint && (
+                        <p class="rd-page__placeholder" role="status">
+                            {`There is no current sprint. ${load.next ? `The next sprint, ${load.next.name}, starts ${shortDate(load.next.start)}.` : "No next sprint is planned."}`}
+                        </p>
+                    )}
                     {load.unreadable > 0 && (
                         <p class="rd-lb-unreadable rd-text-small" role="note">
                             {load.unreadable === 1
@@ -184,10 +186,10 @@ export function ActiveSprintPage({ live }: { live: LiveSource }): VNode {
                             </button>
                         </div>
                     )}
-                    {load.issues.length === 0 ? (
-                        <p class="rd-page__placeholder">No issues to show in this sprint.</p>
-                    ) : (
+                    {load.issues.length > 0 ? (
                         <ActiveList issues={load.issues} above={load.above} carried={carriedFrom(load.issues, load.placed, load.today)} updates={updates} pulls={unread ? "unread" : pulls} current={repo} />
+                    ) : (
+                        load.sprint && <p class="rd-page__placeholder">No issues to show in this sprint.</p>
                     )}
                 </>
             )}
