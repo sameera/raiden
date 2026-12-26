@@ -1,6 +1,6 @@
 ---
 concept: active-sprint-update-requests
-source_sha: 1eff2722df40c0d24c4cb25e5b149382349ab916
+source_sha: 969fdacff267474cdc87ba1c4f59f053636dda53
 generated: 2026-12-26
 ---
 
@@ -9,11 +9,12 @@ generated: 2026-12-26
 
 # Code Anchors: Active Sprint Update Requests
 
-- `libs/app/src/activelist.tsx` — decides which rows and headings ask, and shows the missing and late messages (#412)
-- `libs/app/src/activesprint.tsx` — reads updates for the epics that head issues from outside the sprint (#412)
-- `libs/app/src/activegroups.ts` — the groups that decide whether an issue is under an epic (#412)
+- `libs/app/src/activelist.tsx` — decides which rows and headings ask, and shows the missing and late messages (#419)
+- `libs/app/src/activesprint.tsx` — reads updates for the epics that head issues without being listed (#419)
+- `libs/app/src/activegroups.ts` — the groups that decide whether an issue is under an epic (#419)
 - `libs/app/src/storyupdates.test.tsx` — tests of issues under an epic, collapsed groups, issues with no epic, initiatives and the History tab (#412)
 - `libs/app/src/epicupdates.test.tsx` — tests of missing and late messages on epic headings (#412)
 - `libs/app/src/activeupdates.test.tsx` — late message and time tests (#412)
 - `docs/setup/daily-updates.md` — tells engineers which issue to name (#412)
 - `backend/internal/handler/update_test.go` — checks that the published page says which issue to name (#412)
+- `libs/app/src/activecarry.test.tsx` — tests of messages on carried epics, initiatives and issues (#419)

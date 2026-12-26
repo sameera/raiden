@@ -4,7 +4,7 @@
 
 # Concept Atlas
 
-Orientation map of the concept store — 96 active concepts. Each links to its full page
+Orientation map of the concept store — 97 active concepts. Each links to its full page
 (behavior, invariants, decision history); code locations live in the matching
 `.nexus/anchors/<slug>.md` sidecar.
 
@@ -21,6 +21,7 @@ Orientation map of the concept store — 96 active concepts. Each links to its f
 - [Live Backlog Rows](../.nexus/concepts/live-backlog-rows.md) — The live backlog shows each loaded issue once as a row, under a crumb of its parent issues, which live-backlog-crumbs describes.
 - [Raiden Project](../.nexus/concepts/raiden-project.md) — A Raiden Project is a repository whose sprints and planning Raiden keeps in its own records, with no GitHub project read or written.
 - [Sprint Objectives](../.nexus/concepts/sprint-objectives.md) — Each sprint card in Grooming shows the sprint's ranked objectives under its optional sprint goal.
+- [Active Sprint Page](../.nexus/concepts/active-sprint-page.md) — The Active Sprint page lists every open and closed issue in the current sprint, and every open issue whose sprint ended before today, in the extension and the web view.
 - [Grooming Issue Lookup](../.nexus/concepts/grooming-issue-lookup.md) — When the lead types an issue number in the Grooming filter and no row or crumb on screen has that number, Grooming reads that issue from GitHub as the signed-in lead and shows it as a found row.
 - [Grooming Issue View Sheet](../.nexus/concepts/grooming-issue-sheet.md) — On Grooming and on the Active Sprint page, a plain click on an issue opens the Issue View sheet, which shows the issue without leaving Raiden.
 - [Grooming Side Sheet](../.nexus/concepts/grooming-side-sheet.md) — Grooming lists the issues with no sprint in a side sheet beside the bands, not in a band.
@@ -32,17 +33,17 @@ Orientation map of the concept store — 96 active concepts. Each links to its f
 - [Sprint Goals](../.nexus/concepts/sprint-goals.md) — Each sprint card in Grooming carries at most one sprint goal: one line of plain text that Raiden's backend saves in its own records, never in GitHub.
 - [Web View Repository Picker](../.nexus/concepts/web-repository-picker.md) — In the web view, a breadcrumb in the banner opens a menu that lets a signed-in person pick the repository.
 - [Web View Sign-Out](../.nexus/concepts/web-view-sign-out.md) — A signed-in person can choose Sign out in the avatar menu of the web view's banner, or, in framed mode, in the sidebar.
-- [Active Sprint Page](../.nexus/concepts/active-sprint-page.md) — The Active Sprint page lists every open and closed issue in the current sprint, in the extension and the web view.
 - [All Projects View](../.nexus/concepts/all-projects-view.md) — In the web view, a lead can pick All Projects and see Grooming across every repository they can reach that already has sprint records in Raiden.
+- [Grooming Carry-over Band](../.nexus/concepts/grooming-carry-over-band.md) — Grooming shows the open issues of every sprint that ended before today in one collapsible band at the top of the band view.
 - [Grooming Parent Drops](../.nexus/concepts/grooming-parent-drops.md) — When a lead drops a parent row on another band, the parent moves with every open issue below it that was in step with it: in the same sprint, or in no sprint.
 - [Raiden Sprints](../.nexus/concepts/raiden-sprints.md) — In a repository with no linked project that supplies sprints, a lead with the maintain or admin role creates sprints in Grooming and edits their name and dates.
 - [All Projects Load](../.nexus/concepts/all-projects-load.md) — All Projects finds the person's repositories that already have sprint records in Raiden, then loads each one with the same reads its own Grooming page uses.
 - [Framed Web View](../.nexus/concepts/framed-web-view.md) — A team's web view runs in framed mode when the Raiden tab on github.com frames it.
-- [Grooming Carry-over Band](../.nexus/concepts/grooming-carry-over-band.md) — Grooming shows the open issues of every sprint that ended before today in one collapsible band at the top of the band view.
 - [Grooming Unlisted Children](../.nexus/concepts/grooming-unlisted-children.md) — After every move to another band, Grooming asks GitHub for the open children the backlog did not load, and moves those that were in step with their parent.
 - [Issue View Sheet Parent and Planning Facts](../.nexus/concepts/issue-sheet-relations.md) — The Issue View sheet names the shown issue's parent, and its Planning tab states four facts: Parent, Sprint, Sub-issues and Blocked by.
 - [Issue View Sheet Tabs](../.nexus/concepts/issue-sheet-tabs.md) — The Issue View sheet shows an issue's type glyph and title, a strip with its state, its Nexus pipeline labels and its parent, and four tabs: Overview, Sub-issues, Planning and History.
 - [Project Iteration Write](../.nexus/concepts/project-iteration-write.md) — The iteration write is one of Raiden's GitHub writes, which raiden-github-writes lists.
+- [Active Sprint Epic Groups and Badges](../.nexus/concepts/active-sprint-groups.md) — The Active Sprint page puts each listed issue, current or carried over, under the first epic above it.
 - [Grooming Band Order](../.nexus/concepts/grooming-band-order.md) — Raiden saves the order of the rows in Raiden sprint bands and the side sheet.
 - [Grooming GitHub Links](../.nexus/concepts/grooming-github-links.md) — On the Grooming page, each initiative and epic issue reference opens that issue on GitHub in a new tab.
 - [Grooming Milestone Headers](../.nexus/concepts/grooming-milestone-headers.md) — In the Grooming band view, the sprint bands sit under headers for the milestones that contain them.
@@ -53,7 +54,6 @@ Orientation map of the concept store — 96 active concepts. Each links to its f
 - [Project Iteration Create](../.nexus/concepts/project-iteration-create.md) — In a repository with a recorded sync source, the New sprint form adds an iteration to that source's iteration field in GitHub, as the signed-in lead.
 - [Sprint Milestone Choice](../.nexus/concepts/sprint-milestone-choice.md) — A lead with the maintain or admin role can drag a sprint in Grooming into an open milestone that has a due date, or onto "No milestone".
 - [Sprint Objective Writes](../.nexus/concepts/sprint-objective-writes.md) — A goal editor's page sends each objective edit to Raiden's backend as one change: add, change text, remove or move.
-- [Active Sprint Epic Groups and Badges](../.nexus/concepts/active-sprint-groups.md) — The Active Sprint page puts each sprint issue under the first epic above it.
 - [Active Sprint Updates](../.nexus/concepts/active-sprint-updates.md) — Each issue and epic heading on the Active Sprint page shows its latest day's saved updates, one for each engineer, in the engineer's own words as plain text.
 - [Backend Sign-In Settings](../.nexus/concepts/backend-settings.md) — On AWS, the backend's GitHub App settings live in three secret stores in the team's account, in Secrets Manager or SSM Parameter Store.
 - [Backlog Project](../.nexus/concepts/backlog-project.md) — The backlog project is the linked GitHub project whose open issues the Grooming backlog lists.
@@ -79,6 +79,7 @@ Orientation map of the concept store — 96 active concepts. Each links to its f
 - [Terminal Sign-In](../.nexus/concepts/terminal-sign-in.md) — An engineer's terminal tool signs in with GitHub's device flow, through a second GitHub App that the team registers only for terminals.
 - [Timeline Milestone Status](../.nexus/concepts/timeline-milestone-status.md) — On the Timeline, each open milestone with a due date shows exactly one status: Overdue, In progress, Next or Planned, checked in that order.
 - [Web View Connections](../.nexus/concepts/web-view-connections.md) — The extension keeps a local map from each repository owner to the address of that owner's web view.
+- [Active Sprint Carried-over Issues](../.nexus/concepts/active-sprint-carry-over.md) — The Active Sprint page also lists every open issue whose sprint ended before today, so a lead sees all open sprint work in one place.
 - [Active Sprint Update Requests](../.nexus/concepts/active-sprint-update-requests.md) — The Active Sprint page asks for progress once for each epic, on the epic's heading.
 - [Backend Settings Command](../.nexus/concepts/backend-settings-command.md) — A lead runs one command in a terminal to enter the backend's GitHub App settings.
 - [Built-in Web View Addresses](../.nexus/concepts/built-in-web-view-addresses.md) — A team may build web view addresses into the extension, so the Raiden tab shows those web views with no setup.

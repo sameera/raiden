@@ -1,6 +1,6 @@
 ---
 concept: active-sprint-updates
-source_sha: 1eff2722df40c0d24c4cb25e5b149382349ab916
+source_sha: 969fdacff267474cdc87ba1c4f59f053636dda53
 generated: 2026-12-26
 ---
 
@@ -9,10 +9,11 @@ generated: 2026-12-26
 
 # Code Anchors: Active Sprint Updates
 
-- `libs/app/src/activelist.tsx` — shows each row's and heading's updates, the last change, the collapsed pick and "Updates are not shown" (#412)
-- `libs/app/src/activegroups.ts` — the collapsed group's pick (#412)
+- `libs/app/src/activelist.tsx` — shows each row's and heading's updates, the last change, the collapsed pick and "Updates are not shown" (#419)
+- `libs/app/src/activegroups.ts` — the collapsed group's pick (#419)
 - `libs/app/src/updatesread.ts` — reads the answer into updates and marks a refused repository's issues (#406)
 - `libs/app/src/activeupdates.test.tsx` — update display and collapsed group tests (#412)
-- `libs/app/src/activesprint.tsx` — reads updates for issues and outside epics together, and the note that names refused repositories (#412)
+- `libs/app/src/activesprint.tsx` — reads updates for listed issues and the epics that head them together, and the note that names refused repositories (#419)
 - `libs/app/src/updatesread.test.ts` — tests of refused repositories and failed requests (#406)
 - `libs/app/src/epicupdates.test.tsx` — tests of epic headings, refused repositories and failed reads (#412)
+- `libs/app/src/activecarry.test.tsx` — tests of updates on carried issues (#419)

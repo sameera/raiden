@@ -2,7 +2,7 @@
 title: Grooming Sprint Assignments
 aliases: [sprint assignment, move issue to sprint, unsynced with GitHub flag, sprint move, no-sprint mark]
 touches: [grooming-sprint-bands, live-backlog-rows, grooming-sync, sprint-goals, raiden-sprints, grooming-side-sheet, grooming-sprint-moves, grooming-parent-drops, project-iteration-write, grooming-band-order, raiden-project, sprint-milestone-choice, grooming-issue-lookup, grooming-unlisted-children, grooming-move-saves, active-sprint-page]
-last_updated_by: "#363"
+last_updated_by: "#414"
 status: active
 verification: verified
 ---
@@ -46,7 +46,7 @@ A drop on the side sheet saves the explicit no-sprint mark, so the issue stays t
 - [grooming-issue-lookup](grooming-issue-lookup.md) — a found issue is placed by this page's rule, but it is never moved or saved.
 - [grooming-unlisted-children](grooming-unlisted-children.md) — each child the backlog did not load is placed by this page's rule and saved through its one-issue save.
 - [grooming-move-saves](grooming-move-saves.md) — that page decides when each one-issue save runs and how its failure is reported.
-- [active-sprint-page](active-sprint-page.md) — that page places issues by this rule and reads Raiden sprints from these assignments.
+- [active-sprint-page](active-sprint-page.md) — that page places current and carried-over issues by this rule, and reads Raiden sprints from these assignments, except an ended one when a linked project supplies sprints.
 
 ## Decision Log
 
@@ -79,3 +79,6 @@ Invariant 6 is rewritten, because a parent move now leaves a child that was in a
 
 ### 2026-12-25 — #363 — Reciprocal link from active-sprint-page
 The Active Sprint page applies the same placement rule, so it agrees with Grooming.
+
+### 2026-12-26 — #414 — The Active Sprint page also places carried-over issues by this rule
+The page now lists open issues from ended sprints. When a linked project supplies sprints, it finds the ones saved for an ended Raiden sprint among the project's open items. The rule and the saved assignments do not change. Refuted alternative: none.

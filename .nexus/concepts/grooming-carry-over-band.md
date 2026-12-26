@@ -1,8 +1,8 @@
 ---
 title: Grooming Carry-over Band
 aliases: [carry-over band, carried over, carried issue, carry count, carry group, ended sprint with open issues]
-touches: [grooming-sprint-bands, milestone-sprint-placement, grooming-milestone-headers, grooming-sprint-moves, grooming-issue-lookup, all-projects-view, grooming-saved-order-display]
-last_updated_by: "#363"
+touches: [grooming-sprint-bands, milestone-sprint-placement, grooming-milestone-headers, grooming-sprint-moves, grooming-issue-lookup, all-projects-view, grooming-saved-order-display, active-sprint-carry-over]
+last_updated_by: "#414"
 status: active
 verification: verified
 ---
@@ -41,6 +41,7 @@ A lead moves an issue out to a sprint band or the side sheet. The band takes no 
 - [grooming-issue-lookup](grooming-issue-lookup.md) — the band, while collapsed, still shows the ended sprint that holds a found row.
 - [all-projects-view](all-projects-view.md) — All Projects applies the carry-over rule inside each origin.
 - [grooming-saved-order-display](grooming-saved-order-display.md) — a saved row order for an ended sprint still applies to its rows inside the band.
+- [active-sprint-carry-over](active-sprint-carry-over.md) — the Active Sprint page lists the same open issues, in its epic groups instead of a band.
 
 ## Decision Log
 
@@ -55,3 +56,6 @@ The all-projects-view page names this page as a neighbour, so this page names it
 
 ### 2026-12-25 — #363 — Reciprocal link from grooming-saved-order-display
 The link about saved row order moved from grooming-band-order to the page that now says how an order applies.
+
+### 2026-12-26 — #414 — Reciprocal link from active-sprint-carry-over
+The new active-sprint-carry-over page names this page as a neighbour, so this page names it back. The band and its rules do not change.
