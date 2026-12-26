@@ -277,9 +277,10 @@ async function readCurrent(gateway: GitHubGateway, repo: Repo, sync: SyncAnswer,
         const sprints: Sprint[] = [...(sprint ? [sprint] : []), ...(source === null ? ended : [])];
         return readAssigned(gateway, repo, sync, new Set(sprints.map((s) => s.id)), sprint?.id ?? null);
     }
-    // Under the filter GitHub has already said the item is in the sprint.
+    // The filter matches by name, which another sprint can share, so an iteration GitHub still shows
+    // decides. With none shown, the filter's word stands.
     const filter: string | null = sprintFilter(source, sprint);
-    const read = await readProjectItems(gateway, repo, sync, source, filter, (values) => filter !== null || inIteration(values, sprint));
+    const read = await readProjectItems(gateway, repo, sync, source, filter, (values) => (filter !== null && values.length === 0) || inIteration(values, sprint));
     return { candidates: read.candidates, unreadable: read.hidden, unreadableEnded: 0 };
 }
 

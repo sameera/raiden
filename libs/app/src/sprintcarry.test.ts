@@ -424,6 +424,26 @@ describe("hidden issues", () => {
         }
     });
 
+    it("counts a hidden issue under its own sprint when an ended or later sprint shares the current one's name, across worlds (414:G8, 414:G7)", async () => {
+        let shared: number = 0;
+        for (let seed = 1; seed <= 120; seed++) {
+            const random: Random = seeded(seed);
+            const sprints: FakeSprint[] = [NOW, PAST, OLD, LATER].map((s) => ({ ...s, name: s === NOW || chance(random, 60) ? "Sprint" : undefined }));
+            const issues: FakeIssue[] = Array.from({ length: random(20) }, (_, at) => {
+                const iteration: number | null = pick(random, [1, 2, 3, 4, null]);
+                const hidden: boolean = chance(random, 60);
+                // The filter alone places a hidden issue whose value GitHub refuses.
+                return { number: at + 1, iteration, hidden, state: chance(random, 30) ? "CLOSED" : "OPEN", valueRefused: hidden && iteration === 1 && chance(random, 30) ? "FORBIDDEN" : undefined };
+            });
+            const answer = await load(fakeSprintGitHub({ linked: true, sprints, issues, pageSize: 1 + random(6), fieldName: "Sprint" }));
+            const inEnded: FakeIssue[] = issues.filter((i) => i.hidden && (i.iteration === 2 || i.iteration === 3));
+            expect(answer.unreadable, `seed ${seed}`).toBe(issues.filter((i) => i.hidden && i.iteration === 1).length);
+            expect(answer.unreadableEnded, `seed ${seed}`).toBe(inEnded.filter((i) => i.state === "OPEN").length);
+            shared += inEnded.filter((i) => sprints[i.iteration! - 1]!.name === "Sprint").length;
+        }
+        expect(shared).toBeGreaterThan(0);
+    });
+
     it("does not count a hidden open item whose value is refused (414:G7)", async () => {
         for (const fieldName of ["Sprint", "My Sprint", ""]) {
             const answer = await load(fakeSprintGitHub({ linked: true, fieldName, sprints: [NOW, PAST], issues: [{ number: 1, iteration: 2, hidden: true, valueRefused: "FORBIDDEN" }] }));
