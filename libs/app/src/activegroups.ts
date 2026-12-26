@@ -6,7 +6,8 @@ import { NOT_SHOWN, type IssueUpdates, type SprintUpdates, type UpdateEntry } fr
 import { workItemKind } from "./workitemicon.tsx";
 
 export interface EpicGroup {
-    // Null for the group of issues with no epic.
+    initiative?: LiveIssue;
+    // A standalone sprint initiative also heads its own group. Null for the group of issues with no epic.
     epic: LiveIssue | null;
     // The epic is itself in the sprint, so its heading shows its own update.
     inSprint: boolean;
@@ -19,7 +20,7 @@ export interface GroupPick {
     entry: UpdateEntry;
 }
 
-const isEpic = (issue: LiveIssue): boolean => workItemKind(issue.issueType ?? null, issue.labels ?? []) === "epic";
+const kindOf = (issue: LiveIssue) => workItemKind(issue.issueType ?? null, issue.labels ?? []);
 const byNumber = (a: LiveIssue, b: LiveIssue): number => a.number - b.number || a.repo.localeCompare(b.repo);
 
 const statusOrder: Record<Badge, number> = { "To do": 0, "Needs design": 1, "In progress": 2, "In review": 3, Done: 4 };
@@ -30,11 +31,11 @@ const statusOrder: Record<Badge, number> = { "To do": 0, "Needs design": 1, "In 
 export function groupByEpic(sprint: LiveIssue[], above: LiveIssue[], pulls?: Map<string, ClosingPull[]>): EpicGroup[] {
     const listed: Set<string> = new Set(sprint.map((i) => i.id));
     const byId: Map<string, LiveIssue> = new Map([...above, ...sprint].map((i) => [i.id, i]));
-    const epicAbove = (issue: LiveIssue): LiveIssue | null => {
+    const ancestor = (issue: LiveIssue, kind: "epic" | "initiative"): LiveIssue | null => {
         const seen: Set<string> = new Set([issue.id]);
         let at: LiveIssue | undefined = issue.parentId === null ? undefined : byId.get(issue.parentId);
         while (at && !seen.has(at.id)) {
-            if (isEpic(at)) {
+            if (kindOf(at) === kind) {
                 return at;
             }
             seen.add(at.id);
@@ -50,16 +51,30 @@ export function groupByEpic(sprint: LiveIssue[], above: LiveIssue[], pulls?: Map
     };
     const none: LiveIssue[] = [];
     for (const issue of sprint) {
-        if (isEpic(issue)) {
+        const kind = kindOf(issue);
+        if (kind === "initiative") continue;
+        if (kind === "epic") {
             groupOf(issue);
             continue;
         }
-        const epic: LiveIssue | null = epicAbove(issue);
+        const epic: LiveIssue | null = ancestor(issue, "epic");
         if (epic) {
             groupOf(epic).rows.push(issue);
         } else {
             none.push(issue);
         }
+    }
+    // Include epics represented only by sprint rows before deciding which initiatives stand alone.
+    const represented = new Set<string>();
+    for (const group of groups.values()) {
+        const initiative = ancestor(group.epic!, "initiative");
+        if (initiative) {
+            group.initiative = initiative;
+            represented.add(initiative.id);
+        }
+    }
+    for (const issue of sprint) {
+        if (kindOf(issue) === "initiative" && !represented.has(issue.id)) groupOf(issue);
     }
     const status = (epic: LiveIssue): number => statusOrder[badgeOf(epic, pulls?.get(epic.id) ?? [])];
     const headed: EpicGroup[] = [...groups.values()].sort((a, b) => status(a.epic!) - status(b.epic!) || byNumber(a.epic!, b.epic!));

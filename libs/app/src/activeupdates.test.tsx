@@ -76,6 +76,20 @@ const updateRequests = (gateway: FakeSprintGitHub): GitHubRequest[] => gateway.r
 const failing = (operationName: string, when: () => boolean): FakeWorld["fail"] => (_, operation) => (when() && operation === operationName ? { ok: false, kind: "rate-limit" } : undefined);
 
 describe("epic groups", () => {
+    it("shares initiative headers across adjacent epics and sorts standalone initiatives by status", async () => {
+        const issues = [
+            issue(361, { issueType: "Initiative" }),
+            issue(362, { issueType: "Epic", parent: 361 }),
+            issue(363, { issueType: "Epic", parent: 361 }),
+            issue(364, { issueType: "Epic", parent: 361, state: "CLOSED" }),
+            issue(360, { labels: ["initiative", "in-progress"] }),
+        ];
+        await open(fakeSprintGitHub(world({ issues, updates: { 361: said("initiative update") } })));
+        expect(groups().map((g) => g.dataset.epic)).toEqual(["362", "363", "360", "364"]);
+        expect(groups().map((g) => g.querySelector(".rd-lb-head")?.textContent?.includes("Issue 361"))).toEqual([true, undefined, undefined, true]);
+        expect(text().split("initiative update")).toHaveLength(2);
+    });
+
     it("heads each group with the nearest epic, in status order, and ends with the issues that have none (363:G11, 363:G12, 363:G15)", async () => {
         await open(fakeSprintGitHub(world()));
         expect(groups().map((g) => g.dataset.epic)).toEqual(["20", "5", "none"]);

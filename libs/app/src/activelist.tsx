@@ -141,15 +141,29 @@ export function ActiveList({ issues, above, updates, pulls, current }: { issues:
             }
             return next;
         });
+    const groups = groupByEpic(issues, above, pulls instanceof Map ? pulls : undefined);
+    const pendingUpdates = new Set(issues.map((issue) => issue.id));
     return (
         <ul class="rd-lb-list">
-            {groupByEpic(issues, above, pulls instanceof Map ? pulls : undefined).map((group: EpicGroup) => {
+            {groups.map((group: EpicGroup, index) => {
+                const initiative = group.initiative;
+                const showHeader = initiative && groups[index - 1]?.initiative?.id !== initiative.id;
                 const epic: LiveIssue | null = group.epic;
                 // Only an epic group with rows can be collapsed (D10).
                 const foldable: boolean = epic !== null && group.rows.length > 0;
                 const folded: boolean = epic !== null && collapsed.has(epic.id);
                 return (
                     <li class="rd-active__group" key={epic?.id ?? "none"} data-epic={epic?.number ?? "none"}>
+                        {showHeader && (
+                            <div class="rd-lb-head rd-text-small">
+                                <span class="rd-lb-crumb">
+                                    <LiveRef issue={initiative} current={current} closed={initiative.state === "CLOSED"} separateIcon />
+                                </span>
+                                {updates && pendingUpdates.delete(initiative.id) && (
+                                    <Updates issue={initiative} update={updates.get(initiative.id)} />
+                                )}
+                            </div>
+                        )}
                         <div class="rd-bl-row rd-active__head">
                             {foldable ? (
                                 <button type="button" class="rd-lb-toggle" aria-label={`${folded ? "Expand" : "Collapse"} epic #${epic!.number}`} aria-expanded={!folded} onClick={() => toggle(epic!.id)}>
