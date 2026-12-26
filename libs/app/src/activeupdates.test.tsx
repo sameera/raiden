@@ -114,13 +114,12 @@ describe("epic groups", () => {
         expect(group(20).querySelector(".rd-active__own")!.textContent).toContain("epic words");
     });
 
-    it("shows no update on the heading of an epic outside the sprint, and asks for none (363:G14, 363:G32)", async () => {
+    it("shows the update of an epic outside the sprint on its heading, and asks for no other issue outside it (408:G1, 363:G32)", async () => {
         const gateway = fakeSprintGitHub(world({ updates: { 5: said("outside words") } }));
         await open(gateway);
-        expect(group(5).querySelector(".rd-active__own")).toBeNull();
-        expect(text()).not.toContain("outside words");
+        expect(group(5).querySelector(".rd-active__own")!.textContent).toContain("outside words");
         const body = updateRequests(gateway).map((r) => r.body as { issues: string[] });
-        expect(body.flatMap((b) => b.issues).sort()).toEqual(["I_11", "I_12", "I_20", "I_21", "I_30"]);
+        expect(body.flatMap((b) => b.issues).sort()).toEqual(["I_11", "I_12", "I_20", "I_21", "I_30", "I_5"]);
     });
 
     it("leaves out an epic GitHub will not show and keeps the list (363:G7)", async () => {
@@ -188,7 +187,7 @@ describe("updates on a row", () => {
         expect(text()).not.toContain("No updates yet");
         await act(async () => release());
         await settle();
-        expect(row(11).textContent).toContain("No updates yet");
+        expect(row(30).textContent).toContain("No updates yet");
     });
 
     it("keeps the issues when updates cannot be read, says they are missing and reads only them again (363:G22)", async () => {
@@ -258,10 +257,10 @@ describe("a collapsed group", () => {
         expect(group(5).querySelector(".rd-active__pick")).toBeNull();
     });
 
-    it("says No updates yet when its rows have none (363:G23)", async () => {
+    it("says nothing about its rows when they have no update (408:G9)", async () => {
         await open(fakeSprintGitHub(world({ updates: { 20: said("the epic's own") } })));
         await click("Collapse epic #20");
-        expect(group(20).querySelector(".rd-active__pick")!.textContent).toBe("No updates yet");
+        expect(group(20).querySelector(".rd-active__pick")).toBeNull();
         expect(group(20).querySelector(".rd-active__own")!.textContent).toContain("the epic's own");
     });
 
@@ -314,6 +313,7 @@ describe("save times (#392)", () => {
         const old = { login: "ada", noChange: true, savedAt: new Date(2026, 10, 19, 9, 15).toISOString() };
         const fresh = { login: "bob", noChange: true, savedAt: new Date(2026, 10, 19, 10).toISOString() };
         const update = { day: "2026-11-19", entries: [old], lastChange: said("Built it", "2026-11-17") };
+        // None of these has an epic above it, so each is still asked for updates (epic #408, D4).
         await open(fakeSprintGitHub(world({
             issues: [issue(11), issue(12, { state: "CLOSED" }), issue(13), issue(14), issue(15)],
             updates: { 11: update, 12: update, 13: { ...update, entries: [fresh, old] }, 14: said("legacy", "2026-11-18"), 15: said("recent") },

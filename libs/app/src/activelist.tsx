@@ -1,6 +1,7 @@
 // The Active Sprint list (epic #363, stories #385 and #386): each issue under its epic with a status
 // badge and the latest saved update. The engineer's words show as plain text, exactly as saved. "No updates yet" shows only
 // after a successful read (D7), and never for an issue whose repository refused the person (epic #393, D4).
+// An issue under an epic is never asked for an update: the epic's heading asks for all of them (epic #408, D3).
 import type { VNode } from "preact";
 import { useState } from "preact/hooks";
 import { badgeOf, type Badge, type ClosingPull } from "./activebadges.ts";
@@ -97,13 +98,14 @@ function NoUpdate({ notShown }: { notShown: boolean }): VNode {
     return <p class="rd-active__none rd-text-small">{notShown ? "Updates are not shown" : "No updates yet"}</p>;
 }
 
-// An issue's latest day, with the last change under it when the latest day reports none (D9).
-function Updates({ issue, update }: { issue: LiveIssue; update: IssueUpdates | typeof NOT_SHOWN | undefined }): VNode {
+// An issue's latest day, with the last change under it when the latest day reports none (D9). `asked`
+// is false for an issue under an epic, which shows neither a missing nor a late message (epic #408, D3).
+function Updates({ issue, update, asked = true }: { issue: LiveIssue; update: IssueUpdates | typeof NOT_SHOWN | undefined; asked?: boolean }): VNode | null {
     if (!update || update === NOT_SHOWN) {
-        return <NoUpdate notShown={update === NOT_SHOWN} />;
+        return update === NOT_SHOWN || asked ? <NoUpdate notShown={update === NOT_SHOWN} /> : null;
     }
     const latest = update.entries.reduce((a, b) => savedTime(b, update.day) > savedTime(a, update.day) ? b : a);
-    const overdue = issue.state === "OPEN" && stale(savedTime(latest, update.day), Date.now());
+    const overdue = asked && issue.state === "OPEN" && stale(savedTime(latest, update.day), Date.now());
     return (
         <>
             {overdue && <div class="rd-active__blocked rd-text-small">No updates since {savedLabel(latest, update.day)}</div>}
@@ -120,11 +122,15 @@ function Updates({ issue, update }: { issue: LiveIssue; update: IssueUpdates | t
     );
 }
 
-function Pick({ rows, updates }: { rows: LiveIssue[]; updates: SprintUpdates }): VNode {
+// A collapsed group's one story update. With none to show, it says only that some are not shown.
+function Pick({ rows, updates }: { rows: LiveIssue[]; updates: SprintUpdates }): VNode | null {
     const pick: GroupPick | null = pickUpdate(rows, updates);
+    if (!pick && !rows.some((r) => updates.get(r.id) === NOT_SHOWN)) {
+        return null;
+    }
     return (
         <div class="rd-active__pick">
-            {pick ? <Entry entry={pick.entry} about={`#${pick.issue.number} · ${savedLabel(pick.entry, pick.day)}`} /> : <NoUpdate notShown={rows.some((r) => updates.get(r.id) === NOT_SHOWN)} />}
+            {pick ? <Entry entry={pick.entry} about={`#${pick.issue.number} · ${savedLabel(pick.entry, pick.day)}`} /> : <NoUpdate notShown />}
         </div>
     );
 }
@@ -177,7 +183,7 @@ export function ActiveList({ issues, above, updates, pulls, current }: { issues:
                             </h2>
                             {epic && <Status issue={epic} pulls={pulls} />}
                         </div>
-                        {epic && group.inSprint && updates && (
+                        {epic && updates && (
                             <div class="rd-active__own">
                                 <Updates issue={epic} update={updates.get(epic.id)} />
                             </div>
@@ -192,9 +198,9 @@ export function ActiveList({ issues, above, updates, pulls, current }: { issues:
                                             <LiveRef issue={issue} current={current} closed={issue.state === "CLOSED"} />
                                             <Status issue={issue} pulls={pulls} />
                                         </div>
-                                        {updates && (
+                                        {updates && (!epic || updates.has(issue.id)) && (
                                             <div class="rd-active__update">
-                                                <Updates issue={issue} update={updates.get(issue.id)} />
+                                                <Updates issue={issue} update={updates.get(issue.id)} asked={!epic} />
                                             </div>
                                         )}
                                     </li>

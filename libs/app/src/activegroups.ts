@@ -9,7 +9,7 @@ export interface EpicGroup {
     initiative?: LiveIssue;
     // A standalone sprint initiative also heads its own group. Null for the group of issues with no epic.
     epic: LiveIssue | null;
-    // The epic is itself in the sprint, so its heading shows its own update.
+    // The epic is itself in the sprint. One outside it is read and badged along with the sprint's issues.
     inSprint: boolean;
     rows: LiveIssue[];
 }

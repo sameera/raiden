@@ -72,15 +72,17 @@ function useAfterList<T>(load: ActiveLoad | null, attempt: number, read: (load: 
     return { answer: answered ? state!.answer : null, failed: answered && state!.answer === null };
 }
 
-// The issues that carry a badge: the sprint's own, and the epics that head them from outside it.
-function badged(load: LoadedSprint): LiveIssue[] {
-    const epics: LiveIssue[] = groupByEpic(load.issues, load.above).flatMap((group) => (group.epic && !group.inSprint ? [group.epic] : []));
-    return [...load.issues, ...epics];
+// The issues that carry a badge and updates: the sprint's own, and the epics that head them from
+// outside it (epic #408, D1).
+export function headingsAndIssues(issues: LiveIssue[], above: LiveIssue[]): LiveIssue[] {
+    const epics: LiveIssue[] = groupByEpic(issues, above).flatMap((group) => (group.epic && !group.inSprint ? [group.epic] : []));
+    return [...issues, ...epics];
 }
 
-// The repositories that refused their updates because the person is not a member there (epic #393, D4).
-function refusedRepos(load: ActiveLoad | null, updates: SprintUpdates | null): string[] {
-    return load?.ok && updates ? [...new Set(load.issues.filter((i) => updates.get(i.id) === NOT_SHOWN).map((i) => i.repo))] : [];
+// The repositories that refused their updates because the person is not a member there (epic #393, D4),
+// among the sprint's issues and their epics (epic #408, D2).
+export function refusedRepos(read: LiveIssue[], updates: SprintUpdates | null): string[] {
+    return updates ? [...new Set(read.filter((i) => updates.get(i.id) === NOT_SHOWN).map((i) => i.repo))] : [];
 }
 
 export function ActiveSprintPage({ live }: { live: LiveSource }): VNode {
@@ -88,10 +90,10 @@ export function ActiveSprintPage({ live }: { live: LiveSource }): VNode {
     const [attempt, setAttempt] = useState<number>(0);
     const load: ActiveLoad | null = useActiveLoad(live, repo, attempt);
     const [updateAttempt, setUpdateAttempt] = useState<number>(0);
-    const { answer: updates, failed: missing } = useAfterList(load, updateAttempt, (l) => loadUpdates(live.gateway, l.issues, l.today));
-    const refused: string[] = refusedRepos(load, updates);
+    const { answer: updates, failed: missing } = useAfterList(load, updateAttempt, (l) => loadUpdates(live.gateway, headingsAndIssues(l.issues, l.above), l.today));
+    const refused: string[] = load?.ok ? refusedRepos(headingsAndIssues(load.issues, load.above), updates) : [];
     const [pullAttempt, setPullAttempt] = useState<number>(0);
-    const { answer: pulls, failed: unread } = useAfterList(load, pullAttempt, (l) => loadPulls(live.gateway, badged(l)));
+    const { answer: pulls, failed: unread } = useAfterList(load, pullAttempt, (l) => loadPulls(live.gateway, headingsAndIssues(l.issues, l.above)));
     const layout = useIssueLayout();
     // What the issue sheet needs to name an issue's sprint. It never gets the right to edit (D4).
     const sheetData: IssueSprintData | null = useMemo(
