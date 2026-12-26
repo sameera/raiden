@@ -63,6 +63,8 @@ export interface FakeWorld {
     backlogOnly?: boolean;
     onRaiden?: boolean;
     fieldName?: string;
+    // The open-issues filter leaves hidden items out, as seen on real GitHub (projectbacklog.ts).
+    openLeavesHidden?: boolean;
     // The backend's saved updates, by issue number, as the updates read answers them.
     updates?: Record<number, FakeUpdates>;
     // The public repositories, as "owner/name", where the person is not a member.
@@ -121,7 +123,7 @@ export function fakeSprintGitHub(world: FakeWorld): FakeSprintGitHub {
     };
     // GitHub's item filter: `is:open`, and `<field>:"<sprint name>"`.
     const passes = (i: FakeIssue, filter: string): boolean => {
-        if (filter.includes("is:open") && (i.state ?? "OPEN") !== "OPEN") {
+        if (filter.includes("is:open") && ((i.state ?? "OPEN") !== "OPEN" || (i.hidden && world.openLeavesHidden))) {
             return false;
         }
         const named: RegExpMatchArray | null = filter.match(/:"([^"]*)"/);
@@ -142,6 +144,7 @@ export function fakeSprintGitHub(world: FakeWorld): FakeSprintGitHub {
             ...(i.valueRefused && asked ? [{ type: i.valueRefused, path: ["node", "items", "nodes", at, asked] }] : []),
         ]);
         const nodes: unknown[] = slice.map((i) => ({
+            ...(query.includes("nodes { id type") ? { id: `PVTI_${i.number}` } : {}),
             type: i.hidden ? (i.hiddenPull ? "PULL_REQUEST" : "REDACTED") : "ISSUE",
             isArchived: i.archived ?? false,
             content: i.hidden ? null : { __typename: "Issue", ...node(i) },

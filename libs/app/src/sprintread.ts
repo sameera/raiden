@@ -33,11 +33,14 @@ export type ActiveLoad =
     | { ok: false; cause: LoadCause }
     | { ok: false; cause: "not-a-member" };
 
+// Which note a hidden issue counts in: the current sprint's, or the ended sprints'.
+type HiddenIn = "current" | "ended";
+
 interface SprintRead {
     // Every issue the read found that the backlog would list, with its iteration values.
     candidates: LiveIssue[];
-    unreadable: number;
-    unreadableEnded: number;
+    // The hidden issues, by the project item's ID or, in an assignment read, the issue's.
+    hidden: Map<string, HiddenIn>;
 }
 
 export function nextSprint(sprints: Sprint[], today: string): Sprint | null {
@@ -89,7 +92,7 @@ function itemsQuery(byName: boolean): string {
     ... on ProjectV2 {
       items(first: ${PAGE}, after: $cursor, query: $filter, archivedStates: [ARCHIVED, NOT_ARCHIVED]) {
         pageInfo { hasNextPage endCursor }
-        nodes { type isArchived content { __typename ... on Issue { ${QUERY_SELECTION} } } ${value} }
+        nodes { id type isArchived content { __typename ... on Issue { ${QUERY_SELECTION} } } ${value} }
       }
     }
   }
@@ -119,20 +122,20 @@ const valueDenied = (error: Record<string, unknown>): boolean => {
 
 const inIteration = (values: IterationValue[], sprint: Sprint): boolean => values.some((v) => v.field === sprint.field && v.iteration === sprint.iteration);
 
-// The project's items under one filter. `counts` says whether a hidden item is a missing issue of the
-// sprints this read is for, going by the iteration values GitHub still shows.
+// The project's items under one filter. `hiddenIn` says which note a hidden item counts in, if any,
+// going by the iteration values GitHub still shows.
 async function readProjectItems(
     gateway: GitHubGateway,
     repo: Repo,
     sync: SyncAnswer,
     source: SyncSource,
     filter: string | null,
-    counts: (values: IterationValue[]) => boolean,
-): Promise<{ candidates: LiveIssue[]; hidden: number }> {
+    hiddenIn: (values: IterationValue[]) => HiddenIn | null,
+): Promise<SprintRead> {
     const byName: boolean = source.fieldName !== undefined && source.fieldName !== "";
     const query: string = itemsQuery(byName);
     const candidates: LiveIssue[] = [];
-    let hidden: number = 0;
+    const hidden: Map<string, HiddenIn> = new Map();
     let cursor: string | null = null;
     const seen: Set<string> = new Set();
     for (;;) {
@@ -164,8 +167,12 @@ async function readProjectItems(
             if (content === null) {
                 // A hidden pull request is no missing issue, but only that type says so: a REDACTED
                 // item counts.
-                if (item.type !== "PULL_REQUEST" && counts(values)) {
-                    hidden++;
+                const to: HiddenIn | null = item.type === "PULL_REQUEST" ? null : hiddenIn(values);
+                if (to !== null) {
+                    if (typeof item.id !== "string") {
+                        throw new LoadFailed("other");
+                    }
+                    hidden.set(item.id, to);
                 }
                 continue;
             }
@@ -231,8 +238,7 @@ async function readAssigned(gateway: GitHubGateway, repo: Repo, sync: SyncAnswer
         ),
     );
     const candidates: LiveIssue[] = [];
-    let unreadable: number = 0;
-    let unreadableEnded: number = 0;
+    const hiddenIssues: Map<string, HiddenIn> = new Map();
     answers.forEach(({ data, errors }, b) => {
         const nodes: unknown = data.nodes;
         const batch: string[] = batches[b]!;
@@ -245,11 +251,7 @@ async function readAssigned(gateway: GitHubGateway, repo: Repo, sync: SyncAnswer
                 if (node !== null) {
                     throw new LoadFailed("other");
                 }
-                if (sync.assignments.get(batch[at]!) === current) {
-                    unreadable++;
-                } else {
-                    unreadableEnded++;
-                }
+                hiddenIssues.set(batch[at]!, sync.assignments.get(batch[at]!) === current ? "current" : "ended");
                 return;
             }
             // Null with no error, or anything that is not an issue, is nothing Grooming would list.
@@ -265,8 +267,10 @@ async function readAssigned(gateway: GitHubGateway, repo: Repo, sync: SyncAnswer
             }
         });
     });
-    return { candidates, unreadable, unreadableEnded };
+    return { candidates, hidden: hiddenIssues };
 }
+
+const inEnded = (values: IterationValue[], ended: Sprint[]): boolean => ended.some((s) => s.synced && inIteration(values, s));
 
 // The current sprint's read: the project's items for a project sprint, and otherwise the saved
 // assignments, which without a linked project also bring the ended sprints' issues. With no current
@@ -278,20 +282,24 @@ async function readCurrent(gateway: GitHubGateway, repo: Repo, sync: SyncAnswer,
         return readAssigned(gateway, repo, sync, new Set(sprints.map((s) => s.id)), sprint?.id ?? null);
     }
     // The filter matches by name, which another sprint can share, so an iteration GitHub still shows
-    // decides. With none shown, the filter's word stands.
+    // decides. With none shown, the filter's word stands. Without a filter the read holds every item. So
+    // it can report hidden issues of ended sprints too, and the open items may leave those out.
     const filter: string | null = sprintFilter(source, sprint);
-    const read = await readProjectItems(gateway, repo, sync, source, filter, (values) => (filter !== null && values.length === 0) || inIteration(values, sprint));
-    return { candidates: read.candidates, unreadable: read.hidden, unreadableEnded: 0 };
+    return readProjectItems(gateway, repo, sync, source, filter, (values) => {
+        if ((filter !== null && values.length === 0) || inIteration(values, sprint)) {
+            return "current";
+        }
+        return inEnded(values, ended) ? "ended" : null;
+    });
 }
 
 // With a linked project, the carried issues are among its open items, those of Raiden's ended sprints
 // included. A hidden one counts only when it names an ended sprint: the read holds every open item.
 async function readOpen(gateway: GitHubGateway, repo: Repo, sync: SyncAnswer, ended: Sprint[]): Promise<SprintRead> {
     if (sync.source === null || ended.length === 0) {
-        return { candidates: [], unreadable: 0, unreadableEnded: 0 };
+        return { candidates: [], hidden: new Map() };
     }
-    const read = await readProjectItems(gateway, repo, sync, sync.source, PROJECT_FILTER, (values) => ended.some((s) => s.synced && inIteration(values, s)));
-    return { candidates: read.candidates, unreadable: 0, unreadableEnded: read.hidden };
+    return readProjectItems(gateway, repo, sync, sync.source, PROJECT_FILTER, (values) => (inEnded(values, ended) ? "ended" : null));
 }
 
 // Why a read failed. `project` says that it was a read of the project's items.
@@ -341,8 +349,10 @@ export async function loadActiveSprint(gateway: GitHubGateway, repo: Repo, today
     }
     try {
         const { issues, placed } = listIssues(now.value.candidates, open.value.candidates, sprint, ended, sync);
-        const unreadableEnded: number = now.value.unreadableEnded + open.value.unreadableEnded;
-        return { ok: true, sync, sprint, next: sprint ? null : nextSprint(sync.sprints, today), issues, placed, above: await readAbove(gateway, issues), unreadable: now.value.unreadable, unreadableEnded, today };
+        // An item both reads report counts once, by the current-sprint read, as a listed issue does.
+        const hidden: HiddenIn[] = [...new Map([...open.value.hidden, ...now.value.hidden]).values()];
+        const unreadable: number = hidden.filter((to) => to === "current").length;
+        return { ok: true, sync, sprint, next: sprint ? null : nextSprint(sync.sprints, today), issues, placed, above: await readAbove(gateway, issues), unreadable, unreadableEnded: hidden.length - unreadable, today };
     } catch (error) {
         return { ok: false, cause: error instanceof LoadFailed ? error.cause : "other" };
     }

@@ -438,10 +438,60 @@ describe("hidden issues", () => {
             const answer = await load(fakeSprintGitHub({ linked: true, sprints, issues, pageSize: 1 + random(6), fieldName: "Sprint" }));
             const inEnded: FakeIssue[] = issues.filter((i) => i.hidden && (i.iteration === 2 || i.iteration === 3));
             expect(answer.unreadable, `seed ${seed}`).toBe(issues.filter((i) => i.hidden && i.iteration === 1).length);
-            expect(answer.unreadableEnded, `seed ${seed}`).toBe(inEnded.filter((i) => i.state === "OPEN").length);
+            // The current sprint's read reports those that share its name, closed ones included.
+            expect(answer.unreadableEnded, `seed ${seed}`).toBe(inEnded.filter((i) => i.state === "OPEN" || sprints[i.iteration! - 1]!.name === "Sprint").length);
             shared += inEnded.filter((i) => sprints[i.iteration! - 1]!.name === "Sprint").length;
         }
         expect(shared).toBeGreaterThan(0);
+    });
+
+    it("counts every hidden issue of an ended sprint that either read reports, once, across worlds (414:G7, 414:G8)", async () => {
+        const seen: Set<string> = new Set();
+        for (let seed = 1; seed <= 160; seed++) {
+            const random: Random = seeded(seed);
+            // Without a plain field name the current sprint's read asks for every item.
+            const fieldName: string = pick(random, ["Sprint", "My Sprint", ""]);
+            const openLeavesHidden: boolean = chance(random, 50);
+            const issues: FakeIssue[] = Array.from({ length: random(20) }, (_, at) => ({
+                number: at + 1,
+                iteration: pick(random, [1, 2, 3, 4, null]),
+                hidden: chance(random, 60),
+                state: chance(random, 40) ? "CLOSED" : "OPEN",
+            }));
+            const answer = await load(fakeSprintGitHub({ linked: true, sprints: [NOW, PAST, OLD, LATER], issues, pageSize: 1 + random(6), fieldName, openLeavesHidden }));
+            const reported: FakeIssue[] = issues.filter((i) => i.hidden && (i.iteration === 2 || i.iteration === 3) && (fieldName !== "Sprint" || (i.state === "OPEN" && !openLeavesHidden)));
+            expect(answer.unreadable, `seed ${seed}`).toBe(issues.filter((i) => i.hidden && i.iteration === 1).length);
+            expect(answer.unreadableEnded, `seed ${seed}`).toBe(reported.length);
+            reported.forEach((i) => seen.add(`${fieldName} ${i.state} ${openLeavesHidden}`));
+        }
+        for (const fieldName of ["My Sprint", ""]) {
+            for (const kind of ["OPEN true", "OPEN false", "CLOSED true", "CLOSED false"]) {
+                expect([...seen]).toContain(`${fieldName} ${kind}`);
+            }
+        }
+    });
+
+    it("counts a hidden issue that moves between the two reads once, by the current sprint's read (414:G7, 414:G8)", async () => {
+        for (const fieldName of ["Sprint", "My Sprint"]) {
+            for (const [from, to] of [[1, 2], [2, 1]] as const) {
+                const issue: FakeIssue = { number: 1, iteration: from, hidden: true };
+                const world: FakeWorld = { linked: true, fieldName, sprints: [NOW, PAST], issues: [issue] };
+                world.fail = (request, operation) => {
+                    if (operation !== "ActiveSprintItems" || !isOpenItems(request)) {
+                        return undefined;
+                    }
+                    return (async (): Promise<undefined> => {
+                        await new Promise((r) => setTimeout(r, 1));
+                        issue.iteration = to;
+                        return undefined;
+                    })() as unknown as Promise<GitHubResult>;
+                };
+                const answer = await load(fakeSprintGitHub(world));
+                // The filtered read of the current sprint does not report the issue while it is in the ended one.
+                const reported: boolean = fieldName === "My Sprint" || from === 1;
+                expect([answer.unreadable, answer.unreadableEnded], `${fieldName} ${from}`).toEqual([from === 1 ? 1 : 0, from === 2 && reported ? 1 : 0]);
+            }
+        }
     });
 
     it("does not count a hidden open item whose value is refused (414:G7)", async () => {
