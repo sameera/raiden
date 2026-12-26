@@ -6,7 +6,7 @@
 // an explanation in place of the content (epic #393, D3). An issue opens in the issue sheet, which offers no sprint change here (D4).
 import type { VNode } from "preact";
 import { useEffect, useMemo, useState } from "preact/hooks";
-import { groupByEpic } from "./activegroups.ts";
+import { carriedFrom, groupByEpic } from "./activegroups.ts";
 import { ActiveList, shortDate } from "./activelist.tsx";
 import type { LiveIssue } from "./backlogload.ts";
 import { Eyebrow } from "./eyebrow.tsx";
@@ -187,7 +187,7 @@ export function ActiveSprintPage({ live }: { live: LiveSource }): VNode {
                     {load.issues.length === 0 ? (
                         <p class="rd-page__placeholder">No issues to show in this sprint.</p>
                     ) : (
-                        <ActiveList issues={load.issues} above={load.above} updates={updates} pulls={unread ? "unread" : pulls} current={repo} />
+                        <ActiveList issues={load.issues} above={load.above} carried={carriedFrom(load.issues, load.placed, load.today)} updates={updates} pulls={unread ? "unread" : pulls} current={repo} />
                     )}
                 </>
             )}

@@ -7,3 +7,8 @@
 - **Choice:** #415 passes the sheet each issue's placed sprint, ahead of #416.
 - **Why:** Listing carried issues would otherwise make the sheet say they are in the current sprint.
 - **Refuted alternative:** Leave the line for #416 and ship a false sprint name in between.
+
+## 2026-12-26 — How the page tells a carried issue
+- **Choice:** An issue is marked when its placed sprint ended before today, and only listed issues have a placed sprint.
+- **Why:** The rule needs no current sprint, so it also holds between sprints (#417), and an unlisted epic or initiative can never be marked.
+- **Refuted alternative:** Mark every listed issue whose sprint is not the current one.

@@ -1,7 +1,8 @@
-// The Active Sprint page's epic groups (epic #363, story #385, D5) and the update a collapsed group
-// shows (D10).
+// The Active Sprint page's epic groups (epic #363, story #385, D5), the update a collapsed group
+// shows (D10) and the sprint each carried issue came from (epic #414, D7).
 import { badgeOf, type Badge, type ClosingPull } from "./activebadges.ts";
 import type { LiveIssue } from "./backlogload.ts";
+import type { Sprint } from "./groomingsync.ts";
 import { NOT_SHOWN, type IssueUpdates, type SprintUpdates, type UpdateEntry } from "./updatesread.ts";
 import { workItemKind } from "./workitemicon.tsx";
 
@@ -18,6 +19,17 @@ export interface GroupPick {
     issue: LiveIssue;
     day: string;
     entry: UpdateEntry;
+}
+
+// The carried issues, each with the name of the sprint it came from: the listed issues whose own
+// sprint ended before today. An unlisted epic or initiative has no sprint here, so it has no mark.
+export function carriedFrom(listed: LiveIssue[], placed: Map<string, Sprint>, today: string): Map<string, string> {
+    return new Map(
+        listed.flatMap((issue): [string, string][] => {
+            const sprint: Sprint | undefined = placed.get(issue.id);
+            return sprint && sprint.end < today ? [[issue.id, sprint.name]] : [];
+        }),
+    );
 }
 
 const kindOf = (issue: LiveIssue) => workItemKind(issue.issueType ?? null, issue.labels ?? []);

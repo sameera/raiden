@@ -2,6 +2,7 @@
 // badge and the latest saved update. The engineer's words show as plain text, exactly as saved. "No updates yet" shows only
 // after a successful read (D7), and never for an issue whose repository refused the person (epic #393, D4).
 // An issue under an epic is never asked for an update: the epic's heading asks for all of them (epic #408, D3).
+// A carried issue says which sprint it came from, on its row or its heading (epic #414, D7).
 import type { VNode } from "preact";
 import { useState } from "preact/hooks";
 import { badgeOf, type Badge, type ClosingPull } from "./activebadges.ts";
@@ -135,8 +136,14 @@ function Pick({ rows, updates }: { rows: LiveIssue[]; updates: SprintUpdates }):
     );
 }
 
+// Words rather than a pill: being late is not a status. Nothing for an issue that is not carried.
+function Carried({ sprint }: { sprint: string | undefined }): VNode | null {
+    return sprint === undefined ? null : <span class="rd-active__carried rd-text-small">Carried over from {sprint}</span>;
+}
+
 // `updates` is null while they load and when they could not be read; nothing is said about them then.
-export function ActiveList({ issues, above, updates, pulls, current }: { issues: LiveIssue[]; above: LiveIssue[]; updates: SprintUpdates | null; pulls: Pulls; current: Repo | null }): VNode {
+// `carried` names the sprint of each carried issue.
+export function ActiveList({ issues, above, carried = new Map(), updates, pulls, current }: { issues: LiveIssue[]; above: LiveIssue[]; carried?: Map<string, string>; updates: SprintUpdates | null; pulls: Pulls; current: Repo | null }): VNode {
     // Groups start open on each visit (D5).
     const [collapsed, setCollapsed] = useState<Set<string>>(new Set());
     const toggle = (id: string): void =>
@@ -164,6 +171,7 @@ export function ActiveList({ issues, above, updates, pulls, current }: { issues:
                             <div class="rd-lb-head rd-text-small">
                                 <span class="rd-lb-crumb">
                                     <LiveRef issue={initiative} current={current} closed={initiative.state === "CLOSED"} separateIcon />
+                                    <Carried sprint={carried.get(initiative.id)} />
                                 </span>
                                 {updates && pendingUpdates.delete(initiative.id) && (
                                     <Updates issue={initiative} update={updates.get(initiative.id)} />
@@ -181,6 +189,7 @@ export function ActiveList({ issues, above, updates, pulls, current }: { issues:
                             <h2 class="rd-active__name rd-text-body-strong">
                                 {epic ? <LiveRef issue={epic} current={current} closed={epic.state === "CLOSED"} /> : "Issues with no epic"}
                             </h2>
+                            {epic && <Carried sprint={carried.get(epic.id)} />}
                             {epic && <Status issue={epic} pulls={pulls} />}
                         </div>
                         {epic && updates && (
@@ -196,6 +205,7 @@ export function ActiveList({ issues, above, updates, pulls, current }: { issues:
                                     <li class="rd-lb-row rd-active__row" key={issue.id} data-num={issue.number}>
                                         <div class="rd-bl-row">
                                             <LiveRef issue={issue} current={current} closed={issue.state === "CLOSED"} />
+                                            <Carried sprint={carried.get(issue.id)} />
                                             <Status issue={issue} pulls={pulls} />
                                         </div>
                                         {updates && (!epic || updates.has(issue.id)) && (
