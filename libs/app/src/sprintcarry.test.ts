@@ -668,3 +668,20 @@ describe("between two sprints", () => {
         }
     });
 });
+
+describe("a backlog project that supplies no sprints", () => {
+    const backlog = (issues: FakeIssue[]): FakeWorld => ({ backlogOnly: true, sprints: [raiden(NOW), raiden(PAST)], issues, assignments: issues.map((i) => [i.number, 2]) });
+
+    it("is asked which issues it holds and for no sprint value, so old sprints cost little of GitHub's limit", async () => {
+        const gateway = fakeSprintGitHub(backlog([{ number: 1 }, { number: 2, inProject: false }, { number: 3, archived: true }]));
+        expect(numbers((await load(gateway)).issues)).toEqual([1]);
+        const queries: string[] = gateway.requests.map((r) => (r.body as { query?: string }).query ?? "").filter((q) => q.includes("projectItems"));
+        expect(queries.length).toBeGreaterThan(0);
+        queries.forEach((q) => expect(q).not.toMatch(/fieldValue/));
+    });
+
+    it("lists a carried issue in more projects than one answer holds, and fails only when the backlog project may be further on (414:G1, 414:G6)", async () => {
+        expect(numbers((await load(fakeSprintGitHub(backlog([{ number: 1, moreProjects: true }])))).issues)).toEqual([1]);
+        expect(await loadActiveSprint(fakeSprintGitHub(backlog([{ number: 1, moreProjects: true, inProject: false }])), WIDGETS, TODAY)).toEqual({ ok: false, cause: "other" });
+    });
+});

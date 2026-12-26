@@ -202,21 +202,31 @@ async function readProjectItems(
 }
 
 // The assigned issues by identity. Their project items are asked for only when there is a backlog
-// project, so a Raiden Project sends GitHub no project read.
-function assignedQuery(items: boolean, byName: boolean): string {
+// project, so a Raiden Project sends GitHub no project read. Their sprint values are asked for only
+// when that project supplies sprints: 50 values of 50 items of each issue cost much of GitHub's limit.
+function assignedQuery(items: boolean, values: boolean, byName: boolean): string {
+    const selection: string = values ? projectItemsSelection(byName, true) : "projectItems(first: 50) { pageInfo { hasNextPage } nodes { isArchived project { id } } }";
     return `query ActiveSprintAssigned($ids: [ID!]!${items && byName ? ", $field: String!" : ""}) {
-  nodes(ids: $ids) { ... on Issue { ${QUERY_SELECTION}${items ? ` ${projectItemsSelection(byName, true)}` : ""} } }
+  nodes(ids: $ids) { ... on Issue { ${QUERY_SELECTION}${items ? ` ${selection}` : ""} } }
 }`;
 }
 
 // Whether Grooming would list the issue from the backlog project: it holds an item for it, and an
-// open issue's item is not archived.
+// open issue's item is not archived. A project holds an issue once, so the items GitHub left out
+// matter only when the project is not among the ones it gave.
 function listedIn(node: Record<string, unknown>, project: string, closed: boolean): boolean {
     const items: unknown = isRecord(node.projectItems) ? node.projectItems.nodes : null;
-    if (!Array.isArray(items) || !isRecord(node.projectItems) || !isRecord(node.projectItems.pageInfo) || node.projectItems.pageInfo.hasNextPage !== false) {
+    if (!Array.isArray(items) || !isRecord(node.projectItems) || !isRecord(node.projectItems.pageInfo)) {
         throw new LoadFailed("other");
     }
-    return items.some((item) => isRecord(item) && isRecord(item.project) && item.project.id === project && (closed || item.isArchived !== true));
+    const item: unknown = items.find((i) => isRecord(i) && isRecord(i.project) && i.project.id === project);
+    if (!isRecord(item)) {
+        if (node.projectItems.pageInfo.hasNextPage !== false) {
+            throw new LoadFailed("other");
+        }
+        return false;
+    }
+    return closed || item.isArchived !== true;
 }
 
 // The issues Raiden has saved for any of the sprints. A hidden one counts for the sprint it is saved for.
@@ -225,7 +235,7 @@ async function readAssigned(gateway: GitHubGateway, repo: Repo, sync: SyncAnswer
     const source: SyncSource | null = sync.source;
     const project: string | null = sync.backlogProject;
     const byName: boolean = source?.fieldName !== undefined && source.fieldName !== "";
-    const query: string = assignedQuery(project !== null, byName);
+    const query: string = assignedQuery(project !== null, source !== null, byName);
     const batches: string[][] = [];
     for (let at = 0; at < ids.length; at += PAGE) {
         batches.push(ids.slice(at, at + PAGE));

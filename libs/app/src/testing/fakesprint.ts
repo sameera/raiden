@@ -13,6 +13,8 @@ export interface FakeIssue {
     // Whether the linked project holds an item for the issue, and whether that item is archived.
     inProject?: boolean;
     archived?: boolean;
+    // The issue is in more projects than one answer holds, so GitHub reports a next page of its items.
+    moreProjects?: boolean;
     // GitHub reports the issue but will not show it.
     hidden?: boolean;
     // The entry is a hidden pull request that GitHub still types as one. Any other hidden item is REDACTED.
@@ -113,7 +115,7 @@ export function fakeSprintGitHub(world: FakeWorld): FakeSprintGitHub {
     const value = (i: FakeIssue): unknown => (i.iteration ? { iterationId: `it${i.iteration}`, field: { id: FIELD } } : null);
     const hasItem = (i: FakeIssue): boolean => i.inProject ?? true;
     const projectItems = (i: FakeIssue): unknown => ({
-        pageInfo: { hasNextPage: false },
+        pageInfo: { hasNextPage: i.moreProjects ?? false },
         nodes: hasItem(i) ? [{ project: { id: PROJECT }, isArchived: i.archived ?? false, fieldValueByName: value(i), fieldValues: { pageInfo: { hasNextPage: false }, nodes: value(i) ? [value(i)] : [] } }] : [],
     });
     const page = <T>(all: T[], cursor: unknown): { slice: T[]; pageInfo: { hasNextPage: boolean; endCursor: string | null } } => {
