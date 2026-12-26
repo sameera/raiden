@@ -28,14 +28,15 @@ func (g *graphGitHub) history(write func(any), vars map[string]any) {
 		return
 	}
 	n, _ := vars["number"].(float64)
+	repo := g.readerRepo()
 	if n == 404 {
-		write(map[string]any{"data": map[string]any{"repository": map[string]any{"databaseId": g.databaseID, "issue": nil}},
+		repo["issue"] = nil
+		write(map[string]any{"data": map[string]any{"repository": repo},
 			"errors": []any{map[string]any{"type": "NOT_FOUND", "path": []any{"repository", "issue"}}}})
 		return
 	}
-	write(map[string]any{"data": map[string]any{"repository": map[string]any{
-		"databaseId": g.databaseID, "issue": map[string]any{"id": "I_" + strconv.Itoa(int(n))},
-	}}})
+	repo["issue"] = map[string]any{"id": "I_" + strconv.Itoa(int(n))}
+	write(g.withReaderErrors(map[string]any{"data": map[string]any{"repository": repo}}))
 }
 
 func historyReq(origin, token, body string) events.APIGatewayV2HTTPRequest {

@@ -117,6 +117,10 @@ type graphGitHub struct {
 	databaseID int
 	// The caller's role on the repository, as GraphQL's viewerPermission names it.
 	permission  string
+	// Epic #393: the repository's GraphQL visibility. Empty means private, "NULL" answers null.
+	visibility string
+	// Errors GitHub returns beside a repository that the updates reads can still see.
+	readerErrors []any
 	// The owner's GraphQL type: "User" or "Organization". Empty means an organization.
 	ownerType string
 	// Story #292, R1: how GitHub refuses the linked-projects read. A status refuses the whole
@@ -235,6 +239,13 @@ func (g *graphGitHub) server(t *testing.T) *httptest.Server {
 				"viewerPermission": g.permission,
 				"owner":            map[string]any{"__typename": ownerType},
 			}}})
+		case strings.HasPrefix(in.Query, "query UpdatesRepo"):
+			if g.missingRepo {
+				write(map[string]any{"data": map[string]any{"repository": nil},
+					"errors": []any{map[string]any{"type": "NOT_FOUND", "path": []any{"repository"}}}})
+				return
+			}
+			write(g.withReaderErrors(map[string]any{"data": map[string]any{"repository": g.readerRepo()}}))
 		case strings.HasPrefix(in.Query, "query IssueHistory"):
 			g.history(write, in.Variables)
 		case strings.HasPrefix(in.Query, "query Projects"):

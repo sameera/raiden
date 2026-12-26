@@ -167,6 +167,12 @@ When a release adds objective owners, update the backend before the web view: ru
 ignores a field it does not know. The page checks every answer, and the row shows "Not saved" until the backend is
 updated. An older web view in front of a newer backend keeps every saved owner.
 
+When a release limits daily updates on a public repository to its members, update the backend before the web view: run
+`pnpm aws:update-backend`, then `pnpm aws:update-web`. The backend holds the rule, so the updates are protected as soon
+as it is live. A newer web view in front of an older backend cannot open Active Sprint for anyone, because the older
+backend refuses the page's new question. Rolling the backend back opens the updates on a public repository to every
+signed-in GitHub user again, so do it only to recover from a failure, and update it again soon.
+
 Run `pnpm aws:update-backend` after the backend code changes.
 The command requires `.env.backend.prod` in the repo root.
 
