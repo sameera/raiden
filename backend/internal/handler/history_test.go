@@ -324,7 +324,8 @@ func TestHistoryPublishedPage(t *testing.T) {
 	t.Run("the page says who can read every update with its next step and ETA, and where (364:G7)", func(t *testing.T) {
 		flat := strings.Join(strings.Fields(readDoc(t, "docs/setup/daily-updates.md")), " ")
 		for _, want := range []string{
-			"Anyone who can read the repository on GitHub can read every saved update on an issue, with its next step and ETA, however old.",
+			"anyone who can read the repository on GitHub can read every saved update on an issue, with its next step and ETA, however old.",
+			"On a public repository, only its members can read them.",
 			"The History tab of the issue sheet shows them.",
 		} {
 			if !strings.Contains(flat, want) {

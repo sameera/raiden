@@ -16,15 +16,25 @@ hours.
 
 ## Who can read an engineer's words
 
-Anyone who can read the repository on GitHub can read every saved update on an issue, with its next step and ETA,
-however old. The History tab of the issue sheet shows them. That includes the read role. On a public repository, this
-is any signed-in GitHub user who knows your team's Raiden address. Write nothing in an update that those people must
-not see, about people, customers or security for example.
+Who can read updates depends on whether the repository is public:
+
+- On a private or internal repository, anyone who can read the repository on GitHub can read every saved update on an
+  issue, with its next step and ETA, however old.
+- On a public repository, only its members can read them. A member has the triage role or higher: triage, moderate,
+  write, maintain or admin. Members can read every saved update too, with the same details.
+
+The History tab of the issue sheet shows them. Write nothing in an update that those people must not see, about
+people, customers or security for example.
 
 They also see when Raiden received each update, so over time they can see when an engineer works.
 
-Raiden asks GitHub on each request whether the person can read the repository. A person who loses access reads
-nothing from the next request on. Words already on their screen stay until they close the page.
+The read role is not enough on a public repository. GitHub gives that role to every stranger there, so Raiden cannot
+tell a stranger from a person who was invited to read. It shuts them all out. If you have the read role and need the
+updates, ask for the triage role or, on a personal repository, to be added as a collaborator.
+
+Raiden asks GitHub on each request whether the repository is public and what the person's role is. A person who loses
+access reads nothing from the next request on. When a private repository becomes public, people with only the read role
+lose access in the same way. Words already on their screen stay until they close the page.
 
 ## Sign in
 

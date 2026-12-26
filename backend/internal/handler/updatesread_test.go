@@ -7,6 +7,7 @@ import (
 	"log/slog"
 	"math/rand"
 	"reflect"
+	"regexp"
 	"slices"
 	"sort"
 	"strconv"
@@ -464,15 +465,52 @@ func TestUpdatesStayApartFromPlanning(t *testing.T) {
 }
 
 func TestPublishedPageSaysWhoReadsUpdates(t *testing.T) {
+	// Epic #393 (D6) replaced the wording that #363 gave this section.
 	t.Run("names readers of the repository and public repositories (363:G35)", func(t *testing.T) {
 		section := flatten(docSection(t, dailyPage, "Who can read"))
-		for _, want := range []string{"Anyone who can read the repository on GitHub", "public repository", "any signed-in GitHub user"} {
+		for _, want := range []string{"anyone who can read the repository on GitHub", "On a public repository, only its members"} {
 			if !strings.Contains(section, want) {
 				t.Errorf("the page lacks %q", want)
 			}
 		}
 		if strings.Contains(flatten(readDoc(t, dailyPage)), "No Raiden page shows updates yet") {
 			t.Error("the page still says no page shows updates")
+		}
+	})
+	t.Run("says who can read updates on each kind of repository, why the read role is shut out and what to ask for (393:G18)", func(t *testing.T) {
+		section := flatten(docSection(t, dailyPage, "Who can read"))
+		for _, want := range []string{
+			"On a private or internal repository, anyone who can read the repository on GitHub can read every saved update",
+			"On a public repository, only its members can read them. A member has the triage role or higher: triage, moderate, write, maintain or admin.",
+			"The read role is not enough on a public repository. GitHub gives that role to every stranger there, so Raiden cannot tell",
+			"ask for the triage role or, on a personal repository, to be added as a collaborator",
+		} {
+			if !strings.Contains(section, want) {
+				t.Errorf("the page lacks %q", want)
+			}
+		}
+	})
+	t.Run("keeps the advice on what not to write and the note about save times (393:G18)", func(t *testing.T) {
+		section := flatten(docSection(t, dailyPage, "Who can read"))
+		for _, want := range []string{
+			"Write nothing in an update that those people must not see, about people, customers or security for example.",
+			"They also see when Raiden received each update, so over time they can see when an engineer works.",
+		} {
+			if !strings.Contains(section, want) {
+				t.Errorf("the page lacks %q", want)
+			}
+		}
+	})
+	t.Run("nothing on the page opens a public repository's updates to any signed-in GitHub user (393:G19)", func(t *testing.T) {
+		everyone := regexp.MustCompile(`(?i)\b(any|every|all) (signed-in|GitHub) `)
+		anyReader := regexp.MustCompile(`(?i)\b(anyone|everyone|whoever|any person|every person)\b.*\bread`)
+		for _, sentence := range strings.Split(flatten(readDoc(t, dailyPage)), ". ") {
+			if everyone.MatchString(sentence) || strings.Contains(sentence, "includes the read role") {
+				t.Errorf("the page says %q", sentence)
+			}
+			if anyReader.MatchString(sentence) && !strings.Contains(sentence, "private or internal repository") {
+				t.Errorf("the page does not limit %q to private and internal repositories", sentence)
+			}
 		}
 	})
 }
