@@ -1,8 +1,8 @@
 ---
 title: Daily Updates
 aliases: [daily update, dsu, stand-up update, save request, blocked mark, no-change mark, update refusal]
-touches: [terminal-sign-in, raiden-records, daily-update-reading]
-last_updated_by: "#364"
+touches: [terminal-sign-in, raiden-records, daily-update-reading, active-sprint-update-requests]
+last_updated_by: "#408"
 status: active
 verification: verified
 ---
@@ -36,6 +36,7 @@ Raiden answers with the update it kept, only after storing it. One published set
 - [terminal-sign-in](terminal-sign-in.md) — a save accepts only a sign-in that the team's terminal App issued, and is off until that App is set up.
 - [raiden-records](raiden-records.md) — updates are kept in the repository's second partition, apart from its planning records.
 - [daily-update-reading](daily-update-reading.md) — Raiden's pages get saved updates here: the latest words with save times, or one issue's whole history with next steps and ETAs.
+- [active-sprint-update-requests](active-sprint-update-requests.md) — the published page tells engineers to name the epic, because the epic's heading asks for the update.
 
 ## Decision Log
 
@@ -56,3 +57,6 @@ Updates could be saved but no page showed them. Each save now also keeps the tim
 
 ### 2026-12-25 — #364 — Every saved update now shows, with its next step and ETA
 The Active Sprint page shows only the latest words, so a next step and its ETA were saved but shown nowhere. The issue sheet's History tab now shows them for every update. The published page tells engineers so, because they decide from that page what to write. Engineers may write less openly in a next step. Refuted alternative: none.
+
+### 2026-12-26 — #408 — Reciprocal link from active-sprint-update-requests
+The published page now says which issue to name. What a save accepts does not change.

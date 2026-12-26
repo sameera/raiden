@@ -2,7 +2,7 @@
 title: Active Sprint Page
 aliases: [active sprint, current sprint page, what moved]
 touches: [grooming-sync, grooming-sprint-assignments, grooming-issue-sheet, raiden-sidebar, raiden-project, active-sprint-groups, active-sprint-updates, daily-update-access]
-last_updated_by: "#393"
+last_updated_by: "#408"
 status: active
 verification: verified
 ---
@@ -41,7 +41,7 @@ A plain click opens the issue sheet over the page, without its sprint button. Ct
 - [raiden-sidebar](raiden-sidebar.md) — the Active Sprint item sits under Grooming and selects this page.
 - [raiden-project](raiden-project.md) — on a Raiden Project the sprint is read from saved assignments, with no GitHub project request.
 - [active-sprint-groups](active-sprint-groups.md) — the listed issues show under their epics with status badges.
-- [active-sprint-updates](active-sprint-updates.md) — each listed issue shows its latest saved update, read after the list.
+- [active-sprint-updates](active-sprint-updates.md) — each listed issue and each epic heading shows its latest saved update, read after the list.
 - [daily-update-access](daily-update-access.md) — each load asks this rule whether the person may see the page.
 
 ## Decision Log
@@ -60,3 +60,6 @@ On a public repository only members may see the page. It asks on every load, so 
 - **Order:** the question and the sync go out together, which adds little waiting. The sync no longer runs before everything else.
 - **Other failures:** if the question fails for another reason, the page shows a failure and Try again, and no list. When the sync failed too, the page names the sync's cause.
 - **Accepted costs:** each load sends one more request to Raiden and one more to GitHub. The explanation has no Try again, so a person who has just been given a role opens the page again.
+
+### 2026-12-26 — #408 — The updates read also covers epics outside the sprint
+The list already knows the epic above each issue, so GitHub gets no new request. Raiden gets one more request only when an outside epic's repository is new to the read or a batch is full. Refuted alternative: read updates for the sprint's issues only, which hides a report saved on an epic whose stories are in the sprint.

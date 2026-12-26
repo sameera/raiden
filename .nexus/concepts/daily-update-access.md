@@ -2,7 +2,7 @@
 title: Daily Update Access
 aliases: [who can read updates, not a member, members only, triage role, access question, public repository updates]
 touches: [daily-update-reading, active-sprint-page, active-sprint-updates, issue-history-tab, aws-deployment]
-last_updated_by: "#393"
+last_updated_by: "#408"
 status: active
 verification: verified
 ---
@@ -31,7 +31,7 @@ The Active Sprint page and the History tab show the same explanation to a person
 
 - [daily-update-reading](daily-update-reading.md) — both reads return updates only when this rule allows the person.
 - [active-sprint-page](active-sprint-page.md) — the page asks the access question on each load and shows the explanation to a person who is not a member.
-- [active-sprint-updates](active-sprint-updates.md) — the rule judges each repository of a sprint alone, so one can refuse while the others answer.
+- [active-sprint-updates](active-sprint-updates.md) — the rule judges each repository of a sprint's issues and their epics alone, so one can refuse while the others answer.
 - [issue-history-tab](issue-history-tab.md) — the tab shows the explanation when this rule refuses the history.
 - [aws-deployment](aws-deployment.md) — the backend holds the rule, so it is updated before the web view, and rolling it back removes the rule.
 
@@ -48,3 +48,6 @@ This page is split from daily-update-reading, which keeps what each read returns
 - **Planning requests:** the updates reads ask GitHub their own repository question, because planning requests must carry nothing about who may read updates. Refuted alternative: add the visibility to the question they share.
 - **Release order:** a new web view in front of an older backend cannot open Active Sprint for anyone, because that backend refuses the access question. The deployment guide says to update the backend first, and that rolling it back opens a public repository's updates to every signed-in GitHub user again. Refuted alternative: show the list when the access question fails, which would show it to a person who is not a member after any passing fault.
 - **Still to check:** nobody has seen which role GitHub reports for a public repository where Raiden's App is not installed. A role lower than the real one would refuse a member. The lead checks this by hand before release.
+
+### 2026-12-26 — #408 — The rule also judges the repositories of epics outside the sprint
+The Active Sprint page now reads updates of epics that head its issues from outside the sprint, and such an epic can be in another repository. The rule itself does not change. The epic's repository decides who may read its updates, not the story's. Refuted alternative: none.
