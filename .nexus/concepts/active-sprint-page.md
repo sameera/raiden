@@ -25,8 +25,8 @@ A plain click opens the issue sheet over the page, without its sprint button. Ct
 
 ## Key Invariants
 
-1. An open issue is on the page exactly when Grooming, loaded at the same moment, places it in the current sprint.
-2. The page lists each issue GitHub shows the person exactly once, with no limit on their number.
+1. For a person who may see the page, an open issue is on it exactly when Grooming, loaded at the same moment, places it in the current sprint.
+2. For that person, the page lists each issue GitHub shows them exactly once, with no limit on their number.
 3. A failed list read shows no partial list.
 4. The page changes no issue, sprint or update, in GitHub or in Raiden.
 5. An answer for an earlier repository, person or attempt never shows.
