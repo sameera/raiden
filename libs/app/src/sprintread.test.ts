@@ -1,6 +1,7 @@
 // The Active Sprint page's read (epic #363, story #384): which issues are in the current sprint.
 // The property tests generate worlds from a fixed seed, so a failure repeats.
 import { describe, expect, it } from "vitest";
+import type { BackendReason, GitHubFailureKind, GitHubResult } from "@raiden/shared";
 import { loadBacklog, type LiveIssue } from "./backlogload.ts";
 import { syncGrooming, type Sprint } from "./groomingsync.ts";
 import { assignBands, shownBands } from "./bandrows.tsx";
@@ -184,7 +185,7 @@ describe("the current sprint's issues", () => {
         const filters = async (name: string, fieldName: string): Promise<unknown> => {
             const gateway = fakeSprintGitHub({ linked: true, fieldName, sprints: [{ ...NOW, name }], issues: [{ number: 1, iteration: 1 }] });
             expect(numbers((await load(gateway)).issues)).toEqual([1]);
-            return (gateway.requests[1]!.body as { variables: { filter: unknown } }).variables.filter;
+            return (gateway.requests[gateway.operations.indexOf("ActiveSprintItems")]!.body as { variables: { filter: unknown } }).variables.filter;
         };
         expect(await filters("Sprint 1", "Sprint")).toBe("sprint:\"Sprint 1\"");
         expect(await filters("The \"big\" one", "Sprint")).toBeNull();
@@ -219,7 +220,7 @@ describe("which sprint the title names", () => {
         const gateway = fakeSprintGitHub({ linked: true, sprints: [{ number: 2, start: "2026-12-01", end: "2026-12-14" }], issues: [{ number: 1, iteration: 2 }] });
         const answer = await load(gateway);
         expect([answer.sprint, answer.next?.name, answer.issues]).toEqual([null, "Sprint 2", []]);
-        expect(gateway.operations).toEqual(["sync"]);
+        expect(gateway.operations).toEqual(["sync", "access"]);
     });
 });
 
@@ -281,6 +282,82 @@ describe("a failed list read", () => {
     });
 });
 
+describe("the question whether the person may read updates (epic #393)", () => {
+    type Outcome = { name: string; answer: GitHubResult | "throw" | null; cause: string | null };
+    const refused = (kind: GitHubFailureKind, reason?: BackendReason): GitHubResult => ({ ok: false, kind, ...(reason ? { reason } : {}) });
+    // Null leaves the answer to the fake.
+    const FAILURES: Outcome[] = [
+        { name: "signed out", answer: refused("sign-in-needed"), cause: "signed-out" },
+        { name: "cannot read", answer: refused("permission"), cause: "cannot-read" },
+        { name: "rate limit", answer: refused("rate-limit"), cause: "rate-limit" },
+        { name: "network", answer: refused("network"), cause: "backend-unavailable" },
+        { name: "other", answer: refused("other"), cause: "backend-unavailable" },
+        { name: "throws", answer: "throw", cause: "backend-unavailable" },
+        { name: "unreadable", answer: { ok: true, status: 200, body: {} }, cause: "other" },
+    ];
+    const ACCESS: Outcome[] = [{ name: "allowed", answer: null, cause: null }, { name: "not a member", answer: refused("permission", "not-a-member"), cause: "not-a-member" }, ...FAILURES];
+    const SYNC: Outcome[] = [{ name: "synced", answer: null, cause: null }, { name: "private project", answer: refused("permission", "project-unreadable"), cause: "cannot-read-project" }, ...FAILURES];
+    const WORLDS_OF: FakeWorld[] = [
+        { linked: true, sprints: [NOW], issues: many(3) },
+        { linked: true, sprints: [NOW], issues: [] },
+        { linked: true, sprints: [], issues: many(3) },
+    ];
+    const give = async (outcome: Outcome, wait: boolean): Promise<GitHubResult | undefined> => {
+        if (wait) {
+            await new Promise((r) => setTimeout(r, 0));
+        }
+        if (outcome.answer === "throw") {
+            throw new Error("offline");
+        }
+        return outcome.answer ?? undefined;
+    };
+
+    it("puts not a member first, then the sprint's own failure, then the question's, in every combination and order (393:G9, 393:G11)", async () => {
+        for (const base of WORLDS_OF) {
+            for (const access of ACCESS) {
+                for (const sync of SYNC) {
+                    for (const slow of ["access", "sync"]) {
+                        const fail = (_: unknown, operation: string): Promise<GitHubResult> | undefined => {
+                            const outcome: Outcome | null = operation === "access" ? access : operation === "sync" ? sync : null;
+                            return outcome ? (give(outcome, slow === operation) as Promise<GitHubResult>) : undefined;
+                        };
+                        const got: ActiveLoad = await loadActiveSprint(fakeSprintGitHub({ ...base, fail }), WIDGETS, TODAY);
+                        const want: string | null = access.cause === "not-a-member" ? access.cause : (sync.cause ?? access.cause);
+                        expect(got.ok ? null : got.cause, `${access.name}, ${sync.name}, slow ${slow}`).toBe(want);
+                        if (!got.ok) {
+                            expect(Object.keys(got).sort()).toEqual(["cause", "ok"]);
+                        }
+                    }
+                }
+            }
+        }
+    });
+
+    it("reads no issue until Raiden has answered, and none after a refusal (393:G10)", async () => {
+        let answer: (r: GitHubResult | undefined) => void = () => undefined;
+        const gateway = fakeSprintGitHub({ ...WORLDS_OF[0]!, fail: (_, operation) => (operation === "access" ? (new Promise<GitHubResult | undefined>((r) => (answer = r)) as Promise<GitHubResult>) : undefined) });
+        const loading: Promise<ActiveLoad> = loadActiveSprint(gateway, WIDGETS, TODAY);
+        await new Promise((r) => setTimeout(r, 5));
+        expect([...gateway.operations].sort()).toEqual(["access", "sync"]);
+        answer(refused("permission", "not-a-member"));
+        expect(await loading).toEqual({ ok: false, cause: "not-a-member" });
+        await new Promise((r) => setTimeout(r, 5));
+        expect(gateway.operations).toHaveLength(2);
+    });
+
+    it("ends the load at a refusal without waiting for the sync (393:G9)", async () => {
+        const gateway = fakeSprintGitHub({ ...WORLDS_OF[0]!, notMemberOf: ["acme/widgets"], fail: (_, operation) => (operation === "sync" ? new Promise<GitHubResult>(() => undefined) : undefined) });
+        expect(await loadActiveSprint(gateway, WIDGETS, TODAY)).toEqual({ ok: false, cause: "not-a-member" });
+    });
+
+    it("leaves the rule about roles to the backend: it asks once for no issue, and asks GitHub for no role or visibility (393:G7)", async () => {
+        const gateway = fakeSprintGitHub(WORLDS_OF[0]!);
+        await load(gateway);
+        expect(gateway.requests.filter((r) => r.path === "/updates/read")).toEqual([{ to: "backend", path: "/updates/read", method: "POST", body: { owner: "acme", name: "widgets", issues: [], today: TODAY } }]);
+        expect(JSON.stringify(gateway.requests)).not.toMatch(/viewerPermission|visibility/i);
+    });
+});
+
 describe("a refused sprint value", () => {
     // By name with GitHub's filter, by name without it, and every value of each item.
     const FIELD_NAMES: string[] = ["Sprint", "My Sprint", ""];
@@ -323,10 +400,13 @@ describe("what the read sends", () => {
         }
     });
 
-    it("sends the backend the repository's owner and name only, never an issue title (363:G42)", async () => {
+    it("sends the backend the repository's owner and name, the lead's date and no issue, never a title (363:G42)", async () => {
         const gateway = fakeSprintGitHub({ linked: true, sprints: [NOW], issues: [{ number: 1, iteration: 1, title: "A private title" }] });
         await load(gateway);
-        expect(gateway.requests.filter((r) => r.to === "backend").map((r) => r.body)).toEqual([{ owner: "acme", name: "widgets" }]);
+        expect(gateway.requests.filter((r) => r.to === "backend").map((r) => r.body)).toEqual([
+            { owner: "acme", name: "widgets" },
+            { owner: "acme", name: "widgets", issues: [], today: TODAY },
+        ]);
         expect(JSON.stringify(gateway.requests)).not.toContain("A private title");
         expect(issueId(1)).toBe((await load(gateway)).issues[0]!.id);
     });

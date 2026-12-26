@@ -65,6 +65,8 @@ export interface FakeWorld {
     fieldName?: string;
     // The backend's saved updates, by issue number, as the updates read answers them.
     updates?: Record<number, FakeUpdates>;
+    // The public repositories, as "owner/name", where the person is not a member.
+    notMemberOf?: string[];
     // Items or nodes per answer.
     pageSize?: number;
     // Fails a request: the answer it returns replaces the fake's.
@@ -84,6 +86,14 @@ export const FIELD: string = "F_1";
 export const sprintId = (s: FakeSprint): string => (s.origin === "raiden" ? `R_${s.number}` : `${FIELD}#it${s.number}`);
 export const sprintName = (s: FakeSprint): string => s.name ?? `Sprint ${s.number}`;
 export const issueId = (number: number): string => `I_${number}`;
+
+// "access" is the updates read that names no issue: it asks only whether the person may read updates.
+function backendOperation(request: GitHubRequest): string {
+    if (request.path === "/updates/read" && (request.body as { issues: string[] }).issues.length === 0) {
+        return "access";
+    }
+    return request.path === "/grooming/sync" ? "sync" : request.path;
+}
 
 export function fakeSprintGitHub(world: FakeWorld): FakeSprintGitHub {
     const requests: GitHubRequest[] = [];
@@ -162,7 +172,16 @@ export function fakeSprintGitHub(world: FakeWorld): FakeSprintGitHub {
                 })),
             });
         }
-        if (operation === "/updates/read") {
+        if (operation === "access" || operation === "/updates/read" || operation === "/updates/history") {
+            const { owner, name } = request.body as { owner: string; name: string };
+            if (world.notMemberOf?.includes(`${owner}/${name}`)) {
+                return { ok: false, kind: "permission", reason: "not-a-member" };
+            }
+        }
+        if (operation === "/updates/history") {
+            return ok({ updates: [] });
+        }
+        if (operation === "access" || operation === "/updates/read") {
             const asked: string[] = (request.body as { issues: string[] }).issues;
             const full = (entries: FakeEntry[]): unknown[] => entries.map((e) => ({ words: "", blocked: false, noChange: false, ...e }));
             return ok({
@@ -225,7 +244,7 @@ export function fakeSprintGitHub(world: FakeWorld): FakeSprintGitHub {
         world,
         async request(request: GitHubRequest): Promise<GitHubResult> {
             const query: string = (request.body as { query?: string } | undefined)?.query ?? "";
-            const operation: string = request.to === "backend" ? (request.path === "/grooming/sync" ? "sync" : request.path) : (query.match(/query (\w+)/)?.[1] ?? "rest");
+            const operation: string = request.to === "backend" ? backendOperation(request) : (query.match(/query (\w+)/)?.[1] ?? "rest");
             requests.push(request);
             operations.push(operation);
             return (await world.fail?.(request, operation)) ?? answer(request, operation);

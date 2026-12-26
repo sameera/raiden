@@ -58,7 +58,9 @@ export interface RunningStep {
     moved: boolean;
 }
 
-export type HistoryRead = { ok: true; updates: HistoryUpdate[] } | { ok: false; tooLong: boolean };
+// Why no history shows. "not-a-member" is a refusal on a public repository (epic #393, D5).
+export type HistoryFailure = "too-long" | "not-a-member" | "failed";
+export type HistoryRead = { ok: true; updates: HistoryUpdate[] } | { ok: false; why: HistoryFailure };
 
 function validDay(value: unknown): value is string {
     if (typeof value !== "string") {
@@ -89,16 +91,16 @@ export async function loadHistory(gateway: GitHubGateway, repo: string, issue: n
     try {
         result = await gateway.request({ to: "backend", path: HISTORY_PATH, method: "POST", body: { owner, name, issue, today } });
     } catch {
-        return { ok: false, tooLong: false };
+        return { ok: false, why: "failed" };
     }
     if (!result.ok) {
-        return { ok: false, tooLong: result.reason === "history-too-long" };
+        return { ok: false, why: result.reason === "history-too-long" ? "too-long" : result.reason === "not-a-member" ? "not-a-member" : "failed" };
     }
     if (!isRecord(result.body) || !Array.isArray(result.body.updates)) {
-        return { ok: false, tooLong: false };
+        return { ok: false, why: "failed" };
     }
     const updates: (HistoryUpdate | null)[] = result.body.updates.map(readUpdate);
-    return updates.includes(null) ? { ok: false, tooLong: false } : { ok: true, updates: updates as HistoryUpdate[] };
+    return updates.includes(null) ? { ok: false, why: "failed" } : { ok: true, updates: updates as HistoryUpdate[] };
 }
 
 // A calendar date as "Dec 4", with the year when it is not this year's.

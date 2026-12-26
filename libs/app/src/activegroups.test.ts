@@ -2,7 +2,7 @@
 import { describe, expect, it } from "vitest";
 import type { LiveIssue } from "./backlogload.ts";
 import { groupByEpic, pickUpdate, type EpicGroup, type GroupPick } from "./activegroups.ts";
-import type { IssueUpdates, UpdateEntry } from "./updatesread.ts";
+import { NOT_SHOWN, type IssueUpdates, type SprintUpdates, type UpdateEntry } from "./updatesread.ts";
 
 // A small seeded generator, so a failing world can be read again.
 function seeded(seed: number): (below: number) => number {
@@ -133,6 +133,24 @@ describe("the update a collapsed group shows", () => {
             const pick: GroupPick | null = pickUpdate(rows, updates);
             expect(pick && { number: pick.issue.number, day: pick.day, entry: pick.entry }, `seed ${seed}`).toEqual(want ?? null);
             expect(pickUpdate([...rows].reverse(), updates)).toEqual(pick);
+        }
+    });
+
+    it("is picked from the readable rows, as if the refused ones were not there (393:G16)", () => {
+        for (let seed = 1; seed <= 500; seed++) {
+            const random = seeded(seed);
+            const rows: LiveIssue[] = [3, 1, 4, 5, 9].slice(0, 1 + random(5)).map((n) => issue(n));
+            const updates: SprintUpdates = new Map();
+            for (const row of rows) {
+                const kind: number = random(3);
+                if (kind === 0) {
+                    updates.set(row.id, NOT_SHOWN);
+                } else if (kind === 1) {
+                    updates.set(row.id, { day: `2026-11-1${random(3)}`, entries: [{ login: "ada", words: "", blocked: false, noChange: random(2) === 0 }] });
+                }
+            }
+            const readable: LiveIssue[] = rows.filter((r) => updates.get(r.id) !== NOT_SHOWN);
+            expect(pickUpdate(rows, updates), `seed ${seed}`).toEqual(pickUpdate(readable, updates));
         }
     });
 });

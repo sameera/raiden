@@ -17,3 +17,13 @@
 - **Choice:** Only an explicit empty `issues` list asks the access question. An absent or null list is refused as before.
 - **Why:** A malformed request keeps its own cause.
 - **Refuted alternative:** Read an absent list as an empty one.
+
+## 2026-12-25 — One refused request hides the whole repository's updates
+- **Choice:** When one of a repository's batched sprint reads is refused as not a member, every issue of that repository says that its updates are not shown.
+- **Why:** A role can change between two requests, and the note says that the repository's updates are not shown.
+- **Refuted alternative:** Mark only the issues of the refused request.
+
+## 2026-12-25 — A sprint row says only that its updates are not shown
+- **Choice:** Rows, epic headings and collapsed groups read "Updates are not shown", and the one note above the list gives the repository and the reason.
+- **Why:** The reason is the same for every row of a refused repository, so repeating it adds length and no information.
+- **Refuted alternative:** Repeat the explanation on each row.

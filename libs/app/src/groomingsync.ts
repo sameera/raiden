@@ -92,7 +92,8 @@ export type SyncLoad =
       }
     | { ok: false; cause: SyncCause };
 
-function causeOf(result: GitHubResult & { ok: false }): SyncCause {
+// The cause a page names for a failed backend request.
+export function causeOf(result: GitHubResult & { ok: false }): SyncCause {
     switch (result.kind) {
         case "sign-in-needed":
             return "signed-out";

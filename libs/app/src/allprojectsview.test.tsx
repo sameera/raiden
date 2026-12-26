@@ -11,6 +11,7 @@ import type { Sprint, SyncLoad } from "./groomingsync.ts";
 import type { LiveIssue } from "./backlogload.ts";
 import { AllProjectsPage } from "./allprojectspage.tsx";
 import { RECORDS_PATH, type Reads } from "./allprojectsload.ts";
+import { NOT_A_MEMBER } from "./notmember.ts";
 import { localToday } from "./progress.ts";
 
 const repo = (full: string): Repo => {
@@ -68,6 +69,9 @@ const gateway: GitHubGateway = {
         seen.push(request);
         if (request.to === "backend" && request.path === RECORDS_PATH) {
             return { ok: true, status: 200, body: { repositories: [{ owner: "acme", name: "web" }, { owner: "acme", name: "api" }] } };
+        }
+        if (request.to === "backend" && request.path === "/updates/history") {
+            return { ok: false, kind: "permission", reason: "not-a-member" };
         }
         if (request.path?.includes("/issues/")) {
             return { ok: true, status: 200, body: { title: "Ship the web banner", number: 1, state: "open", html_url: "x", body: "" } };
@@ -184,6 +188,21 @@ describe("the All Projects sprint bands", () => {
         const sheet = root.querySelector(".rd-issue-sheet")!;
         expect(sprintFact()).toBe("SprintAPI 1");
         expect(sheet.querySelectorAll("button").length === 0 || !Array.from(sheet.querySelectorAll("button")).some((b) => /add|move/i.test(b.textContent ?? ""))).toBe(true);
+    });
+
+    it("explains in the History tab why a person who is not a member sees no history (393:G12)", async () => {
+        await show();
+        await act(() => groups()[0]!.querySelector<HTMLAnchorElement>("a.rd-ref")!.click());
+        for (let i = 0; i < 4; i++) {
+            await flush();
+        }
+        await act(() => Array.from(root.querySelectorAll<HTMLElement>("[role=tab]")).find((t) => t.textContent!.startsWith("History"))!.click());
+        for (let i = 0; i < 4; i++) {
+            await flush();
+        }
+        const panel = root.querySelector("#rd-issue-panel-history")!;
+        expect(panel.textContent).toBe(NOT_A_MEMBER);
+        expect(panel.querySelector("button")).toBeNull();
     });
 
     it("offers the band filters Grooming stores and applies them per origin (337:G12)", async () => {

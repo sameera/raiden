@@ -1,7 +1,8 @@
 // The Active Sprint page (epic #363, stories #384, #385 and #386). It reads everything again each time it opens, on
 // Try again and when the repository changes, keeps the answer in page memory only and writes
 // nothing (D1). The list shows as soon as it is complete; the updates and pull requests load after it
-// and each can fail and be tried again alone. An issue opens in the issue sheet, which offers no sprint change here (D4).
+// and each can fail and be tried again alone. A person who is not a member of a public repository sees
+// an explanation in place of the content (epic #393, D3). An issue opens in the issue sheet, which offers no sprint change here (D4).
 import type { VNode } from "preact";
 import { useEffect, useMemo, useState } from "preact/hooks";
 import { groupByEpic } from "./activegroups.ts";
@@ -10,11 +11,12 @@ import type { LiveIssue } from "./backlogload.ts";
 import { Eyebrow } from "./eyebrow.tsx";
 import { useIssueLayout, type IssueSprintData } from "./issuesheet.tsx";
 import { MESSAGES, type LiveSource, type LoadCause } from "./livebacklog.tsx";
+import { NOT_A_MEMBER } from "./notmember.ts";
 import { localToday } from "./progress.ts";
 import { useRepo, type Repo } from "./repo.tsx";
 import { loadPulls } from "./pullsread.ts";
 import { loadActiveSprint, type ActiveLoad } from "./sprintread.ts";
-import { loadUpdates } from "./updatesread.ts";
+import { loadUpdates, NOT_SHOWN, type SprintUpdates } from "./updatesread.ts";
 
 const CAUSES: Record<LoadCause, string> = {
     ...MESSAGES,
@@ -76,12 +78,18 @@ function badged(load: LoadedSprint): LiveIssue[] {
     return [...load.issues, ...epics];
 }
 
+// The repositories that refused their updates because the person is not a member there (epic #393, D4).
+function refusedRepos(load: ActiveLoad | null, updates: SprintUpdates | null): string[] {
+    return load?.ok && updates ? [...new Set(load.issues.filter((i) => updates.get(i.id) === NOT_SHOWN).map((i) => i.repo))] : [];
+}
+
 export function ActiveSprintPage({ live }: { live: LiveSource }): VNode {
     const repo: Repo | null = useRepo();
     const [attempt, setAttempt] = useState<number>(0);
     const load: ActiveLoad | null = useActiveLoad(live, repo, attempt);
     const [updateAttempt, setUpdateAttempt] = useState<number>(0);
     const { answer: updates, failed: missing } = useAfterList(load, updateAttempt, (l) => loadUpdates(live.gateway, l.issues, l.today));
+    const refused: string[] = refusedRepos(load, updates);
     const [pullAttempt, setPullAttempt] = useState<number>(0);
     const { answer: pulls, failed: unread } = useAfterList(load, pullAttempt, (l) => loadPulls(live.gateway, badged(l)));
     const layout = useIssueLayout();
@@ -115,6 +123,10 @@ export function ActiveSprintPage({ live }: { live: LiveSource }): VNode {
                 <p class="rd-page__placeholder" role="status">
                     Loading the sprint from GitHub…
                 </p>
+            ) : !load.ok && load.cause === "not-a-member" ? (
+                <p class="rd-page__placeholder" role="status">
+                    {NOT_A_MEMBER}
+                </p>
             ) : !load.ok ? (
                 <>
                     <p class="rd-page__placeholder" role="status">
@@ -135,6 +147,11 @@ export function ActiveSprintPage({ live }: { live: LiveSource }): VNode {
                             {load.unreadable === 1
                                 ? "1 issue in this sprint is not shown, because GitHub did not show it to you."
                                 : `${load.unreadable} issues in this sprint are not shown, because GitHub did not show them to you.`}
+                        </p>
+                    )}
+                    {refused.length > 0 && (
+                        <p class="rd-lb-unreadable rd-text-small" role="note">
+                            {`Updates from ${new Intl.ListFormat("en").format(refused)} are not shown. ${NOT_A_MEMBER}`}
                         </p>
                     )}
                     {missing && (
