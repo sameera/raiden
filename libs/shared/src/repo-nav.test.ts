@@ -67,6 +67,18 @@ describe("repo tab bar", () => {
         expect(document.querySelectorAll("[data-raiden-tab]").length).toBe(1);
     });
 
+    it("updates retained tab and overflow links when GitHub reuses the bar", () => {
+        document.body.innerHTML = repoBar('<ul role="menu"><li><a href="/acme/app/issues">Issues</a></li></ul>');
+        sync(document);
+        document.querySelector("button")!.setAttribute("aria-expanded", "true");
+        document.querySelector<HTMLElement>("[data-raiden-tab]")!.style.display = "none";
+        sync(document);
+        document.querySelector("a[data-tab-item=code]")!.setAttribute("href", "/acme/other");
+        sync(document);
+        const links = document.querySelectorAll<HTMLAnchorElement>("[data-raiden-tab] a");
+        expect(Array.from(links, link => link.pathname)).toEqual(["/acme/other", "/acme/other"]);
+    });
+
     it("re-adds the tab after the bar is re-rendered", () => {
         document.body.innerHTML = repoBar();
         sync(document);
