@@ -1,6 +1,6 @@
 ---
 concept: active-sprint-groups
-source_sha: 1eff2722df40c0d24c4cb25e5b149382349ab916
+source_sha: 969fdacff267474cdc87ba1c4f59f053636dda53
 generated: 2026-12-26
 ---
 
@@ -9,13 +9,14 @@ generated: 2026-12-26
 
 # Code Anchors: Active Sprint Epic Groups and Badges
 
-- `libs/app/src/activegroups.ts` — groups issues under epics and orders the groups (#412)
+- `libs/app/src/activegroups.ts` — groups listed issues under epics, orders the groups, and puts carried rows after current ones (#419)
 - `libs/app/src/activebadges.ts` — the badge rules
 - `libs/app/src/pullsread.ts` — reads the open pull requests that will close each issue
-- `libs/app/src/activelist.tsx` — draws groups, collapse, badges and each epic heading's updates (#412)
-- `libs/app/src/activegroups.test.ts` — grouping tests
+- `libs/app/src/activelist.tsx` — draws groups, collapse, badges and each epic heading's updates (#419)
+- `libs/app/src/activegroups.test.ts` — grouping and row order tests (#419)
 - `libs/app/src/activebadges.test.ts` — badge tests
 - `libs/app/src/activestatus.test.tsx` — badge display and pull request failure tests
 - `libs/design-system/components/Pill.md` — which pill each status uses
-- `libs/app/src/activesprint.tsx` — lists the sprint's issues and the epics that head them, for badges and updates (#412)
+- `libs/app/src/activesprint.tsx` — lists the current and carried issues and the epics that head them, for badges and updates (#419)
 - `libs/app/src/epicupdates.test.tsx` — epic heading tests (#412)
+- `libs/app/src/activecarry.test.tsx` — tests of carried issues in groups (#419)
