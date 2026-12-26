@@ -1,5 +1,7 @@
 const NAV_SELECTOR: string = "nav[aria-label=\"Repository\"]";
 const TAB_ATTR: string = "data-raiden-tab";
+export const RAIDEN_LINK: string = `a[${TAB_ATTR}], [${TAB_ATTR}] a`;
+export const OPEN_OVERFLOW: string = 'button[data-component="overflow-menu-button"][aria-expanded="true"]';
 const REPO_PATH: RegExp = /^\/[^/]+\/[^/]+$/;
 
 const ICON_SVG: string =
@@ -78,9 +80,21 @@ function buildTab(template: HTMLElement, base: string, iconUrl?: string): HTMLEl
     return li;
 }
 
+function refreshLink(container: Element, base: string): boolean {
+    const link: HTMLAnchorElement | null = container.querySelector(RAIDEN_LINK);
+    if (!link) {
+        return false;
+    }
+    const href: string = raidenHref(base);
+    if (link.getAttribute("href") !== href) {
+        link.setAttribute("href", href);
+    }
+    return true;
+}
+
 // Adds the Raiden tab after Pull requests (or at the end). Returns true when it added one.
 export function injectTab(repo: RepoNav, iconUrl?: string): boolean {
-    if (repo.list.querySelector(`[${TAB_ATTR}]`)) {
+    if (refreshLink(repo.list, repo.base)) {
         return false;
     }
     const code: HTMLElement | null = repo.list
@@ -126,14 +140,12 @@ export function isTabHidden(repo: RepoNav): boolean {
 // GitHub renders the "More" menu only while it is open. When it is open and lists repository
 // tabs, add a Raiden entry if the tab does not fit in the bar. Returns true when it added one.
 export function injectMenuItem(doc: Document, repo: RepoNav, iconUrl?: string): boolean {
-    const button: Element | null = repo.nav.querySelector(
-        "button[data-component=\"overflow-menu-button\"][aria-expanded=\"true\"]",
-    );
+    const button: Element | null = repo.nav.querySelector(OPEN_OVERFLOW);
     if (!button || !isTabHidden(repo)) {
         return false;
     }
     for (const menu of Array.from(doc.querySelectorAll<HTMLElement>("[role=\"menu\"]"))) {
-        if (menu.querySelector(`[${TAB_ATTR}]`)) {
+        if (refreshLink(menu, repo.base)) {
             continue;
         }
         const links: HTMLAnchorElement[] = Array.from(
