@@ -1,30 +1,35 @@
-// The Active Sprint page's read (epic #363, stories #384 and #385, D2, D3): every open and closed issue in the
-// current sprint. A sprint from the linked project is read from the project's items. Any other
-// sprint is read from Raiden's saved assignments, by issue identity. Both apply Grooming's
-// placement rule, then reads the issues above each one, and the answer counts only when every
-// request succeeded. No issue is read until Raiden has said that the person may read the repository's
+// The Active Sprint page's read (epic #363, stories #384 and #385, D2, D3; epic #414, story #415, D1 to D4):
+// every open and closed issue in the current sprint, and every open issue whose sprint ended before
+// today. A current sprint from the linked project is read from the project's items, and any other from
+// Raiden's saved assignments, by issue identity. Carried issues come from the project's open items when
+// it supplies sprints, and otherwise from the same assignment read. The answers are joined by issue and
+// Grooming's placement rule runs once over them. The read then reads the issues above each listed one,
+// and the answer counts only when every request succeeded. No issue is read until Raiden has said that the person may read the repository's
 // updates (epic #393, D3).
 import type { GitHubGateway } from "./gateway.ts";
 import type { Repo } from "./repo.tsx";
 import { syncGrooming, type Sprint, type SyncLoad, type SyncSource } from "./groomingsync.ts";
 import { graphql, isRecord, LoadFailed, QUERY_SELECTION, readAncestors, readIssue, type IterationValue, type LiveIssue } from "./backlogload.ts";
-import { itemDenied, projectMissing } from "./projectbacklog.ts";
+import { itemDenied, PROJECT_FILTER, projectMissing } from "./projectbacklog.ts";
 import { ITERATION, iterationOf, projectItemsSelection, readValues } from "./sprintvalues.ts";
 import { assignBands, shownBands } from "./bandrows.tsx";
 import { currentSprint, sprintFilter } from "./progress.ts";
 import type { LoadCause } from "./livebacklog.tsx";
 import { askAccess } from "./updatesread.ts";
+import { bySprintDate } from "./timelinelogic.ts";
 
 const PAGE: number = 100;
 
 export type SyncAnswer = Extract<SyncLoad, { ok: true }>;
 
 // `sprint` is null when no sprint includes today; `next` then names the one that starts next.
-// `unreadable` counts the sprint's issues GitHub reported but would not show. `above` holds the
-// issues outside the sprint that sit above its issues. `today` is the lead's date of this load.
+// `issues` holds the current sprint's issues, then the carried ones, latest ended sprint first; `placed`
+// names each one's sprint. `unreadable` counts the current sprint's issues GitHub reported but would not
+// show, and `unreadableEnded` those of ended sprints, which may be closed. `above` holds the unlisted
+// issues that sit above the listed ones. `today` is the lead's date of this load.
 // "not-a-member" is a public repository whose updates the person may not read.
 export type ActiveLoad =
-    | { ok: true; sync: SyncAnswer; sprint: Sprint | null; next: Sprint | null; issues: LiveIssue[]; above: LiveIssue[]; unreadable: number; today: string }
+    | { ok: true; sync: SyncAnswer; sprint: Sprint | null; next: Sprint | null; issues: LiveIssue[]; placed: Map<string, Sprint>; above: LiveIssue[]; unreadable: number; unreadableEnded: number; today: string }
     | { ok: false; cause: LoadCause }
     | { ok: false; cause: "not-a-member" };
 
@@ -32,6 +37,7 @@ interface SprintRead {
     // Every issue the read found that the backlog would list, with its iteration values.
     candidates: LiveIssue[];
     unreadable: number;
+    unreadableEnded: number;
 }
 
 export function nextSprint(sprints: Sprint[], today: string): Sprint | null {
@@ -39,23 +45,34 @@ export function nextSprint(sprints: Sprint[], today: string): Sprint | null {
     return later[0] ?? null;
 }
 
-// The candidates Grooming's rule places in the sprint, each once, in sprint order.
-function inSprint(candidates: LiveIssue[], sprint: Sprint, sync: SyncAnswer): LiveIssue[] {
-    const byId: Map<string, LiveIssue> = new Map(candidates.map((i) => [i.id, i]));
-    const issues: LiveIssue[] = [...byId.values()];
-    const bands: Map<string, string | null> = shownBands(assignBands(issues, sync.sprints, sync.source), sync.sprints, sync.assignments, sync.source !== null);
-    const members = issues.filter((i) => bands.get(i.id) === sprint.id);
-    // Project reads already follow GitHub item order. Assignment reads carry no rank.
-    if (!sync.source || !sprint.synced) {
-        members.sort((a, b) => a.number - b.number || a.repo.localeCompare(b.repo));
+// Grooming's rule, run once over both reads' answers. Listed are the current sprint's issues, open and
+// closed, then the open issues of each ended sprint, the latest sprint first. When both reads have an
+// issue, the current-sprint read's copy is kept whole.
+function listIssues(current: LiveIssue[], open: LiveIssue[], sprint: Sprint, ended: Sprint[], sync: SyncAnswer): { issues: LiveIssue[]; placed: Map<string, Sprint> } {
+    // The keys keep the open items' order, which is the project's order for an ended project sprint.
+    const byId: Map<string, LiveIssue> = new Map([...open, ...current].map((i) => [i.id, i]));
+    const all: LiveIssue[] = [...byId.values()];
+    const bands: Map<string, string | null> = shownBands(assignBands(all, sync.sprints, sync.source), sync.sprints, sync.assignments, sync.source !== null);
+    const at: Map<string, number> = new Map(current.map((i, index) => [i.id, index]));
+    const issues: LiveIssue[] = [];
+    const placed: Map<string, Sprint> = new Map();
+    for (const to of [sprint, ...[...ended].sort(bySprintDate).reverse()]) {
+        const members: LiveIssue[] = all.filter((i) => bands.get(i.id) === to.id && (to.id === sprint.id || i.state === "OPEN"));
+        // Project reads already follow GitHub item order. Assignment reads carry no rank.
+        if (!sync.source || !to.synced) {
+            members.sort((a, b) => a.number - b.number || a.repo.localeCompare(b.repo));
+        } else if (to.id === sprint.id) {
+            members.sort((a, b) => (at.get(a.id) ?? current.length) - (at.get(b.id) ?? current.length));
+        }
+        // Stable sort keeps the fallback order for issues Raiden hasn't ranked.
+        const rank: Map<string, number> = new Map((sync.orders.get(to.id) ?? []).map((id, index) => [id, index]));
+        members.sort((a, b) => (rank.get(a.id) ?? rank.size) - (rank.get(b.id) ?? rank.size));
+        for (const issue of members) {
+            issues.push(issue);
+            placed.set(issue.id, to);
+        }
     }
-    const order = sync.orders.get(sprint.id);
-    if (!order) {
-        return members;
-    }
-    // Stable sort keeps the fallback order for issues Raiden hasn't ranked.
-    const rank = new Map(order.map((id, index) => [id, index]));
-    return members.sort((a, b) => (rank.get(a.id) ?? order.length) - (rank.get(b.id) ?? order.length));
+    return { issues, placed };
 }
 
 // With no backlog project, Grooming lists the repository's own issues only.
@@ -100,12 +117,22 @@ const valueDenied = (error: Record<string, unknown>): boolean => {
     return Array.isArray(path) && itemDenied({ ...error, path: path.map((p) => (p === "fieldValues" ? "fieldValueByName" : p)) });
 };
 
-async function readProjectSprint(gateway: GitHubGateway, repo: Repo, sync: SyncAnswer, source: SyncSource, sprint: Sprint): Promise<SprintRead> {
+const inIteration = (values: IterationValue[], sprint: Sprint): boolean => values.some((v) => v.field === sprint.field && v.iteration === sprint.iteration);
+
+// The project's items under one filter. `counts` says whether a hidden item is a missing issue of the
+// sprints this read is for, going by the iteration values GitHub still shows.
+async function readProjectItems(
+    gateway: GitHubGateway,
+    repo: Repo,
+    sync: SyncAnswer,
+    source: SyncSource,
+    filter: string | null,
+    counts: (values: IterationValue[]) => boolean,
+): Promise<{ candidates: LiveIssue[]; hidden: number }> {
     const byName: boolean = source.fieldName !== undefined && source.fieldName !== "";
-    const filter: string | null = sprintFilter(source, sprint);
     const query: string = itemsQuery(byName);
     const candidates: LiveIssue[] = [];
-    let unreadable: number = 0;
+    let hidden: number = 0;
     let cursor: string | null = null;
     const seen: Set<string> = new Set();
     for (;;) {
@@ -135,10 +162,10 @@ async function readProjectSprint(gateway: GitHubGateway, repo: Repo, sync: SyncA
             const values: IterationValue[] = itemValues(item, source, byName);
             const content: unknown = item.content;
             if (content === null) {
-                // Under the filter GitHub has already said the item is in the sprint. A hidden pull
-                // request is no missing issue, but only that type says so: a REDACTED item counts.
-                if (item.type !== "PULL_REQUEST" && (filter !== null || values.some((v) => v.field === sprint.field && v.iteration === sprint.iteration))) {
-                    unreadable++;
+                // A hidden pull request is no missing issue, but only that type says so: a REDACTED
+                // item counts.
+                if (item.type !== "PULL_REQUEST" && counts(values)) {
+                    hidden++;
                 }
                 continue;
             }
@@ -156,7 +183,7 @@ async function readProjectSprint(gateway: GitHubGateway, repo: Repo, sync: SyncA
             }
         }
         if (list.pageInfo.hasNextPage !== true) {
-            return { candidates, unreadable };
+            return { candidates, hidden };
         }
         const next: unknown = list.pageInfo.endCursor;
         if (typeof next !== "string" || seen.has(next) || nodes.length === 0) {
@@ -185,8 +212,9 @@ function listedIn(node: Record<string, unknown>, project: string, closed: boolea
     return items.some((item) => isRecord(item) && isRecord(item.project) && item.project.id === project && (closed || item.isArchived !== true));
 }
 
-async function readAssignedSprint(gateway: GitHubGateway, repo: Repo, sync: SyncAnswer, sprint: Sprint): Promise<SprintRead> {
-    const ids: string[] = [...sync.assignments].filter(([, to]) => to === sprint.id).map(([id]) => id);
+// The issues Raiden has saved for any of the sprints. A hidden one counts for the sprint it is saved for.
+async function readAssigned(gateway: GitHubGateway, repo: Repo, sync: SyncAnswer, sprints: Set<string>, current: string): Promise<SprintRead> {
+    const ids: string[] = [...sync.assignments].filter(([, to]) => to !== null && sprints.has(to)).map(([id]) => id);
     const source: SyncSource | null = sync.source;
     const project: string | null = sync.backlogProject;
     const byName: boolean = source?.fieldName !== undefined && source.fieldName !== "";
@@ -204,6 +232,7 @@ async function readAssignedSprint(gateway: GitHubGateway, repo: Repo, sync: Sync
     );
     const candidates: LiveIssue[] = [];
     let unreadable: number = 0;
+    let unreadableEnded: number = 0;
     answers.forEach(({ data, errors }, b) => {
         const nodes: unknown = data.nodes;
         const batch: string[] = batches[b]!;
@@ -216,7 +245,11 @@ async function readAssignedSprint(gateway: GitHubGateway, repo: Repo, sync: Sync
                 if (node !== null) {
                     throw new LoadFailed("other");
                 }
-                unreadable++;
+                if (sync.assignments.get(batch[at]!) === current) {
+                    unreadable++;
+                } else {
+                    unreadableEnded++;
+                }
                 return;
             }
             // Null with no error, or anything that is not an issue, is nothing Grooming would list.
@@ -232,10 +265,43 @@ async function readAssignedSprint(gateway: GitHubGateway, repo: Repo, sync: Sync
             }
         });
     });
-    return { candidates, unreadable };
+    return { candidates, unreadable, unreadableEnded };
 }
 
-// The issues outside the sprint that sit above its issues, level by level until each chain ends.
+// The current sprint's read: the project's items for a project sprint, and otherwise the saved
+// assignments, which without a linked project also bring the ended sprints' issues.
+async function readCurrent(gateway: GitHubGateway, repo: Repo, sync: SyncAnswer, sprint: Sprint, ended: Sprint[]): Promise<SprintRead> {
+    const source: SyncSource | null = sync.source;
+    if (source === null || !sprint.synced) {
+        const sprints: Sprint[] = source === null ? [sprint, ...ended] : [sprint];
+        return readAssigned(gateway, repo, sync, new Set(sprints.map((s) => s.id)), sprint.id);
+    }
+    // Under the filter GitHub has already said the item is in the sprint.
+    const filter: string | null = sprintFilter(source, sprint);
+    const read = await readProjectItems(gateway, repo, sync, source, filter, (values) => filter !== null || inIteration(values, sprint));
+    return { candidates: read.candidates, unreadable: read.hidden, unreadableEnded: 0 };
+}
+
+// With a linked project, the carried issues are among its open items, those of Raiden's ended sprints
+// included. A hidden one counts only when it names an ended sprint: the read holds every open item.
+async function readOpen(gateway: GitHubGateway, repo: Repo, sync: SyncAnswer, ended: Sprint[]): Promise<SprintRead> {
+    if (sync.source === null || ended.length === 0) {
+        return { candidates: [], unreadable: 0, unreadableEnded: 0 };
+    }
+    const read = await readProjectItems(gateway, repo, sync, sync.source, PROJECT_FILTER, (values) => ended.some((s) => s.synced && inIteration(values, s)));
+    return { candidates: read.candidates, unreadable: 0, unreadableEnded: read.hidden };
+}
+
+// Why a read failed. `project` says that it was a read of the project's items.
+function causeOfRead(error: unknown, project: boolean): LoadCause {
+    if (!(error instanceof LoadFailed)) {
+        return "other";
+    }
+    // The only thing a project read cannot read is the project itself.
+    return error.cause === "cannot-read" && project ? "cannot-read-project" : error.cause;
+}
+
+// The unlisted issues that sit above the listed ones, level by level until each chain ends.
 async function readAbove(gateway: GitHubGateway, issues: LiveIssue[]): Promise<LiveIssue[]> {
     const known: Map<string, LiveIssue> = new Map(issues.map((i) => [i.id, i]));
     const unknown: Set<string> = new Set(issues.map((i) => i.parentId).filter((id): id is string => id !== null && !known.has(id)));
@@ -244,7 +310,7 @@ async function readAbove(gateway: GitHubGateway, issues: LiveIssue[]): Promise<L
     return [...known.values()].filter((i) => !listed.has(i.id));
 }
 
-// One load of the page's list: the Grooming sync and the access question at once, the current sprint's issues, then what is above them.
+// One load of the page's list: the Grooming sync and the access question at once, the current and carried issues, then what is above them.
 export async function loadActiveSprint(gateway: GitHubGateway, repo: Repo, today: string): Promise<ActiveLoad> {
     const syncing: Promise<SyncLoad> = syncGrooming(gateway, repo);
     const access = await askAccess(gateway, repo, today);
@@ -263,24 +329,21 @@ export async function loadActiveSprint(gateway: GitHubGateway, repo: Repo, today
     const sync: SyncAnswer = answer.onRaiden ? { ...answer, source: null, backlogProject: null } : answer;
     const sprint: Sprint | null = currentSprint(sync.sprints, today);
     if (!sprint) {
-        return { ok: true, sync, sprint: null, next: nextSprint(sync.sprints, today), issues: [], above: [], unreadable: 0, today };
+        return { ok: true, sync, sprint: null, next: nextSprint(sync.sprints, today), issues: [], placed: new Map(), above: [], unreadable: 0, unreadableEnded: 0, today };
     }
-    let issues: LiveIssue[];
-    let unreadable: number;
-    try {
-        const read: SprintRead =
-            sync.source !== null && sprint.synced ? await readProjectSprint(gateway, repo, sync, sync.source, sprint) : await readAssignedSprint(gateway, repo, sync, sprint);
-        issues = inSprint(read.candidates, sprint, sync);
-        unreadable = read.unreadable;
-    } catch (error) {
-        if (!(error instanceof LoadFailed)) {
-            return { ok: false, cause: "other" };
-        }
-        // The only thing the project read cannot read is the project itself.
-        return { ok: false, cause: error.cause === "cannot-read" && sync.source !== null && sprint.synced ? "cannot-read-project" : error.cause };
+    const ended: Sprint[] = sync.sprints.filter((s) => s.end < today);
+    // Both reads are awaited, so the current sprint's cause wins whichever fails first.
+    const [now, open] = await Promise.allSettled([readCurrent(gateway, repo, sync, sprint, ended), readOpen(gateway, repo, sync, ended)]);
+    if (now.status === "rejected") {
+        return { ok: false, cause: causeOfRead(now.reason, sync.source !== null && sprint.synced) };
+    }
+    if (open.status === "rejected") {
+        return { ok: false, cause: causeOfRead(open.reason, true) };
     }
     try {
-        return { ok: true, sync, sprint, next: null, issues, above: await readAbove(gateway, issues), unreadable, today };
+        const { issues, placed } = listIssues(now.value.candidates, open.value.candidates, sprint, ended, sync);
+        const unreadableEnded: number = now.value.unreadableEnded + open.value.unreadableEnded;
+        return { ok: true, sync, sprint, next: null, issues, placed, above: await readAbove(gateway, issues), unreadable: now.value.unreadable, unreadableEnded, today };
     } catch (error) {
         return { ok: false, cause: error instanceof LoadFailed ? error.cause : "other" };
     }

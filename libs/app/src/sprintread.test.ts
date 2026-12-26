@@ -74,6 +74,8 @@ async function load(gateway: FakeSprintGitHub): Promise<Extract<ActiveLoad, { ok
     return answer;
 }
 const numbers = (issues: LiveIssue[]): number[] => issues.map((i) => i.number).sort((a, b) => a - b);
+// The listed issues placed in the current sprint; the others are carried over (epic #414).
+const inCurrent = (answer: Extract<ActiveLoad, { ok: true }>): LiveIssue[] => answer.issues.filter((i) => answer.placed.get(i.id)!.id === answer.sprint?.id);
 
 // The open issues Grooming loads and places in the current sprint, by its own reads and rules.
 async function groomingOpen(world: FakeWorld): Promise<number[]> {
@@ -145,7 +147,7 @@ describe("the current sprint's issues", () => {
                     return member && placed?.number === current.number;
                 })
                 .map((i) => i.number);
-            expect(numbers(answer.issues), `seed ${seed}`).toEqual(expected);
+            expect(numbers(inCurrent(answer)), `seed ${seed}`).toEqual(expected);
         }
     });
 
@@ -153,7 +155,7 @@ describe("the current sprint's issues", () => {
         for (const seed of WORLDS) {
             const world: FakeWorld = randomWorld(seed);
             const answer = await load(fakeSprintGitHub(world));
-            expect(numbers(answer.issues.filter((i) => i.state === "OPEN")), `seed ${seed}`).toEqual(await groomingOpen(world));
+            expect(numbers(inCurrent(answer).filter((i) => i.state === "OPEN")), `seed ${seed}`).toEqual(await groomingOpen(world));
         }
     });
 
