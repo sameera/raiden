@@ -177,7 +177,7 @@ export function ActiveList({ issues, above, updates, pulls, current }: { issues:
                             </h2>
                             {epic && <Status issue={epic} pulls={pulls} />}
                         </div>
-                        {epic && group.inSprint && updates && (
+                        {epic && updates && (
                             <div class="rd-active__own">
                                 <Updates issue={epic} update={updates.get(epic.id)} />
                             </div>

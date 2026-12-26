@@ -114,13 +114,12 @@ describe("epic groups", () => {
         expect(group(20).querySelector(".rd-active__own")!.textContent).toContain("epic words");
     });
 
-    it("shows no update on the heading of an epic outside the sprint, and asks for none (363:G14, 363:G32)", async () => {
+    it("shows the update of an epic outside the sprint on its heading, and asks for no other issue outside it (408:G1, 363:G32)", async () => {
         const gateway = fakeSprintGitHub(world({ updates: { 5: said("outside words") } }));
         await open(gateway);
-        expect(group(5).querySelector(".rd-active__own")).toBeNull();
-        expect(text()).not.toContain("outside words");
+        expect(group(5).querySelector(".rd-active__own")!.textContent).toContain("outside words");
         const body = updateRequests(gateway).map((r) => r.body as { issues: string[] });
-        expect(body.flatMap((b) => b.issues).sort()).toEqual(["I_11", "I_12", "I_20", "I_21", "I_30"]);
+        expect(body.flatMap((b) => b.issues).sort()).toEqual(["I_11", "I_12", "I_20", "I_21", "I_30", "I_5"]);
     });
 
     it("leaves out an epic GitHub will not show and keeps the list (363:G7)", async () => {
