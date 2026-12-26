@@ -1,10 +1,10 @@
 import type { ComponentChildren, VNode } from "preact";
 import { useLayoutEffect, useRef, useState } from "preact/hooks";
-import { ActiveSprintIcon, GoalIcon, GroomingIcon, SettingsIcon, SidebarIcon, TimelineIcon } from "./icons.tsx";
+import { ActiveSprintIcon, GroomingIcon, SettingsIcon, SidebarIcon, TimelineIcon } from "./icons.tsx";
 import { Tooltip } from "./tooltip.tsx";
 import { PROJECT_NAME, SPRINT } from "./sample.ts";
 
-export type PageId = "goal" | "grooming" | "active" | "timeline" | "settings";
+export type PageId = "grooming" | "active" | "timeline" | "settings";
 
 interface NavItemProps {
     page: PageId;
@@ -64,16 +64,13 @@ export function Sidebar({ current, onSelect, collapsed, onToggle, account }: Sid
                 </span>
             </div>
             <div class="rd-nav__group">Sprint</div>
-            <NavItem page="goal" icon={<GoalIcon />} label="Sprint goal" {...item}>
-                Sprint goal
-            </NavItem>
-            <NavItem page="grooming" icon={<GroomingIcon />} label="Grooming" {...item}>
-                Grooming
-            </NavItem>
             <NavItem page="active" icon={<ActiveSprintIcon />} label="Active Sprint" {...item}>
                 Active Sprint
             </NavItem>
-            <div class="rd-nav__group">Roadmap</div>
+            <div class="rd-nav__group">Planning</div>
+            <NavItem page="grooming" icon={<GroomingIcon />} label="Grooming" {...item}>
+                Grooming
+            </NavItem>
             <NavItem page="timeline" icon={<TimelineIcon />} label="Timeline" {...item}>
                 Timeline
             </NavItem>

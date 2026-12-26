@@ -2,7 +2,7 @@
 title: Grooming Issue View Sheet
 aliases: [issue view, issue sheet, issue view sheet, fourth column, read an issue]
 touches: [grooming-side-sheet, grooming-sprint-bands, issue-sheet-child-issues, issue-reference-display, issue-sheet-tabs, issue-sheet-back-trail, all-projects-view, issue-sheet-width, active-sprint-page]
-last_updated_by: "#363"
+last_updated_by: "#364"
 status: active
 verification: verified
 ---
@@ -31,7 +31,7 @@ The sheet is a fourth column when the bands would still keep at least 800 pixels
 - [grooming-sprint-bands](grooming-sprint-bands.md) — as a column the sheet takes width from the bands, which always keep at least 800 pixels.
 - [issue-sheet-child-issues](issue-sheet-child-issues.md) — the sheet shows the child-issues list in its Sub-issues tab, and a child click replaces the shown issue in this sheet.
 - [issue-reference-display](issue-reference-display.md) — the sheet header shows its reference by that rule, and its link's screen-reader name keeps the full reference.
-- [issue-sheet-tabs](issue-sheet-tabs.md) — the sheet's contents sit in three tabs, and a layout change keeps the selected tab.
+- [issue-sheet-tabs](issue-sheet-tabs.md) — the sheet's contents sit in four tabs, and a layout change keeps the selected tab and the history already read.
 - [issue-sheet-back-trail](issue-sheet-back-trail.md) — the open sheet holds the Back trail, so a layout change keeps it.
 - [all-projects-view](all-projects-view.md) — an All Projects row opens the sheet in its origin's scope with that origin's sprint data, kept for issues reached inside and on Back.
 - [issue-sheet-width](issue-sheet-width.md) — the lead resizes this sheet, and the width never decides its layout.
@@ -59,3 +59,6 @@ The all-projects-view page names this page as a neighbour, so this page names it
 
 ### 2026-12-25 — #363 — The sheet opens over the Active Sprint page, and width moves out
 The sheet already works on any page that can read GitHub, and the new page changes no sprint. This departs from the earlier aim of not covering content when there is room, which still holds on Grooming. Width, its handle and the shell link moved to issue-sheet-width, because this page passed its word cap. Refuted alternative: a column there too, but the column rule is built from Grooming's bands and side sheet.
+
+### 2026-12-25 — #364 — A layout change also keeps the history already read
+The sheet has a fourth tab, History, whose answer is read once for the shown issue. The answer is held where the open sheet is held, like the selected tab, because a layout change rebuilds the sheet's contents. Refuted alternative: none.

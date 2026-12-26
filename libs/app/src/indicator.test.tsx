@@ -14,7 +14,7 @@ import { fakeGitHub, type FakeGitHub, type FakeSync } from "./testing/fakegraph.
 
 const WIDGETS: Repo = { owner: "acme", name: "widgets", url: "https://github.com/acme/widgets" };
 const GADGETS: Repo = { owner: "acme", name: "gadgets", url: "https://github.com/acme/gadgets" };
-const PAGES: string[] = ["Sprint goal", "Grooming", "Timeline", "Settings"];
+const PAGES: string[] = ["Grooming", "Timeline", "Settings"];
 
 let root: HTMLElement;
 let unmount: (() => void) | undefined;

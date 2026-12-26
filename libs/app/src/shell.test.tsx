@@ -36,12 +36,12 @@ describe("sidebar", () => {
         await open();
         expect(root.querySelector(".rd-nav__word")!.textContent).toBe("Raiden");
         expect(root.querySelector(".rd-nav__proj")!.textContent).toBe("Raiden roadmap");
-        const groups: string[] = Array.from(root.querySelectorAll(".rd-nav__group")).map((e: Element) => e.textContent!);
-        expect(groups).toEqual(["Sprint", "Roadmap"]);
-        expect(items().map((e: HTMLElement) => e.textContent!.trim())).toEqual([
-            "Sprint goal",
-            "Grooming",
+        const navigation = root.querySelectorAll(".rd-nav__group, .rd-nav-item");
+        expect(Array.from(navigation, (e) => e.textContent!.trim())).toEqual([
+            "Sprint",
             "Active Sprint",
+            "Planning",
+            "Grooming",
             "Timeline",
             "Settings",
         ]);
@@ -58,16 +58,16 @@ describe("sidebar", () => {
     it("opens on Grooming and marks only the selected item as the current page", async () => {
         await open();
         expect(current().map((e: HTMLElement) => e.textContent!.trim())).toEqual(["Grooming"]);
-        for (const label of ["Timeline", "Settings", "Sprint goal"]) {
+        for (const label of ["Timeline", "Settings"]) {
             await act(() => item(label).click());
             expect(current().length).toBe(1);
             expect(current()[0]).toBe(item(label));
         }
     });
 
-    it("shows a title and a short placeholder for Sprint goal, Timeline and Settings", async () => {
+    it("shows a title and a short placeholder for Timeline and Settings", async () => {
         await open();
-        for (const label of ["Sprint goal", "Timeline", "Settings"]) {
+        for (const label of ["Timeline", "Settings"]) {
             await act(() => item(label).click());
             expect(root.querySelector("h1")!.textContent).toBe(label);
             expect(root.querySelector(".rd-page__placeholder")!.textContent!.length).toBeGreaterThan(10);
@@ -129,20 +129,19 @@ describe("collapsible sidebar", () => {
         expect(toggle().getAttribute("aria-label")).toBe("Expand sidebar");
         await act(() => toggle().click());
         expect(nav().classList.contains("rd-nav--collapsed")).toBe(false);
-        expect(items().map((e) => e.textContent!.trim())).toEqual(["Sprint goal", "Grooming", "Active Sprint", "Timeline", "Settings"]);
+        expect(items().map((e) => e.textContent!.trim())).toEqual(["Active Sprint", "Grooming", "Timeline", "Settings"]);
     });
 
     it("keeps each item's accessible name and its name for hover and focus in the rail", async () => {
         await openWithPrefs();
         await act(() => toggle().click());
         expect(items().map((e) => e.getAttribute("aria-label"))).toEqual([
-            "Sprint goal",
-            "Grooming",
             "Active Sprint",
+            "Grooming",
             "Timeline",
             "Settings",
         ]);
-        expect(items().map((e) => e.getAttribute("data-label"))).toEqual(["Sprint goal", "Grooming", "Active Sprint", "Timeline", "Settings"]);
+        expect(items().map((e) => e.getAttribute("data-label"))).toEqual(["Active Sprint", "Grooming", "Timeline", "Settings"]);
     });
 
     it("keeps the choice through the preference store and reads it before the first render", async () => {

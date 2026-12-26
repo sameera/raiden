@@ -2,14 +2,6 @@ import type { VNode } from "preact";
 
 const SVG = { viewBox: "0 0 16 16", fill: "none", stroke: "currentColor", "stroke-width": 1.5, "aria-hidden": true };
 
-export function GoalIcon(): VNode {
-    return (
-        <svg {...SVG}>
-            <circle cx="8" cy="8" r="6" />
-            <circle cx="8" cy="8" r="3" />
-        </svg>
-    );
-}
 export function GroomingIcon(): VNode {
     return (
         <svg {...SVG} stroke-linecap="round" stroke-linejoin="round">

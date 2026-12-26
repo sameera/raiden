@@ -43,7 +43,7 @@ describe("sidebar tooltips", () => {
 
     it("show the page name when the pointer is over an item", async () => {
         await open();
-        for (const name of ["Sprint goal", "Timeline", "Settings"]) {
+        for (const name of ["Timeline", "Settings"]) {
             await hover(item(name).parentElement!);
             expect(tips().map((t) => t.textContent)).toEqual([name]);
             await leave(item(name).parentElement!);
