@@ -1,6 +1,8 @@
 // @vitest-environment jsdom
 // The "Carried over from" mark on the Active Sprint page and the sprint its issue sheet names
 // (epic #414, story #416). The property test generates worlds from a fixed seed, so a failure repeats.
+import { readFileSync } from "node:fs";
+import { fileURLToPath, URL as NodeURL } from "node:url";
 import { act } from "preact/test-utils";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { mountApp, type PreferenceStore } from "./mount.tsx";
@@ -15,6 +17,8 @@ const MINE: FakeSprint = { number: 3, start: "2026-10-19", end: "2026-11-01", or
 const issue = (number: number, extra: Partial<FakeIssue> = {}): FakeIssue => ({ number, iteration: 1, ...extra });
 const old = (number: number, extra: Partial<FakeIssue> = {}): FakeIssue => issue(number, { iteration: 2, ...extra });
 const world = (issues: FakeIssue[], extra: Partial<FakeWorld> = {}): FakeWorld => ({ linked: true, sprints: [NOW, PAST, MINE], issues, ...extra });
+
+const CSS_TEXT: string = readFileSync(fileURLToPath(new NodeURL("./app.css", import.meta.url)), "utf8");
 
 let root: HTMLElement;
 let unmount: (() => void) | undefined;
@@ -215,4 +219,12 @@ describe("the marks over generated worlds", () => {
         expect(carried).toBeGreaterThan(40);
         expect(unmarked).toBeGreaterThan(40);
     }, 60000);
+});
+
+describe("the mark's style", () => {
+    it("takes its own line on a narrow screen, so the issue's title keeps its room", () => {
+        const narrow: string | undefined = CSS_TEXT.match(/@media \(max-width: 759\.98px\) \{\n((?: {4}[^\n]*\n)*?[^\n]*rd-active__carried(?:[^\n]*\n)(?: {4}[^\n]*\n)*)\}/)?.[1];
+        expect(narrow).toMatch(/\.rd-active__head, \.rd-active__row > \.rd-bl-row \{[^}]*flex-wrap: wrap/);
+        expect(narrow).toMatch(/\.rd-bl-row > \.rd-active__carried \{[^}]*order: 1;[^}]*flex: 1 0 100%/);
+    });
 });

@@ -648,6 +648,12 @@ ol.rd-band__objectives:not(.rd-band__objectives-edit *) { list-style: decimal in
 .rd-active__head .rd-pill, .rd-active__row .rd-pill { flex: none; }
 /* A long sprint name wraps, and leaves the reference most of the row. */
 .rd-active__carried { flex: 0 1 auto; min-width: 0; max-width: 40%; color: var(--rd-fg-muted); overflow-wrap: anywhere; }
+/* On a narrow screen the mark takes its own line, so the reference keeps the first one. */
+@media (max-width: 759.98px) {
+    .rd-active__head, .rd-active__row > .rd-bl-row { flex-wrap: wrap; row-gap: 0; }
+    .rd-bl-row > .rd-active__carried { order: 1; flex: 1 0 100%; max-width: 100%; }
+    .rd-active__head > .rd-active__carried { padding-inline-start: var(--toggle-space); }
+}
 .rd-active__row + .rd-active__row { border-top: 1px dotted var(--rd-border-muted); }
 /* Reserve the toggle column, then indent children one more column under their epic. */
 .rd-active__group > .rd-lb-list { padding-inline-start: var(--toggle-space); }
