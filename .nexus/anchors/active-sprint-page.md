@@ -1,6 +1,6 @@
 ---
 concept: active-sprint-page
-source_sha: 2f09060e7b365394c959d74881ec33c45f6120a8
+source_sha: 167eaf1d0bbec4c3277c0a6e798a2dfd987ce7f1
 generated: 2026-12-25
 ---
 
@@ -9,11 +9,13 @@ generated: 2026-12-25
 
 # Code Anchors: Active Sprint Page
 
-- `libs/app/src/activesprint.tsx` — the page: its loads, retries, failure and no-sprint states, and the data it gives the issue sheet
-- `libs/app/src/sprintread.ts` — reads the current sprint's issues both ways, counts hidden ones and reads the issues above them
+- `libs/app/src/activesprint.tsx` — the page: its loads, retries, failure, not-a-member and no-sprint states, and the data it gives the issue sheet (#406)
+- `libs/app/src/sprintread.ts` — asks about access beside the sync, reads the current sprint's issues both ways, counts hidden ones and reads the issues above them (#406)
 - `libs/app/src/backlogload.ts` — the ancestor read, which can end a chain at a hidden issue
 - `libs/app/src/progress.ts` — the sprint filter and the current-sprint rule
 - `libs/app/src/app.tsx` — shows the page for a signed-in person
 - `libs/app/src/pages.tsx` — the sign-in note
-- `libs/app/src/activesprint.test.tsx` — list, failure and sheet tests
-- `libs/app/src/sprintread.test.ts` — sprint read tests
+- `libs/app/src/activesprint.test.tsx` — list, failure and sheet tests (#406)
+- `libs/app/src/sprintread.test.ts` — sprint read tests (#406)
+- `libs/app/src/notmember.ts` — the explanation for a person who is not a member (#406)
+- `libs/app/src/notmember.test.tsx` — not-a-member tests (#406)

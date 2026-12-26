@@ -1,6 +1,6 @@
 ---
 concept: daily-update-reading
-source_sha: ae5627f031afc117ec5540bbf45ab7f4f3a8b92a
+source_sha: 167eaf1d0bbec4c3277c0a6e798a2dfd987ce7f1
 generated: 2026-12-25
 ---
 
@@ -9,15 +9,15 @@ generated: 2026-12-25
 
 # Code Anchors: Daily Update Reading
 
-- `backend/internal/handler/updatesread.go` — the Active Sprint read: origin and token checks, the access rule both reads share, newest-day selection and last change
+- `backend/internal/handler/updatesread.go` — the Active Sprint read: origin and token checks, newest-day selection and last change; also holds the access rule (#406)
 - `backend/internal/handler/update.go` — stamps the save time
 - `backend/internal/handler/handler.go` — routes both reads
 - `backend/internal/store/store.go` — reads one issue's records newest first
-- `libs/app/src/updatesread.ts` — sends the read in batches for each repository
-- `backend/internal/handler/updatesread_test.go` — read access and selection tests
+- `libs/app/src/updatesread.ts` — sends the read in batches for each repository (#406)
+- `backend/internal/handler/updatesread_test.go` — read access and selection tests (#406)
 - `backend/internal/store/newest_test.go` — newest-first read tests
-- `docs/setup/daily-updates.md` — says who can read every update, its next step and ETA, and the save times
-- `backend/internal/handler/history.go` — the history read of one issue, its engineer numbers and its size limit
-- `backend/internal/handler/history_test.go` — history access, content and size tests
-- `libs/app/src/history.ts` — sends the history read and checks its answer
-- `libs/shared/src/github.ts` — lists the refusal reasons, the too-long history included
+- `docs/setup/daily-updates.md` — says what readers see: every update, its next step and ETA, and the save times (#406)
+- `backend/internal/handler/history.go` — the history read of one issue, its engineer numbers and its size limit (#406)
+- `backend/internal/handler/history_test.go` — history access, content and size tests (#406)
+- `libs/app/src/history.ts` — sends the history read and checks its answer (#406)
+- `libs/shared/src/github.ts` — lists the refusal reasons, the too-long history included (#406)

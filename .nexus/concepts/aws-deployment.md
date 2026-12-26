@@ -1,8 +1,8 @@
 ---
 title: AWS Deployment
 aliases: [deploy to aws, aws setup, backend update, web view update, raiden deployment]
-touches: [web-view-hosting, backend-settings, backend-settings-command]
-last_updated_by: "#362"
+touches: [web-view-hosting, backend-settings, backend-settings-command, daily-update-access]
+last_updated_by: "#393"
 status: active
 verification: verified
 ---
@@ -36,6 +36,7 @@ The web view update deploys only the hosting part, passing it the stored extensi
 - [web-view-hosting](web-view-hosting.md) — the web view update builds the web view against the deployment and uploads it to the hosting.
 - [backend-settings](backend-settings.md) — the backend part creates the three empty settings stores when they are in Secrets Manager, and the web view update reads the client ID and extension ID from one of them.
 - [backend-settings-command](backend-settings-command.md) — the command needs the deployed backend and its stores, and an older deployment must run the backend update before it adds a terminal App.
+- [daily-update-access](daily-update-access.md) — the backend update puts this rule in force, so it runs before the web view update, and a rollback removes the rule.
 
 ## Decision Log
 
@@ -53,3 +54,6 @@ A lead needed a way to raise the release version without editing it by hand. One
 
 ### 2026-12-24 — #362 — A third settings store for the terminal App's secret
 The backend part now creates a third empty store, and the backend's role may read it. An existing deployment runs the backend update first, then the settings command. The web view needs no update. The third store is separate so that the format of the existing secret store does not change. The settings command now has its own page, backend-settings-command, and this entry records that new neighbour. Refuted alternative: keep both client secrets in one store, which would break the web view's sign-in after going back to an earlier backend.
+
+### 2026-12-25 — #393 — Reciprocal link from daily-update-access
+The access rule for daily updates depends on the order of the two updates, so the new page links here and this page links back.

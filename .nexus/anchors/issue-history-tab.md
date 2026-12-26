@@ -1,6 +1,6 @@
 ---
 concept: issue-history-tab
-source_sha: ae5627f031afc117ec5540bbf45ab7f4f3a8b92a
+source_sha: 167eaf1d0bbec4c3277c0a6e798a2dfd987ce7f1
 generated: 2026-12-25
 ---
 
@@ -9,11 +9,12 @@ generated: 2026-12-25
 
 # Code Anchors: Issue History Tab
 
-- `libs/app/src/historytab.tsx` — starts the read on opening the tab, holds the answer, and shows the days, notes, failure and Try again
-- `libs/app/src/history.ts` — reads the history, places updates under days, and works out the sprint check and the days with no update
+- `libs/app/src/historytab.tsx` — starts the read on opening the tab, holds the answer, and shows the days, notes, failures and Try again (#406)
+- `libs/app/src/history.ts` — reads the history, names why it failed, places updates under days, and works out the sprint check and the days with no update (#406)
 - `libs/app/src/issuesheet.tsx` — holds the history with the open sheet and gives the tab the closing day and the sprint
 - `libs/app/src/app.tsx` — tells the sheet who is signed in
-- `libs/app/src/issuehistory.test.tsx` — tests of the tab in the sheet
+- `libs/app/src/issuehistory.test.tsx` — tests of the tab in the sheet (#406)
 - `libs/app/src/history.test.ts` — tests of the day list, sprint check and gap days
 - `libs/design-system/components.css` — history list styles
 - `libs/design-system/components/IssueTabs.md` — structure and rules of the History tab
+- `libs/app/src/notmember.ts` — the explanation shown when the person is not a member (#406)

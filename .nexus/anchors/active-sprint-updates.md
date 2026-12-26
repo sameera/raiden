@@ -1,6 +1,6 @@
 ---
 concept: active-sprint-updates
-source_sha: 2f09060e7b365394c959d74881ec33c45f6120a8
+source_sha: 167eaf1d0bbec4c3277c0a6e798a2dfd987ce7f1
 generated: 2026-12-25
 ---
 
@@ -9,7 +9,9 @@ generated: 2026-12-25
 
 # Code Anchors: Active Sprint Updates
 
-- `libs/app/src/activelist.tsx` — shows each row's updates, the last change and the stale flag
-- `libs/app/src/activegroups.ts` — the collapsed group's pick
-- `libs/app/src/updatesread.ts` — reads the answer into updates
-- `libs/app/src/activeupdates.test.tsx` — update display and stale flag tests
+- `libs/app/src/activelist.tsx` — shows each row's updates, the last change, the stale flag and "Updates are not shown" (#406)
+- `libs/app/src/activegroups.ts` — the collapsed group's pick (#406)
+- `libs/app/src/updatesread.ts` — reads the answer into updates and marks a refused repository's issues (#406)
+- `libs/app/src/activeupdates.test.tsx` — update display and stale flag tests (#406)
+- `libs/app/src/activesprint.tsx` — the note that names refused repositories (#406)
+- `libs/app/src/updatesread.test.ts` — tests of refused repositories and failed requests (#406)
