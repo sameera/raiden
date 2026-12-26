@@ -13,6 +13,8 @@ export interface FakeIssue {
     // Whether the linked project holds an item for the issue, and whether that item is archived.
     inProject?: boolean;
     archived?: boolean;
+    // The issue is in more projects than one answer holds, so GitHub reports a next page of its items.
+    moreProjects?: boolean;
     // GitHub reports the issue but will not show it.
     hidden?: boolean;
     // The entry is a hidden pull request that GitHub still types as one. Any other hidden item is REDACTED.
@@ -63,6 +65,8 @@ export interface FakeWorld {
     backlogOnly?: boolean;
     onRaiden?: boolean;
     fieldName?: string;
+    // The open-issues filter leaves hidden items out, as seen on real GitHub (projectbacklog.ts).
+    openLeavesHidden?: boolean;
     // The backend's saved updates, by issue number, as the updates read answers them.
     updates?: Record<number, FakeUpdates>;
     // The public repositories, as "owner/name", where the person is not a member.
@@ -111,7 +115,7 @@ export function fakeSprintGitHub(world: FakeWorld): FakeSprintGitHub {
     const value = (i: FakeIssue): unknown => (i.iteration ? { iterationId: `it${i.iteration}`, field: { id: FIELD } } : null);
     const hasItem = (i: FakeIssue): boolean => i.inProject ?? true;
     const projectItems = (i: FakeIssue): unknown => ({
-        pageInfo: { hasNextPage: false },
+        pageInfo: { hasNextPage: i.moreProjects ?? false },
         nodes: hasItem(i) ? [{ project: { id: PROJECT }, isArchived: i.archived ?? false, fieldValueByName: value(i), fieldValues: { pageInfo: { hasNextPage: false }, nodes: value(i) ? [value(i)] : [] } }] : [],
     });
     const page = <T>(all: T[], cursor: unknown): { slice: T[]; pageInfo: { hasNextPage: boolean; endCursor: string | null } } => {
@@ -121,7 +125,7 @@ export function fakeSprintGitHub(world: FakeWorld): FakeSprintGitHub {
     };
     // GitHub's item filter: `is:open`, and `<field>:"<sprint name>"`.
     const passes = (i: FakeIssue, filter: string): boolean => {
-        if (filter.includes("is:open") && (i.state ?? "OPEN") !== "OPEN") {
+        if (filter.includes("is:open") && ((i.state ?? "OPEN") !== "OPEN" || (i.hidden && world.openLeavesHidden))) {
             return false;
         }
         const named: RegExpMatchArray | null = filter.match(/:"([^"]*)"/);
@@ -142,6 +146,7 @@ export function fakeSprintGitHub(world: FakeWorld): FakeSprintGitHub {
             ...(i.valueRefused && asked ? [{ type: i.valueRefused, path: ["node", "items", "nodes", at, asked] }] : []),
         ]);
         const nodes: unknown[] = slice.map((i) => ({
+            ...(query.includes("nodes { id type") ? { id: `PVTI_${i.number}` } : {}),
             type: i.hidden ? (i.hiddenPull ? "PULL_REQUEST" : "REDACTED") : "ISSUE",
             isArchived: i.archived ?? false,
             content: i.hidden ? null : { __typename: "Issue", ...node(i) },

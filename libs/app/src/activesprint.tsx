@@ -1,11 +1,13 @@
-// The Active Sprint page (epic #363, stories #384, #385 and #386). It reads everything again each time it opens, on
+// The Active Sprint page (epic #363, stories #384, #385 and #386). It lists the current sprint's
+// issues and the open ones carried over from ended sprints (epic #414, story #415). With no current
+// sprint it says so, names the next one and lists the carried issues below (story #417, D9). It reads everything again each time it opens, on
 // Try again and when the repository changes, keeps the answer in page memory only and writes
 // nothing (D1). The list shows as soon as it is complete; the updates and pull requests load after it
 // and each can fail and be tried again alone. A person who is not a member of a public repository sees
 // an explanation in place of the content (epic #393, D3). An issue opens in the issue sheet, which offers no sprint change here (D4).
 import type { VNode } from "preact";
 import { useEffect, useMemo, useState } from "preact/hooks";
-import { groupByEpic } from "./activegroups.ts";
+import { carriedFrom, groupByEpic } from "./activegroups.ts";
 import { ActiveList, shortDate } from "./activelist.tsx";
 import type { LiveIssue } from "./backlogload.ts";
 import { Eyebrow } from "./eyebrow.tsx";
@@ -72,15 +74,15 @@ function useAfterList<T>(load: ActiveLoad | null, attempt: number, read: (load: 
     return { answer: answered ? state!.answer : null, failed: answered && state!.answer === null };
 }
 
-// The issues that carry a badge and updates: the sprint's own, and the epics that head them from
+// The issues that carry a badge and updates: the listed ones, and the epics that head them from
 // outside it (epic #408, D1).
 export function headingsAndIssues(issues: LiveIssue[], above: LiveIssue[]): LiveIssue[] {
-    const epics: LiveIssue[] = groupByEpic(issues, above).flatMap((group) => (group.epic && !group.inSprint ? [group.epic] : []));
+    const epics: LiveIssue[] = groupByEpic(issues, above).flatMap((group) => (group.epic && !group.listed ? [group.epic] : []));
     return [...issues, ...epics];
 }
 
 // The repositories that refused their updates because the person is not a member there (epic #393, D4),
-// among the sprint's issues and their epics (epic #408, D2).
+// among the listed issues and their epics (epic #408, D2).
 export function refusedRepos(read: LiveIssue[], updates: SprintUpdates | null): string[] {
     return updates ? [...new Set(read.filter((i) => updates.get(i.id) === NOT_SHOWN).map((i) => i.repo))] : [];
 }
@@ -101,7 +103,7 @@ export function ActiveSprintPage({ live }: { live: LiveSource }): VNode {
             load?.ok
                 ? {
                       issues: load.issues,
-                      assigned: new Map(load.issues.map((i) => [i.id, load.sprint!.id])),
+                      assigned: new Map(load.issues.map((i) => [i.id, load.placed.get(i.id)!.id])),
                       sync: load.sync,
                       mayEdit: false,
                       onMoved: () => undefined,
@@ -138,17 +140,25 @@ export function ActiveSprintPage({ live }: { live: LiveSource }): VNode {
                         Try again
                     </button>
                 </>
-            ) : !load.sprint ? (
-                <p class="rd-page__placeholder" role="status">
-                    {`There is no current sprint. ${load.next ? `The next sprint, ${load.next.name}, starts ${shortDate(load.next.start)}.` : "No next sprint is planned."}`}
-                </p>
             ) : (
                 <>
+                    {!load.sprint && (
+                        <p class="rd-page__placeholder" role="status">
+                            {`There is no current sprint. ${load.next ? `The next sprint, ${load.next.name}, starts ${shortDate(load.next.start)}.` : "No next sprint is planned."}`}
+                        </p>
+                    )}
                     {load.unreadable > 0 && (
                         <p class="rd-lb-unreadable rd-text-small" role="note">
                             {load.unreadable === 1
                                 ? "1 issue in this sprint is not shown, because GitHub did not show it to you."
                                 : `${load.unreadable} issues in this sprint are not shown, because GitHub did not show them to you.`}
+                        </p>
+                    )}
+                    {load.unreadableEnded > 0 && (
+                        <p class="rd-lb-unreadable rd-text-small" role="note">
+                            {load.unreadableEnded === 1
+                                ? "1 issue from ended sprints is not shown, because GitHub did not show it to you. It may be closed."
+                                : `${load.unreadableEnded} issues from ended sprints are not shown, because GitHub did not show them to you. They may be closed.`}
                         </p>
                     )}
                     {refused.length > 0 && (
@@ -176,10 +186,10 @@ export function ActiveSprintPage({ live }: { live: LiveSource }): VNode {
                             </button>
                         </div>
                     )}
-                    {load.issues.length === 0 ? (
-                        <p class="rd-page__placeholder">No issues to show in this sprint.</p>
+                    {load.issues.length > 0 ? (
+                        <ActiveList issues={load.issues} above={load.above} carried={carriedFrom(load.issues, load.placed, load.today)} updates={updates} pulls={unread ? "unread" : pulls} current={repo} />
                     ) : (
-                        <ActiveList issues={load.issues} above={load.above} updates={updates} pulls={unread ? "unread" : pulls} current={repo} />
+                        load.sprint && <p class="rd-page__placeholder">No issues to show in this sprint.</p>
                     )}
                 </>
             )}

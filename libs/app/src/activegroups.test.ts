@@ -80,18 +80,18 @@ describe("epic groups", () => {
             const groups: EpicGroup[] = groupByEpic(sprint, above);
             const rows: LiveIssue[] = groups.flatMap((g) => g.rows);
             const heads: EpicGroup[] = groups.filter((g) => g.epic !== null);
-            const own: string[] = heads.filter((g) => g.inSprint).map((g) => g.epic!.id);
+            const own: string[] = heads.filter((g) => g.listed).map((g) => g.epic!.id);
             // An epic in the sprint heads its own group and is never a row.
             expect([...own].sort(), `seed ${seed}`).toEqual(sprint.filter(isEpic).map((i) => i.id).sort());
             expect(rows.map((i) => i.id).sort(), `seed ${seed}`).toEqual(sprint.filter((i) => !isEpic(i)).map((i) => i.id).sort());
             expect(new Set(heads.map((g) => g.epic!.id)).size).toBe(heads.length);
             for (const group of groups) {
-                expect(group.inSprint).toBe(group.epic !== null && sprint.some((i) => i.id === group.epic!.id));
+                expect(group.listed).toBe(group.epic !== null && sprint.some((i) => i.id === group.epic!.id));
                 for (const row of group.rows) {
                     expect(group.epic?.id ?? null, `seed ${seed}, issue ${row.number}`).toBe(firstEpic(row, all)?.id ?? null);
                 }
                 expect(group.rows.map((i) => i.number)).toEqual(group.rows.map((i) => i.number).sort((a, b) => a - b));
-                if (!group.inSprint) {
+                if (!group.listed) {
                     expect(group.rows.length).toBeGreaterThan(0);
                 }
             }

@@ -1,7 +1,8 @@
-// The Active Sprint page's epic groups (epic #363, story #385, D5) and the update a collapsed group
-// shows (D10).
+// The Active Sprint page's epic groups (epic #363, story #385, D5), the update a collapsed group
+// shows (D10) and the sprint each carried issue came from (epic #414, D7).
 import { badgeOf, type Badge, type ClosingPull } from "./activebadges.ts";
 import type { LiveIssue } from "./backlogload.ts";
+import type { Sprint } from "./groomingsync.ts";
 import { NOT_SHOWN, type IssueUpdates, type SprintUpdates, type UpdateEntry } from "./updatesread.ts";
 import { workItemKind } from "./workitemicon.tsx";
 
@@ -9,8 +10,8 @@ export interface EpicGroup {
     initiative?: LiveIssue;
     // A standalone sprint initiative also heads its own group. Null for the group of issues with no epic.
     epic: LiveIssue | null;
-    // The epic is itself in the sprint. One outside it is read and badged along with the sprint's issues.
-    inSprint: boolean;
+    // The epic is itself listed. An unlisted one is read and badged along with the listed issues.
+    listed: boolean;
     rows: LiveIssue[];
 }
 
@@ -20,14 +21,25 @@ export interface GroupPick {
     entry: UpdateEntry;
 }
 
+// The carried issues, each with the name of the sprint it came from: the listed issues whose own
+// sprint ended before today. An unlisted epic or initiative has no sprint here, so it has no mark.
+export function carriedFrom(listed: LiveIssue[], placed: Map<string, Sprint>, today: string): Map<string, string> {
+    return new Map(
+        listed.flatMap((issue): [string, string][] => {
+            const sprint: Sprint | undefined = placed.get(issue.id);
+            return sprint && sprint.end < today ? [[issue.id, sprint.name]] : [];
+        }),
+    );
+}
+
 const kindOf = (issue: LiveIssue) => workItemKind(issue.issueType ?? null, issue.labels ?? []);
 const byNumber = (a: LiveIssue, b: LiveIssue): number => a.number - b.number || a.repo.localeCompare(b.repo);
 
 const statusOrder: Record<Badge, number> = { "To do": 0, "Needs design": 1, "In progress": 2, "In review": 3, Done: 4 };
 
-// Groups the sprint's issues under the first epic above each one. `above` holds the issues outside
-// the sprint that the chains pass through. An epic in the sprint heads its own group and is never a
-// row. Rows retain sprint rank. Epics sort by badge, then number, with ungrouped rows last.
+// Groups the listed issues under the first epic above each one. `above` holds the unlisted issues
+// that the chains pass through. A listed epic heads its own group and is never a row. Rows retain
+// the list's order. Epics sort by badge, then number, with ungrouped rows last.
 export function groupByEpic(sprint: LiveIssue[], above: LiveIssue[], pulls?: Map<string, ClosingPull[]>): EpicGroup[] {
     const listed: Set<string> = new Set(sprint.map((i) => i.id));
     const byId: Map<string, LiveIssue> = new Map([...above, ...sprint].map((i) => [i.id, i]));
@@ -45,7 +57,7 @@ export function groupByEpic(sprint: LiveIssue[], above: LiveIssue[], pulls?: Map
     };
     const groups: Map<string, EpicGroup> = new Map();
     const groupOf = (epic: LiveIssue): EpicGroup => {
-        const group: EpicGroup = groups.get(epic.id) ?? { epic, inSprint: listed.has(epic.id), rows: [] };
+        const group: EpicGroup = groups.get(epic.id) ?? { epic, listed: listed.has(epic.id), rows: [] };
         groups.set(epic.id, group);
         return group;
     };
@@ -78,7 +90,7 @@ export function groupByEpic(sprint: LiveIssue[], above: LiveIssue[], pulls?: Map
     }
     const status = (epic: LiveIssue): number => statusOrder[badgeOf(epic, pulls?.get(epic.id) ?? [])];
     const headed: EpicGroup[] = [...groups.values()].sort((a, b) => status(a.epic!) - status(b.epic!) || byNumber(a.epic!, b.epic!));
-    return none.length > 0 ? [...headed, { epic: null, inSprint: false, rows: none }] : headed;
+    return none.length > 0 ? [...headed, { epic: null, listed: false, rows: none }] : headed;
 }
 
 // The most recent update among the rows: the latest day, then a change before no change, then the
