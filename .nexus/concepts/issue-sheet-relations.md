@@ -1,8 +1,8 @@
 ---
 title: Issue View Sheet Parent and Planning Facts
 aliases: [issue parent, top level, planning facts, blocked by fact, relations read, issue dependencies, not visible parent, sprint fact]
-touches: [issue-sheet-tabs, issue-dependency-tree, issue-sheet-child-issues, grooming-sprint-bands, issue-reference-display, grooming-unlisted-children]
-last_updated_by: "#373"
+touches: [issue-sheet-tabs, issue-dependency-tree, issue-sheet-child-issues, grooming-sprint-bands, issue-reference-display, grooming-unlisted-children, issue-history-tab]
+last_updated_by: "#364"
 status: active
 verification: verified
 ---
@@ -38,6 +38,7 @@ Sub-issues shows how many are done, or the total alone when the list is not comp
 - [grooming-sprint-bands](grooming-sprint-bands.md) — the Sprint fact names the sprint whose band holds the issue.
 - [issue-reference-display](issue-reference-display.md) — the parent shows its reference by that rule.
 - [grooming-unlisted-children](grooming-unlisted-children.md) — the Sprint fact shows a confirmed move of an issue the backlog did not load at once, before a reload.
+- [issue-history-tab](issue-history-tab.md) — the History tab uses the sprint behind the Sprint fact to choose its "No update" days and its chart.
 
 ## Decision Log
 
@@ -46,3 +47,6 @@ Saying an issue is top level or unblocked while the answer is unknown would misl
 
 ### 2026-12-24 — #373 — Reciprocal link from grooming-unlisted-children
 The sheet read an unlisted issue's saved sprint from the last sync, so after a parent move it would have shown the old sprint. It now uses the page's confirmed move first. The new grooming-unlisted-children page names this page as a neighbour, so this page names it back.
+
+### 2026-12-25 — #364 — Reciprocal link from issue-history-tab
+The History tab takes the issue's sprint from the placement behind the Sprint fact, so the tab and the fact always agree. The new issue-history-tab page names this page as a neighbour, so this page names it back.

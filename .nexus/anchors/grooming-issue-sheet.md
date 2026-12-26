@@ -1,6 +1,6 @@
 ---
 concept: grooming-issue-sheet
-source_sha: 2f09060e7b365394c959d74881ec33c45f6120a8
+source_sha: ae5627f031afc117ec5540bbf45ab7f4f3a8b92a
 generated: 2026-12-25
 ---
 
@@ -19,3 +19,5 @@ generated: 2026-12-25
 - `apps/web/src/issuewidth.test.ts` — stored width in the web view
 - `libs/app/src/issuetrail.test.tsx` — a layout change keeps the issue, tab, trail and scroll (#305)
 - `libs/app/src/activesprint.tsx` — gives the sheet this page's sprint data, with no right to edit
+- `libs/app/src/historytab.tsx` — the history answer that a layout change keeps
+- `libs/app/src/issuehistory.test.tsx` — a layout change keeps the History tab and sends no new request
