@@ -2,7 +2,7 @@
 title: Active Sprint Update Requests
 aliases: [no updates since, stale update, late update, missing update, report on the epic, which issue to name]
 touches: [active-sprint-updates, active-sprint-groups, daily-updates]
-last_updated_by: "#408"
+last_updated_by: "#414"
 status: active
 verification: verified
 ---
@@ -13,9 +13,9 @@ The Active Sprint page asks for progress once for each epic, on the epic's headi
 
 ## How It Works
 
-An issue under an epic with none saved says nothing. An epic heading, or any other issue, with none saved says "No updates yet". An epic is asked in or out of the sprint. An initiative in the sprint is asked too, even above an epic that has reported. One outside the sprint is not read.
+An issue under an epic with none saved says nothing. An epic heading, or any other issue, with none saved says "No updates yet". An epic is asked in or out of the sprint. An initiative in the current sprint or carried over is asked too, even above an epic that has reported. Any other initiative is not read.
 
-An open epic, an open initiative in the sprint or an open issue with no epic is flagged when more than 26 weekday hours have passed since the newest save on its latest day. Its updates then sit under "Last update". Weekends in the lead's time zone do not count. An update with no save time counts from the end of its saved date. An old update on an issue under an epic shows its save time and no warning.
+An open epic, an open initiative in the current sprint or carried over, or an open issue with no epic is flagged when more than 26 weekday hours have passed since the newest save on its latest day. Its updates then sit under "Last update". Weekends in the lead's time zone do not count. An update with no save time counts from the end of its saved date. An old update on an issue under an epic shows its save time and no warning.
 
 The published daily updates page tells engineers to name the first epic above the story, with that epic's own repository and number. Naming the story too is optional. An issue with no epic is named itself.
 
@@ -42,3 +42,6 @@ This page is split from active-sprint-updates, which keeps what each update show
 - **History tab:** it still lists "No update" days for a story, because they stay true of that story. Refuted alternative: hide them on stories under an epic, which also hides real gaps.
 - **Published page:** the epic can be in another repository, and that repository decides who may save and read. The story's repository with the epic's number would fail or save on the wrong issue.
 - **Accepted costs:** the lead no longer sees which story is quiet. An epic reported only through its stories says "No updates yet". When GitHub does not show the lead an epic, its stories still ask. An engineer who cannot write to the epic's repository cannot save on the epic.
+
+### 2026-12-26 — #414 — Carried work is asked for updates like current work
+A carried epic, a carried initiative and a carried issue with no epic are still open work, so each is asked. A carried issue under an epic stays silent, because the epic's heading asks. The accepted cost is that old forgotten issues with no epic also show a missing or late message. Refuted alternative: none.

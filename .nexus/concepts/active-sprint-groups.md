@@ -1,42 +1,44 @@
 ---
 title: Active Sprint Epic Groups and Badges
 aliases: [epic groups, status badge, in review, needs design, in progress]
-touches: [active-sprint-page, active-sprint-updates, grooming-saved-order-display, github-sign-in, active-sprint-update-requests]
-last_updated_by: "#408"
+touches: [active-sprint-page, active-sprint-updates, grooming-saved-order-display, github-sign-in, active-sprint-update-requests, active-sprint-carry-over]
+last_updated_by: "#414"
 status: active
 verification: verified
 ---
 
 # Active Sprint Epic Groups and Badges
 
-The Active Sprint page puts each sprint issue under the first epic above it. Every issue and epic carries one badge: To do, Needs design, In progress, In review or Done. Every epic heading shows a badge and the epic's latest updates, in or out of the sprint, because engineers report on the epic.
+The Active Sprint page puts each listed issue, current or carried over, under the first epic above it. Every issue and epic carries one badge: To do, Needs design, In progress, In review or Done. Every epic heading shows a badge and the epic's latest updates, in or out of the sprint, because engineers report on the epic.
 
 ## How It Works
 
-The sprint's issues still decide which epics show. The epic may be closed, outside the sprint or in another repository. An epic in the sprint heads its own group, even with no rows. Issues with no epic sit in one last group. Groups start open, and only an epic group with rows can be collapsed.
+The listed issues, current and carried over, decide which epics show. The epic may be closed, outside those sprints or in another repository. An epic that is itself listed heads its own group, even with no rows. Issues with no epic sit in one last group. Groups start open, and only an epic group with rows can be collapsed.
 
 A closed issue is Done. Otherwise an open, ready pull request that will close it gives In review. Otherwise the in-progress label or a closing draft gives In progress. Otherwise the needs-design label gives Needs design. Otherwise it is To do. Label case does not matter. Epics follow the same rules from their own state.
 
-Groups go in that badge order, then by issue number. Rows follow the sprint's saved order, then the project's order or the issue number.
+Groups go in that badge order, then by issue number. Within a sprint, rows follow its saved order, then the project's order or the issue number.
 
 Pull requests load after the list. Until then open issues show a loading status. If the read fails, badges come from labels and the page says In review may be missing and offers Try again.
 
 ## Key Invariants
 
-1. An epic in the sprint shows once, as a group heading and never as a row.
-2. A sprint issue's epic children outside the sprint are never listed.
+1. An epic in the current sprint or carried over shows once, as a group heading and never as a row.
+2. A listed issue's epic children are never listed because of it. Such an epic shows only when it is itself listed or heads a listed issue.
 3. An epic's badge comes from its own state, labels and pull requests, never from its stories.
 4. A merged or closed pull request never changes an open issue's badge.
 5. A row's status never changes its order inside a group.
 6. A partial pull request answer is never used for badges.
+7. In a group, the current sprint's rows come first, then carried rows by sprint, the latest first.
 
 ## Integration Points
 
 - [active-sprint-page](active-sprint-page.md) — these groups arrange the issues that page loads.
 - [active-sprint-updates](active-sprint-updates.md) — every epic heading shows the epic's updates, and a collapsed group adds one picked update when its rows have any.
-- [grooming-saved-order-display](grooming-saved-order-display.md) — rows inside a group follow the current sprint's saved order, and the page never changes it.
+- [grooming-saved-order-display](grooming-saved-order-display.md) — rows inside a group follow the saved order of the sprint each came from, and the page never changes it.
 - [github-sign-in](github-sign-in.md) — reading closing pull requests needs the App's read-only Pull requests permission.
 - [active-sprint-update-requests](active-sprint-update-requests.md) — an issue's group decides whether the page asks for an update on it.
+- [active-sprint-carry-over](active-sprint-carry-over.md) — carried issues use these groups and badges, and a carried epic heads its own group.
 
 ## Decision Log
 
@@ -52,3 +54,9 @@ The same epic rule already picks epic icons elsewhere: GitHub's issue type, else
 
 ### 2026-12-26 — #408 — Every epic heading shows the epic's updates
 A heading outside the sprint had a badge and no updates, so that the page never reported work outside the sprint. This reverses that choice from #363, because engineers now report on the epic and often only its stories are in the sprint. The sprint's issues still decide which epics show. Refuted alternative: show an outside epic's update only when one is saved, and never say that it is missing or late. The stories are now silent, so nobody would see that a whole epic has no report.
+
+### 2026-12-26 — #414 — Carried issues join the same groups, after the current rows
+The lead wants one view of open work, and engineers report on the epic whichever sprint its stories came from. So carried issues use the same groups, badges and headings. Refuted alternative: a separate carried-over section above the groups, as in Grooming. It splits one epic into two places and repeats its updates.
+
+- **Row order:** the latest ended sprint comes first, because its work is the most likely to be active. Refuted alternative: the oldest first, as in Grooming's band, which puts the most neglected issues between the current rows and last sprint's work.
+- **Group order:** it does not change, so an initiative's heading can still repeat above epics that are not next to each other.

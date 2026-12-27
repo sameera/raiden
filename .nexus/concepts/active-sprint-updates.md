@@ -2,7 +2,7 @@
 title: Active Sprint Updates
 aliases: [latest update, last change, collapsed group update]
 touches: [active-sprint-page, active-sprint-groups, daily-update-reading, daily-update-access, active-sprint-update-requests]
-last_updated_by: "#408"
+last_updated_by: "#414"
 status: active
 verification: verified
 ---
@@ -17,7 +17,7 @@ Each entry shows the engineer's saved GitHub name, any Blocked mark and the time
 
 When every shown entry is no change, the row also shows the last change, or says none has been reported.
 
-Every epic shows its own updates on its heading, in or out of the sprint. The page reads updates for the sprint's issues and for the epics that head them from outside it, in one read. Both follow the same rules when a repository refuses or a read fails.
+Every epic shows its own updates on its heading, in or out of the sprint. The page reads updates for the listed issues, current and carried over, and for the epics that head them without being listed, in one read. Both follow the same rules when a repository refuses or a read fails.
 
 A collapsed group shows one update from its rows: the latest day, then a change before a no change, then the lowest issue number, then the engineer's name. With none to show, the group says nothing about its rows, except that a refused row gives "Updates are not shown".
 
@@ -61,3 +61,6 @@ Engineers now report on the epic, and often only its stories are in the sprint. 
 - **Refusals and failures:** an outside epic's repository follows the rules of #393, and the one note names it even when it holds no sprint issue. One rule for the whole read keeps a partly loaded page from looking complete. Refuted alternative: let a failed read there hide only that heading's updates, which needs a second kind of failure and retry.
 - **One list:** the badges, the updates read and the note use the same list of issues and epics, so they cannot drift apart. Refuted alternative: a separate list of outside epics for the updates read.
 - **Accepted costs:** a fault in a repository that holds only an epic can hide every update until Try again works. An epic's update may describe stories outside this sprint.
+
+### 2026-12-26 — #414 — Carried issues show updates by the same rules
+The page now lists open issues from ended sprints, and their updates come in the same read. One set of listed issues keeps badges, updates and headings from drifting apart. Refuted alternative: none.

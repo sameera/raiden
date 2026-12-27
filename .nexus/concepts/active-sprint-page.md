@@ -1,23 +1,23 @@
 ---
 title: Active Sprint Page
 aliases: [active sprint, current sprint page, what moved]
-touches: [grooming-sync, grooming-sprint-assignments, grooming-issue-sheet, raiden-sidebar, raiden-project, active-sprint-groups, active-sprint-updates, daily-update-access]
-last_updated_by: "#408"
+touches: [grooming-sync, grooming-sprint-assignments, grooming-issue-sheet, raiden-sidebar, raiden-project, active-sprint-groups, active-sprint-updates, daily-update-access, active-sprint-carry-over]
+last_updated_by: "#414"
 status: active
 verification: verified
 ---
 
 # Active Sprint Page
 
-The Active Sprint page lists every open and closed issue in the current sprint, in the extension and the web view. It reads everything again at each opening, keeps the answer only in page memory and writes nothing.
+The Active Sprint page lists every open and closed issue in the current sprint, and every open issue whose sprint ended before today, in the extension and the web view. It reads everything again at each opening, keeps the answer only in page memory and writes nothing.
 
 ## How It Works
 
 The page runs the Grooming sync and, at the same time, asks Raiden whether the person may read updates on the chosen repository. A person who is not a member of a public repository sees an explanation in place of the page's content.
 
-The current sprint includes today's date, and the earliest start wins. With none, the page names the next sprint and its start, or says none is planned.
+The current sprint includes today's date, and the earliest start wins. With none, the page names the next sprint and its start, or says none is planned, and still lists the issues carried over from ended sprints.
 
-A sprint from the linked project is read from that project's items, across all its repositories. Closed archived items are included. Any other sprint is read from Raiden's saved assignments. Both apply Grooming's placement rule.
+A current sprint from the linked project is read from that project's items, across all its repositories, closed archived items included. Any other current sprint is read from Raiden's saved assignments.
 
 If a request the list needs fails, the page shows one cause, Try again and no issues. An issue GitHub reports but will not show is left out and counted. Updates and pull requests load after the list, and each can fail and be retried alone.
 
@@ -25,8 +25,8 @@ A plain click opens the issue sheet over the page, without its sprint button. Ct
 
 ## Key Invariants
 
-1. For a person who may see the page, an open issue is on it exactly when Grooming, loaded at the same moment, places it in the current sprint.
-2. For that person, the page lists each issue GitHub shows them exactly once, with no limit on their number.
+1. For a person who may see the page, an open issue is on it exactly when Grooming, loaded at the same moment, places it in the current sprint or in a sprint that ended before today.
+2. For that person, the page lists each issue GitHub shows them exactly once, with no limit on their number. Only an initiative's heading can repeat, when other groups stand between its epics.
 3. A failed list read shows no partial list.
 4. The page changes no issue, sprint or update, in GitHub or in Raiden.
 5. An answer for an earlier repository, person or attempt never shows.
@@ -36,13 +36,14 @@ A plain click opens the issue sheet over the page, without its sprint button. Ct
 ## Integration Points
 
 - [grooming-sync](grooming-sync.md) — each load runs this sync for the sprints, saved assignments, saved orders and sync source.
-- [grooming-sprint-assignments](grooming-sprint-assignments.md) — the page places issues by this rule, and reads a Raiden sprint's issues from the saved assignments.
+- [grooming-sprint-assignments](grooming-sprint-assignments.md) — the page places issues by this rule, and reads a Raiden sprint's issues from the saved assignments, except an ended one when a linked project supplies sprints.
 - [grooming-issue-sheet](grooming-issue-sheet.md) — a plain click opens the sheet over the page, with this page's sprint data and no right to edit.
 - [raiden-sidebar](raiden-sidebar.md) — the Active Sprint item sits under Grooming and selects this page.
 - [raiden-project](raiden-project.md) — on a Raiden Project the sprint is read from saved assignments, with no GitHub project request.
 - [active-sprint-groups](active-sprint-groups.md) — the listed issues show under their epics with status badges.
 - [active-sprint-updates](active-sprint-updates.md) — each listed issue and each epic heading shows its latest saved update, read after the list.
 - [daily-update-access](daily-update-access.md) — each load asks this rule whether the person may see the page.
+- [active-sprint-carry-over](active-sprint-carry-over.md) — open issues from ended sprints join this page's list, and that page says how they are read, counted and marked.
 
 ## Decision Log
 
@@ -63,3 +64,10 @@ On a public repository only members may see the page. It asks on every load, so 
 
 ### 2026-12-26 — #408 — The updates read also covers epics outside the sprint
 The list already knows the epic above each issue, so GitHub gets no new request. Raiden gets one more request only when an outside epic's repository is new to the read or a batch is full. Refuted alternative: read updates for the sprint's issues only, which hides a report saved on an epic whose stories are in the sprint.
+
+### 2026-12-26 — #414 — The page also lists open work from ended sprints
+An unfinished issue dropped off the page when its sprint ended, although the team could still be working on it. The page now lists every open issue that Grooming shows as carried over. This reverses the #363 reasoning that both reads ask only for the sprint's issues. How carried issues are read, counted and marked is in the new active-sprint-carry-over page, because it would take this page past its word limits. Refuted alternative: show the current sprint first and load carried issues afterwards with their own Try again. The page would open sooner, but a list without the late work looks complete.
+
+- **No current sprint:** the message about the next sprint stays, and the carried issues show below it. Refuted alternative: use the latest ended sprint until the next one starts, which names a sprint that is over and leaves out older work.
+- **Empty sprint:** the page says that there is nothing to show only when it lists nothing at all.
+- **Repeated initiative heading:** groups sort by badge and number, so an initiative's heading can show again further down. It labels the epics below it, and its updates show once. This was already so for current initiatives, and invariant 2 now says it.
