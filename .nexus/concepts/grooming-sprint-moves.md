@@ -1,8 +1,8 @@
 ---
 title: Grooming Sprint Moves
 aliases: [sprint move, drop a row, Alt+Shift move, edge scroll, drag scroll, move rollback]
-touches: [grooming-sprint-assignments, grooming-side-sheet, grooming-parent-drops, grooming-carry-over-band, live-backlog-row-moves, grooming-move-saves]
-last_updated_by: "#373"
+touches: [grooming-sprint-assignments, grooming-side-sheet, grooming-parent-drops, grooming-carry-over-band, live-backlog-row-moves, grooming-move-saves, all-projects-moves]
+last_updated_by: "#432"
 status: active
 verification: verified
 ---
@@ -35,6 +35,7 @@ During any row drag, holding the pointer near the top or bottom of the visible b
 - [grooming-carry-over-band](grooming-carry-over-band.md) — a carried issue leaves the band by a drag or an Alt+Shift move, and the band takes no drop from outside.
 - [live-backlog-row-moves](live-backlog-row-moves.md) — a drag of a live row to another band or the side sheet is the sprint move this page describes.
 - [grooming-move-saves](grooming-move-saves.md) — each drop or key press sends its saves under that page's limit, and a failed save's reason shows in its notice.
+- [all-projects-moves](all-projects-moves.md) — a drag in All Projects is this sprint move inside one origin, without Alt+Shift moves.
 
 ## Decision Log
 
@@ -55,3 +56,6 @@ The new live-backlog-row-moves page names this page as a neighbour, so this page
 
 ### 2026-12-24 — #373 — A moved parent takes only the children in step with it
 A drop and each Alt+Shift key press are each one move, and each compares a child with its parent just before that move. What the page shows at that moment then explains what follows, which grooming-parent-drops records. Refuted alternative: compare a run of key presses with its start. It lost because the page would need a rule for when a run ends. The new grooming-move-saves page names this page as a neighbour, so this page names it back.
+
+### 2026-12-27 — #432 — Reciprocal link from all-projects-moves
+The new all-projects-moves page names this page as a neighbour, so this page names it back.

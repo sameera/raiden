@@ -1,8 +1,8 @@
 ---
 title: Grooming Band Order
 aliases: [band order, reorder band, band order record, row order save]
-touches: [grooming-sprint-bands, grooming-side-sheet, grooming-sync, grooming-sprint-assignments, live-backlog-row-moves, grooming-saved-order-display]
-last_updated_by: "#363"
+touches: [grooming-sprint-bands, grooming-side-sheet, grooming-sync, grooming-sprint-assignments, live-backlog-row-moves, grooming-saved-order-display, all-projects-moves]
+last_updated_by: "#432"
 status: active
 verification: verified
 ---
@@ -37,6 +37,7 @@ The Grooming sync returns every order record with the repository's records. A re
 - [grooming-sprint-assignments](grooming-sprint-assignments.md) — a drop into a Raiden sprint band or the side sheet also saves its order.
 - [live-backlog-row-moves](live-backlog-row-moves.md) — an editor's Alt+Up and Alt+Down moves inside a band are the reorders this page saves.
 - [grooming-saved-order-display](grooming-saved-order-display.md) — that page says how a saved record orders the rows a page shows.
+- [all-projects-moves](all-projects-moves.md) — a reorder or a drop in All Projects saves the target place's order in the origin's lead repository.
 
 ## Decision Log
 
@@ -54,3 +55,6 @@ Live-backlog-rows split, and its Alt+Up and Alt+Down moves now live on the new l
 
 ### 2026-12-25 — #363 — Applying a saved order moves out
 This page passed its word cap once Active Sprint used saved orders. It keeps saving and permission, and grooming-saved-order-display holds how a record orders rows. Refuted alternative: split by band and side sheet, which every reorder task would have to load together.
+
+### 2026-12-27 — #432 — Reciprocal link from all-projects-moves
+The new all-projects-moves page names this page as a neighbour, so this page names it back.

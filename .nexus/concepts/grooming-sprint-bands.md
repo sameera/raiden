@@ -2,7 +2,7 @@
 title: Grooming Sprint Bands
 aliases: [band view, sprint bands, sprint card, goal column, backlog column, hide empty iterations]
 touches: [live-backlog, grooming-backlog-view, grooming-sync, live-backlog-rows, sprint-goals, raiden-app-shell, grooming-sprint-assignments, raiden-sprints, grooming-side-sheet, grooming-milestone-headers, grooming-sprint-progress, grooming-parent-drops, grooming-band-order, grooming-issue-sheet, sprint-objectives, grooming-band-stacking, issue-sheet-relations, grooming-carry-over-band, grooming-issue-lookup, all-projects-view]
-last_updated_by: "#337"
+last_updated_by: "#432"
 status: active
 verification: verified
 ---
@@ -50,7 +50,7 @@ A sprint card shows the sprint's name, dates, optional sprint goal and ranked ob
 - [issue-sheet-relations](issue-sheet-relations.md) — the sheet's Sprint fact names the sprint whose band holds the issue.
 - [grooming-carry-over-band](grooming-carry-over-band.md) — the band sits above the sprint bands and takes the ended sprints that still hold issues out of them.
 - [grooming-issue-lookup](grooming-issue-lookup.md) — a band the hide switches hide shows while it holds a found issue's row.
-- [all-projects-view](all-projects-view.md) — All Projects reuses the band rows, band filters and stored filter choices, with no edit controls.
+- [all-projects-view](all-projects-view.md) — All Projects reuses the band rows, band filters and stored filter choices, with no sprint, milestone or goal controls.
 
 ## Decision Log
 
@@ -101,3 +101,6 @@ A found issue goes in its sprint's band, so a band the switches hide now shows w
 
 ### 2026-12-19 — #337 — Reciprocal link from all-projects-view
 The all-projects-view page names this page as a neighbour, so this page names it back.
+
+### 2026-12-27 — #432 — All Projects rows can now be moved
+The edge to all-projects-view said that All Projects has no edit controls. Its rows now take drags and reorders, so the edge names only the controls that are still absent. The bands themselves behave as before.
