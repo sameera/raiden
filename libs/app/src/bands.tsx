@@ -14,21 +14,22 @@ import { dueDate, placement, type Choices } from "./timelinelogic.ts";
 import { CARRY_COLLAPSED, carryCount, carryGroups, carryingSprints, dropAllowed, readCarryCollapsed, type CarryGroup } from "./carryover.ts";
 import { SWITCH_CAUSE_TEXT, switchToRaiden, warningKind, type SwitchCause } from "./raidenproject.ts";
 import { readChoice } from "./projectchoice.ts";
-import { syncGrooming, type Milestone, type Objective, type Sprint, type SyncLoad, type SyncSource } from "./groomingsync.ts";
+import { syncGrooming, type Milestone, type Objective, type Sprint, type SyncLoad } from "./groomingsync.ts";
 import { DEFAULT_BACKLOG_WIDTH, Divider, fit, limits } from "./grooming.tsx";
 import type { IssueSprintData } from "./issuesheet.tsx";
 import { DIVIDER_W, SideSheetLayout, STACK_BELOW, useSheetLayout } from "./sheetlayout.tsx";
 import { assignBands, bandIds, bandItems, BandRows, shownBands } from "./bandrows.tsx";
 import { bandsShowing, foundBand, FoundRow, loadedMatch, LookupMessage, numberQuery, useFoundIssue, type Lookup } from "./foundissue.tsx";
 import { blockOf, gapAt, headerBlock, placeAtGap, type GapPlacement } from "./backloglist.ts";
-import { MOVE_MARKER, moveKey, onlyMarker, useMoves, type ChildSearch } from "./moves.ts";
-import { childStore, readFollowers, type ChildStore, type Giving } from "./childmoves.ts";
+import { MOVE_MARKER, moveKey, onlyMarker, useMoves } from "./moves.ts";
+import { childStore, type ChildStore, type Giving } from "./childmoves.ts";
 import { SPRINT_MARKER, useSprintPlaces, type SprintPlaces } from "./sprintplace.ts";
 import { useOrderSaves, type OrderSaves } from "./bandorder.ts";
 import { currentSprint, loadProgress, localToday, type Progress } from "./progress.ts";
 import { buildTree, filterTree, type BacklogCause, type BacklogLoad, type LiveIssue, type TreeNode } from "./backlogload.ts";
 import { loadSprintValues } from "./sprintvalues.ts";
-import { anchorOf, followersOf, parentMap, placeBlock, subtreeOf } from "./subtree.ts";
+import { bandMoves } from "./bandmoves.ts";
+import { anchorOf, parentMap, placeBlock, subtreeOf } from "./subtree.ts";
 import { loadShown, loadStarted, logTiming, now, span } from "./timing.ts";
 import { sameSource, useRememberedSync, writeRememberedSync, type BacklogHint } from "./syncmemory.ts";
 import { readSaved, removeSaved, writeSaved } from "./savedcopy.ts";
@@ -1162,79 +1163,7 @@ export function BandPage({ live, backlogWidth, onBacklogWidth, sheetWidth, onShe
         const tree: TreeNode[] = buildTree(issues);
         return { tree, parents: parentMap(tree) };
     };
-    // The sprint the page shows for an issue, unsaved moves included (epic #373, D2). One the backlog
-    // did not list has the sprint the page knows for it: a move made on this page, or Raiden's saved one.
-    const sprintShown = (issue: LiveIssue): string | null => {
-        const listed: string | null | undefined = assigned.get(issue.id);
-        if (listed !== undefined) {
-            return listed;
-        }
-        const given: string | null | undefined = children.sprintBefore(issue.id, Infinity);
-        return given !== undefined ? given : unlistedSprint(issue);
-    };
-    const unlistedSprint = (issue: LiveIssue): string | null =>
-        sync?.ok ? foundBand({ ...issue, inQuery: true }, sync.sprints, sync.source, sync.assignments, moved) : null;
-    // The search for the children the backlog did not load, from the moved issues and their sprints
-    // before the move (epic #373, D4).
-    const childSearch = (roots: string[]): ChildSearch | undefined => {
-        if (!sync?.ok) {
-            return undefined;
-        }
-        const source: SyncSource | null = sync.source;
-        const from = roots.filter((id: string) => assigned.has(id)).map((id: string) => ({ id, sprint: assigned.get(id) ?? null }));
-        return (seq: number, alive: () => boolean) =>
-            readFollowers({
-                gateway: live.gateway,
-                source,
-                roots: from,
-                listed: (id: string) => assigned.has(id),
-                // A sprint given before this move is what the page knows; a later one is not.
-                known: (id: string) => (assigned.has(id) ? assigned.get(id)! : children.sprintBefore(id, seq)),
-                sprintOfRead: unlistedSprint,
-                alive,
-            });
-    };
-    // Moves the dropped issue, with the issues below it that were in step with it, to another band as
-    // one drop (epic #373, D1, D3). A leaf moves alone.
-    // Returns the block in hierarchy order and the band's order without it, or null when nothing
-    // moved.
-    // `roots` are the issues the drop names: one issue, or every row of a header's group (epic #159, D8).
-    // `from` is the source band's full order: a header's group keeps it, and rows found only in the
-    // hierarchy follow in hierarchy order (epic #159, G14).
-    const moveBlock = (id: string, to: string | null, roots: string[] = [id], from: string[] = []): { block: string[]; rest: string[]; parents: Map<string, string | null> } | null => {
-        const { tree, parents } = hierarchy();
-        const rank = (x: string): number => (from.includes(x) ? from.indexOf(x) : from.length);
-        const block: string[] = [...new Set(roots.flatMap((root: string) => followersOf(tree, root, sprintShown, (x: string) => assigned.has(x))))]
-            .filter((x: string) => assigned.has(x))
-            .sort((a: string, b: string) => rank(a) - rank(b));
-        if (moveAll(block, to, childSearch(roots)).length === 0) {
-            return null;
-        }
-        const inBlock: Set<string> = new Set(block);
-        const rest: string[] = bandIds(issues, assigned, to, bandOrder(to ?? "")).filter((x: string) => !inBlock.has(x));
-        return { block, rest, parents };
-    };
-    // A block, a lone leaf included, lands directly under its nearest ancestor that shows in the
-    // band, when there is one (D6, G13). With Alt+Shift+Up it lands after that ancestor's own rows.
-    const underAnchor = (id: string, parents: Map<string, string | null>, block: string[], rest: string[], end: boolean): string[] | null => {
-        const anchor: string | null = anchorOf(parents, id, (x: string) => rest.includes(x));
-        if (anchor === null) {
-            return null;
-        }
-        const under = (x: string): boolean => anchorOf(parents, x, (y: string) => y === anchor) === anchor;
-        return placeBlock(rest, block, anchor, under, end);
-    };
-    // A dropped block lands at the top of its new band (D8), or under its anchor (epic #143, D6).
-    // True when an issue moved.
-    const moveTo = (id: string, to: string | null, roots?: string[], from?: string[]): boolean => {
-        const moved = moveBlock(id, to, roots, from);
-        if (moved === null) {
-            return false;
-        }
-        const { block, rest, parents } = moved;
-        setBandOrder(to ?? "", underAnchor(id, parents, block, rest, false) ?? placeBlock(rest, block, null, () => false, false));
-        return true;
-    };
+    const moveTo = bandMoves({ gateway: live.gateway, issues, assigned, children, sync, moved, moveAll, bandOrder, setBandOrder });
     // A header dropped on another band moves every row of its group, hidden rows and their child rows
     // included, as one group drop. It lands under the header's named parent when that shows in the
     // band, else at the top (epic #159, D6, D8, G14, G15).
@@ -1307,13 +1236,9 @@ export function BandPage({ live, backlogWidth, onBacklogWidth, sheetWidth, onShe
         if (to === undefined) {
             return;
         }
-        const moved = moveBlock(id, to);
-        if (moved === null) {
-            return;
+        if (moveTo(id, to, undefined, undefined, by < 0)) {
+            setRefocus(id);
         }
-        const { block, rest, parents } = moved;
-        setBandOrder(to ?? "", underAnchor(id, parents, block, rest, by < 0) ?? placeBlock(rest, block, null, () => false, false));
-        setRefocus(id);
     };
     // The row an editor is dragging now, and where the drag started. A drop is taken only from it,
     // with only the marker (G6).

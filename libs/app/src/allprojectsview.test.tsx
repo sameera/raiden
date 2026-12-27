@@ -54,11 +54,13 @@ const reads: Reads = {
 
 let root: HTMLElement;
 let seen: GitHubRequest[];
+let refuseMove: boolean;
 const flush = (): Promise<void> => act(async () => void (await new Promise((r) => setTimeout(r, 0))));
 beforeEach(() => {
     root = document.createElement("div");
     document.body.append(root);
     seen = [];
+    refuseMove = false;
 });
 afterEach(() => {
     render(null, root);
@@ -67,6 +69,14 @@ afterEach(() => {
 const gateway: GitHubGateway = {
     async request(request: GitHubRequest): Promise<GitHubResult> {
         seen.push(request);
+        if (request.path === "/graphql") {
+            const { query, variables } = request.body as { query: string; variables: { ids: string[] } };
+            if (query.startsWith("query MoveChildren")) {
+                const nodes = variables.ids.map((id) => ({ id, subIssues: { totalCount: 0, nodes: [] } }));
+                return { ok: true, status: 200, body: { data: { nodes } } };
+            }
+        }
+        if (refuseMove && request.path === "/grooming/move") return { ok: false, kind: "network" };
         if (request.to === "backend" && request.path === RECORDS_PATH) {
             return { ok: true, status: 200, body: { repositories: [{ owner: "acme", name: "web" }, { owner: "acme", name: "api" }] } };
         }
@@ -101,6 +111,156 @@ async function show(extra: { reads?: Reads; bandFilters?: { hideCompleted: boole
 const sprintFact = (): string | undefined =>
     Array.from(root.querySelectorAll<HTMLElement>(".rd-issue-sheet .rd-issue-facts__row")).map((r) => r.textContent ?? "").find((t) => t.startsWith("Sprint"));
 const groups = (): HTMLElement[] => Array.from(root.querySelectorAll<HTMLElement>("[data-group]"));
+
+const row = (id: string): HTMLElement => root.querySelector(`.rd-lb-row[data-id="${id}"]`)!;
+function dragEvents() {
+    const transfer = {
+        types: [] as string[], id: "",
+        setData(type: string, value: string) { this.types.push(type); this.id = value; },
+        getData() { return this.id; },
+    };
+    const fire = (id: string, type: string): boolean => {
+        const event = new MouseEvent(type, { bubbles: true, cancelable: true, clientY: -1 });
+        Object.defineProperty(event, "dataTransfer", { value: transfer });
+        act(() => void (id.startsWith("[") ? root.querySelector(id)! : row(id)).dispatchEvent(event));
+        return event.defaultPrevented;
+    };
+    return fire;
+}
+function drag(id: string, target: string): boolean {
+    const fire = dragEvents();
+    fire(id, "dragstart");
+    fire(target, "dragover");
+    const accepted = fire(target, "drop");
+    if (row(id)) fire(id, "dragend");
+    return accepted;
+}
+const moves = () => seen.filter((r) => r.path === "/grooming/move").map((r) => r.body);
+const bandOf = (id: string) => row(id).closest<HTMLElement>("[data-sprint]")?.dataset.sprint ?? null;
+
+describe("All Projects sprint assignment", () => {
+    it("moves immediately between sprints, into an empty project backlog and back", async () => {
+        await show();
+        expect(drag("acme/api-1", '[data-sprint="F#p2"]')).toBe(true);
+        expect(bandOf("acme/api-1")).toBe("F#p2");
+        await flush();
+        expect(drag("acme/api-1", "[data-backlog]")).toBe(true);
+        expect(bandOf("acme/api-1")).toBeNull();
+        await flush();
+        expect(drag("acme/api-1", '[data-sprint="F#p1"]')).toBe(true);
+        await flush();
+        expect(moves()).toEqual(["F#p2", null, "F#p1"].map((sprint) => ({ owner: "acme", name: "api", issue: "acme/api-1", sprint })));
+    });
+
+    it("reads the saved assignment on a fresh load, including a cleared sprint", async () => {
+        const unlinked: Reads = { ...reads, sync: async (_g, r) => {
+            const sync = syncOf(null, sprints[`acme/${r.name}`]!);
+            if (!sync.ok) return sync;
+            const assignments = new Map([["acme/api-1", "F#p1" as string | null]]);
+            for (const body of moves()) {
+                const saved = body as { name: string; issue: string; sprint: string | null };
+                if (saved.name === r.name) assignments.set(saved.issue, saved.sprint);
+            }
+            return { ...sync, source: null, assignments };
+        } };
+        await show({ reads: unlinked });
+        for (const target of ["F#p2", null]) {
+            expect(drag("acme/api-1", target ? '[data-sprint="F#p2"]' : "[data-backlog]")).toBe(true);
+            await flush();
+            render(null, root);
+            await show({ reads: unlinked });
+            expect(bandOf("acme/api-1")).toBe(target);
+        }
+    });
+
+    it("keeps the last saved sprint when a failed repository rejoins the same project", async () => {
+        let retry = false;
+        await show({ reads: { ...reads, sync: async (_g, r) => {
+            if (r.name === "web" && !retry) throw new Error("offline");
+            return syncOf("platform", sprints["acme/api"]!);
+        } } });
+        expect(drag("acme/api-1", "acme/api-3")).toBe(true);
+        await flush();
+        retry = true;
+        await act(async () => root.querySelector<HTMLButtonElement>('[role="alert"] button')!.click());
+        await flush();
+        expect(root.querySelector('[role="alert"]')).toBeNull();
+        expect(bandOf("acme/api-1")).toBe("F#p2");
+        refuseMove = true;
+        expect(drag("acme/api-1", "[data-backlog]")).toBe(true);
+        await flush();
+        expect(bandOf("acme/api-1")).toBe("F#p2");
+        expect(root.querySelector('[role="alert"]')?.textContent).toContain("The move of #1 was not saved.");
+    });
+
+    it("uses the new lead's sprints and permissions when a retry changes the lead", async () => {
+        let retry = false;
+        await show({ reads: { ...reads, sync: async (_g, r) => {
+            if (r.name === "api" && !retry) throw new Error("offline");
+            const sync = syncOf("platform", sprints[`acme/${r.name}`]!);
+            return sync.ok ? { ...sync, mayEdit: r.name === "web" } : sync;
+        } } });
+        expect(drag("acme/web-1", "[data-backlog]")).toBe(true);
+        await flush();
+        retry = true;
+        await act(async () => root.querySelector<HTMLButtonElement>('[role="alert"] button')!.click());
+        await flush();
+        expect(row("acme/web-1")).toBeNull();
+        expect(bandOf("acme/api-1")).toBe("F#p1");
+        expect(row("acme/api-1").draggable).toBe(false);
+    });
+
+    it("rejects another project's backlog and sprint", async () => {
+        await show();
+        expect(drag("acme/api-1", "acme/web-2")).toBe(false);
+        expect(drag("acme/api-1", "acme/web-1")).toBe(false);
+        await flush();
+        expect(moves()).toEqual([]);
+        expect(bandOf("acme/api-1")).toBe("F#p1");
+    });
+
+    it("moves only in-step children and places the block beneath its ancestor", async () => {
+        await show({ reads: { ...reads, backlog: async (_g, r) => ({ ok: true, hidden: 0, issues: r.name !== "api" ? [] : [
+            issue(1, "acme/api", "p2", "Ancestor"),
+            { ...issue(2, "acme/api", "p1", "Parent"), parentId: "acme/api-1" },
+            { ...issue(3, "acme/api", "p1", "Follower"), parentId: "acme/api-2" },
+            { ...issue(4, "acme/api", "p2", "Separate"), parentId: "acme/api-2" },
+            issue(5, "acme/api", "p2", "Other"),
+        ] }) } });
+        expect(drag("acme/api-2", '[data-sprint="F#p2"]')).toBe(true);
+        await flush();
+        expect(moves()).toEqual([2, 3].map((num) => ({ owner: "acme", name: "api", issue: `acme/api-${num}`, sprint: "F#p2" })));
+        expect(seen.find((r) => r.path === "/grooming/order")?.body).toMatchObject({
+            band: "F#p2", issues: ["acme/api-1", "acme/api-2", "acme/api-3", "acme/api-4", "acme/api-5"],
+        });
+    });
+
+    it("restores the last successful sprint and explains the failure", async () => {
+        await show();
+        drag("acme/api-1", "acme/api-3");
+        await flush();
+        refuseMove = true;
+        drag("acme/api-1", "[data-backlog]");
+        expect(bandOf("acme/api-1")).toBeNull();
+        await flush();
+        expect(bandOf("acme/api-1")).toBe("F#p2");
+        expect(root.querySelector('[role="alert"]')?.textContent).toContain("The move of #1 was not saved. Raiden's backend is unavailable.");
+    });
+
+    it("rejects ended targets and offers no drag for a viewer", async () => {
+        await show({ reads: { ...reads, sync: async (_g, r) => {
+            const sync = syncOf(null, r.name === "web" ? sprints["acme/web"]! : [
+                sprint("p1", "Ended", day(-20), day(-10)), sprints["acme/api"]![1]!,
+            ]);
+            return sync.ok ? { ...sync, mayEdit: r.name !== "web" } : sync;
+        } } });
+        expect(drag("acme/api-3", "acme/api-1")).toBe(false);
+        expect(row("acme/web-1").draggable).toBe(false);
+        expect(drag("acme/web-1", "acme/web-2")).toBe(false);
+        await flush();
+        expect(moves()).toEqual([]);
+    });
+});
 
 describe("the All Projects sprint bands", () => {
     it("shares one band between sprints with the same dates, and gives other dates their own, in date order (337:G13)", async () => {
@@ -156,20 +316,9 @@ describe("the All Projects sprint bands", () => {
         await show({ reads: { ...reads, backlog: async (_g, r) => ({
             ok: true, hidden: 0, issues: [...issues[`acme/${r.name}`]!, ...(r.name === "web" ? [issue(5, "acme/web", "w1", "Second web issue")] : [])],
         }) } });
-        const row = (id: string): HTMLElement => root.querySelector(`.rd-lb-row[data-id="${id}"]`)!;
-        const transfer = {
-            types: [] as string[], id: "",
-            setData(type: string, value: string) { this.types.push(type); this.id = value; },
-            getData() { return this.id; },
-        };
-        const fire = (id: string, type: string): boolean => {
-            const event = new MouseEvent(type, { bubbles: true, cancelable: true, clientY: -1 });
-            Object.defineProperty(event, "dataTransfer", { value: transfer });
-            act(() => void row(id).dispatchEvent(event));
-            return event.defaultPrevented;
-        };
+        const fire = dragEvents();
         fire("acme/web-5", "dragstart");
-        for (const id of ["acme/api-1", "acme/web-2"]) {
+        for (const id of ["acme/api-1", "acme/api-3"]) {
             expect(fire(id, "dragover")).toBe(false);
             expect(fire(id, "drop")).toBe(false);
         }
@@ -337,7 +486,7 @@ describe("the All Projects layout", () => {
         expect(sheet().textContent).toContain("No unplanned issue matches the filter.");
     });
 
-    it("wires no drop handling on the side sheet", async () => {
+    it("ignores unrelated drags on the side sheet", async () => {
         setWidth(1200);
         await show();
         const over = new Event("dragover", { bubbles: true, cancelable: true });

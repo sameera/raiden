@@ -1,15 +1,17 @@
 // The All Projects view on Grooming (D2). Story #339 loads the data; story #340 draws the sprint
 // bands, grouped by origin; story #341 adds the backlog, grouped by origin. The view shows once every
 // repository has answered, with a "loaded N of M" count until then, and it saves no copy (D10).
-// Editors can reorder within one origin and band. Sprint assignments stay read-only.
+// Editors can reorder and move issues within one origin.
 import { createContext, type VNode } from "preact";
 import { useContext, useEffect, useMemo, useRef, useState } from "preact/hooks";
 import type { GitHubGateway } from "./gateway.ts";
 import type { Repo } from "./repo.tsx";
 import { Eyebrow } from "./eyebrow.tsx";
-import { useOrderSaves } from "./bandorder.ts";
+import { ProjectMoves, type OriginMoves, type Session } from "./allprojectsmoves.tsx";
+import { dropAllowed } from "./carryover.ts";
+import { createLimiter } from "./subtree.ts";
 import { blockOf, gapAt, headerBlock, placeAtGap } from "./backloglist.ts";
-import { MOVE_MARKER, onlyMarker } from "./moves.ts";
+import { MOVE_MARKER, onlyMarker, SAVE_LIMIT } from "./moves.ts";
 import { BandRows, bandItems } from "./bandrows.tsx";
 import { SideSheetLayout, useSheetLayout } from "./sheetlayout.tsx";
 import { BandFilterMenu, DEFAULT_BAND_FILTERS, formatDate, type BandFilters } from "./bands.tsx";
@@ -105,6 +107,7 @@ export function useAllProjectsLoad(gateway: GitHubGateway | undefined, login: st
 }
 
 interface PageProps {
+    watchPerson?: Session["watchPerson"];
     gateway?: GitHubGateway;
     login?: string;
     reachable?: Repo[];
@@ -133,20 +136,38 @@ function originSheetData(origin: Origin): IssueSprintData {
     return data;
 }
 
-// Keep optimistic orders when filtering temporarily hides an entire group.
-const OrderContext = createContext<{
-    gateway: GitHubGateway;
-    orders: Map<string, string[]>;
-    update: (key: string, ids: string[]) => void;
+interface Drag {
+    origin: string;
+    band: string | null;
+    id: string;
+    items: ReturnType<typeof bandItems>;
+    block: string[];
+    header: boolean;
+}
+
+const DragContext = createContext<{
+    projects: Map<string, OriginMoves>;
+    drag: { current: Drag | null };
 } | null>(null);
 
-function OriginRows({ origin, band, filter }: { origin: Origin; band: string | null; filter: string }): VNode {
-    const context = useContext(OrderContext)!;
-    const key = JSON.stringify([origin.key, origin.lead.owner, origin.lead.name, band]);
-    const saves = useOrderSaves(context.gateway, origin.lead, key);
-    const order = context.orders.get(key) ?? origin.sync.orders.get(band ?? "") ?? null;
-    // Only the source list owns this drag, even if another project shows the same issue.
-    const drag = useRef<{ id: string; items: ReturnType<typeof bandItems>; block: string[] } | null>(null);
+// The ungrouped part of the Backlog also accepts moves, including the first unplanned issue.
+function transfer(event: DragEvent, source: Drag, project: OriginMoves, band: string | null): boolean {
+    if (!onlyMarker(event.dataTransfer) || !project.origin.sync.mayEdit || project.origin.bands.get(source.id) !== source.band) return false;
+    if (event.type === "drop") {
+        if (event.dataTransfer?.getData(MOVE_MARKER) !== source.id) return false;
+        if (source.header) project.move(source.id, band, source.block, source.items.map((item) => item.issue.id));
+        else project.move(source.id, band);
+    }
+    event.preventDefault();
+    return true;
+}
+
+function Group({ origin, sprint, filter }: { origin: Origin; sprint?: BandGroup["sprint"]; filter: string }): VNode {
+    const { projects, drag } = useContext(DragContext)!;
+    const project = projects.get(origin.key);
+    const band = sprint?.id ?? null;
+    const order = project?.order(band ?? "") ?? origin.sync.orders.get(band ?? "") ?? null;
+    const [over, setOver] = useState(false);
     const [mark, setMark] = useState<string | null>();
     const start = (id: string | null, header?: string[]): void => {
         setMark(undefined);
@@ -155,15 +176,22 @@ function OriginRows({ origin, band, filter }: { origin: Origin; band: string | n
             return;
         }
         const items = bandItems(origin.issues, origin.bands, band, order);
-        drag.current = { id, items, block: header ? headerBlock(items, header) : blockOf(items, id) };
+        drag.current = { origin: origin.key, band, id, items, header: !!header, block: header ? headerBlock(items, header) : blockOf(items, id) };
     };
     const save = (ids: string[]): void => {
-        context.update(key, ids);
-        saves.save(band ?? "", ids);
+        project?.save(band ?? "", ids);
     };
     const point = (event: DragEvent): void => {
         const source = drag.current;
-        if (!source || !origin.sync.mayEdit || !onlyMarker(event.dataTransfer)) return;
+        if (!source || !project || source.origin !== origin.key || !origin.sync.mayEdit || !onlyMarker(event.dataTransfer)) return;
+        if (source.band !== band) {
+            if (sprint && !dropAllowed(sprint, source.band, localToday())) return;
+            if (transfer(event, source, project, band)) {
+                setOver(event.type === "dragover");
+                if (event.type === "drop") start(null);
+            }
+            return;
+        }
         const drop = event.type === "drop";
         if (drop && event.dataTransfer?.getData(MOVE_MARKER) !== source.id) return;
         const rows = Array.from((event.currentTarget as HTMLElement).querySelectorAll<HTMLElement>(".rd-lb-row"));
@@ -184,29 +212,22 @@ function OriginRows({ origin, band, filter }: { origin: Origin; band: string | n
         else if (placement.kind === "order") save(placement.order);
     };
     return (
-        <div onDragOver={point} onDrop={point} onDragLeave={(event) => {
-            if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setMark(undefined);
-        }}>
-            <BandRows issues={origin.issues} band={band} assigned={origin.bands} filter={filter} order={order} current={origin.lead}
-                onDragRow={origin.sync.mayEdit ? start : undefined} onOrder={origin.sync.mayEdit ? save : undefined} mark={mark} />
-            {saves.notice && <p role="alert">{saves.notice}</p>}
-        </div>
-    );
-}
-
-// One origin's sprint inside a date band, or inside the carry-over band. Everything inside sits in the
-// origin's scope, so links and short references behave as on the lead repository's own page, and the
-// issue sheet opened from a row takes that scope too (D9).
-function Group({ group, filter }: { group: BandGroup; filter: string }): VNode {
-    const { origin, sprint } = group;
-    return (
-        <div class="rd-all-group" data-group={origin.key} data-sprint={sprint.id} role="group" aria-label={`${origin.name}, ${sprint.name}`}>
+        <div class={`rd-all-group${over ? " is-over" : ""}`} data-group={sprint ? origin.key : undefined} data-sprint={band ?? undefined}
+            data-backlog-group={sprint ? undefined : origin.key} role="group" aria-label={sprint ? `${origin.name}, ${sprint.name}` : origin.name}
+            onDragOver={point} onDrop={point} onDragLeave={(event) => {
+                if (!event.currentTarget.contains(event.relatedTarget as Node | null)) {
+                    setMark(undefined);
+                    setOver(false);
+                }
+            }}>
             <h3 class="rd-all-group__head rd-text-axis">
-                <span class="rd-all-group__origin">{origin.name}</span> <span class="rd-all-group__sprint">{sprint.name}</span>
+                <span class="rd-all-group__origin">{origin.name}</span>
+                {sprint && <> <span class="rd-all-group__sprint">{sprint.name}</span></>}
             </h3>
             <WithRepo repo={origin.lead}>
                 <SheetScope repo={origin.lead} sprintData={originSheetData(origin)}>
-                    <OriginRows origin={origin} band={sprint.id} filter={filter} />
+                    <BandRows issues={origin.issues} band={band} assigned={origin.bands} filter={filter} order={order} current={origin.lead}
+                        onDragRow={origin.sync.mayEdit ? start : undefined} onOrder={origin.sync.mayEdit ? save : undefined} mark={mark} />
                 </SheetScope>
             </WithRepo>
         </div>
@@ -226,16 +247,7 @@ function Backlog({ origins, filter }: { origins: Origin[]; filter: string }): VN
                 </p>
             )}
             {shown.map((origin: Origin) => (
-                <div class="rd-all-group" key={origin.key} data-backlog-group={origin.key} role="group" aria-label={origin.name}>
-                    <h3 class="rd-all-group__head rd-text-axis">
-                        <span class="rd-all-group__origin">{origin.name}</span>
-                    </h3>
-                    <WithRepo repo={origin.lead}>
-                        <SheetScope repo={origin.lead} sprintData={originSheetData(origin)}>
-                            <OriginRows origin={origin} band={null} filter={filter} />
-                        </SheetScope>
-                    </WithRepo>
-                </div>
+                <Group key={origin.key} origin={origin} filter={filter} />
             ))}
         </div>
     );
@@ -252,7 +264,7 @@ function Bands({ origins, filters, filter }: { origins: AllBands | null; filters
                 <section class="rd-all-band rd-all-band--carry" data-carry="" aria-label="Carried over from ended sprints">
                     <h2 class="rd-all-band__head rd-text-axis">Carried over</h2>
                     {shown.carried.map((g: BandGroup) => (
-                        <Group key={`c:${g.origin.key}:${g.sprint.id}`} group={g} filter={filter} />
+                        <Group key={`c:${g.origin.key}:${g.sprint.id}`} origin={g.origin} sprint={g.sprint} filter={filter} />
                     ))}
                 </section>
             )}
@@ -262,7 +274,7 @@ function Bands({ origins, filters, filter }: { origins: AllBands | null; filters
                         <span class="rd-band__dates rd-text-small">{`${formatDate(band.start)} – ${formatDate(band.end)}`}</span>
                     </h2>
                     {band.groups.map((g: BandGroup) => (
-                        <Group key={`${g.origin.key}:${g.sprint.id}`} group={g} filter={filter} />
+                        <Group key={`${g.origin.key}:${g.sprint.id}`} origin={g.origin} sprint={g.sprint} filter={filter} />
                     ))}
                 </section>
             ))}
@@ -270,10 +282,8 @@ function Bands({ origins, filters, filter }: { origins: AllBands | null; filters
     );
 }
 
-interface BodyProps {
-    gateway: GitHubGateway;
+interface BodyProps extends Session {
     origins: Origin[];
-    bands: AllBands | null;
     filters: BandFilters;
     filter: string;
     sheetWidth?: number;
@@ -282,13 +292,28 @@ interface BodyProps {
 
 // The bands beside the backlog's side sheet. It mounts once the data is ready, so the layout measures
 // the body it renders.
-function Body({ gateway, origins, bands, filters, filter, sheetWidth, onSheetWidth }: BodyProps): VNode {
+function Body({ gateway, login, watchPerson, origins, filters, filter, sheetWidth, onSheetWidth }: BodyProps): VNode {
     const layout = useSheetLayout(sheetWidth);
-    const [orders, setOrders] = useState(new Map<string, string[]>());
-    const update = (key: string, ids: string[]): void => setOrders((old) => new Map(old).set(key, ids));
+    const limiter = useMemo(() => createLimiter(SAVE_LIMIT), []);
+    const drag = useRef<Drag | null>(null);
+    const [projects, setProjects] = useState(new Map<string, OriginMoves>());
+    const shown = useMemo(() => origins.map((o) => projects.get(o.key)?.origin ?? o), [origins, projects]);
+    const bands = useMemo(() => allBands(shown, filters, localToday()), [shown, filters]);
+    const backlog = (event: DragEvent): void => {
+        if ((event.target as Element).closest("[data-backlog-group]")) return;
+        const source = drag.current;
+        if (!source || source.band === null) return;
+        const project = projects.get(source.origin);
+        if (project && transfer(event, source, project, null) && event.type === "drop") drag.current = null;
+    };
     return (
-        <OrderContext.Provider value={{ gateway, orders, update }}>
+        <DragContext.Provider value={{ projects, drag }}>
+            {origins.map((origin) => (
+                <ProjectMoves key={JSON.stringify([origin.key, origin.lead.owner, origin.lead.name])} origin={origin} login={login} gateway={gateway} watchPerson={watchPerson} limiter={limiter}
+                    publish={(moves) => setProjects((old) => new Map(old).set(origin.key, moves))} />
+            ))}
             <SideSheetLayout
+                handlers={{ onDragOver: backlog, onDrop: backlog }}
                 layout={layout}
                 showSheet
                 onSheetWidth={onSheetWidth}
@@ -296,18 +321,16 @@ function Body({ gateway, origins, bands, filters, filter, sheetWidth, onSheetWid
                 label="Backlog"
                 dividerLabel="Resize backlog"
                 bands={<Bands origins={bands} filters={filters} filter={filter} />}
-                sheet={<Backlog origins={origins} filter={filter} />}
+                sheet={<Backlog origins={shown} filter={filter} />}
             />
-        </OrderContext.Provider>
+        </DragContext.Provider>
     );
 }
 
-export function AllProjectsPage({ gateway, login, reachable = [], complete = false, reads, bandFilters: initialFilters, onBandFilters, sheetWidth, onSheetWidth }: PageProps): VNode {
+export function AllProjectsPage({ gateway, login, watchPerson, reachable = [], complete = false, reads, bandFilters: initialFilters, onBandFilters, sheetWidth, onSheetWidth }: PageProps): VNode {
     const { state, retryAll, retryFailed } = useAllProjectsLoad(gateway, login, reachable, complete, reads);
     const [filter, setFilter] = useState<string>("");
     const [filters, setFilters] = useState<BandFilters>(initialFilters ?? DEFAULT_BAND_FILTERS);
-    const ready: Origin[] | null = state.status === "ready" ? state.origins : null;
-    const bands: AllBands | null = useMemo(() => (ready === null ? null : allBands(ready, filters, localToday())), [ready, filters]);
     return (
         <section class="rd-page rd-groom rd-groom--bands" data-page="all-projects" aria-labelledby="rd-page-all-projects">
             <Eyebrow name="Grooming" />
@@ -356,7 +379,7 @@ export function AllProjectsPage({ gateway, login, reachable = [], complete = fal
                         />
                     </div>
                     <p class="rd-all-hint rd-text-small" id="rd-all-filter-hint">{FILTER_HINT}</p>
-                    <Body gateway={gateway!} origins={state.origins} bands={bands} filters={filters} filter={filter} sheetWidth={sheetWidth} onSheetWidth={onSheetWidth} />
+                    <Body key={login} gateway={gateway!} login={login!} watchPerson={watchPerson} origins={state.origins} filters={filters} filter={filter} sheetWidth={sheetWidth} onSheetWidth={onSheetWidth} />
                 </>
             )}
         </section>
