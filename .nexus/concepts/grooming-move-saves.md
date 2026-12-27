@@ -1,8 +1,8 @@
 ---
 title: Grooming Move Saves
 aliases: [save limit, saving moves status, drop notice, move notice, unsaved moves, move failure reasons]
-touches: [grooming-parent-drops, grooming-unlisted-children, grooming-sprint-assignments, grooming-sprint-moves]
-last_updated_by: "#373"
+touches: [grooming-parent-drops, grooming-unlisted-children, grooming-sprint-assignments, grooming-sprint-moves, all-projects-moves]
+last_updated_by: "#432"
 status: active
 verification: verified
 ---
@@ -32,8 +32,12 @@ A failed save puts only that issue back. One notice names every unsaved issue of
 - [grooming-unlisted-children](grooming-unlisted-children.md) — the children the search finds are saved behind the loaded rows, under this page's limit, status line and notice.
 - [grooming-sprint-assignments](grooming-sprint-assignments.md) — each save is that page's one-issue save, with its role, issue and sprint checks.
 - [grooming-sprint-moves](grooming-sprint-moves.md) — each drop or key press sends its saves under this page's limit and reports failures in its notice.
+- [all-projects-moves](all-projects-moves.md) — All Projects saves its moves by this page's rules, with one limit for all origins and one notice for each origin.
 
 ## Decision Log
 
 ### 2026-12-24 — #373 — split from grooming-parent-drops
 Epic #373 changed which children a parent move takes, and the new rule put grooming-parent-drops over its word cap. How saves run and what the lead is told is read apart from which issues move, so it moved here with that page's invariants 2, 3 and 4. That page's Decision Log keeps the earlier reasons. The epic also changed the reports. The status line covers the search for other children, because the loaded saves could finish first and the lead might close the page too early. Failures of loaded and unloaded children go in one notice with a reason each, because an unloaded issue was reported only as "the issue". Overlapping moves share a notice, so no failure is lost while the status line hides it. The limit is kept for the signed-in connection, not for one opening of the page, because a second limit after a visit to another page would allow eight saves. Each issue has one save in flight with the newest target waiting, so two quick moves land in order. Trade-off: the status line shows briefly after every move. Refuted alternative: a separate save queue for the children the backlog did not load. It lost because two quick moves of one issue could land out of order.
+
+### 2026-12-27 — #432 — Reciprocal link from all-projects-moves
+The new all-projects-moves page names this page as a neighbour, so this page names it back.

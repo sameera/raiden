@@ -1,8 +1,8 @@
 ---
 title: All Projects Load
 aliases: [all projects discovery, sprint-records check, sprint records check, origin grouping, loaded N of M]
-touches: [all-projects-view, web-repository-picker, github-client, grooming-sync, backlog-project, live-backlog, picker-excluded-projects]
-last_updated_by: "#351"
+touches: [all-projects-view, web-repository-picker, github-client, grooming-sync, backlog-project, live-backlog, picker-excluded-projects, all-projects-moves]
+last_updated_by: "#432"
 status: active
 verification: verified
 ---
@@ -36,6 +36,7 @@ At most four repositories load at once. The view shows "loaded N of M" until eve
 - [backlog-project](backlog-project.md) — the backlog project the sync names decides the origin, and repositories sharing it form one origin.
 - [live-backlog](live-backlog.md) — each origin's backlog and sprint values come from the live backlog's reads, once per origin.
 - [picker-excluded-projects](picker-excluded-projects.md) — the load receives the full reachable list, so repositories excluded from the picker still take part.
+- [all-projects-moves](all-projects-moves.md) — moves use the lead repository, sprints and rights the load gave each origin, and a retry keeps the moves already made.
 
 ## Decision Log
 
@@ -44,3 +45,6 @@ The web view sends the reachable list to a backend check that confirms each repo
 
 ### 2026-12-24 — #351 — Reciprocal link from picker-excluded-projects
 The picker-excluded-projects page names this page as a neighbour, so this page names it back.
+
+### 2026-12-27 — #432 — Reciprocal link from all-projects-moves
+The new all-projects-moves page names this page as a neighbour, so this page names it back.

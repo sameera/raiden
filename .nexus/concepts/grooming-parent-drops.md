@@ -1,8 +1,8 @@
 ---
 title: Grooming Parent Drops
 aliases: [parent drop, subtree move, leaf drop, drop placement, in step with parent, child follows parent]
-touches: [grooming-sprint-assignments, live-backlog-rows, grooming-sprint-bands, live-backlog-crumbs, grooming-side-sheet, grooming-sprint-moves, grooming-unlisted-children, grooming-move-saves]
-last_updated_by: "#373"
+touches: [grooming-sprint-assignments, live-backlog-rows, grooming-sprint-bands, live-backlog-crumbs, grooming-side-sheet, grooming-sprint-moves, grooming-unlisted-children, grooming-move-saves, all-projects-moves]
+last_updated_by: "#432"
 status: active
 verification: verified
 ---
@@ -13,7 +13,7 @@ When a lead drops a parent row on another band, the parent moves with every open
 
 ## How It Works
 
-On another band, the subtree is every open issue below the dropped issue that follows it, at any depth, also one the backlog did not load. On the parent's own band, it is every loaded issue below it. It follows parents the query did not return, and it ignores the filter box and the band filters. Each issue moves at most once per drop. A subtree issue already in the target band is not saved, but it joins the block. A drop changes nothing only when every subtree issue is already there.
+On another band, the subtree is every open issue below the dropped issue that follows it, at any depth, also one the backlog did not load. On the parent's own band, it is every loaded issue below it, unless that band's sprint has ended. It follows parents the query did not return, and it ignores the filter box and the band filters. Each issue moves at most once per drop. A subtree issue already in the target band is not saved, but it joins the block. A drop changes nothing only when every subtree issue is already there.
 
 The block lands with the dropped issue first and the rest in hierarchy order, each child under its parent. With no ancestor showing in the target band, the block goes to the band's top. Otherwise it goes directly under that ancestor: first for a drop or Alt+Shift+Down, last for Alt+Shift+Up. This holds for side-sheet drops too.
 
@@ -21,7 +21,7 @@ Each moved issue sends its own save, as grooming-move-saves describes.
 
 ## Key Invariants
 
-1. ~~A drop moves the dropped issue and every returned issue below it, and no other issue.~~ A drop on another band moves the dropped issue, or every row of a dropped header's group, with the open issues below that follow, loaded or not, and no other issue. A drop on the parent's own band pulls in every loaded issue below it.
+1. ~~A drop moves the dropped issue and every returned issue below it, and no other issue.~~ A drop on another band moves the dropped issue, or every row of a dropped header's group, with the open issues below that follow, loaded or not, and no other issue. ~~A drop on the parent's own band pulls in every loaded issue below it.~~ A drop on the parent's own band pulls in every loaded issue below it, but an ended sprint pulls in none.
 2. Moved to grooming-move-saves.
 3. Moved to grooming-move-saves.
 4. Moved to grooming-move-saves.
@@ -39,6 +39,7 @@ Each moved issue sends its own save, as grooming-move-saves describes.
 - [grooming-sprint-moves](grooming-sprint-moves.md) — a drop or Alt+Shift move places its row by this page's rules.
 - [grooming-unlisted-children](grooming-unlisted-children.md) — children the backlog did not load follow a move by this page's rule.
 - [grooming-move-saves](grooming-move-saves.md) — the issues this page picks are saved, counted and reported as that page describes.
+- [all-projects-moves](all-projects-moves.md) — a drop in All Projects takes the same issues along and lands in the same place.
 
 ## Decision Log
 
@@ -47,3 +48,6 @@ Dropping an initiative left its epics and stories behind, so a drop now moves th
 
 ### 2026-12-24 — #373 — A child follows only when it was in step with its parent
 A parent move took every loaded issue below it, so it undid sprint choices a lead had made story by story. Now a child follows only when it had its nearest open parent's sprint, or no sprint. This reverses the #143 reason that a drop moves the whole subtree because the page draws those issues under it. The comparison uses the sprints the page shows, unsaved moves included, so the result matches what the lead saw and quick repeated moves act like slow ones. An ended sprint counts as a sprint, and a sprint Raiden no longer knows counts as no sprint. A second definition of sprint could move a child the page shows as out of step. Each drop and each Alt+Shift key press is one move, and every row of a dropped header's group moves, because a header drop already promises that. Trade-offs: a parent move no longer gathers a scattered epic, so a lead uses the drop on the parent's own band or the issue sheet for that. A parent stepped by keyboard through a child's sprint picks that child up, and a drag straight to the last sprint does not. Children the backlog did not load follow too, which the new grooming-unlisted-children page records, so this page names it as a neighbour. Split: the new rule put this page over its word cap, so how the saves of a move run and what the status line and notice say moved to the new grooming-move-saves page, with invariants 2, 3 and 4. This page keeps which issues move and where they land. Nothing was dropped. Refuted alternative: compare with the last saved sprints. They are certain to be stored, but a second move made while the first still saves would leave the children behind. Refuted alternative: treat a run of key presses as one move. It protects children in the sprints passed on the way, but the page would need a rule for when a run ends, and the same screen could give two results.
+
+### 2026-12-27 — #432 — A reorder in an ended sprint pulls in no children
+A parent dropped inside its own band pulled in its loaded children from other places, even when the band's sprint had ended. That put new issues into an ended sprint. An ended sprint takes only a reorder of its own rows, so such a drop now changes only the order. The rule holds on the single-repository Grooming page and in All Projects, because both views run the same move rules. The new all-projects-moves page names this page as a neighbour, so this page names it back.
