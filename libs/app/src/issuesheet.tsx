@@ -579,7 +579,7 @@ function IssueSheet({ shown, gateway, onClose, onBack, column, width, onWidth, s
             {shown.trail.length > 0 && <IssueTrail from={shown.trail[shown.trail.length - 1]!} onBack={onBack} />}
             {load.status === "done" && (
                 <div class="rd-issue-sheet__meta">
-                    <StateBadge state={load.read.state} reason={load.read.reason} openBlockers={dependencies?.openBlockers ?? 0} />
+                    <StateBadge state={load.read.state} reason={load.read.reason} openBlockers={dependencies?.openBlockers ?? 0} onBlocked={() => onTab("planning")} />
                     <NexusLabels labels={load.read.nexus} />
                     <ParentLine state={above} reason={aboveReason} />
                 </div>

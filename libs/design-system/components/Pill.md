@@ -13,4 +13,4 @@ A pill states one item's or one sprint's state in a word, with a dot in the stat
 
 **Consumer provides:** a `<span>` with the state word. The word is required; color alone never carries the state.
 
-**Don't** put more than two pills on one row, or use a pill as a button.
+**Don't** put more than two pills on one row, or use a pill as a button. The one exception is the `Blocked` pill on the [issue strip](IssueStrip.md), which sits inside a button.

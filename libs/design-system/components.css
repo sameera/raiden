@@ -633,6 +633,9 @@ span.rd-banner__avatar { cursor: default; }
 .rd-issue-sheet__trail-ref .rd-ref__title { font-weight: 500; }
 .rd-issue-sheet__meta { display: flex; align-items: center; gap: var(--rd-space-2); padding: var(--rd-space-2) var(--rd-space-4); border-bottom: 1px solid var(--rd-border); background: var(--rd-canvas); flex-wrap: wrap; }
 .rd-issue-sheet__meta .rd-pill { flex: none; }
+/* The "Blocked" badge is a button around its pill: it opens the Planning tab. */
+.rd-issue-sheet__blocked { display: inline-flex; flex: none; margin: 0; padding: 0; border: 0; border-radius: var(--rd-radius-full); background: none; cursor: pointer; }
+.rd-issue-sheet__blocked:focus-visible { outline: 2px solid var(--rd-accent); outline-offset: 2px; }
 .rd-issue-sheet__nexus { display: flex; flex: none; flex-wrap: wrap; align-items: center; gap: var(--rd-space-2); max-width: 100%; }
 .rd-issue-sheet__nexus .rd-pill { white-space: nowrap; }
 .rd-issue-sheet__parent { display: flex; align-items: center; gap: var(--rd-space-2); min-width: 0; font-size: 12px; line-height: 18px; color: var(--rd-fg-muted); }

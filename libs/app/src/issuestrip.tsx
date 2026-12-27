@@ -11,11 +11,27 @@ export function stateText(state: string, reason: string | null): string {
     return reason === "not_planned" ? "Closed as not planned" : reason === "duplicate" ? "Closed as duplicate" : "Closed";
 }
 
+interface StateBadgeProps {
+    state: string;
+    reason: string | null;
+    openBlockers: number;
+    // Called when the "Blocked" badge is clicked; the other badges do nothing.
+    onBlocked: () => void;
+}
+
 // The strip's status badge. A closed issue reads closed whatever still blocks it.
-export function StateBadge({ state, reason, openBlockers }: { state: string; reason: string | null; openBlockers: number }): VNode {
+export function StateBadge({ state, reason, openBlockers, onBlocked }: StateBadgeProps): VNode {
     const blocked: boolean = state !== "closed" && openBlockers > 0;
     const tone: string = state === "closed" ? "done" : blocked ? "danger" : "success";
-    return <span class={`rd-pill rd-pill--${tone} rd-issue-sheet__state`}>{blocked ? "Blocked" : stateText(state, reason)}</span>;
+    const pill: VNode = <span class={`rd-pill rd-pill--${tone} rd-issue-sheet__state`}>{blocked ? "Blocked" : stateText(state, reason)}</span>;
+    if (!blocked) {
+        return pill;
+    }
+    return (
+        <button type="button" class="rd-issue-sheet__blocked" onClick={onBlocked}>
+            {pill}
+        </button>
+    );
 }
 
 const NEXUS_LABELS: string[] = ["needs-refinement", "needs-design", "in-progress"];
