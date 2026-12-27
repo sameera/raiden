@@ -588,3 +588,137 @@ describe("the dependency read (story #300)", () => {
         expect(read("./app.css")).not.toMatch(mine);
     });
 });
+
+describe("the blocked status badge (story #428)", () => {
+    const badge = (): HTMLElement => $<HTMLElement>(".rd-issue-sheet__state")!;
+    const shows = (words: string, tone: "success" | "danger" | "done"): void => {
+        expect(badge().textContent).toBe(words);
+        expect(badge().classList.contains(`rd-pill--${tone}`)).toBe(true);
+        for (const other of ["success", "danger", "done"].filter((t) => t !== tone)) {
+            expect(badge().classList.contains(`rd-pill--${other}`)).toBe(false);
+        }
+    };
+
+    it("reads Blocked in red for an open issue with an open blocker (AC1)", async () => {
+        await openSheet();
+        shows("Blocked", "danger");
+    });
+
+    it("counts an open blocker that cannot be listed (AC1)", async () => {
+        const body = relationBody("acme/widgets#4");
+        relationAnswers["acme/widgets#4"] = () => relationResult({ ...body, blockedBy: { totalCount: 1, nodes: [] } });
+        await openSheet();
+        shows("Blocked", "danger");
+    });
+
+    it("reads Open in green with no blockers (AC2)", async () => {
+        tree["acme/widgets#4"]!.blockedBy = [];
+        await openSheet();
+        shows("Open", "success");
+    });
+
+    it("reads Open in green when every blocker is closed (AC2)", async () => {
+        tree["acme/widgets#4"]!.blockedBy = ["acme/widgets#9"];
+        await openSheet();
+        shows("Open", "success");
+    });
+
+    it("keeps the closed text and colour of a closed issue with an open blocker (AC3)", async () => {
+        const cases: [string | null, string][] = [[null, "Closed"], ["completed", "Closed"], ["not_planned", "Closed as not planned"], ["duplicate", "Closed as duplicate"]];
+        tree["acme/widgets#4"]!.state = "closed";
+        for (const [reason, words] of cases) {
+            const answer = issueResult("acme/widgets#4") as Extract<GitHubResult, { ok: true }>;
+            issueAnswers["acme/widgets#4"] = () => ({ ...answer, body: { ...(answer.body as Record<string, unknown>), state_reason: reason } });
+            await openSheet();
+            shows(words, "done");
+            await escape();
+        }
+    });
+
+    it("reads Open in green while the blockers are loading, then Blocked (AC4)", async () => {
+        let answer: (result: GitHubResult) => void = () => {};
+        relationAnswers["acme/widgets#4"] = () => new Promise<GitHubResult>((resolve) => (answer = resolve));
+        await openSheet();
+        shows("Open", "success");
+        await act(async () => answer(relationResult(relationBody("acme/widgets#4"))));
+        await settle();
+        shows("Blocked", "danger");
+    });
+
+    it("reads Open in green when the blockers could not be loaded (AC4)", async () => {
+        relationAnswers["acme/widgets#4"] = () => ({ ok: false, kind: "network" });
+        await openSheet();
+        shows("Open", "success");
+    });
+
+    it("does not carry one issue's blockers to the next one shown (AC2)", async () => {
+        await openSheet();
+        shows("Blocked", "danger");
+        await click($<HTMLAnchorElement>(".rd-issue-sheet__children a")!);
+        shows("Closed", "done");
+        await escape();
+        tree["acme/widgets#4"]!.children = ["acme/widgets#12"];
+        await openSheet();
+        await click($<HTMLAnchorElement>(".rd-issue-sheet__children a")!);
+        shows("Open", "success");
+    });
+
+    it("leaves the dependency tree's own wording for the shown issue", async () => {
+        await openPlanning();
+        expect($(".rd-dep-node--this .rd-dep-node__state")!.textContent).toBe("Open");
+    });
+});
+
+describe("the blocked status badge opens the Planning tab (story #429)", () => {
+    const badge = (): HTMLElement => $<HTMLElement>(".rd-issue-sheet__state")!;
+    const control = (): HTMLButtonElement | null => badge().closest("button");
+    const selected = (): string => $$<HTMLElement>('.rd-issue-sheet [role="tab"][aria-selected="true"]').map((t) => t.id).join();
+    const title = (): string => $(".rd-issue-sheet__title")!.textContent!;
+
+    it.each(["Overview", "Sub-issues", "Planning", "History"])("shows the Planning tab of the same issue on a click from %s (AC1)", async (from: string) => {
+        await openSheet();
+        await click(tab(from));
+        await click(badge());
+        expect(selected()).toBe("rd-issue-tab-planning");
+        expect(planning().hidden).toBe(false);
+        expect(title()).toBe("Loose");
+    });
+
+    it("stays on an issue reached from another one (AC1)", async () => {
+        await openChild("acme/widgets#40", { blockedBy: ["acme/widgets#8"] });
+        await click(badge());
+        expect(selected()).toBe("rd-issue-tab-planning");
+        expect(title()).toBe("Moved to");
+    });
+
+    // A native button turns Enter and Space into a click; jsdom does not, so this pins what the browser needs.
+    it("is a native button the keyboard reaches and whose Enter and Space nothing cancels (AC2)", async () => {
+        await openSheet();
+        const button: HTMLButtonElement = control()!;
+        expect(button.type).toBe("button");
+        expect(button.tabIndex).toBe(0);
+        expect(button.disabled).toBe(false);
+        expect(button.textContent).toBe("Blocked");
+        button.focus();
+        expect((button.getRootNode() as Document | ShadowRoot).activeElement).toBe(button);
+        for (const key of ["Enter", " "]) {
+            expect(button.dispatchEvent(new KeyboardEvent("keydown", { key, bubbles: true, cancelable: true }))).toBe(true);
+        }
+    });
+
+    it("does nothing when an Open badge is clicked (AC3)", async () => {
+        tree["acme/widgets#4"]!.blockedBy = [];
+        await openSheet();
+        expect(control()).toBeNull();
+        await click(badge());
+        expect(selected()).toBe("rd-issue-tab-overview");
+    });
+
+    it("does nothing when a closed badge is clicked (AC3)", async () => {
+        tree["acme/widgets#4"]!.state = "closed";
+        await openSheet();
+        expect(control()).toBeNull();
+        await click(badge());
+        expect(selected()).toBe("rd-issue-tab-overview");
+    });
+});
