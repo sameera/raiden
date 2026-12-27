@@ -261,6 +261,27 @@ describe("All Projects sprint assignment", () => {
         expect(root.querySelector('[role="alert"]')?.textContent).toContain("The move of #1 was not saved. Raiden's backend is unavailable.");
     });
 
+    it("reorders an ended sprint without pulling children from another sprint or the Backlog", async () => {
+        await show({ reads: {
+            ...reads,
+            sync: async () => syncOf(null, [sprint("p1", "Ended", day(-20), day(-10)), sprints["acme/api"]![1]!]),
+            backlog: async (_g, r) => ({ ok: true, hidden: 0, issues: r.name !== "api" ? [] : [
+                issue(1, "acme/api", "p1", "First"),
+                issue(2, "acme/api", "p1", "Parent"),
+                { ...issue(3, "acme/api", "p2", "Scheduled child"), parentId: "acme/api-2" },
+                { ...issue(4, "acme/api", undefined, "Unplanned child"), parentId: "acme/api-2" },
+            ] }),
+        } });
+        expect(drag("acme/api-2", "acme/api-1")).toBe(true);
+        await flush();
+        expect(moves()).toEqual([]);
+        expect(bandOf("acme/api-3")).toBe("F#p2");
+        expect(bandOf("acme/api-4")).toBeNull();
+        expect(seen.find((r) => r.path === "/grooming/order")?.body).toMatchObject({
+            band: "F#p1", issues: ["acme/api-2", "acme/api-1"],
+        });
+    });
+
     it("rejects ended targets and offers no drag for a viewer", async () => {
         await show({ reads: { ...reads, sync: async (_g, r) => {
             const sync = syncOf(null, r.name === "web" ? sprints["acme/web"]! : [

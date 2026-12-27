@@ -6,6 +6,7 @@ import { foundBand } from "./foundissue.tsx";
 import type { GitHubGateway } from "./gateway.ts";
 import type { SyncLoad, SyncSource } from "./groomingsync.ts";
 import type { ChildSearch, Moves } from "./moves.ts";
+import { localToday } from "./progress.ts";
 import { anchorOf, followersOf, parentMap, placeBlock, subtreeOf } from "./subtree.ts";
 
 // Both Grooming views use the same hierarchy, child search and destination order.
@@ -99,7 +100,9 @@ export function bandMoves({ gateway, issues, assigned, children, sync, moved, mo
         if (placed.kind === "refused") return false;
         const key = band ?? "";
         let order = placed.kind === "order" ? placed.order : null;
-        if (!header) {
+        // An ended sprint accepts only its existing rows (435:AC5).
+        const ended = sync?.ok && sync.sprints.some((sprint) => sprint.id === band && sprint.end < localToday());
+        if (!header && !ended) {
             const tree = buildTree(issues);
             const pulled = moveAll(subtreeOf(tree, id).filter((x) => assigned.has(x) && assigned.get(x) !== band), band);
             if (pulled.length > 0) {
