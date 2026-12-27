@@ -194,21 +194,25 @@ function OriginRows({ origin, band, filter }: { origin: Origin; band: string | n
     );
 }
 
-// One origin's sprint inside a date band, or inside the carry-over band. Everything inside sits in the
-// origin's scope, so links and short references behave as on the lead repository's own page, and the
-// issue sheet opened from a row takes that scope too (D9).
-function Group({ group, filter }: { group: BandGroup; filter: string }): VNode {
-    const { origin, sprint } = group;
+// Each sprint and backlog section opens independently. Keep rows mounted during order saves.
+function Group({ origin, sprint, filter }: { origin: Origin; sprint?: BandGroup["sprint"]; filter: string }): VNode {
+    const [expanded, setExpanded] = useState(true);
     return (
-        <div class="rd-all-group" data-group={origin.key} data-sprint={sprint.id} role="group" aria-label={`${origin.name}, ${sprint.name}`}>
+        <div class="rd-all-group" data-group={sprint ? origin.key : undefined} data-sprint={sprint?.id}
+            data-backlog-group={sprint ? undefined : origin.key} role="group" aria-label={sprint ? `${origin.name}, ${sprint.name}` : origin.name}>
             <h3 class="rd-all-group__head rd-text-axis">
-                <span class="rd-all-group__origin">{origin.name}</span> <span class="rd-all-group__sprint">{sprint.name}</span>
+                <button type="button" class="rd-all-group__toggle" aria-expanded={expanded} onClick={() => setExpanded(!expanded)}>
+                    <span class="rd-all-group__origin">{origin.name}</span>
+                    {sprint && <> <span class="rd-all-group__sprint">{sprint.name}</span></>}
+                </button>
             </h3>
-            <WithRepo repo={origin.lead}>
-                <SheetScope repo={origin.lead} sprintData={originSheetData(origin)}>
-                    <OriginRows origin={origin} band={sprint.id} filter={filter} />
-                </SheetScope>
-            </WithRepo>
+            <div hidden={!expanded}>
+                <WithRepo repo={origin.lead}>
+                    <SheetScope repo={origin.lead} sprintData={originSheetData(origin)}>
+                        <OriginRows origin={origin} band={sprint?.id ?? null} filter={filter} />
+                    </SheetScope>
+                </WithRepo>
+            </div>
         </div>
     );
 }
@@ -226,16 +230,7 @@ function Backlog({ origins, filter }: { origins: Origin[]; filter: string }): VN
                 </p>
             )}
             {shown.map((origin: Origin) => (
-                <div class="rd-all-group" key={origin.key} data-backlog-group={origin.key} role="group" aria-label={origin.name}>
-                    <h3 class="rd-all-group__head rd-text-axis">
-                        <span class="rd-all-group__origin">{origin.name}</span>
-                    </h3>
-                    <WithRepo repo={origin.lead}>
-                        <SheetScope repo={origin.lead} sprintData={originSheetData(origin)}>
-                            <OriginRows origin={origin} band={null} filter={filter} />
-                        </SheetScope>
-                    </WithRepo>
-                </div>
+                <Group key={origin.key} origin={origin} filter={filter} />
             ))}
         </div>
     );
@@ -252,7 +247,7 @@ function Bands({ origins, filters, filter }: { origins: AllBands | null; filters
                 <section class="rd-all-band rd-all-band--carry" data-carry="" aria-label="Carried over from ended sprints">
                     <h2 class="rd-all-band__head rd-text-axis">Carried over</h2>
                     {shown.carried.map((g: BandGroup) => (
-                        <Group key={`c:${g.origin.key}:${g.sprint.id}`} group={g} filter={filter} />
+                        <Group key={`c:${g.origin.key}:${g.sprint.id}`} origin={g.origin} sprint={g.sprint} filter={filter} />
                     ))}
                 </section>
             )}
@@ -262,7 +257,7 @@ function Bands({ origins, filters, filter }: { origins: AllBands | null; filters
                         <span class="rd-band__dates rd-text-small">{`${formatDate(band.start)} – ${formatDate(band.end)}`}</span>
                     </h2>
                     {band.groups.map((g: BandGroup) => (
-                        <Group key={`${g.origin.key}:${g.sprint.id}`} group={g} filter={filter} />
+                        <Group key={`${g.origin.key}:${g.sprint.id}`} origin={g.origin} sprint={g.sprint} filter={filter} />
                     ))}
                 </section>
             ))}

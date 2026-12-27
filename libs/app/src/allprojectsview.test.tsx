@@ -103,6 +103,23 @@ const sprintFact = (): string | undefined =>
 const groups = (): HTMLElement[] => Array.from(root.querySelectorAll<HTMLElement>("[data-group]"));
 
 describe("the All Projects sprint bands", () => {
+    it("collapses and reopens each project independently across sprints and backlog", async () => {
+        await show();
+        const sections = Array.from(root.querySelectorAll("[data-group], [data-backlog-group]"));
+        expect(sections).toHaveLength(4);
+        for (const section of sections) {
+            const toggle = section.querySelector<HTMLButtonElement>("h3 button")!;
+            expect(toggle.getAttribute("aria-expanded")).toBe("true");
+            await act(() => toggle.click());
+            expect(toggle.getAttribute("aria-expanded")).toBe("false");
+            for (const other of sections) {
+                expect(other.querySelector(".rd-lb-row")!.closest("[hidden]") !== null).toBe(other === section);
+            }
+            await act(() => toggle.click());
+            expect(section.querySelector(".rd-lb-row")!.closest("[hidden]")).toBeNull();
+        }
+    });
+
     it("shares one band between sprints with the same dates, and gives other dates their own, in date order (337:G13)", async () => {
         await show();
         const bands = Array.from(root.querySelectorAll<HTMLElement>("[data-dates]"));
@@ -298,7 +315,7 @@ describe("the All Projects backlog", () => {
 
     it("allows dragging backlog rows without issue edit controls", async () => {
         await show();
-        expect(backlog()!.querySelectorAll("button, textarea, select, [role=separator], input")).toHaveLength(0);
+        expect(backlog()!.querySelectorAll("button:not(.rd-all-group__toggle), textarea, select, [role=separator], input")).toHaveLength(0);
     });
 });
 

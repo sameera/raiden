@@ -148,9 +148,9 @@ describe("the All Projects page's loading", () => {
         const { gateway, seen } = records(ok("acme/a"));
         await show(gateway, [repo("acme/a")], reads());
         expect(root.querySelectorAll("[draggable=true], textarea, select")).toHaveLength(0);
-        // The one field is the filter, and the one button is the band-filter menu.
+        // Only the band-filter menu and project disclosures accompany the search field.
         expect(Array.from(root.querySelectorAll("input")).map((i) => i.type)).toEqual(["search"]);
-        expect(root.querySelectorAll("button")).toHaveLength(1);
+        expect(root.querySelectorAll("button:not(.rd-all-group__toggle)")).toHaveLength(1);
         expect(seen.map((s) => `${s.method} ${s.path}`)).toEqual([`POST ${RECORDS_PATH}`]);
     });
 });
