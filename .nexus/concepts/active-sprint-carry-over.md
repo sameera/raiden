@@ -15,7 +15,7 @@ The Active Sprint page also lists every open issue whose sprint ended before tod
 
 Issues carried over are read from the linked project's open items when it supplies sprints, and otherwise from the saved assignments. Nothing extra is read when no sprint has ended. The answers are joined by issue, and Grooming's placement rule runs once over them. An issue that both reads return keeps the copy from the current sprint's read.
 
-The words "Carried over from" show beside the issue's reference, on a row, an epic heading or an initiative heading. On a narrow screen they take their own line. They are not a badge. The issue sheet names the same sprint.
+The words "Carried over from" show beside the issue's reference, on a row, an epic heading or an initiative heading. On a narrow screen they take their own line on a row or an epic heading. They are not a badge. The issue sheet names the same sprint.
 
 Hidden issues that GitHub reports from ended sprints have their own note, which says that they may be closed. The current sprint's note keeps its own count.
 
@@ -46,4 +46,5 @@ A linked project's ended sprints and their closed issues grow without limit, but
 - **Heading marks:** a mark on a heading because of its rows would make a false claim about the epic.
 - **Hidden issues:** the page cannot tell whether a hidden issue from an ended sprint is still open, so it does not call it carried over. Refuted alternative: say nothing, which makes a list with a known gap look complete.
 - **Backlog project without sprints:** the page asks that project only which issues it holds. Reading every sprint value and then dropping it would use much of GitHub's rate limit.
-- **Accepted costs:** the page also reads open project issues that it does not list. Without a linked project, the read grows with every ended Raiden sprint. With no project and more than 1,000 open issues, the page can list a carried issue that Grooming's search leaves out. An issue in more than 50 GitHub projects can fail the list. In rare cases a hidden issue from an ended sprint is still counted in the current sprint's note.
+- **Accepted costs:** the page also reads open project issues that it does not list. Without a linked project, the read grows with every ended Raiden sprint. With no project and more than 1,000 open issues, the page can list a carried issue that Grooming's search leaves out.
+- **Known limits, left open on #419:** an issue in more than 50 GitHub projects can fail the list. In rare cases a hidden issue from an ended sprint is still counted in the current sprint's note.

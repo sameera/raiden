@@ -9,8 +9,8 @@ generated: 2026-12-26
 
 # Code Anchors: Active Sprint Carried-over Issues
 
-- `libs/app/src/sprintread.ts` — reads open project items or saved assignments, joins the reads, places each issue once, and counts hidden issues from ended sprints (#419)
-- `libs/app/src/activegroups.ts` — decides which listed issue is carried over, and orders carried rows (#419)
+- `libs/app/src/sprintread.ts` — reads open project items or saved assignments, joins the reads, places each issue once, orders carried rows after current ones, and counts hidden issues from ended sprints (#419)
+- `libs/app/src/activegroups.ts` — decides which listed issue is carried over, and groups rows in the list's order (#419)
 - `libs/app/src/activelist.tsx` — shows "Carried over from" on rows and headings (#419)
 - `libs/app/src/activesprint.tsx` — the note about hidden issues from ended sprints, and the sprint the issue sheet names (#419)
 - `libs/app/src/app.css` — the mark's style, with its own line on a narrow screen (#419)

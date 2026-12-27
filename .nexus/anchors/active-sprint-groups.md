@@ -9,7 +9,8 @@ generated: 2026-12-26
 
 # Code Anchors: Active Sprint Epic Groups and Badges
 
-- `libs/app/src/activegroups.ts` — groups listed issues under epics, orders the groups, and puts carried rows after current ones (#419)
+- `libs/app/src/activegroups.ts` — groups listed issues under epics, orders the groups, and keeps the list's row order (#419)
+- `libs/app/src/sprintread.ts` — lists current issues first, then carried ones, the latest ended sprint first (#419)
 - `libs/app/src/activebadges.ts` — the badge rules
 - `libs/app/src/pullsread.ts` — reads the open pull requests that will close each issue
 - `libs/app/src/activelist.tsx` — draws groups, collapse, badges and each epic heading's updates (#419)
