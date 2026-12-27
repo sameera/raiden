@@ -79,7 +79,7 @@ const gateway: GitHubGateway = {
         return { ok: true, status: 200, body: {} };
     },
 };
-async function show(extra: { bandFilters?: { hideCompleted: boolean; hideEmpty: boolean } } = {}): Promise<void> {
+async function show(extra: { reads?: Reads; bandFilters?: { hideCompleted: boolean; hideEmpty: boolean } } = {}): Promise<void> {
     const store = createRepoStore(null);
     store.setAllProjects();
     await act(async () => {
@@ -152,9 +152,39 @@ describe("the All Projects sprint bands", () => {
         expect(groups().map((g) => g.dataset.group)).toEqual(["repo:acme/api"]);
     });
 
-    it("has no control that moves, reorders, creates or edits anything and writes nothing (337:G17)", async () => {
+    it("only accepts a reorder in the source project and band", async () => {
+        await show({ reads: { ...reads, backlog: async (_g, r) => ({
+            ok: true, hidden: 0, issues: [...issues[`acme/${r.name}`]!, ...(r.name === "web" ? [issue(5, "acme/web", "w1", "Second web issue")] : [])],
+        }) } });
+        const row = (id: string): HTMLElement => root.querySelector(`.rd-lb-row[data-id="${id}"]`)!;
+        const transfer = {
+            types: [] as string[], id: "",
+            setData(type: string, value: string) { this.types.push(type); this.id = value; },
+            getData() { return this.id; },
+        };
+        const fire = (id: string, type: string): boolean => {
+            const event = new MouseEvent(type, { bubbles: true, cancelable: true, clientY: -1 });
+            Object.defineProperty(event, "dataTransfer", { value: transfer });
+            act(() => void row(id).dispatchEvent(event));
+            return event.defaultPrevented;
+        };
+        fire("acme/web-5", "dragstart");
+        for (const id of ["acme/api-1", "acme/web-2"]) {
+            expect(fire(id, "dragover")).toBe(false);
+            expect(fire(id, "drop")).toBe(false);
+        }
+        expect(fire("acme/web-1", "dragover")).toBe(true);
+        expect(fire("acme/web-1", "drop")).toBe(true);
+        await flush();
+        expect(row("acme/web-5").compareDocumentPosition(row("acme/web-1")) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+        expect(seen.filter((r) => r.path === "/grooming/order").map((r) => r.body)).toEqual([
+            { owner: "acme", name: "web", band: "F#w1", issues: ["acme/web-5", "acme/web-1"] },
+        ]);
+    });
+
+    it("writes nothing on load and keeps sprint controls hidden", async () => {
         await show();
-        expect(root.querySelectorAll("[draggable=true], textarea, select")).toHaveLength(0);
+        expect(root.querySelectorAll("textarea, select")).toHaveLength(0);
         expect(Array.from(root.querySelectorAll("[role=separator]")).map((d) => d.getAttribute("aria-label"))).toEqual(["Resize backlog"]);
         expect(Array.from(root.querySelectorAll("input")).map((i) => i.type)).toEqual(["search"]);
         const labels = Array.from(root.querySelectorAll("button")).map((b) => b.textContent ?? "");
@@ -266,9 +296,9 @@ describe("the All Projects backlog", () => {
         expect(sprintFact()).toBe("SprintUnplanned");
     });
 
-    it("has no control in the backlog that moves, reorders or edits an issue (337:G17)", async () => {
+    it("allows dragging backlog rows without issue edit controls", async () => {
         await show();
-        expect(backlog()!.querySelectorAll("[draggable=true], button, textarea, select, [role=separator], input")).toHaveLength(0);
+        expect(backlog()!.querySelectorAll("button, textarea, select, [role=separator], input")).toHaveLength(0);
     });
 });
 
@@ -314,6 +344,6 @@ describe("the All Projects layout", () => {
         await act(() => void sheet().dispatchEvent(over));
         expect(over.defaultPrevented).toBe(false);
         expect(sheet().classList.contains("is-over")).toBe(false);
-        expect(sheet().querySelectorAll("[draggable=true]")).toHaveLength(0);
+        expect(sheet().querySelector(".rd-lb-row[draggable=true]")).toBeTruthy();
     });
 });

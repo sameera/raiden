@@ -1,13 +1,16 @@
 // The All Projects view on Grooming (D2). Story #339 loads the data; story #340 draws the sprint
 // bands, grouped by origin; story #341 adds the backlog, grouped by origin. The view shows once every
 // repository has answered, with a "loaded N of M" count until then, and it saves no copy (D10).
-// It is read-only: it has no drag, move, order, sprint, milestone or goal control (D8, G17).
-import type { VNode } from "preact";
-import { useEffect, useMemo, useRef, useState } from "preact/hooks";
+// Editors can reorder within one origin and band. Sprint assignments stay read-only.
+import { createContext, type VNode } from "preact";
+import { useContext, useEffect, useMemo, useRef, useState } from "preact/hooks";
 import type { GitHubGateway } from "./gateway.ts";
 import type { Repo } from "./repo.tsx";
 import { Eyebrow } from "./eyebrow.tsx";
-import { BandRows } from "./bandrows.tsx";
+import { useOrderSaves } from "./bandorder.ts";
+import { blockOf, gapAt, headerBlock, placeAtGap } from "./backloglist.ts";
+import { MOVE_MARKER, onlyMarker } from "./moves.ts";
+import { BandRows, bandItems } from "./bandrows.tsx";
 import { SideSheetLayout, useSheetLayout } from "./sheetlayout.tsx";
 import { BandFilterMenu, DEFAULT_BAND_FILTERS, formatDate, type BandFilters } from "./bands.tsx";
 import { allBands, backlogGroups, filterBands, type AllBands, type BandGroup, type DateBand } from "./allprojectsbands.ts";
@@ -130,6 +133,67 @@ function originSheetData(origin: Origin): IssueSprintData {
     return data;
 }
 
+// Keep optimistic orders when filtering temporarily hides an entire group.
+const OrderContext = createContext<{
+    gateway: GitHubGateway;
+    orders: Map<string, string[]>;
+    update: (key: string, ids: string[]) => void;
+} | null>(null);
+
+function OriginRows({ origin, band, filter }: { origin: Origin; band: string | null; filter: string }): VNode {
+    const context = useContext(OrderContext)!;
+    const key = JSON.stringify([origin.key, origin.lead.owner, origin.lead.name, band]);
+    const saves = useOrderSaves(context.gateway, origin.lead, key);
+    const order = context.orders.get(key) ?? origin.sync.orders.get(band ?? "") ?? null;
+    // Only the source list owns this drag, even if another project shows the same issue.
+    const drag = useRef<{ id: string; items: ReturnType<typeof bandItems>; block: string[] } | null>(null);
+    const [mark, setMark] = useState<string | null>();
+    const start = (id: string | null, header?: string[]): void => {
+        setMark(undefined);
+        if (id === null) {
+            drag.current = null;
+            return;
+        }
+        const items = bandItems(origin.issues, origin.bands, band, order);
+        drag.current = { id, items, block: header ? headerBlock(items, header) : blockOf(items, id) };
+    };
+    const save = (ids: string[]): void => {
+        context.update(key, ids);
+        saves.save(band ?? "", ids);
+    };
+    const point = (event: DragEvent): void => {
+        const source = drag.current;
+        if (!source || !origin.sync.mayEdit || !onlyMarker(event.dataTransfer)) return;
+        const drop = event.type === "drop";
+        if (drop && event.dataTransfer?.getData(MOVE_MARKER) !== source.id) return;
+        const rows = Array.from((event.currentTarget as HTMLElement).querySelectorAll<HTMLElement>(".rd-lb-row"));
+        const shown = rows.map((row) => row.dataset.id!);
+        const index = gapAt(rows.map((row) => {
+            const box = row.getBoundingClientRect();
+            return box.top + box.height / 2;
+        }), event.clientY);
+        const before = shown[index] ?? null;
+        const placement = placeAtGap(source.items, source.block, before, shown);
+        if (drop) start(null);
+        if (placement.kind === "refused") {
+            setMark(undefined);
+            return;
+        }
+        event.preventDefault();
+        if (!drop) setMark(before);
+        else if (placement.kind === "order") save(placement.order);
+    };
+    return (
+        <div onDragOver={point} onDrop={point} onDragLeave={(event) => {
+            if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setMark(undefined);
+        }}>
+            <BandRows issues={origin.issues} band={band} assigned={origin.bands} filter={filter} order={order} current={origin.lead}
+                onDragRow={origin.sync.mayEdit ? start : undefined} onOrder={origin.sync.mayEdit ? save : undefined} mark={mark} />
+            {saves.notice && <p role="alert">{saves.notice}</p>}
+        </div>
+    );
+}
+
 // One origin's sprint inside a date band, or inside the carry-over band. Everything inside sits in the
 // origin's scope, so links and short references behave as on the lead repository's own page, and the
 // issue sheet opened from a row takes that scope too (D9).
@@ -142,14 +206,7 @@ function Group({ group, filter }: { group: BandGroup; filter: string }): VNode {
             </h3>
             <WithRepo repo={origin.lead}>
                 <SheetScope repo={origin.lead} sprintData={originSheetData(origin)}>
-                    <BandRows
-                        issues={origin.issues}
-                        band={sprint.id}
-                        assigned={origin.bands}
-                        filter={filter}
-                        order={origin.sync.orders.get(sprint.id) ?? null}
-                        current={origin.lead}
-                    />
+                    <OriginRows origin={origin} band={sprint.id} filter={filter} />
                 </SheetScope>
             </WithRepo>
         </div>
@@ -157,7 +214,7 @@ function Group({ group, filter }: { group: BandGroup; filter: string }): VNode {
 }
 
 // The issues with no sprint, one group per origin, each headed by the origin's name (G15). The rows
-// sit in the origin's scope, as in a band group, and nothing in them moves or edits anything (G17, G18).
+// sit in the origin's scope, as in a band group, with ordering scoped to that group.
 // It fills the side sheet, which the single-repository page uses too (epic #312).
 function Backlog({ origins, filter }: { origins: Origin[]; filter: string }): VNode {
     const shown: Origin[] = backlogGroups(origins, filter);
@@ -175,14 +232,7 @@ function Backlog({ origins, filter }: { origins: Origin[]; filter: string }): VN
                     </h3>
                     <WithRepo repo={origin.lead}>
                         <SheetScope repo={origin.lead} sprintData={originSheetData(origin)}>
-                            <BandRows
-                                issues={origin.issues}
-                                band={null}
-                                assigned={origin.bands}
-                                filter={filter}
-                                order={origin.sync.orders.get("") ?? null}
-                                current={origin.lead}
-                            />
+                            <OriginRows origin={origin} band={null} filter={filter} />
                         </SheetScope>
                     </WithRepo>
                 </div>
@@ -221,6 +271,7 @@ function Bands({ origins, filters, filter }: { origins: AllBands | null; filters
 }
 
 interface BodyProps {
+    gateway: GitHubGateway;
     origins: Origin[];
     bands: AllBands | null;
     filters: BandFilters;
@@ -231,19 +282,23 @@ interface BodyProps {
 
 // The bands beside the backlog's side sheet. It mounts once the data is ready, so the layout measures
 // the body it renders.
-function Body({ origins, bands, filters, filter, sheetWidth, onSheetWidth }: BodyProps): VNode {
+function Body({ gateway, origins, bands, filters, filter, sheetWidth, onSheetWidth }: BodyProps): VNode {
     const layout = useSheetLayout(sheetWidth);
+    const [orders, setOrders] = useState(new Map<string, string[]>());
+    const update = (key: string, ids: string[]): void => setOrders((old) => new Map(old).set(key, ids));
     return (
-        <SideSheetLayout
-            layout={layout}
-            showSheet
-            onSheetWidth={onSheetWidth}
-            title="Backlog"
-            label="Backlog"
-            dividerLabel="Resize backlog"
-            bands={<Bands origins={bands} filters={filters} filter={filter} />}
-            sheet={<Backlog origins={origins} filter={filter} />}
-        />
+        <OrderContext.Provider value={{ gateway, orders, update }}>
+            <SideSheetLayout
+                layout={layout}
+                showSheet
+                onSheetWidth={onSheetWidth}
+                title="Backlog"
+                label="Backlog"
+                dividerLabel="Resize backlog"
+                bands={<Bands origins={bands} filters={filters} filter={filter} />}
+                sheet={<Backlog origins={origins} filter={filter} />}
+            />
+        </OrderContext.Provider>
     );
 }
 
@@ -301,7 +356,7 @@ export function AllProjectsPage({ gateway, login, reachable = [], complete = fal
                         />
                     </div>
                     <p class="rd-all-hint rd-text-small" id="rd-all-filter-hint">{FILTER_HINT}</p>
-                    <Body origins={state.origins} bands={bands} filters={filters} filter={filter} sheetWidth={sheetWidth} onSheetWidth={onSheetWidth} />
+                    <Body gateway={gateway!} origins={state.origins} bands={bands} filters={filters} filter={filter} sheetWidth={sheetWidth} onSheetWidth={onSheetWidth} />
                 </>
             )}
         </section>
