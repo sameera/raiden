@@ -1,8 +1,8 @@
 ---
 title: Issue View Sheet Tabs
-aliases: [sheet tabs, overview tab, sub-issues tab, planning tab, tab count, type glyph, issue strip, state chip]
+aliases: [sheet tabs, overview tab, sub-issues tab, planning tab, tab count, type glyph, issue strip, state chip, blocked badge]
 touches: [grooming-issue-sheet, issue-sheet-child-issues, issue-sheet-relations, issue-sheet-back-trail, live-backlog-rows, grooming-unlisted-children, issue-history-tab]
-last_updated_by: "#364"
+last_updated_by: "#427"
 status: active
 verification: verified
 ---
@@ -13,7 +13,7 @@ The Issue View sheet shows an issue's type glyph and title, a strip with its sta
 
 ## How It Works
 
-The type glyph is the one backlog rows show. It has no closed variant, so the state chip in the strip carries the closed state, with its reason. The Nexus pipeline labels follow the chip, in pipeline order: needs-refinement, needs-design, then in-progress. Each one the issue carries shows by name, and no other label shows. The parent follows the labels, as issue-sheet-relations describes. An issue with none of the three labels shows no gap where they would be.
+The type glyph is the one backlog rows show. It has no closed variant, so the state chip in the strip carries the closed state, with its reason. Clicking "Blocked" opens Planning. The Nexus pipeline labels follow the chip, in pipeline order: needs-refinement, needs-design, then in-progress. Each one the issue carries shows by name, and no other label shows. The parent follows the labels, as issue-sheet-relations describes. An issue with none of the three labels shows no gap where they would be.
 
 Overview holds the description and the GitHub link. Sub-issues holds the child list and the button that adds all sub-issues to the issue's sprint. Planning holds the facts and the dependency tree. History holds the saved daily updates and has no count.
 
@@ -23,7 +23,7 @@ Three reads fill the sheet when it shows an issue: the issue, its sub-issues, an
 
 ## Key Invariants
 
-1. The strip of a loaded issue starts with its state chip, whose text starts with "Open" or "Closed".
+1. The strip of a loaded issue starts with its state chip. It reads "Blocked" while the issue is open with a blocker known to be open. Otherwise it starts with "Open" or "Closed".
 2. Exactly one tab panel shows at a time, and focus follows the arrow keys.
 3. A tab shows a count only when the count is known, and shows 0 for a known zero.
 4. The Planning count is red exactly while at least one blocker is known to be open.
@@ -35,7 +35,7 @@ Three reads fill the sheet when it shows an issue: the issue, its sub-issues, an
 
 - [grooming-issue-sheet](grooming-issue-sheet.md) — the tabs fill this sheet, and the selected tab survives a layout change.
 - [issue-sheet-child-issues](issue-sheet-child-issues.md) — the Sub-issues tab holds the child list and says why it failed.
-- [issue-sheet-relations](issue-sheet-relations.md) — the strip shows the labels and parent, and the Planning tab takes its count from the dependencies.
+- [issue-sheet-relations](issue-sheet-relations.md) — the strip shows the labels and parent, and the "Blocked" chip and the Planning tab's count come from the dependencies.
 - [issue-sheet-back-trail](issue-sheet-back-trail.md) — every move and every Back selects Overview.
 - [live-backlog-rows](live-backlog-rows.md) — the sheet shows the same type glyph as the issue's backlog row.
 - [grooming-unlisted-children](grooming-unlisted-children.md) — a sprint the add-all button gives a child wins over an earlier parent move, and waits for that child's save in flight.
@@ -54,3 +54,6 @@ The button that adds all sub-issues to a sprint and a parent move can now save t
 
 ### 2026-12-25 — #364 — History is the fourth tab, with a read of its own
 A lead could not see how an issue moved without leaving the sheet, so its saved updates get a tab. #296 chose tabs so that a lead reads one kind of information at a time, and a fourth keeps that reasoning. It takes more room at the sheet's narrowest width. The history is read only when the tab is opened, because most openings of the sheet never look at it. Refuted alternative: read it when the sheet opens, which fetches a whole history for every issue opened.
+
+### 2026-12-27 — #427 — The state chip reads "Blocked" while an open issue has an open blocker
+An open issue read "Open" in green even when another open issue blocked it, so a lead saw the blocker only from the red Planning count or by opening that tab. The chip now reads "Blocked" in red, and a click, Enter or Space on it opens the Planning tab. Invariant 1 said the text always starts with "Open" or "Closed". The lead accepted the change to it. The chip uses the same open-blocker count as the red Planning count, so an open blocker the sheet cannot list still counts. While the blockers load, or when they could not be read, the chip reads "Open". A closed issue keeps its closed text whatever blocks it. The other chips still do nothing when clicked. The "Blocked" chip sits inside a button, which gives it keyboard use and leaves the chip's own look unchanged. Refuted alternative: make the chip itself the button.
