@@ -11,6 +11,13 @@ export function stateText(state: string, reason: string | null): string {
     return reason === "not_planned" ? "Closed as not planned" : reason === "duplicate" ? "Closed as duplicate" : "Closed";
 }
 
+// The strip's status badge. A closed issue reads closed whatever still blocks it.
+export function StateBadge({ state, reason, openBlockers }: { state: string; reason: string | null; openBlockers: number }): VNode {
+    const blocked: boolean = state !== "closed" && openBlockers > 0;
+    const tone: string = state === "closed" ? "done" : blocked ? "danger" : "success";
+    return <span class={`rd-pill rd-pill--${tone} rd-issue-sheet__state`}>{blocked ? "Blocked" : stateText(state, reason)}</span>;
+}
+
 const NEXUS_LABELS: string[] = ["needs-refinement", "needs-design", "in-progress"];
 
 // The Nexus pipeline labels among an issue's label names, in pipeline order, once each.

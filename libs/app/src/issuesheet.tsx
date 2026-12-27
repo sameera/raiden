@@ -15,7 +15,7 @@ import { assignBands, shownBands } from "./bandrows.tsx";
 import { createLimiter, type Limiter } from "./subtree.ts";
 import { WorkItemIcon, issueKind, type WorkItemKind } from "./workitemicon.tsx";
 import { loadRelations, parentState, type ParentState, type RelationsRead } from "./relations.ts";
-import { NexusLabels, nexusLabels, ParentLine, stateText } from "./issuestrip.tsx";
+import { NexusLabels, nexusLabels, ParentLine, StateBadge, stateText } from "./issuestrip.tsx";
 import { BlockedByValue, IssueFacts, blockedByFact, sprintAnswer, type BlockedByFact, type SprintAnswer } from "./issuefacts.tsx";
 import { IssueDeps, type ShownNode } from "./issuedeps.tsx";
 import { IssueTrail, popTrail, pushTrail, type TrailEntry } from "./issuetrail.tsx";
@@ -579,7 +579,7 @@ function IssueSheet({ shown, gateway, onClose, onBack, column, width, onWidth, s
             {shown.trail.length > 0 && <IssueTrail from={shown.trail[shown.trail.length - 1]!} onBack={onBack} />}
             {load.status === "done" && (
                 <div class="rd-issue-sheet__meta">
-                    <span class={`rd-pill ${load.read.state === "closed" ? "rd-pill--done" : "rd-pill--success"} rd-issue-sheet__state`}>{stateText(load.read.state, load.read.reason)}</span>
+                    <StateBadge state={load.read.state} reason={load.read.reason} openBlockers={dependencies?.openBlockers ?? 0} />
                     <NexusLabels labels={load.read.nexus} />
                     <ParentLine state={above} reason={aboveReason} />
                 </div>
