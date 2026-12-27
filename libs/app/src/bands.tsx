@@ -26,10 +26,9 @@ import { childStore, type ChildStore, type Giving } from "./childmoves.ts";
 import { SPRINT_MARKER, useSprintPlaces, type SprintPlaces } from "./sprintplace.ts";
 import { useOrderSaves, type OrderSaves } from "./bandorder.ts";
 import { currentSprint, loadProgress, localToday, type Progress } from "./progress.ts";
-import { buildTree, filterTree, type BacklogCause, type BacklogLoad, type LiveIssue, type TreeNode } from "./backlogload.ts";
+import { buildTree, filterTree, type BacklogCause, type BacklogLoad, type LiveIssue } from "./backlogload.ts";
 import { loadSprintValues } from "./sprintvalues.ts";
 import { bandMoves } from "./bandmoves.ts";
-import { anchorOf, parentMap, placeBlock, subtreeOf } from "./subtree.ts";
 import { loadShown, loadStarted, logTiming, now, span } from "./timing.ts";
 import { sameSource, useRememberedSync, writeRememberedSync, type BacklogHint } from "./syncmemory.ts";
 import { readSaved, removeSaved, writeSaved } from "./savedcopy.ts";
@@ -1156,14 +1155,7 @@ export function BandPage({ live, backlogWidth, onBacklogWidth, sheetWidth, onShe
             </div>
         );
     };
-    // The hierarchy the page draws, unfiltered and with loops cut: a drop moves the dropped
-    // issue's subtree in it (epic #143, D1).
-    // Built only when the lead moves a row, so a render pays nothing for it.
-    const hierarchy = (): { tree: TreeNode[]; parents: Map<string, string | null> } => {
-        const tree: TreeNode[] = buildTree(issues);
-        return { tree, parents: parentMap(tree) };
-    };
-    const moveTo = bandMoves({ gateway: live.gateway, issues, assigned, children, sync, moved, moveAll, bandOrder, setBandOrder });
+    const { moveTo, reorder } = bandMoves({ gateway: live.gateway, issues, assigned, children, sync, moved, moveAll, bandOrder, setBandOrder });
     // A header dropped on another band moves every row of its group, hidden rows and their child rows
     // included, as one group drop. It lands under the header's named parent when that shows in the
     // band, else at the top (epic #159, D6, D8, G14, G15).
@@ -1173,51 +1165,12 @@ export function BandPage({ live, backlogWidth, onBacklogWidth, sheetWidth, onShe
         const items = bandItems(issues, assigned, from, bandOrder(from ?? ""));
         moveTo(first, to, headerBlock(items, group), items.map((i) => i.issue.id));
     };
-    // A drop inside the band the drag came from places the whole block at the gap under the marker
-    // (epic #159, D3, D5, G10, G11, G13). It writes the band's order and nothing to GitHub (G21).
-    // `shown` is the band's shown rows, the rows the gaps sit between (G13).
-    const reorder = (drag: DragBlock, key: string | null, before: string | null, shown: string[]): void => {
-        const placed: GapPlacement = placeAt(drag, key, before, shown);
-        if (placed.kind === "order") {
-            setBandOrder(key ?? "", placed.order);
-            setRefocus(drag.header ? null : drag.id);
-        }
-    };
     // Where the drag's block lands at the gap before `before`. A gap among the rows of another
     // parent is refused: a reorder keeps every row under its own parent, and GitHub parents are
     // never written.
     const placeAt = (drag: DragBlock, key: string | null, before: string | null, shown: string[]): GapPlacement => {
         const items = bandItems(issues, assigned, key, bandOrder(key ?? ""));
         return placeAtGap(items, drag.header ? headerBlock(items, drag.group) : blockOf(items, drag.id), before, shown);
-    };
-    // A parent row dropped inside its own band pulls in its child rows that sit in another band (G23).
-    // Its block still lands at the gap under the marker, as any reorder does (epic #159, D5, G10), and
-    // each pulled row goes under its own parent inside the block, after that parent's rows. False when
-    // no child row sits in another band.
-    const pullInto = (id: string, key: string | null, before: string | null, shown: string[]): boolean => {
-        const placed: GapPlacement = placeAt({ id, header: false, group: [id] }, key, before, shown);
-        if (placed.kind === "refused") {
-            return false;
-        }
-        const { tree, parents } = hierarchy();
-        const pulled: string[] = moveAll(
-            subtreeOf(tree, id).filter((x: string) => assigned.has(x) && assigned.get(x) !== key),
-            key,
-        );
-        if (pulled.length === 0) {
-            return false;
-        }
-        const items = bandItems(issues, assigned, key, bandOrder(key ?? ""));
-        const order: string[] = items.map((i) => i.issue.id);
-        let next: string[] = placed.kind === "order" ? placed.order : order;
-        for (const x of pulled) {
-            const anchor: string | null = anchorOf(parents, x, (y: string) => next.includes(y));
-            const under = (y: string): boolean => anchorOf(parents, y, (z: string) => z === anchor) === anchor;
-            next = placeBlock(next, [x], anchor, under, true);
-        }
-        setBandOrder(key ?? "", next);
-        setRefocus(id);
-        return true;
     };
     // A sheet drop follows the same placement as any drop: the top of the band, or directly
     // under the anchor (epic #143, D6, G13). The insertion marker only shows the target band.
@@ -1337,8 +1290,8 @@ export function BandPage({ live, backlogWidth, onBacklogWidth, sheetWidth, onShe
                               // in its child rows that sit in another band (G23), and still lands at the marker.
                               // With no marker the gap was refused, and nothing changes.
                               if (at !== null && at.band === (key ?? "")) {
-                                  if (drag.header || !pullInto(id, key, at.before, at.shown)) {
-                                      reorder(drag, key, at.before, at.shown);
+                                  if (reorder(id, key, drag.header, placeAt(drag, key, at.before, at.shown))) {
+                                      setRefocus(drag.header ? null : id);
                                   }
                               }
                           } else if (drag.header) {

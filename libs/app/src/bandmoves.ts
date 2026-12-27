@@ -1,3 +1,4 @@
+import type { GapPlacement } from "./backloglist.ts";
 import { buildTree, type LiveIssue } from "./backlogload.ts";
 import { bandIds } from "./bandrows.tsx";
 import { readFollowers, type ChildStore } from "./childmoves.ts";
@@ -5,7 +6,7 @@ import { foundBand } from "./foundissue.tsx";
 import type { GitHubGateway } from "./gateway.ts";
 import type { SyncLoad, SyncSource } from "./groomingsync.ts";
 import type { ChildSearch, Moves } from "./moves.ts";
-import { anchorOf, followersOf, parentMap, placeBlock } from "./subtree.ts";
+import { anchorOf, followersOf, parentMap, placeBlock, subtreeOf } from "./subtree.ts";
 
 // Both Grooming views use the same hierarchy, child search and destination order.
 export function bandMoves({ gateway, issues, assigned, children, sync, moved, moveAll, bandOrder, setBandOrder }: {
@@ -93,5 +94,25 @@ export function bandMoves({ gateway, issues, assigned, children, sync, moved, mo
         setBandOrder(to ?? "", underAnchor(id, parents, block, rest, end) ?? placeBlock(rest, block, null, () => false, false));
         return true;
     };
-    return moveTo;
+    // Even an unchanged gap can pull loaded descendants into their parent's band (G23).
+    const reorder = (id: string, band: string | null, header: boolean, placed: GapPlacement): boolean => {
+        if (placed.kind === "refused") return false;
+        const key = band ?? "";
+        let order = placed.kind === "order" ? placed.order : null;
+        if (!header) {
+            const tree = buildTree(issues);
+            const pulled = moveAll(subtreeOf(tree, id).filter((x) => assigned.has(x) && assigned.get(x) !== band), band);
+            if (pulled.length > 0) {
+                const parents = parentMap(tree);
+                order ??= bandIds(issues, assigned, band, bandOrder(key));
+                for (const child of pulled) {
+                    order = underAnchor(child, parents, [child], order, true) ?? placeBlock(order, [child], null, () => false, true);
+                }
+            }
+        }
+        if (!order) return false;
+        setBandOrder(key, order);
+        return true;
+    };
+    return { moveTo, reorder };
 }

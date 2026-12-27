@@ -209,7 +209,7 @@ function Group({ origin, sprint, filter }: { origin: Origin; sprint?: BandGroup[
         }
         event.preventDefault();
         if (!drop) setMark(before);
-        else if (placement.kind === "order") save(placement.order);
+        else project.reorder(source.id, band, source.header, placement);
     };
     return (
         <div class={`rd-all-group${over ? " is-over" : ""}`} data-group={sprint ? origin.key : undefined} data-sprint={band ?? undefined}

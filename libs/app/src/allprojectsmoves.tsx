@@ -14,7 +14,8 @@ export interface OriginMoves {
     origin: Origin;
     order: (band: string) => string[] | null;
     save: (band: string, ids: string[]) => void;
-    move: ReturnType<typeof bandMoves>;
+    move: ReturnType<typeof bandMoves>["moveTo"];
+    reorder: ReturnType<typeof bandMoves>["reorder"];
 }
 
 export interface Session {
@@ -53,10 +54,10 @@ export function ProjectMoves({ origin, gateway, login, watchPerson, limiter, pub
             saves.save(band, ids);
             recordEdit(login, lead, { kind: "order", at: now(), band, ids });
         };
-        const move = bandMoves({
+        const { moveTo: move, reorder } = bandMoves({
             gateway, issues, assigned: bands, children, sync, moved: new Map(), moveAll, bandOrder: order, setBandOrder: save,
         });
-        publish({ origin: { ...origin, bands }, order, save, move });
+        publish({ origin: { ...origin, bands }, order, save, move, reorder });
     }, [origin, bands, orders, gateway, login, watchPerson]);
     return (
         <>

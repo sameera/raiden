@@ -219,6 +219,20 @@ describe("All Projects sprint assignment", () => {
         expect(bandOf("acme/api-1")).toBe("F#p1");
     });
 
+    it("pulls children into their parent's sprint even when the parent stays in place", async () => {
+        await show({ reads: { ...reads, backlog: async (_g, r) => ({ ok: true, hidden: 0, issues: r.name !== "api" ? [] : [
+            issue(1, "acme/api", "p1", "Parent"),
+            { ...issue(2, "acme/api", "p2", "Child"), parentId: "acme/api-1" },
+        ] }) } });
+        expect(drag("acme/api-1", '[data-sprint="F#p1"]')).toBe(true);
+        await flush();
+        expect(bandOf("acme/api-2")).toBe("F#p1");
+        expect(moves()).toEqual([{ owner: "acme", name: "api", issue: "acme/api-2", sprint: "F#p1" }]);
+        expect(seen.find((r) => r.path === "/grooming/order")?.body).toMatchObject({
+            band: "F#p1", issues: ["acme/api-1", "acme/api-2"],
+        });
+    });
+
     it("moves only in-step children and places the block beneath its ancestor", async () => {
         await show({ reads: { ...reads, backlog: async (_g, r) => ({ ok: true, hidden: 0, issues: r.name !== "api" ? [] : [
             issue(1, "acme/api", "p2", "Ancestor"),
