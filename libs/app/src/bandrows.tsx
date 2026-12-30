@@ -128,6 +128,7 @@ export function BandRows({ issues, band, assigned, filter, match = null, order, 
     // Epics start closed, including ones that arrive after the first render. Keep user toggles
     // separately so a refreshed tree does not reset an epic the user opened.
     const [toggled, setToggled] = useState<Set<string>>(new Set());
+    const [collapsedGroups, setCollapsedGroups] = useState<Set<string>>(new Set());
     const collapsed: Set<string> = new Set(all.filter(({ issue }) => workItemKind(issue.issueType ?? null, issue.labels ?? []) === "epic").map(({ issue }) => issue.id));
     for (const id of toggled) {
         if (collapsed.has(id)) collapsed.delete(id);
@@ -136,7 +137,13 @@ export function BandRows({ issues, band, assigned, filter, match = null, order, 
     const underCollapsed = (item: ListItem): boolean => item.parents.some((id) => collapsed.has(id));
     const revealed: Set<string> = match ? revealedBy(shown, match, underCollapsed) : new Set();
     const folded = (item: ListItem): boolean => underCollapsed(item) && !revealed.has(item.issue.id);
-    const visible: ListItem[] = shown.filter((item) => !folded(item));
+    const groups = groupItems(shown);
+    const effectiveCollapsedGroups = new Set([...collapsedGroups].filter((first) =>
+        !match || !groups.find((group) => group.items[0]?.issue.id === first)?.items.some((item) => item.issue.id === match.id || item.chain.some((ancestor) => ancestor.id === match.id))));
+    const groupFirst = new Map(groups.flatMap((group) => group.items.map((item) => [item.issue.id, group.items[0]!.issue.id] as const)));
+    const groupFirstVisible = new Map(groups.map((group) => [group.items[0]!.issue.id, group.items.find((item) => !folded(item))?.issue.id]));
+    const visible: ListItem[] = shown.filter((item) => !folded(item) &&
+        (!effectiveCollapsedGroups.has(groupFirst.get(item.issue.id)!) || item.issue.id === groupFirstVisible.get(groupFirst.get(item.issue.id)!)));
     const toggle = (id: string): void => setToggled((previous) => {
         const next = new Set(previous);
         if (next.has(id)) next.delete(id);
@@ -187,7 +194,12 @@ export function BandRows({ issues, band, assigned, filter, match = null, order, 
     };
     return (
         <div class="rd-band__list" ref={ref}>
-            <List groups={groupItems(shown)} current={current} collapsed={collapsed} folded={folded} onToggle={toggle} onStep={step} onStepGroup={onOrder ? stepGroup : undefined} onDragRow={onDragRow} flags={flags} onShift={onShift} waiting={waiting} markBefore={mark ?? undefined} />
+            <List groups={groups} current={current} collapsed={collapsed} collapsedGroups={effectiveCollapsedGroups} folded={folded} onToggle={toggle} onToggleGroup={(first) => setCollapsedGroups((previous) => {
+                const next = new Set(previous);
+                if (next.has(first)) next.delete(first);
+                else next.add(first);
+                return next;
+            })} onStep={step} onStepGroup={onOrder ? stepGroup : undefined} onDragRow={onDragRow} flags={flags} onShift={onShift} waiting={waiting} markBefore={mark ?? undefined} />
             {mark === null && <DropMarker />}
         </div>
     );

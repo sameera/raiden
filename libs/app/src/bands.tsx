@@ -1237,12 +1237,12 @@ export function BandPage({ live, backlogWidth, onBacklogWidth, sheetWidth, onShe
             return;
         }
         const target: Element = e.currentTarget as Element;
-        const rows: HTMLElement[] = Array.from(target.querySelectorAll<HTMLElement>(".rd-lb-row"));
-        const ids: string[] = rows.map((r: HTMLElement) => r.dataset.id!);
+        const rows: HTMLElement[] = Array.from(target.querySelectorAll<HTMLElement>('.rd-lb-head[data-collapsed="true"], .rd-lb-row'));
+        const ids: string[] = rows.map((r: HTMLElement) => r.dataset.id ?? r.dataset.first!);
         const onCard: boolean = (e.target as Element | null)?.closest?.(".rd-band__card") != null;
         let insertion: Insertion;
         if (onCard || rows.length === 0) {
-            insertion = { band: key, before: rows[0]?.dataset.id ?? null, after: null, shown: ids };
+            insertion = { band: key, before: ids[0] ?? null, after: null, shown: ids };
         } else {
             const at: number = gapAt(
                 rows.map((r: HTMLElement) => {
@@ -1251,7 +1251,7 @@ export function BandPage({ live, backlogWidth, onBacklogWidth, sheetWidth, onShe
                 }),
                 e.clientY,
             );
-            insertion = at < rows.length ? { band: key, before: rows[at]!.dataset.id!, after: null, shown: ids } : { band: key, before: null, after: rows[rows.length - 1]!.dataset.id!, shown: ids };
+            insertion = at < rows.length ? { band: key, before: ids[at]!, after: null, shown: ids } : { band: key, before: null, after: ids[ids.length - 1]!, shown: ids };
         }
         // A gap among the rows of another parent takes no drop and shows no marker.
         // The answer is kept while the pointer stays over one gap, so a dragover rebuilds nothing.

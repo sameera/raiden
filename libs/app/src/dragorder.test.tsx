@@ -110,6 +110,15 @@ const above = (n: number): number => mid(n) - 4;
 const below = (n: number): number => mid(n) + 4;
 
 describe("drag inside the list of unplanned items (159:G11)", () => {
+    it("uses a collapsed provenance header as a drop target", async () => {
+        const g = await open(null);
+        await act(async () => void header(20).querySelector<HTMLButtonElement>(".rd-lb-head__toggle")!.click());
+        expect(nums(sheet())).toEqual([31, 32, 40]);
+        await drag(row(40), header(20), -1);
+        expect(savedNums(g, "")).toEqual([40, 21, 23, 22, 31, 32]);
+        expect(nums(sheet())).toEqual([40, 31, 32]);
+    });
+
     it("drops a single row between two rows of the list (159:G11)", async () => {
         const g = await open(null);
         await drag(row(40), row(31), above(31));

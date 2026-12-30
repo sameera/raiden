@@ -83,7 +83,7 @@ describe("issues in their sprint's band (story #89)", () => {
         expect(numbers(sheet)).toEqual(["5", "6"]);
     });
 
-    it("collapses nested rows in Backlog and Unplanned without collapsing header rows", async () => {
+    it("collapses nested rows in Backlog and Unplanned, and lets a provenance header collapse its group", async () => {
         await open([
             { n: 1, sprints: [inA] },
             { n: 2, parent: 1, sprints: [inA] },
@@ -115,8 +115,15 @@ describe("issues in their sprint's band (story #89)", () => {
         click(sheet, 10);
         expect(numbers(sheet)).toEqual(["10", "21"]);
         expect(sheet.querySelector('.rd-lb-crumb[data-num="20"]')).not.toBeNull();
-        expect(sheet.querySelector('.rd-lb-head .rd-lb-toggle')).toBeNull();
-        expect(sheet.querySelector('[aria-label="Collapse children of #20"]')).toBeNull();
+        const headerToggle = sheet.querySelector<HTMLButtonElement>('[aria-label="Collapse group under #20"]')!;
+        expect(headerToggle.getAttribute("aria-expanded")).toBe("true");
+        act(() => headerToggle.click());
+        expect(numbers(sheet)).toEqual(["10"]);
+        expect(sheet.querySelector('.rd-lb-crumb[data-num="20"]')).not.toBeNull();
+        const expand = sheet.querySelector<HTMLButtonElement>('[aria-label="Expand group under #20"]')!;
+        expect(expand.getAttribute("aria-expanded")).toBe("false");
+        act(() => expand.click());
+        expect(numbers(sheet)).toEqual(["10", "21"]);
     });
 
     it("shows an issue as a row in its sprint's band and in no other band (AC1, G22)", async () => {
@@ -136,7 +143,7 @@ describe("issues in their sprint's band (story #89)", () => {
         expect(band("F#a")).toEqual(["10@0"]);
         expect(band("F#b")).toEqual(["10: 11@0", "20: 21@0"]);
         expect(root.querySelector('.rd-band[data-sprint="F#a"] .rd-lb-toggle')).toBeNull();
-        expect(root.querySelector('.rd-band[data-sprint="F#b"] .rd-lb-head .rd-lb-toggle')).toBeNull();
+        expect(root.querySelector('.rd-band[data-sprint="F#b"] .rd-lb-head .rd-lb-toggle')).not.toBeNull();
         // A parent in another band is in the query, so its crumb does not say it is outside.
         const crumbs = Array.from(root.querySelectorAll<HTMLElement>('.rd-band[data-sprint="F#b"] .rd-lb-crumb'));
         expect(crumbs.map((c) => c.classList.contains("is-outside"))).toEqual([false, true]);

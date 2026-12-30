@@ -77,6 +77,18 @@ const toggle = (n: number): void => {
 };
 
 describe("moving a parent header with the keyboard (story #161)", () => {
+    it("moves a collapsed provenance group with all its hidden rows, then reopens it", async () => {
+        const g = await open();
+        act(() => header(20).querySelector<HTMLButtonElement>('.rd-lb-head__toggle')!.click());
+        expect(rows()).toEqual(["31", "32", "40"]);
+        expect(header(20).querySelector('.rd-lb-head__toggle')?.getAttribute("aria-expanded")).toBe("false");
+        await press(header(20), "ArrowDown");
+        expect(savedNums(g)).toEqual([31, 32, 21, 23, 22, 40]);
+        expect(rows()).toEqual(["31", "32", "40"]);
+        act(() => header(20).querySelector<HTMLButtonElement>('.rd-lb-head__toggle')!.click());
+        expect(rows()).toEqual(["31", "32", "21", "23", "22", "40"]);
+    });
+
     it("moves every row of the group with the header, in their order (AC1, 159:G4)", async () => {
         const g = await open();
         expect(rows()).toEqual(["21", "23", "22", "31", "32", "40"]);

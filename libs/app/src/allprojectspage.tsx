@@ -195,8 +195,8 @@ function Group({ origin, sprint, filter }: { origin: Origin; sprint?: BandGroup[
         }
         const drop = event.type === "drop";
         if (drop && event.dataTransfer?.getData(MOVE_MARKER) !== source.id) return;
-        const rows = Array.from((event.currentTarget as HTMLElement).querySelectorAll<HTMLElement>(".rd-lb-row"));
-        const shown = rows.map((row) => row.dataset.id!);
+        const rows = Array.from((event.currentTarget as HTMLElement).querySelectorAll<HTMLElement>('.rd-lb-head[data-collapsed="true"], .rd-lb-row'));
+        const shown = rows.map((row) => row.dataset.id ?? row.dataset.first!);
         const index = gapAt(rows.map((row) => {
             const box = row.getBoundingClientRect();
             return box.top + box.height / 2;

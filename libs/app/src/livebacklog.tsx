@@ -247,9 +247,11 @@ interface ListProps {
     groups: ListGroup[];
     current: Repo | null;
     collapsed: Set<string>;
+    collapsedGroups: Set<string>;
     // Whether a collapsed parent hides the item.
     folded: (item: ListItem) => boolean;
     onToggle: (id: string) => void;
+    onToggleGroup: (first: string) => void;
     // Moves an item one place up (-1) or down (1) in the shown list.
     onStep: (id: string, by: -1 | 1) => void;
     // Set for an editor only: a row can be dragged, carrying only Raiden's row marker, and this
@@ -287,7 +289,7 @@ export function DropMarker(): VNode {
 
 // The backlog list. Only an editor's rows can be dragged, to move the issue to another sprint's
 // band; Alt+Up and Alt+Down move an item one place inside its band.
-export function List({ groups, current, collapsed, folded, onToggle, onStep, onDragRow, flags, onShift, onStepGroup, markBefore, waiting }: ListProps): VNode {
+export function List({ groups, current, collapsed, collapsedGroups, folded, onToggle, onToggleGroup, onStep, onDragRow, flags, onShift, onStepGroup, markBefore, waiting }: ListProps): VNode {
     const parents = new Set(groups.flatMap((group) => group.items.flatMap((item) => item.parents)));
     const control = (issue: LiveIssue): VNode | null => parents.has(issue.id) ? (
         <button
@@ -313,6 +315,7 @@ export function List({ groups, current, collapsed, folded, onToggle, onStep, onD
                             role="group"
                             tabIndex={0}
                             data-first={group.items[0]!.issue.id}
+                            data-collapsed={collapsedGroups.has(group.items[0]!.issue.id) ? "true" : undefined}
                             aria-label={headName(group.chain, current)}
                             aria-description={waiting}
                             aria-keyshortcuts={onStepGroup ? "Alt+ArrowUp Alt+ArrowDown" : undefined}
@@ -345,10 +348,19 @@ export function List({ groups, current, collapsed, folded, onToggle, onStep, onD
                             }}
                             style={{ paddingLeft: `calc(2px + 16px + var(--rd-space-2) + ${(group.items[0]!.depth ?? 0)} * var(--rd-space-8))` }}
                         >
+                            <button
+                                type="button"
+                                class="rd-lb-toggle rd-lb-head__toggle"
+                                style={{ left: `calc(2px + ${(group.items[0]!.depth ?? 0)} * var(--rd-space-8))` }}
+                                aria-label={`${collapsedGroups.has(group.items[0]!.issue.id) ? "Expand" : "Collapse"} group under ${group.chain[group.chain.length - 1]!.hidden ? "parent not visible" : `#${group.chain[group.chain.length - 1]!.number}`}`}
+                                aria-expanded={!collapsedGroups.has(group.items[0]!.issue.id)}
+                                onClick={() => onToggleGroup(group.items[0]!.issue.id)}
+                                onDragStart={(event: DragEvent) => event.stopPropagation()}
+                            >{collapsedGroups.has(group.items[0]!.issue.id) ? "+" : "−"}</button>
                             <HeaderTrail chain={group.chain} current={current} />
                         </div>,
                     )}
-                    {group.items.filter((item) => !folded(item)).map(({ issue, depth }) => (
+                    {!collapsedGroups.has(group.items[0]!.issue.id) && group.items.filter((item) => !folded(item)).map(({ issue, depth }) => (
                         <Fragment key={issue.id}>
                         {issue.id === markBefore && !(group.chain.length > 0 && group.items.find((item) => !folded(item))?.issue.id === issue.id) && <DropMarker />}
                         <div
