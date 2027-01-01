@@ -300,6 +300,7 @@ function Shell({
             <ChoiceContext.Provider value={choice}>
             <IssueSheetProvider
                 person={auth?.login ?? undefined}
+                watchPerson={signIn ? () => watchPerson(signIn) : undefined}
                 width={issueWidth}
                 onWidth={(value: number, final: boolean) => {
                     setIssueWidth(value);
