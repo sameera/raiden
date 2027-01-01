@@ -1,8 +1,8 @@
 ---
 title: Web View Sign-In Record
 aliases: [sign-in record, signed-in user, sign-in control, sign-in screen, account menu]
-touches: [github-sign-in, raiden-app-shell, raiden-tab-storage]
-last_updated_by: "#362"
+touches: [github-sign-in, raiden-app-shell, raiden-tab-storage, issue-comments-kept]
+last_updated_by: "#438"
 status: active
 verification: verified
 ---
@@ -28,8 +28,12 @@ Until a person is signed in, the shell shows only the sign-in screen with a sign
 - [github-sign-in](github-sign-in.md) — the sign-in flow produces the record this page describes.
 - [raiden-app-shell](raiden-app-shell.md) — the shell shows the sign-in screen, then the username or, in the web view, the avatar and menu.
 - [raiden-tab-storage](raiden-tab-storage.md) — on install or update, the extension deletes the sign-in record an older version left in its storage.
+- [issue-comments-kept](issue-comments-kept.md) — an answer for a different person makes Raiden check who is signed in.
 
 ## Decision Log
 
 ### 2026-12-24 — #362 — split from github-sign-in
 Epic #362 added the terminal sign-in to github-sign-in, which pushed that page past the word cap. Where a sign-in is kept and how the shell shows it moved here. A task about the browser's record or the account menu loads this page, and a task about how a person signs in loads github-sign-in. The old page also said that pages never wait for sign-in. That has been wrong since #47 made the app require sign-in first, so this page states the current behaviour. Refuted alternative: none.
+
+### 2027-01-01 — #438 — Reciprocal link from issue-comments-kept
+The new issue-comments-kept page names this page as a neighbour, so this page names it back.
