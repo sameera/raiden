@@ -12,7 +12,35 @@ export const FEATURES_PATH: string = "/features/graph";
 // How long the page waits before it asks again while a build runs.
 export const ASK_AGAIN_MS: number = 3000;
 
+// One decision of a concept page's log.
+export interface LogEntry {
+    date: string;
+    issues: number[];
+    title: string;
+    text: string;
+}
+
+export interface FeatureNode extends GraphNode {
+    // A feature's issue number.
+    number?: number;
+    aliases: string[];
+    summary: string;
+    // A concept's decision log, and the other concepts its page lists.
+    log?: LogEntry[];
+    touches?: string[];
+}
+
+export interface FeatureEpic {
+    title: string;
+    open: boolean;
+    // The issue number of the feature it belongs to.
+    feature: number;
+}
+
 export interface FeatureGraph extends GraphData {
+    nodes: FeatureNode[];
+    // The epics by their issue numbers.
+    epics: Record<number, FeatureEpic>;
     commit: string;
     builtAt: string;
 }
@@ -27,8 +55,19 @@ export type FeaturesAnswer =
 const FAILED: FeaturesAnswer = { state: "failed" };
 const STATES: readonly string[] = ["current", "build-due", "building", "check-failed", "nothing-to-show", "missing-file-access", "missing-pull-request-access"];
 
-function isNode(value: unknown): value is GraphNode {
-    return isRecord(value) && typeof value.id === "string" && typeof value.title === "string" && (value.type === "feature" || value.type === "concept");
+const isList = (value: unknown): boolean => value === undefined || Array.isArray(value);
+
+function isNode(value: unknown): value is FeatureNode {
+    return (
+        isRecord(value) &&
+        typeof value.id === "string" &&
+        typeof value.title === "string" &&
+        (value.type === "feature" || value.type === "concept") &&
+        typeof value.summary === "string" &&
+        Array.isArray(value.aliases) &&
+        isList(value.log) &&
+        isList(value.touches)
+    );
 }
 
 function isEdge(value: unknown): value is GraphEdge {
@@ -39,11 +78,11 @@ function readGraph(value: unknown): FeatureGraph | null {
     if (!isRecord(value) || typeof value.commit !== "string" || typeof value.builtAt !== "string") {
         return null;
     }
-    const { nodes, edges } = value;
-    if (!Array.isArray(nodes) || !nodes.every(isNode) || !Array.isArray(edges) || !edges.every(isEdge)) {
+    const { nodes, edges, epics } = value;
+    if (!Array.isArray(nodes) || !nodes.every(isNode) || !Array.isArray(edges) || !edges.every(isEdge) || !isRecord(epics)) {
         return null;
     }
-    return { ...value, commit: value.commit, builtAt: value.builtAt, nodes, edges };
+    return { commit: value.commit, builtAt: value.builtAt, nodes, edges, epics: epics as FeatureGraph["epics"] };
 }
 
 interface Reply {

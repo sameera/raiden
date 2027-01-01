@@ -57,3 +57,13 @@
 - **Choice:** The drawn picture stays mounted, so the view and the items' places carry over; selection, search and filters do not exist yet and belong in state below the same mount (#450, #451).
 - **Why:** G31 names state that later stories add, including lowering the minimum number of epics.
 - **Refuted alternative:** Build selection and filter state here, which is another story's work.
+
+## 2027-01-01 — How the panel orders a selected item's linked lists (#450)
+- **Choice:** Linked items with epics keep the prototype's order, most epics first, and show epic counts; linked concepts are ordered by all their links and show that number.
+- **Why:** G33 shows numbers of epics on linked items, and a linked concept has no epics to count.
+- **Refuted alternative:** Order every list by all links, which puts the numbers shown out of order.
+
+## 2027-01-01 — Which story clears the selection (#450)
+- **Choice:** Show all items and a click on the background ship with selection, ahead of the search and filters of #451.
+- **Why:** Without them a person cannot return to the full lists once something is selected.
+- **Refuted alternative:** Leave both to #451, which D19 names.

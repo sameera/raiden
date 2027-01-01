@@ -99,7 +99,7 @@ export function FeaturesPage({ live }: { live: LiveSource }): VNode {
                     Try again
                 </button>
             )}
-            {answer?.graph && answer.graph.nodes.length > 0 && <GraphView key={`${repo?.owner}/${repo?.name}`} graph={answer.graph} />}
+            {answer?.graph && answer.graph.nodes.length > 0 && <GraphView key={`${repo?.owner}/${repo?.name}`} repo={repo!} graph={answer.graph} />}
         </section>
     );
 }

@@ -1,9 +1,14 @@
-// The drawn graph of the Features page (epic #444, story #447; D12, D13, D15). A person drags the
-// background to pan, scrolls to zoom at the pointer, and drags an item to move it. The picture is
-// one labelled image to a screen reader.
+// The drawn graph of the Features page and its details panel (epic #444, stories #447 and #450;
+// D12, D13, D15). A person drags the background to pan, scrolls to zoom at the pointer, drags an
+// item to move it, and clicks an item or a link to select it. The picture is one labelled image to a
+// screen reader.
 import type { VNode } from "preact";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "preact/hooks";
+import { FeaturePanel } from "./featurepanel.tsx";
+import type { FeatureGraph } from "./featuresread.ts";
+import { brightItems, stillThere, type Selection } from "./graphdetails.ts";
 import { createLayout, edgeWidth, fitView, placeLabels, settle, SETTLE_STEPS, shortSlices, tick, zoomAt, type GraphData, type Layout, type PlacedEdge, type PlacedNode, type View } from "./graphlayout.ts";
+import type { Repo } from "./repo.tsx";
 
 // The size used while the page cannot be measured.
 const FALLBACK = { width: 800, height: 600 };
@@ -14,6 +19,8 @@ interface Drag {
     x: number;
     y: number;
     node: PlacedNode | undefined;
+    // What a press that does not move selects.
+    pressed: Selection;
     from: View;
     moved: boolean;
 }
@@ -45,7 +52,7 @@ function usePlacing(graph: GraphData): { layout: Layout; ready: boolean } {
     return { layout: placed ?? next, ready: placed !== null };
 }
 
-export function GraphView({ graph }: { graph: GraphData }): VNode {
+export function GraphView({ repo, graph }: { repo: Repo; graph: FeatureGraph }): VNode {
     const { layout, ready } = usePlacing(graph);
     const svg = useRef<SVGSVGElement>(null);
     const [view, setView] = useState<View>({ x: 0, y: 0, k: 1 });
@@ -55,6 +62,16 @@ export function GraphView({ graph }: { graph: GraphData }): VNode {
     const drag = useRef<Drag | null>(null);
     const moved = useRef<boolean>(false);
 
+    // The selection stays when a newer graph arrives, unless its item or link is gone (D17).
+    const [chosen, setChosen] = useState<Selection>(null);
+    const selection: Selection = stillThere(graph, chosen) ? chosen : null;
+    if (chosen && !selection) {
+        setChosen(null);
+    }
+    const select = (next: Selection): void => {
+        setHover(null);
+        setChosen(next);
+    };
     const fit = (): void => {
         const box: DOMRect | undefined = svg.current?.getBoundingClientRect();
         moved.current = false;
@@ -99,12 +116,23 @@ export function GraphView({ graph }: { graph: GraphData }): VNode {
         }
         drag.current = null;
     };
+    const onPointerUp = (): void => {
+        const held: Drag | null = drag.current;
+        release();
+        if (held && !held.moved) {
+            select(held.pressed);
+        }
+    };
     const onPointerDown = (event: PointerEvent): void => {
         if (event.button !== 0) {
             return;
         }
         const [x, y] = at(event);
-        drag.current = { x, y, node: nodeAt(event), from: view, moved: false };
+        const node: PlacedNode | undefined = nodeAt(event);
+        const key: string | null | undefined = (event.target as Element).closest?.("[data-edge]")?.getAttribute("data-edge");
+        const edge: PlacedEdge | undefined = key ? layout.edges.find((e) => linkKey(e) === key) : undefined;
+        const pressed: Selection = node ? { type: "node", id: node.id } : edge ? { type: "link", s: edge.a.id, t: edge.b.id } : null;
+        drag.current = { x, y, node, pressed, from: view, moved: false };
         svg.current?.setPointerCapture?.(event.pointerId);
     };
     const onPointerMove = (event: PointerEvent): void => {
@@ -145,11 +173,12 @@ export function GraphView({ graph }: { graph: GraphData }): VNode {
         return () => element.removeEventListener("wheel", onWheel);
     }, []);
 
-    // What the pointed item is linked to stays bright.
-    const bright: Set<string> | null = hover
-        ? new Set([hover, ...layout.edges.flatMap((e) => (e.a.id === hover ? [e.b.id] : e.b.id === hover ? [e.a.id] : []))])
-        : null;
-    const labels = ready ? placeLabels(layout.nodes, view, hover, bright) : new Map();
+    // The pointed item, else the selection, stays bright with what it is linked to.
+    const pointed: Selection = hover ? { type: "node", id: hover } : selection;
+    const bright: Set<string> | null = brightItems(graph, pointed);
+    const focus: string | null = pointed?.type === "node" ? pointed.id : null;
+    const isOn = (e: PlacedEdge): boolean => (pointed?.type === "link" ? e.a.id === pointed.s && e.b.id === pointed.t : e.a.id === focus || e.b.id === focus);
+    const labels = ready ? placeLabels(layout.nodes, view, focus, bright) : new Map();
 
     return (
         <>
@@ -158,88 +187,91 @@ export function GraphView({ graph }: { graph: GraphData }): VNode {
                     Fit to view
                 </button>
             </div>
-            <div class="rd-features__stage">
-                <svg
-                    ref={svg}
-                    class={`rd-graph${bright ? " is-dimmed" : ""}`}
-                    role="img"
-                    aria-label="Graph of the repository's features and concepts"
-                    onPointerDown={onPointerDown}
-                    onPointerMove={onPointerMove}
-                    onPointerUp={release}
-                    onPointerCancel={release}
-                    onPointerLeave={() => {
-                        if (!drag.current) {
-                            setHover(null);
-                        }
-                    }}
-                >
-                    {ready && (
-                        <>
-                            <g class="rd-graph__world" transform={`translate(${view.x} ${view.y}) scale(${view.k})`}>
-                                {layout.edges.map((e) => (
-                                    <line
-                                        key={linkKey(e)}
-                                        data-link={linkKey(e)}
-                                        class={`rd-graph__edge${e.epics ? " rd-graph__edge--feature" : ""}${hover && (e.a.id === hover || e.b.id === hover) ? " is-on" : ""}`}
-                                        stroke-width={edgeWidth(e.epics?.length)}
-                                        x1={e.a.x}
-                                        y1={e.a.y}
-                                        x2={e.b.x}
-                                        y2={e.b.y}
-                                    />
-                                ))}
-                                {layout.edges.map((e) => (
-                                    <line key={linkKey(e)} data-edge={linkKey(e)} class="rd-graph__hit" x1={e.a.x} y1={e.a.y} x2={e.b.x} y2={e.b.y}>
-                                        <title>{`${e.a.title} – ${e.b.title}: ${e.epics ? count(e.epics.length, "epic") : "concepts touch"}`}</title>
-                                    </line>
-                                ))}
-                                {layout.nodes.map((n) => {
-                                    const cls: string = `rd-graph__node rd-graph__node--${n.type}${bright?.has(n.id) ? " is-on" : ""}`;
-                                    const title: VNode = <title>{`${n.title} (${n.type}, ${count(n.links, "link")})`}</title>;
-                                    return n.type === "feature" ? (
-                                        <rect key={n.id} data-node={n.id} class={cls} x={n.x - n.r} y={n.y - n.r} width={2 * n.r} height={2 * n.r} rx={4}>
-                                            {title}
-                                        </rect>
-                                    ) : (
-                                        <circle key={n.id} data-node={n.id} class={cls} cx={n.x} cy={n.y} r={n.r}>
-                                            {title}
-                                        </circle>
-                                    );
-                                })}
-                            </g>
-                            <g>
-                                {layout.nodes.map((n) => {
-                                    const label = labels.get(n.id);
-                                    return label ? (
-                                        <text key={n.id} class={`rd-text-small rd-graph__label rd-graph__label--${n.type}`} x={label.x} y={label.y}>
-                                            {n.title}
-                                        </text>
-                                    ) : null;
-                                })}
-                            </g>
-                        </>
-                    )}
-                </svg>
-                <div class="rd-graph-legend rd-text-small">
-                    <span>
-                        <i class="rd-graph-legend__mark rd-graph-legend__mark--feature" />
-                        Feature
-                    </span>
-                    <span>
-                        <i class="rd-graph-legend__mark rd-graph-legend__mark--concept" />
-                        Concept
-                    </span>
-                    <span>
-                        <i class="rd-graph-legend__line rd-graph-legend__line--feature" />
-                        Epics link them (thicker = more)
-                    </span>
-                    <span>
-                        <i class="rd-graph-legend__line" />
-                        Concepts touch
-                    </span>
-                    <span>Bigger = more links</span>
+            <div class="rd-features__body">
+                <div class="rd-features__stage">
+                    <svg
+                        ref={svg}
+                        class={`rd-graph${bright ? " is-dimmed" : ""}`}
+                        role="img"
+                        aria-label="Graph of the repository's features and concepts"
+                        onPointerDown={onPointerDown}
+                        onPointerMove={onPointerMove}
+                        onPointerUp={onPointerUp}
+                        onPointerCancel={release}
+                        onPointerLeave={() => {
+                            if (!drag.current) {
+                                setHover(null);
+                            }
+                        }}
+                    >
+                        {ready && (
+                            <>
+                                <g class="rd-graph__world" transform={`translate(${view.x} ${view.y}) scale(${view.k})`}>
+                                    {layout.edges.map((e) => (
+                                        <line
+                                            key={linkKey(e)}
+                                            data-link={linkKey(e)}
+                                            class={`rd-graph__edge${e.epics ? " rd-graph__edge--feature" : ""}${isOn(e) ? " is-on" : ""}`}
+                                            stroke-width={edgeWidth(e.epics?.length)}
+                                            x1={e.a.x}
+                                            y1={e.a.y}
+                                            x2={e.b.x}
+                                            y2={e.b.y}
+                                        />
+                                    ))}
+                                    {layout.edges.map((e) => (
+                                        <line key={linkKey(e)} data-edge={linkKey(e)} class="rd-graph__hit" x1={e.a.x} y1={e.a.y} x2={e.b.x} y2={e.b.y}>
+                                            <title>{`${e.a.title} – ${e.b.title}: ${e.epics ? count(e.epics.length, "epic") : "concepts touch"}`}</title>
+                                        </line>
+                                    ))}
+                                    {layout.nodes.map((n) => {
+                                        const cls: string = `rd-graph__node rd-graph__node--${n.type}${bright?.has(n.id) ? " is-on" : ""}${selection?.type === "node" && selection.id === n.id ? " is-selected" : ""}`;
+                                        const title: VNode = <title>{`${n.title} (${n.type}, ${count(n.links, "link")})`}</title>;
+                                        return n.type === "feature" ? (
+                                            <rect key={n.id} data-node={n.id} class={cls} x={n.x - n.r} y={n.y - n.r} width={2 * n.r} height={2 * n.r} rx={4}>
+                                                {title}
+                                            </rect>
+                                        ) : (
+                                            <circle key={n.id} data-node={n.id} class={cls} cx={n.x} cy={n.y} r={n.r}>
+                                                {title}
+                                            </circle>
+                                        );
+                                    })}
+                                </g>
+                                <g>
+                                    {layout.nodes.map((n) => {
+                                        const label = labels.get(n.id);
+                                        return label ? (
+                                            <text key={n.id} class={`rd-text-small rd-graph__label rd-graph__label--${n.type}`} x={label.x} y={label.y}>
+                                                {n.title}
+                                            </text>
+                                        ) : null;
+                                    })}
+                                </g>
+                            </>
+                        )}
+                    </svg>
+                    <div class="rd-graph-legend rd-text-small">
+                        <span>
+                            <i class="rd-graph-legend__mark rd-graph-legend__mark--feature" />
+                            Feature
+                        </span>
+                        <span>
+                            <i class="rd-graph-legend__mark rd-graph-legend__mark--concept" />
+                            Concept
+                        </span>
+                        <span>
+                            <i class="rd-graph-legend__line rd-graph-legend__line--feature" />
+                            Epics link them (thicker = more)
+                        </span>
+                        <span>
+                            <i class="rd-graph-legend__line" />
+                            Concepts touch
+                        </span>
+                        <span>Bigger = more links</span>
+                    </div>
                 </div>
+                <FeaturePanel repo={repo} graph={graph} selection={selection} onSelect={select} />
             </div>
         </>
     );
