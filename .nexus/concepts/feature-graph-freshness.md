@@ -17,7 +17,7 @@ An opening reads the 100 closed pull requests updated last. When they do not rea
 
 A build checks that its commit contains the distill merges of the last 24 hours. If one is missing, it reads the newest commit once more. If the merge is still missing and is under 10 minutes old, the build fails. An older one is marked as missing. For 24 hours after the build, a marked merge makes a build due only if the newest commit now contains it.
 
-While a build runs, an opening makes no check. When a check fails, the kept graph still shows.
+While a build runs, an opening makes no check. With no usable graph kept, it makes no check either, and a build is due. When a check fails, the kept graph still shows.
 
 ## Key Invariants
 

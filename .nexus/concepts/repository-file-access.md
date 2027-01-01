@@ -15,7 +15,7 @@ Raiden can read a repository's files through the main GitHub App's read-only Con
 
 Every request for a feature graph first asks GitHub, as the signed-in person, for the repository. That read needs no file access. Everyone who can read the repository gets the graph, so for a public repository that is anyone who signs in to Raiden.
 
-Raiden reports missing file access when GitHub refuses a later read, the refusal is not a rate limit, and GitHub names file access as the missing permission. Missing pull request access has its own answer. A build that lacks both names both. A kept graph still shows beside either answer.
+Raiden reports missing file access when GitHub refuses the newest commit or a comparison of commits, the refusal is not a rate limit, and GitHub names file access as the missing permission. Missing pull request access has its own answer. A build that lacks both names both. A kept graph still shows beside either answer.
 
 GitHub offers no permission for one folder. A main App sign-in can therefore read every file the person can read where the App is installed.
 
@@ -38,4 +38,4 @@ A team with an older App adds the permission. An organization owner approves it,
 ## Decision Log
 
 ### 2027-01-01 — #444 — Read-only file access on the main App, checked with GitHub on every request
-The main App signs people in to the pages, so one sign-in covers the graph. Asking GitHub each time makes a lost access count at once. GitHub can answer a missing permission like a rejected sign-in, so only the first read may judge the sign-in. The team's App has not yet been seen giving these answers on a private repository; if they differ, people see a general failure. Refuted alternatives: a separate read-only App for files, which keeps the main sign-in narrower but makes each person sign in twice; showing a public repository's graph to members only, which keeps strangers from causing builds but hides content that is already public.
+The main App signs people in to the pages, so one sign-in covers the graph. Asking GitHub each time makes a lost access count at once. GitHub's documentation says it can answer a missing permission like a rejected sign-in, so only the first read may judge the sign-in. The team's App has not yet been seen giving these answers on a private repository; if they differ, people see a general failure. Refuted alternatives: a separate read-only App for files, which keeps the main sign-in narrower but makes each person sign in twice; showing a public repository's graph to members only, which keeps strangers from causing builds but hides content that is already public.

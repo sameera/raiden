@@ -17,11 +17,11 @@ The page asks for the graph first. That request saves nothing. When a build is d
 
 A build picks the newest commit of the default branch, then takes a claim. It reads every concept page at that commit, then every feature and epic issue. The build time is when the issue read starts. A build stops itself after 25 seconds, and a claim ends by itself after a minute.
 
-The graph is compressed and stored in parts under the build's own name. One guarded save of the current record then switches readers to it. The previous graph's parts stay until the next build. A failed build releases its claim, removes its own parts and answers with the cause.
+The graph is compressed and stored in parts under the build's own name. One guarded save of the current record then switches readers to it. The previous graph's parts stay until the next build. A graph too big for one answer fails its build. A failed build releases its claim, removes its own parts and answers with the cause.
 
 An empty graph is kept like any other. A repository with no commit has nothing to keep.
 
-The kept text includes text from private repositories. Text removed from GitHub can stay until two newer graphs are built. The setup guide says how to delete a graph by hand.
+The kept text includes text from private repositories. Text removed from GitHub can stay until two newer graphs are built. It stays for good when the repository is deleted or the App is removed. The setup guide says how to delete a graph by hand.
 
 ## Key Invariants
 
@@ -44,4 +44,4 @@ The kept text includes text from private repositories. Text removed from GitHub 
 ## Decision Log
 
 ### 2027-01-01 — #444 — The backend builds one graph for everyone and switches to it in one save
-Everyone shares the kept graph, so its content comes from GitHub and not from a browser. Parts and one switch let the graph outgrow a single record and keep a half-finished build out of sight. The claim stops two openings from building twice. An incomplete graph would look complete, so it is not kept. An empty graph is kept, because only a distill merge may bring a new one. Refuted alternatives: the browser builds and posts the graph, which lets any browser replace it with invented content; one compressed record, which is simpler but fails at about 220 epics; no claim, which needs less code but builds twice; keep what was read and name the gaps, which would leave a partial graph until the next distill merge.
+Everyone shares the kept graph, so its content comes from GitHub and not from a browser. Parts and one switch let the graph outgrow a single record and keep a half-finished build out of sight. The claim stops two openings from building twice. An incomplete graph would look complete, so it is not kept. An empty graph is kept, because only a distill merge may bring a new one. Refuted alternatives: the browser builds and posts the graph, which lets any browser replace it with invented content; one compressed record, which is simpler but fails at about 220 epics; no claim, which needs less code but builds twice; keep what was read and name the gaps, which would leave a partial graph until the next distill merge; build again on every opening while the graph is empty, which shows a new team's features at once but builds without a distill merge.

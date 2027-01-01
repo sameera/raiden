@@ -19,7 +19,7 @@ Each epic belongs to one feature: the one its feature field names. When that fie
 
 An epic links its feature to each concept in its `concepts` list, and to each concept whose decision log has a heading with the epic's number. The link keeps the numbers of all epics behind it. Two concepts are linked when either page lists the other as a neighbour, and that link has no epics.
 
-A feature carries its title and its description. A concept carries its title, other names, summary, decision history and neighbours. Markdown marks are removed from these texts. A concept page without a title shows its file name and has no other names.
+A feature carries its title and its description. A concept carries its title, other names, summary, decision history and neighbours. Markdown marks are removed from descriptions, summaries and decision history. Titles and other names stay as written. A concept page without a title shows its file name and has no other names.
 
 ## Key Invariants
 

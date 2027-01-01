@@ -19,7 +19,7 @@ Raiden's own code places the items in short slices, so the page and the panel wo
 
 Dragging the background pans. Scrolling zooms at the pointer. Dragging an item moves it. Fit to view shows every visible item. Clicking an item or a link selects it, and clicking the background clears the selection.
 
-The selected or pointed item stays bright with everything linked to it, and the rest dims. Pointing also shows a short description of the item or link.
+The selected or pointed item stays bright with everything its visible links reach, and the rest dims. Pointing also shows a short description of the item or link.
 
 Placing takes longer as items are added: about 4 seconds for 500 items on a busy laptop.
 
