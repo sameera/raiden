@@ -37,3 +37,8 @@
 - **Choice:** Sizes, placing, fit, zoom and name positions are pure functions in `graphlayout.ts`; `graphview.tsx` only draws and reads the pointer.
 - **Why:** jsdom measures nothing, so the rules are testable only apart from the SVG.
 - **Refuted alternative:** One component holding both, as the prototype's script does.
+
+## 2027-01-01 — Where the commit shows and how its time reads (#448)
+- **Choice:** A line under the title, on every answer that carries a graph, with the time in the person's zone and the `en-US` form the other pages use.
+- **Why:** An empty graph has no picture or toolbar, and D11 still shows its commit and build time.
+- **Refuted alternative:** Beside Fit to view, which an empty graph does not have.

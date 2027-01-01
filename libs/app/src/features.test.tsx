@@ -3,7 +3,7 @@
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { act } from "preact/test-utils";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { GitHubRequest, GitHubResult } from "@raiden/shared";
 import { mountApp, type PreferenceStore } from "./mount.tsx";
 import { createRepoStore, type Repo, type RepoStore } from "./repo.tsx";
@@ -11,6 +11,7 @@ import { createSignInController } from "./signin.ts";
 import { fakeGitHub, type FakeGitHub } from "./testing/fakegraph.ts";
 import type { GitHubGateway } from "./gateway.ts";
 import { FEATURES_PATH } from "./featuresread.ts";
+import { builtTime, commitUrl, shortCommit } from "./featurestamp.tsx";
 
 const WIDGETS: Repo = { owner: "acme", name: "widgets", url: "https://github.com/acme/widgets" };
 const GADGETS: Repo = { owner: "acme", name: "gadgets", url: "https://github.com/acme/gadgets" };
@@ -335,6 +336,63 @@ describe("no graph to show (444:G27)", () => {
     it("treats an answer it cannot read as a failed load (444:G27)", async () => {
         await openFeatures(() => ok({ state: "current", graph: { nodes: "no" } }));
         expect(pageMessage()).toMatch(/could not be loaded/);
+    });
+});
+
+// Story #448: the page names the commit its graph comes from.
+describe("the commit the graph comes from (444:G29)", () => {
+    const COMMIT: string = "0f3c9a1d5e7b2c4a6f8e0d1c2b3a4958674f0e1d";
+    const graph = { ...GRAPH, commit: COMMIT, builtAt: "2027-01-01T22:30:00Z" };
+    const stamp = (): HTMLElement => q<HTMLElement>(".rd-features__stamp");
+
+    // A zone away from UTC, so UTC time shown as local time would fail.
+    beforeEach(() => void vi.stubEnv("TZ", "Asia/Kolkata"));
+    afterEach(() => void vi.unstubAllEnvs());
+
+    it("shows the short commit id, which opens that commit on GitHub (444:G29)", async () => {
+        await openFeatures(() => ok({ state: "current", graph }));
+        const link: HTMLAnchorElement = stamp().querySelector("a")!;
+        expect(link.textContent).toBe("0f3c9a1");
+        expect(link.getAttribute("href")).toBe(`https://github.com/acme/widgets/commit/${COMMIT}`);
+        expect(link.getAttribute("target")).toBe("_blank");
+    });
+
+    it("shows beside it the date and time the graph was built, in local time (444:G29)", async () => {
+        await openFeatures(() => ok({ state: "current", graph }));
+        expect(stamp().textContent).toMatch(/Jan 2, 2027, 4:00\sAM/);
+        expect(stamp().querySelector("time")!.getAttribute("datetime")).toBe(graph.builtAt);
+    });
+
+    it("shows for a kept graph with nothing in it, and beside an access message (444:G29)", async () => {
+        await openFeatures(() => ok({ state: "current", graph: EMPTY }));
+        expect(stamp().querySelector("a")!.textContent).toBe("abc1234");
+        unmount!();
+        await openFeatures(() => ok({ state: "missing-file-access", graph }));
+        expect(stamp().querySelector("a")!.textContent).toBe("0f3c9a1");
+    });
+
+    it("shows no commit while there is no graph (444:G29)", async () => {
+        await openFeatures(() => ok({ state: "building" }));
+        expect(stamp()).toBeNull();
+    });
+
+    it("names and links any commit at any time, in the person's local time (444:G29)", () => {
+        let state: number = 448;
+        const random = (below: number): number => (state = (state * 48271) % 2147483647) % below;
+        for (let run = 0; run < 200; run++) {
+            const commit: string = Array.from({ length: 40 }, () => random(16).toString(16)).join("");
+            const builtAt: string = new Date(Date.UTC(2020, 0, 1) + random(2_000_000_000) * 100).toISOString();
+            expect(shortCommit(commit)).toHaveLength(7);
+            expect(commit.startsWith(shortCommit(commit))).toBe(true);
+            expect(commitUrl(WIDGETS, commit)).toBe(`${WIDGETS.url}/commit/${commit}`);
+            // India is 5 hours 30 minutes ahead of UTC all year.
+            const local: Date = new Date(Date.parse(builtAt) + 330 * 60_000);
+            const shown: string = builtTime(builtAt).replace(/\s/g, " ");
+            const month: string = "Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec".split(" ")[local.getUTCMonth()]!;
+            const hour: number = local.getUTCHours();
+            const minute: string = String(local.getUTCMinutes()).padStart(2, "0");
+            expect(shown).toBe(`${month} ${local.getUTCDate()}, ${local.getUTCFullYear()}, ${hour % 12 || 12}:${minute} ${hour < 12 ? "AM" : "PM"}`);
+        }
     });
 });
 

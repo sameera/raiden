@@ -5,6 +5,7 @@ import type { VNode } from "preact";
 import { useEffect, useState } from "preact/hooks";
 import { Eyebrow } from "./eyebrow.tsx";
 import { loadFeatures, type FeaturesAnswer } from "./featuresread.ts";
+import { GraphStamp } from "./featurestamp.tsx";
 import { GraphView } from "./graphview.tsx";
 import type { LiveSource } from "./livebacklog.tsx";
 import { useRepo, type Repo } from "./repo.tsx";
@@ -74,6 +75,7 @@ export function FeaturesPage({ live }: { live: LiveSource }): VNode {
             <h1 class="rd-text-view-title" id="rd-page-features">
                 Features
             </h1>
+            {repo && answer?.graph && <GraphStamp repo={repo} graph={answer.graph} />}
             {/* The region stays, so a screen reader hears each new message. */}
             <div role="status">{message && <p class="rd-features__status">{message}</p>}</div>
             {answer?.state === "failed" && (
