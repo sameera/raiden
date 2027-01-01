@@ -27,3 +27,13 @@
 - **Choice:** The state stays `missing-file-access` and `alsoMissing` holds `pull-request-access`.
 - **Why:** Every field of an answer without a graph stays a string, as the #445 answer and its tests have it.
 - **Refuted alternative:** A list of the missing accesses.
+
+## 2027-01-01 — What the page does while another build runs (#447)
+- **Choice:** The page says the graph is being built and asks nothing more until it opens again.
+- **Why:** The 3 second re-ask is D4's page part, which #449 delivers.
+- **Refuted alternative:** Poll in #447, which builds another story's work.
+
+## 2027-01-01 — Where the picture's rules live (#447)
+- **Choice:** Sizes, placing, fit, zoom and name positions are pure functions in `graphlayout.ts`; `graphview.tsx` only draws and reads the pointer.
+- **Why:** jsdom measures nothing, so the rules are testable only apart from the SVG.
+- **Refuted alternative:** One component holding both, as the prototype's script does.
