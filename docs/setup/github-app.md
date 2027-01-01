@@ -192,7 +192,7 @@ A request for a repository's feature graph is `POST /features/graph`. The backen
 the repository. An opening answers with the kept graph and whether a build is due, and writes nothing. When a build is
 due, the page sends a second request. That one reads the repository's concept pages and its feature and epic issues,
 and keeps the new graph in Raiden's table. It says when Raiden may not read the repository's files or pull requests.
-Neither request writes to GitHub. The backend logs how long each build took, in a line that starts with
+Neither request writes to GitHub. The backend logs how long each build took, in a line that contains
 `feature graph build ended`.
 
 When a Raiden page opens, the repository changes or someone signs in, the page sends `POST /grooming/choice`. The

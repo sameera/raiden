@@ -687,8 +687,8 @@ ol.rd-band__objectives:not(.rd-band__objectives-edit *) { list-style: decimal in
 .rd-features__body { display: grid; grid-template-columns: minmax(0, 1fr) 380px; grid-template-rows: minmax(0, 1fr); gap: var(--rd-space-3); height: calc(100vh - 248px); min-height: 360px; }
 .rd-features__stage { position: relative; min-height: 360px; overflow: hidden; border: 1px solid var(--rd-border); border-radius: var(--rd-radius-md); }
 .rd-graph { display: block; width: 100%; height: 100%; cursor: grab; touch-action: none; user-select: none; }
-.rd-graph__edge { stroke: var(--rd-border-control); stroke-opacity: 0.35; pointer-events: none; }
-.rd-graph__edge--feature { stroke: var(--rd-feature); stroke-opacity: 0.35; }
+.rd-graph__edge { stroke: var(--rd-border-control); stroke-opacity: 0.2; pointer-events: none; }
+.rd-graph__edge--feature { stroke: var(--rd-feature); stroke-opacity: 0.28; }
 .rd-graph__hit { stroke: transparent; stroke-width: 9px; cursor: pointer; }
 .rd-graph__node { stroke: var(--rd-canvas); stroke-width: 2px; cursor: pointer; }
 .rd-graph__node--feature { fill: var(--rd-feature); }
@@ -699,7 +699,7 @@ ol.rd-band__objectives:not(.rd-band__objectives-edit *) { list-style: decimal in
 .rd-graph.is-dimmed .rd-graph__node.is-on { opacity: 1; }
 .rd-graph__node.is-selected { stroke: var(--rd-fg); stroke-width: 3px; }
 .rd-graph__label { fill: var(--rd-fg); text-anchor: middle; pointer-events: none; paint-order: stroke; stroke: var(--rd-canvas); stroke-width: 3px; stroke-linejoin: round; }
-.rd-graph__label--feature { font-weight: 600; }
+.rd-graph__label--feature { font-size: 13px; font-weight: 650; }
 .rd-graph-legend { position: absolute; left: var(--rd-space-3); bottom: var(--rd-space-3); right: var(--rd-space-3); width: fit-content; display: flex; flex-wrap: wrap; gap: var(--rd-space-1) var(--rd-space-4); padding: var(--rd-space-1) var(--rd-space-2); background: var(--rd-canvas); border: 1px solid var(--rd-border); border-radius: var(--rd-radius-md); color: var(--rd-fg-muted); pointer-events: none; }
 .rd-graph-legend span { display: flex; align-items: center; gap: var(--rd-space-2); }
 .rd-graph-legend__mark { width: 10px; height: 10px; }
@@ -708,8 +708,9 @@ ol.rd-band__objectives:not(.rd-band__objectives-edit *) { list-style: decimal in
 .rd-graph-legend__line { width: 18px; height: 2px; background: var(--rd-border-control); }
 .rd-graph-legend__line--feature { background: var(--rd-feature); }
 .rd-features__panel { min-width: 0; overflow: auto; overflow-wrap: anywhere; padding: 0 var(--rd-space-2) var(--rd-space-2); }
-.rd-features__search { box-sizing: border-box; width: 100%; }
+.rd-features__search { box-sizing: border-box; width: 100%; margin-bottom: var(--rd-space-3); }
 .rd-features__panel h2 { margin: var(--rd-space-3) 0 var(--rd-space-1); }
+.rd-features__panel h2 + p { margin-top: 0; }
 .rd-features__panel h3 { margin: var(--rd-space-4) 0 var(--rd-space-1); }
 .rd-features__panel ul { list-style: none; margin: 0; padding: 0; }
 .rd-features__panel li { padding: var(--rd-space-1) 0; }

@@ -157,6 +157,19 @@ describe("while a newer graph is built", () => {
     });
 });
 
+describe("an empty graph beside another message (444:G27)", () => {
+    it("also says that there is nothing to show yet (444:G27)", async () => {
+        const empty = graph("ccccccc333", []);
+        const answer: { now: GitHubResult } = { now: ok({ state: "check-failed", graph: empty }) };
+        await show(gatewayFor(() => answer.now));
+        expect(message()).toBe("Raiden could not check for a newer graph. The next opening tries again. Nothing to show yet.");
+        await leave();
+        answer.now = ok({ state: "current", graph: empty });
+        await show(gatewayFor(() => answer.now));
+        expect(message()).toBe("Nothing to show yet. This page updates after the next distill merge.");
+    });
+});
+
 describe("waiting for another person's build", () => {
     // Answers "being built" a number of times, then the last answer.
     const other = (times: number, last: GitHubResult, earlier?: typeof OLD): Answer => {

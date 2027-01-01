@@ -86,7 +86,8 @@ async function choose(text: string): Promise<void> {
     await settle();
 }
 
-async function open(graph: Graph = GRAPH, build?: () => Promise<GitHubResult>): Promise<void> {
+// `early` runs when the picture shows but is not placed yet.
+async function open(graph: Graph = GRAPH, build?: () => Promise<GitHubResult>, early?: () => Promise<void>): Promise<void> {
     const gateway: GitHubGateway = {
         async request(request: GitHubRequest): Promise<GitHubResult> {
             if (!build) {
@@ -103,6 +104,10 @@ async function open(graph: Graph = GRAPH, build?: () => Promise<GitHubResult>): 
             root,
         );
     });
+    if (early) {
+        await act(async () => void (await Promise.resolve()));
+        await early();
+    }
     await settle();
 }
 
@@ -238,6 +243,58 @@ describe("the link filters (444:G42)", () => {
         await toggleConceptLinks();
         expect(size()).toBe(before);
         expect(listed()).toEqual(list);
+    });
+});
+
+describe("the picture while filters change what shows (444:G26)", () => {
+    const world = (): string => q(".rd-graph__world").getAttribute("transform")!;
+    const scroll = (): Promise<void> =>
+        act(() => void q("svg.rd-graph").dispatchEvent(new WheelEvent("wheel", { bubbles: true, cancelable: true, deltaY: -300, clientX: 20, clientY: 20 })));
+    const place = (id: string): [number, number] => {
+        const e: Element = q(`.rd-graph__node[data-node="${id}"]`);
+        return [Number(e.getAttribute("cx") ?? e.getAttribute("x")), Number(e.getAttribute("cy") ?? e.getAttribute("y"))];
+    };
+
+    it("is fitted once placed, also when the person scrolls before that", async () => {
+        await open();
+        const fitted: string = world();
+        await act(() => render(null, root));
+        await open(GRAPH, undefined, scroll);
+        expect(world()).toBe(fitted);
+
+        await act(() => {
+            conceptLinks().click();
+        });
+        await scroll();
+        const scrolled: string = world();
+        await settle();
+        const after: string = world();
+        expect(after).not.toBe(scrolled);
+        await act(() => void [...root.querySelectorAll("button")].find((b) => b.textContent === "Fit to view")!.click());
+        expect(world()).toBe(after);
+    });
+
+    it("keeps a moved view when the person selects the same item again", async () => {
+        await open();
+        await select("f1");
+        await pick(steps(), "1");
+        await scroll();
+        const scrolled: string = world();
+        await select("f1");
+        await act(() => void window.dispatchEvent(new Event("resize")));
+        expect(world()).toBe(scrolled);
+    });
+
+    it("brings hidden items back near their places", async () => {
+        await open();
+        const before: [number, number] = place("f2");
+        await select("f1");
+        await pick(steps(), "1");
+        expect(drawn()).not.toContain("f2");
+        await pick(steps(), "0");
+        const [x, y] = place("f2");
+        // The items settle again, so a hidden one moves a little. From a new start it lands 150 away.
+        expect(Math.hypot(x - before[0], y - before[1])).toBeLessThan(100);
     });
 });
 

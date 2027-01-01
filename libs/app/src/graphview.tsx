@@ -30,12 +30,19 @@ const count = (n: number, word: string): string => `${n} ${word}${n === 1 ? "" :
 const linkKey = (e: PlacedEdge): string => `${e.a.id} ${e.b.id}`;
 
 // Places the items in short slices, so the page stays usable meanwhile. A newer graph starts its
-// items from their current places, and the earlier picture shows until it is placed (D17).
+// items from their current places, and the earlier picture shows until it is placed (D17). An item
+// that a filter hid starts from where it last was.
 function usePlacing(graph: GraphData, whole: GraphData): { layout: Layout; ready: boolean } {
     const [placed, setPlaced] = useState<Layout | null>(null);
     const shown = useRef<Layout | null>(null);
     shown.current = placed;
-    const next: Layout = useMemo(() => createLayout(graph, shown.current ?? undefined, whole), [graph]);
+    const places = useRef<Map<string, PlacedNode>>(new Map());
+    const next: Layout = useMemo(() => {
+        for (const n of shown.current?.nodes ?? []) {
+            places.current.set(n.id, n);
+        }
+        return createLayout(graph, { nodes: [...places.current.values()], edges: [] }, whole);
+    }, [graph]);
     useEffect(() => {
         let done: number = 0;
         let timer: ReturnType<typeof setTimeout>;
@@ -77,20 +84,24 @@ export function GraphView({ repo, graph }: { repo: Repo; graph: FeatureGraph }):
     // Counts the moves of items, which change the layout in place.
     const [, setMoves] = useState<number>(0);
     const drag = useRef<Drag | null>(null);
+    // Whether the person has moved the view since it was last fitted.
     const moved = useRef<boolean>(false);
+    // Whether the picture being placed is fitted once it is ready, also if the person moves the view
+    // before that.
+    const fitNext = useRef<boolean>(true);
 
     const select = (next: Selection): void => {
         setHover(null);
         setQuery("");
         setChosen(next);
         // Other items show, so they are fitted.
-        if (filters.steps) {
-            moved.current = false;
+        if (filters.steps && JSON.stringify(next) !== JSON.stringify(selection)) {
+            fitNext.current = true;
         }
     };
     // A changed filter places the shown items again and fits them, also after the view was moved.
     const filter = (change: Partial<Filters>): void => {
-        moved.current = false;
+        fitNext.current = true;
         setFilters({ ...filters, ...change });
     };
     const fit = (): void => {
@@ -103,9 +114,10 @@ export function GraphView({ repo, graph }: { repo: Repo; graph: FeatureGraph }):
             return;
         }
         // A view the person has moved stays, also when a newer graph is placed.
-        if (!moved.current) {
+        if (fitNext.current || !moved.current) {
             fit();
         }
+        fitNext.current = false;
         // A resize keeps the person's pan and zoom once they have moved the view (D12).
         const resized = (): void => {
             if (!moved.current) {
