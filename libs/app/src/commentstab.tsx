@@ -1,10 +1,11 @@
 // The Comments tab of the Issue View sheet (epic #438, story #439). The read starts the first time
 // the lead opens the tab. Names, dates and reasons show as plain text, and each comment's HTML is
-// cleaned on its own, so one comment's markup cannot reach another.
+// cleaned on its own, so one comment's markup cannot reach another. A finished read is kept, and shows
+// again with no request (story #440).
 import type { VNode } from "preact";
 import { useEffect, useMemo, useRef, useState } from "preact/hooks";
 import { cleanBody } from "./cleanbody.ts";
-import { applyAnswer, loadCommentPage, newRead, resumeRead, type CommentsFailure, type CommentsRead, type IssueComment } from "./comments.ts";
+import { applyAnswer, keepRead, keptViewer, loadCommentPage, newRead, resumeRead, type CommentsFailure, type CommentsRead, type IssueComment, type KeptComments } from "./comments.ts";
 import type { GitHubGateway } from "./gateway.ts";
 import { formatDate } from "./history.ts";
 import { localToday } from "./progress.ts";
@@ -13,27 +14,37 @@ import { localToday } from "./progress.ts";
 interface Visit {
     of: object | null;
     person: string | undefined;
+    // The issue the tab was opened for, by its permanent identity.
+    issueId: string | null;
     read: CommentsRead | null;
     // False once the signed-in person changed since the read started, also when they come back.
     same: () => boolean;
 }
 
-const startVisit = (of: object | null, person: string | undefined): Visit => ({ of, person, read: null, same: () => true });
+const startVisit = (of: object | null, person: string | undefined): Visit => ({ of, person, issueId: null, read: null, same: () => true });
+
+// The kept list and the person it belongs to.
+interface Kept {
+    person: string | undefined;
+    same: () => boolean;
+    reads: KeptComments;
+}
 
 export interface IssueComments {
     // Changes when the visit does.
     visit: object;
     // Null until the tab is opened in this visit.
     read: CommentsRead | null;
-    // Starts the visit's read, unless it has one.
+    // Shows the kept comments, or starts the visit's read, unless it has one.
     open: (issueId: string | null) => void;
     // Continues a failed read.
-    retry: (issueId: string | null) => void;
+    retry: () => void;
 }
 
 // `of` stands for the issue the sheet shows: a new one stops the read and drops it, and so does
-// another person. `watchPerson` answers whether the person has stayed the same since it was called.
-export function useIssueComments(gateway: GitHubGateway | undefined, of: object | null, person: string | undefined, watchPerson?: () => () => boolean): IssueComments {
+// another person, who also empties the kept list. `watchPerson` answers whether the person has
+// stayed the same since it was called. `onPerson` hears that an answer was for someone else (D13).
+export function useIssueComments(gateway: GitHubGateway | undefined, of: object | null, person: string | undefined, onPerson: () => void, watchPerson?: () => () => boolean): IssueComments {
     const [, setDrawn] = useState<number>(0);
     const redraw = (): void => setDrawn((n: number) => n + 1);
     const held = useRef<Visit>(startVisit(of, person));
@@ -41,6 +52,16 @@ export function useIssueComments(gateway: GitHubGateway | undefined, of: object 
         held.current = startVisit(of, person);
     }
     const visit: Visit = held.current;
+    // Held here, above the sheet, so closing it or changing page keeps the list (D9).
+    const kept = useRef<Kept | null>(null);
+    const keptNow = (): Kept => {
+        if (!kept.current || kept.current.person !== person || !kept.current.same()) {
+            kept.current = { person, same: watchPerson?.() ?? (() => true), reads: new Map() };
+        }
+        return kept.current;
+    };
+    // Emptied at once on a change of person, not at the next read.
+    keptNow();
     // A sheet that is gone asks for nothing more.
     useEffect(
         () => () => {
@@ -69,7 +90,18 @@ export function useIssueComments(gateway: GitHubGateway | undefined, of: object 
             if (!current()) {
                 return;
             }
-            show(applyAnswer(read, answer));
+            const next: CommentsRead = applyAnswer(read, answer);
+            if (next.why === "person") {
+                visit.read = null;
+                kept.current = null;
+                onPerson();
+                return;
+            }
+            if (next.status === "done") {
+                const list: Kept = keptNow();
+                list.reads = keepRead(list.reads, issueId, next);
+            }
+            show(next);
         }
     };
     return {
@@ -79,12 +111,21 @@ export function useIssueComments(gateway: GitHubGateway | undefined, of: object 
             if (visit.read && visit.same()) {
                 return;
             }
+            visit.issueId = issueId;
             visit.same = watchPerson?.() ?? (() => true);
-            void run(issueId, newRead());
+            const reads: KeptComments = keptNow().reads;
+            const entry: CommentsRead | undefined = issueId === null ? undefined : reads.get(issueId);
+            if (entry) {
+                visit.read = { ...entry, kept: true };
+                redraw();
+                return;
+            }
+            // The first answer must be for the person the kept comments were read as (D13).
+            void run(issueId, { ...newRead(), viewer: keptViewer(reads) });
         },
-        retry(issueId: string | null): void {
+        retry(): void {
             if (visit.read?.status === "failed" && visit.same()) {
-                void run(issueId, resumeRead(visit.read));
+                void run(visit.issueId, resumeRead(visit.read));
             }
         },
     };

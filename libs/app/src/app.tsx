@@ -301,6 +301,7 @@ function Shell({
             <IssueSheetProvider
                 person={auth?.login ?? undefined}
                 watchPerson={signIn ? () => watchPerson(signIn) : undefined}
+                recheckPerson={signIn?.recheck}
                 width={issueWidth}
                 onWidth={(value: number, final: boolean) => {
                     setIssueWidth(value);

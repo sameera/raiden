@@ -46,6 +46,35 @@ export interface CommentsRead {
     total: number | null;
     // The person the comments were read as.
     viewer: string | null;
+    // Shown from the kept list, with no read in this visit.
+    kept?: boolean;
+}
+
+// The finished reads of up to 10 issues, by permanent identity, in the order they finished. They
+// are in page memory only and all read as one person (epic #438, story #440, D9).
+export type KeptComments = ReadonlyMap<string, CommentsRead>;
+
+export const KEPT_LIMIT: number = 10;
+
+// Only a finished read is kept. An issue past the limit drops the one whose read finished first.
+export function keepRead(kept: KeptComments, issueId: string, read: CommentsRead): KeptComments {
+    if (read.status !== "done") {
+        return kept;
+    }
+    const next: Map<string, CommentsRead> = new Map(kept);
+    next.set(issueId, read);
+    for (const first of next.keys()) {
+        if (next.size <= KEPT_LIMIT) {
+            break;
+        }
+        next.delete(first);
+    }
+    return next;
+}
+
+// The person the kept comments were read as, or null when none are kept.
+export function keptViewer(kept: KeptComments): string | null {
+    return kept.values().next().value?.viewer ?? null;
 }
 
 type Fields = Record<string, unknown>;
@@ -147,6 +176,7 @@ export function resumeRead(read: CommentsRead): CommentsRead {
 }
 
 // The number on the Comments tab: the issue read's until a read finishes, then that read's total (D8).
+// Showing kept comments finishes no read.
 export function commentCount(issueCount: number | null, read: CommentsRead | null): number | undefined {
-    return (read?.status === "done" ? read.total : issueCount) ?? undefined;
+    return (read?.status === "done" && !read.kept ? read.total : issueCount) ?? undefined;
 }

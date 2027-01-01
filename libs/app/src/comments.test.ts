@@ -2,7 +2,7 @@
 // Story #439 (epic #438): reading an issue's comments, page by page.
 import { describe, expect, it } from "vitest";
 import { createGitHubClient, type GitHubRequest, type GitHubResult, type SignInRecord } from "@raiden/shared";
-import { applyAnswer, commentCount, loadCommentPage, newRead, readCommentPage, resumeRead, type CommentsRead, type IssueComment, type PageAnswer } from "./comments.ts";
+import { applyAnswer, commentCount, KEPT_LIMIT, keepRead, keptViewer, loadCommentPage, newRead, readCommentPage, resumeRead, type CommentsRead, type IssueComment, type KeptComments, type PageAnswer } from "./comments.ts";
 
 // A small seeded generator, so a failing case can be rerun.
 function lcg(seed: number): () => number {
@@ -191,5 +191,40 @@ describe("reading the comments (story #439)", () => {
 
     it("reads a rejected request as a network failure (438:G12)", async () => {
         expect(await loadCommentPage({ request: () => Promise.reject(new Error("down")) }, "I_4", null)).toEqual({ ok: false, why: "network", viewer: null });
+    });
+
+    it("keeps at most 10 finished reads, dropping the one finished first, and never an unfinished one (438:G28, 438:G29, 438:G30)", () => {
+        const next: () => number = lcg(28);
+        for (let i = 0; i < 200; i++) {
+            let kept: KeptComments = new Map();
+            // The issues that should be kept, the one finished first in front.
+            const order: string[] = [];
+            for (let n = 0; n < 60; n++) {
+                const id: string = `I_${n}`;
+                const status: CommentsRead["status"] = next() < 0.3 ? (next() < 0.5 ? "failed" : "reading") : "done";
+                // Showing an earlier entry changes nothing, so the order is that of finishing alone.
+                kept.get(order[Math.floor(next() * order.length)] ?? "");
+                kept = keepRead(kept, id, { ...newRead(), status, viewer: "U_ada" });
+                if (status === "done") {
+                    order.push(id);
+                }
+                while (order.length > KEPT_LIMIT) {
+                    order.shift();
+                }
+                expect([...kept.keys()]).toEqual(order);
+            }
+            expect(KEPT_LIMIT).toBe(10);
+        }
+    });
+
+    it("never adds an answer for another person than the kept comments' to a first read (438:G46)", () => {
+        const next: () => number = lcg(146);
+        for (let i = 0; i < 200; i++) {
+            const kept: KeptComments = keepRead(new Map(), "I_1", { ...newRead(), status: "done", viewer: `U_${Math.floor(next() * 3)}` });
+            const viewer: string = `U_${Math.floor(next() * 3)}`;
+            const after: CommentsRead = applyAnswer({ ...newRead(), viewer: keptViewer(kept) }, page([1], 1, null, false, viewer));
+            expect(after.why === "person").toBe(viewer !== keptViewer(kept));
+            expect(after.comments.length).toBe(viewer === keptViewer(kept) ? 1 : 0);
+        }
     });
 });

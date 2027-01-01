@@ -12,3 +12,13 @@
 - **Choice:** Rely on `viewer { id }`; not checked live with a main-App token.
 - **Why:** No such token is available in the build session; `backend/internal/handler/update.go` already requires this field from a GitHub App user token, and a page without it fails instead of being shown.
 - **Refuted alternative:** none
+
+## 2027-01-01 — Issue reads live in the sheet provider
+- **Choice:** Move the issue, sub-issue and parent/dependency reads out of the sheet component into the provider, keyed by visit.
+- **Why:** Grooming and All Projects reload their layout when the person changes, which remounts the sheet and would read the issue more than once (G47).
+- **Refuted alternative:** Keep the reads in the sheet and cache the last answer for a remount.
+
+## 2027-01-01 — How the provider waits for the sign-in check
+- **Choice:** `SignInController.recheck()` chains a fresh check after any running one; the visit is paused until it resolves, with a change counter so a new visit follows even when the name is unchanged.
+- **Why:** `check()` is ignored while one is running and gives no way to know when its result applied.
+- **Refuted alternative:** Subscribe to the controller and count state changes, which misses a check that changes nothing.

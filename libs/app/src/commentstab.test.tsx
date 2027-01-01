@@ -338,15 +338,12 @@ describe("the Comments tab (story #439)", () => {
         expect(root.textContent).toBe("");
     });
 
-    it("drops the comments shown when an answer names a different person (438:G46)", async () => {
-        answers = [pageOf([node(1)], 2, "m1"), pageOf([node(2)], 2, null, "U_bob")];
+    it("drops the comments shown when an answer names a different person and reads the issue again (438:G46)", async () => {
+        answers = [pageOf([node(1)], 2, "m1"), pageOf([node(2)], 2, null, "U_bob"), pageOf([node(3)], 1, null, "U_bob")];
         await openComments();
-        expect(items()).toEqual([]);
         expect(text()).not.toContain("comment 1");
         expect(text()).not.toContain("comment 2");
-        expect(text()).toContain("signed-in person changed");
-        answers = [pageOf([node(3)], 1, null, "U_bob")];
-        await click(button("Try again")!);
+        expect(requests.filter((r) => /\/issues\/4$/.test(r.path))).toHaveLength(2);
         expect(reads().at(-1)).toEqual({ id: "I_4", after: null });
         expect(authors()).toEqual(["user3"]);
     });
