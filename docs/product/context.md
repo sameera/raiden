@@ -1,23 +1,23 @@
 ---
 product: Raiden
-last_updated: 2026-11-29
+last_updated: 2027-01-01
 ---
 
 # Product Context
 
 ## Product Overview
 
-Raiden is a self-hostable Chrome extension that injects agile views into GitHub Projects pages: sprint goals and a hierarchical timeline that GitHub Projects lacks. It is built first for teams running the Nexus pipeline, where epics, stories and decision records are GitHub issues linked as parent/sub-issues.
+Raiden is a self-hostable Chrome extension that injects agile views into GitHub Projects pages: sprint goals and a hierarchical timeline that GitHub Projects lacks. It is built exclusively for teams running the Nexus pipeline, where epics, stories and decision records are GitHub issues linked as parent/sub-issues.
 
 - **Category**: Developer / project-management tool, self-hosted, Chrome extension (Manifest V3)
-- **Distribution**: Self-hosted per team <!-- Inferred: "self hostable for any team"; open-source assumed — TODO: verify licence -->
+- **Distribution**: Self-hosted per Nexus team <!-- Inferred: open-source assumed — TODO: verify licence -->
 
 ## Vision & Strategy
 
 <!-- TODO: vision statement in your words -->
 
 - **First milestone**: Integrate into GitHub Project views and insert views that display and edit sprint goals.
-- **Strategic rule**: Optimized for Nexus conventions. Support for generic GitHub Projects is welcome only when it costs Nexus projects nothing.
+- **Strategic rule**: Raiden is part of the Nexus ecosystem and supports only projects that use Nexus. Features may rely on Nexus conventions and need no fallback for projects without them.
 
 ## Anti-goals
 
@@ -31,7 +31,7 @@ Raiden is a self-hostable Chrome extension that injects agile views into GitHub 
   5. add an iteration to the linked project
 
   Every issue field other than the iteration, and every existing milestone and iteration, is edited in GitHub directly ([#149](https://github.com/sameera/raiden/issues/149), [#214](https://github.com/sameera/raiden/issues/214)). Raiden also keeps its own records, such as sprint goals and band order.
-- **No generic-project feature that degrades the Nexus experience.**
+- **No support for projects that do not use Nexus.**
 
 ## Personas
 
@@ -95,7 +95,7 @@ Runs sprints on GitHub Projects iterations.
 ## Product Principles
 
 1. **Stay inside GitHub.** Never make the user switch tools.
-2. **Nexus first.** Generic support never costs Nexus users.
+2. **Nexus only.** Every feature is designed for Nexus projects.
 3. **GitHub is the source of truth for issues.** Issues are edited in GitHub. Raiden owns its milestone, sprint, sprint goal and sprint assignment records, and syncs milestones and sprints from GitHub.
 4. **Team-owned.** Self-hosted; the team owns its data.
 

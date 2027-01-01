@@ -1,6 +1,6 @@
 # Raiden
 
-Raiden is a self-hostable Chrome extension that adds agile views to GitHub Projects: sprint goals and a hierarchical timeline. It is optimized for teams using the Nexus pipeline. Product context: [docs/product/context.md](docs/product/context.md).
+Raiden is a self-hostable Chrome extension that adds agile views to GitHub Projects: sprint goals and a hierarchical timeline. It is built exclusively for teams using the Nexus pipeline. Product context: [docs/product/context.md](docs/product/context.md).
 
 ## Status
 
