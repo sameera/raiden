@@ -274,6 +274,21 @@ describe("the picture while filters change what shows (444:G26)", () => {
         expect(world()).toBe(after);
     });
 
+    it("stays fitted when a drag of the background is still held once it is placed", async () => {
+        await open();
+        const drag = (kind: string, x: number): Promise<void> =>
+            act(() => void q("svg.rd-graph").dispatchEvent(new MouseEvent(kind, { bubbles: true, clientX: x, clientY: 10, button: 0 })));
+        await act(() => {
+            conceptLinks().click();
+        });
+        await drag("pointerdown", 10);
+        await drag("pointermove", 60);
+        await settle();
+        const fitted: string = world();
+        await drag("pointermove", 90);
+        expect(world()).toBe(fitted);
+    });
+
     it("keeps a moved view when the person selects the same item again", async () => {
         await open();
         await select("f1");

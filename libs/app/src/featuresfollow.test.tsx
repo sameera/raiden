@@ -164,6 +164,9 @@ describe("an empty graph beside another message (444:G27)", () => {
         await show(gatewayFor(() => answer.now));
         expect(message()).toBe("Raiden could not check for a newer graph. The next opening tries again. Nothing to show yet.");
         await leave();
+        await show(gatewayFor((body) => (body.build ? ok({ state: "nothing-to-show" }) : ok({ state: "build-due", graph: empty }))));
+        expect(message()).toBe("Nothing to show yet.");
+        await leave();
         answer.now = ok({ state: "current", graph: empty });
         await show(gatewayFor(() => answer.now));
         expect(message()).toBe("Nothing to show yet. This page updates after the next distill merge.");

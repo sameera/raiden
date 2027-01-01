@@ -62,7 +62,8 @@ function accessMessage(answer: FeaturesAnswer & { during?: "check" | "build" }, 
 // The page's message. Beside an empty graph, each other message also says that nothing shows yet.
 function messageFor(answer: FeaturesAnswer | null): string | null {
     const message: string | null = stateMessage(answer);
-    return answer?.state !== "current" && answer?.graph?.nodes.length === 0 ? `${message} ${FEATURE_MESSAGES.nothing}` : message;
+    const saysSo: boolean = answer?.state === "current" || answer?.state === "nothing-to-show";
+    return !saysSo && answer?.graph?.nodes.length === 0 ? `${message} ${FEATURE_MESSAGES.nothing}` : message;
 }
 
 function stateMessage(answer: FeaturesAnswer | null): string | null {

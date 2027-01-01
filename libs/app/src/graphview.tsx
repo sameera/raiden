@@ -107,7 +107,14 @@ export function GraphView({ repo, graph }: { repo: Repo; graph: FeatureGraph }):
     const fit = (): void => {
         const box: DOMRect | undefined = svg.current?.getBoundingClientRect();
         moved.current = false;
-        setView(fitView(layout.nodes, box?.width || FALLBACK.width, box?.height || FALLBACK.height));
+        const fitted: View = fitView(layout.nodes, box?.width || FALLBACK.width, box?.height || FALLBACK.height);
+        setView(fitted);
+        // A drag in progress started from the earlier view, so it ends, and a press goes on from here.
+        if (drag.current?.moved) {
+            release();
+        } else if (drag.current) {
+            drag.current.from = fitted;
+        }
     };
     useLayoutEffect(() => {
         if (!ready) {
