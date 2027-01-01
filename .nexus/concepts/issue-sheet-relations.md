@@ -1,8 +1,8 @@
 ---
 title: Issue View Sheet Parent and Planning Facts
 aliases: [issue parent, top level, planning facts, blocked by fact, relations read, issue dependencies, not visible parent, sprint fact]
-touches: [issue-sheet-tabs, issue-dependency-tree, issue-sheet-child-issues, grooming-sprint-bands, issue-reference-display, grooming-unlisted-children, issue-history-tab]
-last_updated_by: "#364"
+touches: [issue-sheet-tabs, issue-dependency-tree, issue-sheet-child-issues, grooming-sprint-bands, issue-reference-display, grooming-unlisted-children, issue-history-tab, issue-sheet-strip]
+last_updated_by: "#438"
 status: active
 verification: verified
 ---
@@ -32,13 +32,14 @@ Sub-issues shows how many are done, or the total alone when the list is not comp
 
 ## Integration Points
 
-- [issue-sheet-tabs](issue-sheet-tabs.md) — the strip shows the parent, and the Planning tab shows the facts and the dependency count.
+- [issue-sheet-tabs](issue-sheet-tabs.md) — the Planning tab shows the facts and the dependency count.
 - [issue-dependency-tree](issue-dependency-tree.md) — the tree draws the dependencies this query returns.
 - [issue-sheet-child-issues](issue-sheet-child-issues.md) — the Sub-issues fact and the child list's heading use the same done count.
 - [grooming-sprint-bands](grooming-sprint-bands.md) — the Sprint fact names the sprint whose band holds the issue.
 - [issue-reference-display](issue-reference-display.md) — the parent shows its reference by that rule.
 - [grooming-unlisted-children](grooming-unlisted-children.md) — the Sprint fact shows a confirmed move of an issue the backlog did not load at once, before a reload.
 - [issue-history-tab](issue-history-tab.md) — the History tab uses the sprint behind the Sprint fact to choose its "No update" days and its chart.
+- [issue-sheet-strip](issue-sheet-strip.md) — the strip shows the parent, and its "Blocked" chip comes from the dependencies.
 
 ## Decision Log
 
@@ -50,3 +51,6 @@ The sheet read an unlisted issue's saved sprint from the last sync, so after a p
 
 ### 2026-12-25 — #364 — Reciprocal link from issue-history-tab
 The History tab takes the issue's sprint from the placement behind the Sprint fact, so the tab and the fact always agree. The new issue-history-tab page names this page as a neighbour, so this page names it back.
+
+### 2027-01-01 — #438 — Reciprocal link from issue-sheet-strip
+The strip moved from issue-sheet-tabs to its own page, issue-sheet-strip, which names this page as a neighbour. The strip's half of the issue-sheet-tabs bullet moved to the new one.

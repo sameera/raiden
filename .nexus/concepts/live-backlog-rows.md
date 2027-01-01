@@ -1,8 +1,8 @@
 ---
 title: Live Backlog Rows
 aliases: [live backlog rows, open issues hierarchy, backlog row order]
-touches: [live-backlog, grooming-sprint-bands, grooming-github-links, grooming-sprint-assignments, grooming-side-sheet, grooming-parent-drops, live-backlog-crumbs, issue-reference-display, issue-sheet-tabs, grooming-issue-lookup, live-backlog-row-moves]
-last_updated_by: "#373"
+touches: [live-backlog, grooming-sprint-bands, grooming-github-links, grooming-sprint-assignments, grooming-side-sheet, grooming-parent-drops, live-backlog-crumbs, issue-reference-display, issue-sheet-strip, grooming-issue-lookup, live-backlog-row-moves]
+last_updated_by: "#438"
 status: active
 verification: verified
 ---
@@ -32,7 +32,7 @@ Rows start in tree order, sorted by number at each level. The filter works at ev
 - [grooming-parent-drops](grooming-parent-drops.md) — a parent drop moves the rows that were in step with their parent, and resets the lead's order of the moved rows to hierarchy order.
 - [live-backlog-crumbs](live-backlog-crumbs.md) — each row shows under the crumb of its parents outside the band, and rows sharing a nearest such parent share one crumb.
 - [issue-reference-display](issue-reference-display.md) — each row shows its issue's reference by that rule, with a short marked number for an issue in another repository.
-- [issue-sheet-tabs](issue-sheet-tabs.md) — the Issue View sheet shows the same type glyph as the issue's row.
+- [issue-sheet-strip](issue-sheet-strip.md) — the Issue View sheet shows the same type glyph as the issue's row.
 - [grooming-issue-lookup](grooming-issue-lookup.md) — a found row sits beside the rows as a read-only row, and never joins their counts or order.
 - [live-backlog-row-moves](live-backlog-row-moves.md) — an editor drags these rows to another band or the side sheet, and moves them inside a band with Alt+Up and Alt+Down.
 
@@ -67,3 +67,6 @@ A lead can now type the number of an issue the load did not return, and Grooming
 
 ### 2026-12-24 — #373 — A row can stay when the parent above it moves
 A parent drop now moves only the rows that were in step with their parent, which grooming-parent-drops records. A row drawn under the dragged parent can stay behind, because it or an issue between them was in a different sprint. Refuted alternative: none for this page.
+
+### 2027-01-01 — #438 — Reciprocal link from issue-sheet-strip
+The type glyph moved from issue-sheet-tabs to its own page, issue-sheet-strip. The link to issue-sheet-tabs is removed on both sides, and this page now names issue-sheet-strip.
