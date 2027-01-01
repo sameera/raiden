@@ -25,6 +25,8 @@ export interface GraphData {
 export interface PlacedNode extends GraphNode {
     // The number of all its links.
     links: number;
+    // The number of its links that are placed, which pull it.
+    degree: number;
     r: number;
     x: number;
     y: number;
@@ -74,14 +76,20 @@ export function edgeWidth(epics: number | undefined): number {
 }
 
 // Each item starts at a place fixed by its position in the list, or, when `from` has it, where it
-// is there.
-export function createLayout(graph: GraphData, from?: Layout): Layout {
+// is there. When filters hide links, `whole` has them all, so an item keeps its size.
+export function createLayout(graph: GraphData, from?: Layout, whole: GraphData = graph): Layout {
+    const links: Map<string, number> = new Map();
+    for (const e of whole.edges) {
+        for (const id of [e.s, e.t]) {
+            links.set(id, (links.get(id) ?? 0) + 1);
+        }
+    }
     const places: Map<string, PlacedNode> = new Map(from?.nodes.map((n) => [n.id, n]));
     const nodes: PlacedNode[] = graph.nodes.map((n, i) => {
         const turn: number = i * 2.39996;
         const distance: number = 24 * Math.sqrt(i + 1);
         const was: PlacedNode | undefined = places.get(n.id);
-        return { ...n, links: 0, r: 0, x: was?.x ?? distance * Math.cos(turn), y: was?.y ?? distance * Math.sin(turn), vx: 0, vy: 0 };
+        return { ...n, links: links.get(n.id) ?? 0, degree: 0, r: 0, x: was?.x ?? distance * Math.cos(turn), y: was?.y ?? distance * Math.sin(turn), vx: 0, vy: 0 };
     });
     const byId: Map<string, PlacedNode> = new Map(nodes.map((n) => [n.id, n]));
     const edges: PlacedEdge[] = [];
@@ -89,8 +97,8 @@ export function createLayout(graph: GraphData, from?: Layout): Layout {
         const a: PlacedNode | undefined = byId.get(e.s);
         const b: PlacedNode | undefined = byId.get(e.t);
         if (a && b) {
-            a.links++;
-            b.links++;
+            a.degree++;
+            b.degree++;
             edges.push({ a, b, epics: e.epics });
         }
     }
@@ -106,8 +114,8 @@ export function tick({ nodes, edges }: Layout, alpha: number): void {
         const dx: number = e.b.x - e.a.x;
         const dy: number = e.b.y - e.a.y;
         const d: number = Math.hypot(dx, dy) || 1;
-        const pull: number = ((d - (e.epics ? 120 : 75)) / d) * alpha * 0.7 / Math.min(e.a.links, e.b.links);
-        const share: number = e.a.links / (e.a.links + e.b.links);
+        const pull: number = ((d - (e.epics ? 120 : 75)) / d) * alpha * 0.7 / Math.min(e.a.degree, e.b.degree);
+        const share: number = e.a.degree / (e.a.degree + e.b.degree);
         e.b.vx -= dx * pull * share;
         e.b.vy -= dy * pull * share;
         e.a.vx += dx * pull * (1 - share);
@@ -130,7 +138,7 @@ export function tick({ nodes, edges }: Layout, alpha: number): void {
             b.vx += dx * f;
             b.vy += dy * f;
         }
-        const drift: number = a.links ? 1 : 4;
+        const drift: number = a.degree ? 1 : 4;
         a.vx -= a.x * 0.045 * drift * alpha;
         a.vy -= a.y * 0.06 * drift * alpha;
     }

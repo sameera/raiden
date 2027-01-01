@@ -67,3 +67,13 @@
 - **Choice:** Show all items and a click on the background ship with selection, ahead of the search and filters of #451.
 - **Why:** Without them a person cannot return to the full lists once something is selected.
 - **Refuted alternative:** Leave both to #451, which D19 names.
+
+## 2027-01-01 — How search matches are listed (#451)
+- **Choice:** Matches are ordered by all their links and show that number, as the other lists do; the item's shape tells its kind.
+- **Why:** D16 orders lists of items by all links and shows the number beside each.
+- **Refuted alternative:** The prototype's graph order with the kind beside each match.
+
+## 2027-01-01 — Item sizes while filters hide links (#451)
+- **Choice:** An item's size, tooltip count and name rank use all its links; the placing pulls by the links that show.
+- **Why:** This is what the prototype does, and filters hide links only.
+- **Refuted alternative:** Size by the links that show, which shrinks items as filters change.

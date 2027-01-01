@@ -1,5 +1,5 @@
 // The drawn graph of the Features page and its details panel (epic #444, stories #447 and #450;
-// D12, D13, D15). A person drags the background to pan, scrolls to zoom at the pointer, drags an
+// D12, D13, D15), with its filters (story #451; D19). A person drags the background to pan, scrolls to zoom at the pointer, drags an
 // item to move it, and clicks an item or a link to select it. The picture is one labelled image to a
 // screen reader.
 import type { VNode } from "preact";
@@ -7,6 +7,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "preact/ho
 import { FeaturePanel } from "./featurepanel.tsx";
 import type { FeatureGraph } from "./featuresread.ts";
 import { brightItems, stillThere, type Selection } from "./graphdetails.ts";
+import { mostEpics, NO_FILTERS, visibleGraph, type Filters, type Steps } from "./graphfilters.ts";
 import { createLayout, edgeWidth, fitView, placeLabels, settle, SETTLE_STEPS, shortSlices, tick, zoomAt, type GraphData, type Layout, type PlacedEdge, type PlacedNode, type View } from "./graphlayout.ts";
 import type { Repo } from "./repo.tsx";
 
@@ -30,11 +31,11 @@ const linkKey = (e: PlacedEdge): string => `${e.a.id} ${e.b.id}`;
 
 // Places the items in short slices, so the page stays usable meanwhile. A newer graph starts its
 // items from their current places, and the earlier picture shows until it is placed (D17).
-function usePlacing(graph: GraphData): { layout: Layout; ready: boolean } {
+function usePlacing(graph: GraphData, whole: GraphData): { layout: Layout; ready: boolean } {
     const [placed, setPlaced] = useState<Layout | null>(null);
     const shown = useRef<Layout | null>(null);
     shown.current = placed;
-    const next: Layout = useMemo(() => createLayout(graph, shown.current ?? undefined), [graph]);
+    const next: Layout = useMemo(() => createLayout(graph, shown.current ?? undefined, whole), [graph]);
     useEffect(() => {
         let done: number = 0;
         let timer: ReturnType<typeof setTimeout>;
@@ -53,7 +54,23 @@ function usePlacing(graph: GraphData): { layout: Layout; ready: boolean } {
 }
 
 export function GraphView({ repo, graph }: { repo: Repo; graph: FeatureGraph }): VNode {
-    const { layout, ready } = usePlacing(graph);
+    // The selection stays when a newer graph arrives, unless its item or link is gone (D17).
+    const [chosen, setChosen] = useState<Selection>(null);
+    const selection: Selection = stillThere(graph, chosen) ? chosen : null;
+    if (chosen && !selection) {
+        setChosen(null);
+    }
+    const [query, setQuery] = useState<string>("");
+    const [filters, setFilters] = useState<Filters>(NO_FILTERS);
+    const most: number = mostEpics(graph);
+    // No link of a newer graph may reach the chosen minimum.
+    if (filters.minEpics > most) {
+        setFilters({ ...filters, minEpics: most });
+    }
+    // The selection changes what shows only while the steps are limited.
+    const around: string = filters.steps ? JSON.stringify(selection) : "";
+    const visible: GraphData = useMemo(() => visibleGraph(graph, filters, selection), [graph, filters, around]);
+    const { layout, ready } = usePlacing(visible, graph);
     const svg = useRef<SVGSVGElement>(null);
     const [view, setView] = useState<View>({ x: 0, y: 0, k: 1 });
     const [hover, setHover] = useState<string | null>(null);
@@ -62,15 +79,19 @@ export function GraphView({ repo, graph }: { repo: Repo; graph: FeatureGraph }):
     const drag = useRef<Drag | null>(null);
     const moved = useRef<boolean>(false);
 
-    // The selection stays when a newer graph arrives, unless its item or link is gone (D17).
-    const [chosen, setChosen] = useState<Selection>(null);
-    const selection: Selection = stillThere(graph, chosen) ? chosen : null;
-    if (chosen && !selection) {
-        setChosen(null);
-    }
     const select = (next: Selection): void => {
         setHover(null);
+        setQuery("");
         setChosen(next);
+        // Other items show, so they are fitted.
+        if (filters.steps) {
+            moved.current = false;
+        }
+    };
+    // A changed filter places the shown items again and fits them, also after the view was moved.
+    const filter = (change: Partial<Filters>): void => {
+        moved.current = false;
+        setFilters({ ...filters, ...change });
     };
     const fit = (): void => {
         const box: DOMRect | undefined = svg.current?.getBoundingClientRect();
@@ -175,7 +196,7 @@ export function GraphView({ repo, graph }: { repo: Repo; graph: FeatureGraph }):
 
     // The pointed item, else the selection, stays bright with what it is linked to.
     const pointed: Selection = hover ? { type: "node", id: hover } : selection;
-    const bright: Set<string> | null = brightItems(graph, pointed);
+    const bright: Set<string> | null = brightItems(visible, pointed);
     const focus: string | null = pointed?.type === "node" ? pointed.id : null;
     const isOn = (e: PlacedEdge): boolean => (pointed?.type === "link" ? e.a.id === pointed.s && e.b.id === pointed.t : e.a.id === focus || e.b.id === focus);
     const labels = ready ? placeLabels(layout.nodes, view, focus, bright) : new Map();
@@ -183,6 +204,28 @@ export function GraphView({ repo, graph }: { repo: Repo; graph: FeatureGraph }):
     return (
         <>
             <div class="rd-features__tools">
+                <label class="rd-features__filter">
+                    Show
+                    <select class="rd-select" value={String(filters.steps)} onChange={(e) => filter({ steps: Number((e.currentTarget as HTMLSelectElement).value) as Steps })}>
+                        <option value="0">Whole graph</option>
+                        <option value="1">1 step around selection</option>
+                        <option value="2">2 steps around selection</option>
+                    </select>
+                </label>
+                <label class="rd-switch">
+                    <input type="checkbox" role="switch" class="rd-switch__input" checked={filters.conceptLinks} onChange={(e) => filter({ conceptLinks: (e.currentTarget as HTMLInputElement).checked })} />
+                    Concept links
+                </label>
+                <label class="rd-features__filter">
+                    Min. epics per feature link
+                    <select class="rd-select" value={String(filters.minEpics)} onChange={(e) => filter({ minEpics: Number((e.currentTarget as HTMLSelectElement).value) })}>
+                        {Array.from({ length: most }, (_, i) => (
+                            <option key={i} value={String(i + 1)}>
+                                {i + 1}
+                            </option>
+                        ))}
+                    </select>
+                </label>
                 <button type="button" class="rd-btn rd-btn--sm" disabled={!ready} onClick={fit}>
                     Fit to view
                 </button>
@@ -271,7 +314,7 @@ export function GraphView({ repo, graph }: { repo: Repo; graph: FeatureGraph }):
                         <span>Bigger = more links</span>
                     </div>
                 </div>
-                <FeaturePanel repo={repo} graph={graph} selection={selection} onSelect={select} />
+                <FeaturePanel repo={repo} graph={graph} selection={selection} onSelect={select} query={query} onQuery={setQuery} />
             </div>
         </>
     );

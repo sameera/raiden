@@ -1,9 +1,10 @@
-// The details panel of the Features page (epic #444, story #450; D12, D15, D16, D18). All text from
+// The details panel of the Features page (epic #444, story #450; D12, D15, D16, D18), with its search field (story #451; D19). All text from
 // issues and concept pages is shown as plain text.
 import type { ComponentChildren, VNode } from "preact";
 import { useLayoutEffect, useRef } from "preact/hooks";
 import type { FeatureGraph, FeatureNode } from "./featuresread.ts";
 import { conceptUrl, epicsOf, historyOf, issueUrl, linkBetween, linkedTo, listingPages, ranked, type Epic, type Link, type Selection } from "./graphdetails.ts";
+import { searchItems } from "./graphfilters.ts";
 import { ExternalLink } from "./links.tsx";
 import type { Repo } from "./repo.tsx";
 
@@ -12,6 +13,9 @@ interface PanelProps {
     graph: FeatureGraph;
     selection: Selection;
     onSelect: (selection: Selection) => void;
+    // The search text. While it has any, the matches show in place of the rest.
+    query: string;
+    onQuery: (query: string) => void;
 }
 
 const count = (n: number, word: string): string => `${n} ${word}${n === 1 ? "" : "s"}`;
@@ -52,6 +56,20 @@ function EpicRow({ repo, epic }: { repo: Repo; epic: Epic }): VNode {
 }
 
 const epicRows = (repo: Repo, epics: Epic[]): VNode[] => epics.map((epic) => <EpicRow key={epic.number} repo={repo} epic={epic} />);
+
+function Matches({ graph, query, onSelect }: PanelProps): VNode {
+    const found = searchItems(graph, query);
+    if (found.length === 0) {
+        return <p class="rd-features__muted">Nothing matches.</p>;
+    }
+    return (
+        <Section title={`${found.length} ${found.length === 1 ? "match" : "matches"}`}>
+            {found.map(({ node, links }) => (
+                <Row key={node.id} node={node} note={count(links, "link")} onSelect={onSelect} />
+            ))}
+        </Section>
+    );
+}
 
 function AllItems({ graph, onSelect }: PanelProps): VNode {
     return (
@@ -159,7 +177,8 @@ function LinkDetails({ repo, graph, link, onSelect }: PanelProps & { link: Link 
 }
 
 export function FeaturePanel(props: PanelProps): VNode {
-    const { graph, selection, onSelect } = props;
+    const { graph, selection, onSelect, query, onQuery } = props;
+    const searching: boolean = query.trim() !== "";
     const panel = useRef<HTMLElement>(null);
     // Each newly selected item is read from its top.
     useLayoutEffect(() => {
@@ -171,12 +190,26 @@ export function FeaturePanel(props: PanelProps): VNode {
     const link: Link | null = selection?.type === "link" ? linkBetween(graph, selection.s, selection.t) : null;
     return (
         <aside ref={panel} class="rd-features__panel" aria-label="Details">
-            {(node || link) && (
-                <button type="button" class="rd-btn rd-btn--sm" onClick={() => onSelect(null)}>
-                    Show all items
-                </button>
+            <input
+                type="search"
+                class="rd-input rd-features__search"
+                placeholder="Search names and aliases"
+                aria-label="Search names and aliases"
+                value={query}
+                onInput={(e) => onQuery((e.currentTarget as HTMLInputElement).value)}
+            />
+            {searching ? (
+                <Matches {...props} />
+            ) : (
+                <>
+                    {(node || link) && (
+                        <button type="button" class="rd-btn rd-btn--sm" onClick={() => onSelect(null)}>
+                            Show all items
+                        </button>
+                    )}
+                    {node ? <Item {...props} node={node} /> : link ? <LinkDetails {...props} link={link} /> : <AllItems {...props} />}
+                </>
             )}
-            {node ? <Item {...props} node={node} /> : link ? <LinkDetails {...props} link={link} /> : <AllItems {...props} />}
         </aside>
     );
 }
