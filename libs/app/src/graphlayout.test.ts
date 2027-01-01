@@ -151,3 +151,26 @@ describe("the names", () => {
         }
     });
 });
+
+describe("placing a newer graph (444:G31)", () => {
+    it("starts every item that stays from its current place, whatever was added or removed (444:G31)", () => {
+        let state: number = 31;
+        const random = (below: number): number => (state = (state * 48271) % 2147483647) % below;
+        const graphOf = (ids: number[]): GraphData => ({ nodes: ids.map((i) => ({ id: `n${i}`, type: "concept", title: `n${i}` })), edges: [] });
+        for (let run = 0; run < 100; run++) {
+            const pick = (): number[] => Array.from({ length: 12 }, (_, i) => i).filter(() => random(2) === 1);
+            const before = createLayout(graphOf(pick()));
+            for (const n of before.nodes) {
+                n.x = random(1000) - 500;
+                n.y = random(1000) - 500;
+            }
+            const ids: number[] = pick();
+            const after = createLayout(graphOf(ids), before);
+            const fresh = createLayout(graphOf(ids));
+            after.nodes.forEach((n, i) => {
+                const was = before.nodes.find((b) => b.id === n.id);
+                expect([n.x, n.y]).toEqual(was ? [was.x, was.y] : [fresh.nodes[i]!.x, fresh.nodes[i]!.y]);
+            });
+        }
+    });
+});

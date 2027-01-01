@@ -42,3 +42,18 @@
 - **Choice:** A line under the title, on every answer that carries a graph, with the time in the person's zone and the `en-US` form the other pages use.
 - **Why:** An empty graph has no picture or toolbar, and D11 still shows its commit and build time.
 - **Refuted alternative:** Beside Fit to view, which an empty graph does not have.
+
+## 2027-01-01 — What a poll that finds a build due does (#449)
+- **Choice:** After a wait, `build-due` with the same graph reads as the other build failing; with a newly kept graph, the page builds as on an opening.
+- **Why:** The page must start no build after another's failed one (G15), but a merge can land after a build that succeeded.
+- **Refuted alternative:** Treat every `build-due` after a wait as a failure.
+
+## 2027-01-01 — The answer for a check that failed (#449)
+- **Choice:** An opening that cannot check answers state `check-failed` with the kept graph, also on a rate limit.
+- **Why:** The kept graph has to stay on the page, and an error response carries none.
+- **Refuted alternative:** An error response, with the page holding the graph from an earlier answer, which a first opening does not have.
+
+## 2027-01-01 — What stays when a newer graph arrives (#449)
+- **Choice:** The drawn picture stays mounted, so the view and the items' places carry over; selection, search and filters do not exist yet and belong in state below the same mount (#450, #451).
+- **Why:** G31 names state that later stories add, including lowering the minimum number of epics.
+- **Refuted alternative:** Build selection and filter state here, which is another story's work.

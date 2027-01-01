@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"log/slog"
 	"net/http"
+	"slices"
 	"time"
 
 	"github.com/raiden/raiden/backend/internal/featuregraph"
@@ -66,8 +67,8 @@ func (b *graphBuild) read(ctx context.Context) (currentRecord, json.RawMessage, 
 	return currentRecord{}, nil, errStore
 }
 
-// run builds a graph unless a usable one is kept. A person without access to what a build reads is
-// told before any claim is taken.
+// run builds a graph unless a usable one is kept and holds every distill merge. A person without
+// access to what a build reads is told before any claim is taken.
 func (b *graphBuild) run(ctx context.Context) (graphAnswer, *syncError) {
 	first, graph, fail := b.read(ctx)
 	switch {
@@ -75,32 +76,48 @@ func (b *graphBuild) run(ctx context.Context) (graphAnswer, *syncError) {
 		return graphAnswer{}, fail
 	case first.claimedByOther(b.id):
 		return graphAnswer{State: stateBuilding, Graph: graph}, nil
-	case graph != nil:
-		return graphAnswer{State: stateCurrent, Graph: graph}, nil
 	}
 
 	now := time.Now()
-	merges, fail := listDistillMerges(ctx, b.gh, b.owner, b.name, b.branch, now.Add(-mergeWindow))
+	var merges []distillMerge
+	var searchFail *syncError
+	if graph == nil {
+		merges, searchFail, fail = listDistillMerges(ctx, b.gh, b.owner, b.name, b.branch, now.Add(-mergeWindow))
+		if fail == nil {
+			fail = searchFail
+		}
+	} else {
+		var due bool
+		due, merges, fail = b.check(ctx, first)
+		switch {
+		case fail == errFileAccess:
+			return accessAnswer(graph, true, false), nil
+		case fail == nil && !due:
+			return graphAnswer{State: stateCurrent, Graph: graph}, nil
+		}
+	}
 	refusedList := fail == errPullAccess
 	if fail != nil && !refusedList {
 		return graphAnswer{}, fail
 	}
+	// The newest commit already contains the older merges.
+	merges = slices.DeleteFunc(merges, func(m distillMerge) bool { return m.MergedAt.Before(now.Add(-mergeWindow)) })
 	// The commit is read even when the list was refused, so the answer can name both.
 	commit, fail := readNewestCommit(ctx, b.gh, b.owner, b.name, b.branch)
 	switch {
 	case fail == errFileAccess:
-		return accessAnswer(nil, true, refusedList), nil
+		return accessAnswer(graph, true, refusedList), nil
 	case fail != nil && fail != errNoCommit:
 		return graphAnswer{}, fail
 	case refusedList:
-		return accessAnswer(nil, false, true), nil
+		return accessAnswer(graph, false, true), nil
 	case fail == errNoCommit:
 		return graphAnswer{State: stateNothing}, nil
 	}
 	commit, marks, fail := b.commitWithMerges(ctx, commit, merges)
 	switch {
 	case fail == errFileAccess:
-		return accessAnswer(nil, true, false), nil
+		return accessAnswer(graph, true, false), nil
 	case fail != nil:
 		return graphAnswer{}, fail
 	}
@@ -114,7 +131,7 @@ func (b *graphBuild) run(ctx context.Context) (graphAnswer, *syncError) {
 		_, graph, fail := b.read(ctx)
 		return graphAnswer{State: stateBuilding, Graph: graph}, fail
 	}
-	answer, fail := b.claimed(ctx, record, commit, now, marks)
+	answer, fail := b.claimed(ctx, first.build, record, commit, now, marks)
 	if fail != nil {
 		// The answer comes last, because Lambda can freeze the process after it.
 		b.abandon(ctx)
@@ -212,11 +229,17 @@ func (b *graphBuild) claim(ctx context.Context, record currentRecord) (currentRe
 	return record, false, errStore
 }
 
-// claimed does the work of a build that holds the turn. record is the current record as read after
-// the claim was saved, and first marks the merges the build's commit holds.
-func (b *graphBuild) claimed(ctx context.Context, record currentRecord, commit string, listedAt time.Time, marks []mergeMark) (graphAnswer, *syncError) {
-	// Another build may have kept a graph since this one first read the record.
-	other, fail := b.keptSince(ctx, record, marks)
+// claimed does the work of a build that holds the turn. was names the graph kept when the build
+// started, record is the current record as read after the claim was saved, and marks are the merges
+// the build's commit was checked against.
+func (b *graphBuild) claimed(ctx context.Context, was string, record currentRecord, commit string, listedAt time.Time, marks []mergeMark) (graphAnswer, *syncError) {
+	// Another build may have kept a graph since this one first read the record. The graph this
+	// build found due is not one.
+	var other json.RawMessage
+	var fail *syncError
+	if record.build != was {
+		other, fail = b.keptSince(ctx, record, marks)
+	}
 	if fail != nil {
 		return graphAnswer{}, fail
 	}

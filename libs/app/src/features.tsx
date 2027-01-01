@@ -1,8 +1,8 @@
-// The Features page (epic #444, story #447): how the repository's features and concepts connect.
-// It loads the graph each time it opens, on Try again and when the repository changes, and writes
-// nothing to GitHub.
+// The Features page (epic #444, stories #447 and #449): how the repository's features and concepts
+// connect. It loads the graph each time it opens, on Try again and when the repository changes, and
+// writes nothing to GitHub. An earlier graph stays on the page while a newer one is on its way.
 import type { VNode } from "preact";
-import { useEffect, useState } from "preact/hooks";
+import { useEffect, useMemo, useState } from "preact/hooks";
 import { Eyebrow } from "./eyebrow.tsx";
 import { loadFeatures, type FeaturesAnswer } from "./featuresread.ts";
 import { GraphStamp } from "./featurestamp.tsx";
@@ -19,30 +19,44 @@ export const FEATURE_MESSAGES = {
     files: `Raiden needs read-only access to this repository's files. ${APPROVE}`,
     pulls: `Raiden needs read-only access to this repository's pull requests. ${APPROVE}`,
     both: `Raiden needs read-only access to this repository's files and pull requests. ${APPROVE}`,
+    newerBuilding: "A newer graph is being built.",
+    newerFailed: "A newer graph could not be built. The next opening tries again.",
+    checkFailed: "Raiden could not check for a newer graph. The next opening tries again.",
     nothing: "Nothing to show yet.",
     empty: "Nothing to show yet. This page updates after the next distill merge.",
 } as const;
 
 // The answer for the current repository and person. An answer for an earlier repository, person or
-// attempt reads as loading.
+// attempt reads as loading, also after a return to it.
 function useFeatures(live: LiveSource, repo: Repo | null, attempt: number): FeaturesAnswer | null {
     const key: string = JSON.stringify([live.login, repo?.owner, repo?.name, attempt]);
-    const [state, setState] = useState<{ key: string; answer: FeaturesAnswer } | null>(null);
+    // A new object for each change, so that only this load's answers show.
+    const load: object = useMemo(() => ({}), [live.gateway, key]);
+    const [state, setState] = useState<{ load: object; answer: FeaturesAnswer } | null>(null);
     useEffect(() => {
         if (!repo) {
             return;
         }
         let active = true;
-        void loadFeatures(live.gateway, repo, (answer: FeaturesAnswer) => {
+        const show = (answer: FeaturesAnswer): void => {
             if (active) {
-                setState({ key, answer });
+                setState({ load, answer });
             }
-        });
+        };
+        void loadFeatures(live.gateway, repo, show, () => active);
         return () => {
             active = false;
         };
-    }, [live.gateway, key]);
-    return state !== null && state.key === key ? state.answer : null;
+    }, [load]);
+    return state !== null && state.load === load ? state.answer : null;
+}
+
+// The access message. Beside an earlier graph it also says which of the check and the build failed.
+function accessMessage(answer: FeaturesAnswer & { during?: "check" | "build" }, access: string): string {
+    if (!answer.graph) {
+        return access;
+    }
+    return `${answer.during === "build" ? "A newer graph could not be built." : "Raiden could not check for a newer graph."} ${access}`;
 }
 
 function messageFor(answer: FeaturesAnswer | null): string | null {
@@ -52,13 +66,15 @@ function messageFor(answer: FeaturesAnswer | null): string | null {
         case "current":
             return answer.graph?.nodes.length ? null : FEATURE_MESSAGES.empty;
         case "building":
-            return FEATURE_MESSAGES.building;
+            return answer.graph ? FEATURE_MESSAGES.newerBuilding : FEATURE_MESSAGES.building;
         case "failed":
-            return FEATURE_MESSAGES.failed;
+            return answer.graph ? FEATURE_MESSAGES.newerFailed : FEATURE_MESSAGES.failed;
+        case "check-failed":
+            return FEATURE_MESSAGES.checkFailed;
         case "missing-file-access":
-            return answer.alsoMissingPullAccess ? FEATURE_MESSAGES.both : FEATURE_MESSAGES.files;
+            return accessMessage(answer, answer.alsoMissingPullAccess ? FEATURE_MESSAGES.both : FEATURE_MESSAGES.files);
         case "missing-pull-request-access":
-            return FEATURE_MESSAGES.pulls;
+            return accessMessage(answer, FEATURE_MESSAGES.pulls);
         case "nothing-to-show":
             return FEATURE_MESSAGES.nothing;
     }
@@ -78,7 +94,7 @@ export function FeaturesPage({ live }: { live: LiveSource }): VNode {
             {repo && answer?.graph && <GraphStamp repo={repo} graph={answer.graph} />}
             {/* The region stays, so a screen reader hears each new message. */}
             <div role="status">{message && <p class="rd-features__status">{message}</p>}</div>
-            {answer?.state === "failed" && (
+            {answer?.state === "failed" && !answer.graph && (
                 <button type="button" class="rd-btn rd-features__retry" onClick={() => setAttempt(attempt + 1)}>
                     Try again
                 </button>

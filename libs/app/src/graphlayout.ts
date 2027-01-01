@@ -73,11 +73,15 @@ export function edgeWidth(epics: number | undefined): number {
     return epics === undefined ? 1 : 1 + (epics - 1) * 0.9;
 }
 
-export function createLayout(graph: GraphData): Layout {
+// Each item starts at a place fixed by its position in the list, or, when `from` has it, where it
+// is there.
+export function createLayout(graph: GraphData, from?: Layout): Layout {
+    const places: Map<string, PlacedNode> = new Map(from?.nodes.map((n) => [n.id, n]));
     const nodes: PlacedNode[] = graph.nodes.map((n, i) => {
         const turn: number = i * 2.39996;
         const distance: number = 24 * Math.sqrt(i + 1);
-        return { ...n, links: 0, r: 0, x: distance * Math.cos(turn), y: distance * Math.sin(turn), vx: 0, vy: 0 };
+        const was: PlacedNode | undefined = places.get(n.id);
+        return { ...n, links: 0, r: 0, x: was?.x ?? distance * Math.cos(turn), y: was?.y ?? distance * Math.sin(turn), vx: 0, vy: 0 };
     });
     const byId: Map<string, PlacedNode> = new Map(nodes.map((n) => [n.id, n]));
     const edges: PlacedEdge[] = [];

@@ -12,8 +12,8 @@ import (
 
 // The request for a repository's feature graph (epic #444, stories #445 and #446; D4, D7, D8).
 // GitHub is asked, as the caller, whether they can read the repository before any record of the
-// graph is read. An opening returns the kept graph and saves nothing. A request with "build" set
-// builds the graph when no usable one is kept.
+// graph is read. An opening returns the kept graph, says whether a build is due and saves nothing.
+// A request with "build" set builds the graph when one is due.
 
 const (
 	stateCurrent           = "current"
@@ -22,6 +22,7 @@ const (
 	stateMissingFileAccess = "missing-file-access"
 	stateMissingPullAccess = "missing-pull-request-access"
 	stateNothing           = "nothing-to-show"
+	stateCheckFailed       = "check-failed"
 )
 
 // graphAnswer is what an opening or a build answers.
@@ -129,7 +130,7 @@ func (h *Handler) openGraph(ctx context.Context, gh *graphClient, owner, name st
 	case record.claimedByOther(b.id):
 		return graphAnswer{State: stateBuilding, Graph: graph}, nil
 	case graph != nil:
-		return graphAnswer{State: stateCurrent, Graph: graph}, nil
+		return b.opened(ctx, record, graph), nil
 	}
 	// With no graph kept, the newest commit is the build's first file read.
 	switch _, fail := readNewestCommit(ctx, gh, owner, name, b.branch); fail {
@@ -140,6 +141,23 @@ func (h *Handler) openGraph(ctx context.Context, gh *graphClient, owner, name st
 	default:
 		return graphAnswer{}, fail
 	}
+}
+
+// opened answers an opening that has a kept graph, which shows whatever the check gives.
+func (b *graphBuild) opened(ctx context.Context, record currentRecord, graph json.RawMessage) graphAnswer {
+	due, _, fail := b.check(ctx, record)
+	switch {
+	case fail == errFileAccess:
+		return accessAnswer(graph, true, false)
+	case fail == errPullAccess:
+		return accessAnswer(graph, false, true)
+	case fail != nil:
+		slog.InfoContext(ctx, "failed to check for newer distill merges", "cause", fail.cause)
+		return graphAnswer{State: stateCheckFailed, Graph: graph}
+	case due:
+		return graphAnswer{State: stateBuildDue, Graph: graph}
+	}
+	return graphAnswer{State: stateCurrent, Graph: graph}
 }
 
 func (h *Handler) buildGraph(ctx context.Context, gh *graphClient, owner, name string) (graphAnswer, *syncError) {

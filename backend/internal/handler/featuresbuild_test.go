@@ -39,6 +39,11 @@ type fakeMerge struct {
 	age         time.Duration
 }
 
+func (m fakeMerge) pull(number int) map[string]any {
+	at := time.Now().Add(-m.age).UTC().Format(time.RFC3339)
+	return map[string]any{"number": number, "head": map[string]string{"ref": m.branch}, "merged_at": at, "updated_at": at, "merge_commit_sha": m.sha}
+}
+
 // buildGitHub is a repository as GitHub answers it during an opening and a build.
 type buildGitHub struct {
 	repo    reply
@@ -47,7 +52,8 @@ type buildGitHub struct {
 	pulls   *reply
 	merges  []fakeMerge
 	search  reply
-	compare map[string]reply // by the merge commit; without one the commit contains the merge
+	singles map[int]fakeMerge // pull requests read one at a time, by number
+	compare map[string]reply  // by the merge commit; without one the commit contains the merge
 	pages   map[string]string
 	issues  map[string][]featuregraph.Issue // by label
 	graphql *reply
@@ -103,11 +109,14 @@ func (g *buildGitHub) serve(w http.ResponseWriter, r *http.Request) {
 			break
 		}
 		list := []map[string]any{}
-		for _, m := range g.merges {
-			at := time.Now().Add(-m.age).UTC().Format(time.RFC3339)
-			list = append(list, map[string]any{"head": map[string]string{"ref": m.branch}, "merged_at": at, "updated_at": at, "merge_commit_sha": m.sha})
+		for i, m := range g.merges {
+			list = append(list, m.pull(i+1))
 		}
 		b, _ := json.Marshal(list)
+		a = reply{status: 200, body: string(b)}
+	case strings.Contains(path, "/pulls/"):
+		n, _ := strconv.Atoi(path[strings.LastIndex(path, "/")+1:])
+		b, _ := json.Marshal(g.singles[n].pull(n))
 		a = reply{status: 200, body: string(b)}
 	case strings.Contains(path, "/compare/"):
 		_, pair, _ := strings.Cut(path, "/compare/")

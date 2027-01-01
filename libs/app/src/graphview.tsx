@@ -21,25 +21,28 @@ interface Drag {
 const count = (n: number, word: string): string => `${n} ${word}${n === 1 ? "" : "s"}`;
 const linkKey = (e: PlacedEdge): string => `${e.a.id} ${e.b.id}`;
 
-// Places the items in short slices, so the page stays usable meanwhile.
+// Places the items in short slices, so the page stays usable meanwhile. A newer graph starts its
+// items from their current places, and the earlier picture shows until it is placed (D17).
 function usePlacing(graph: GraphData): { layout: Layout; ready: boolean } {
-    const layout: Layout = useMemo(() => createLayout(graph), [graph]);
     const [placed, setPlaced] = useState<Layout | null>(null);
+    const shown = useRef<Layout | null>(null);
+    shown.current = placed;
+    const next: Layout = useMemo(() => createLayout(graph, shown.current ?? undefined), [graph]);
     useEffect(() => {
         let done: number = 0;
         let timer: ReturnType<typeof setTimeout>;
         const slice = (): void => {
-            done = settle(layout, done, shortSlices, () => performance.now());
+            done = settle(next, done, shortSlices, () => performance.now());
             if (done < SETTLE_STEPS) {
                 timer = setTimeout(slice, 0);
             } else {
-                setPlaced(layout);
+                setPlaced(next);
             }
         };
         timer = setTimeout(slice, 0);
         return () => clearTimeout(timer);
-    }, [layout]);
-    return { layout, ready: placed === layout };
+    }, [next]);
+    return { layout: placed ?? next, ready: placed !== null };
 }
 
 export function GraphView({ graph }: { graph: GraphData }): VNode {
@@ -61,7 +64,10 @@ export function GraphView({ graph }: { graph: GraphData }): VNode {
         if (!ready) {
             return;
         }
-        fit();
+        // A view the person has moved stays, also when a newer graph is placed.
+        if (!moved.current) {
+            fit();
+        }
         // A resize keeps the person's pan and zoom once they have moved the view (D12).
         const resized = (): void => {
             if (!moved.current) {

@@ -83,7 +83,8 @@ type distillMerge struct {
 }
 
 type pullRequest struct {
-	Head struct {
+	Number int `json:"number"`
+	Head   struct {
 		Ref string `json:"ref"`
 	} `json:"head"`
 	MergedAt  *time.Time `json:"merged_at"`
@@ -118,15 +119,16 @@ func getPulls(ctx context.Context, gh *graphClient, path string, out any) *syncE
 
 // listDistillMerges gives the distill merges into the branch since the time, latest first. It reads
 // the pull requests closed into the branch that were updated last. When they do not reach back far
-// enough, GitHub's search adds the merged distill pull requests.
-func listDistillMerges(ctx context.Context, gh *graphClient, owner, name, branch string, since time.Time) ([]distillMerge, *syncError) {
+// enough, GitHub's search adds the merged distill pull requests. When only the search fails, it
+// gives what the list showed and that failure as searchFail.
+func listDistillMerges(ctx context.Context, gh *graphClient, owner, name, branch string, since time.Time) (out []distillMerge, searchFail, fail *syncError) {
 	var pulls []pullRequest
 	path := repoPath(owner, name) + "/pulls?state=closed&sort=updated&direction=desc&per_page=" + strconv.Itoa(listPage) + "&base=" + url.QueryEscape(branch)
 	if fail := getPulls(ctx, gh, path, &pulls); fail != nil {
-		return nil, fail
+		return nil, nil, fail
 	}
-	var out []distillMerge
 	seen := map[string]bool{}
+	listed := map[int]bool{}
 	add := func(p pullRequest) *syncError {
 		m, ok := p.merge(since)
 		switch {
@@ -140,11 +142,12 @@ func listDistillMerges(ctx context.Context, gh *graphClient, owner, name, branch
 		return nil
 	}
 	for _, p := range pulls {
+		listed[p.Number] = true
 		if fail := add(p); fail != nil {
-			return nil, fail
+			return nil, nil, fail
 		}
 	}
-	if len(pulls) == listPage && !pulls[listPage-1].UpdatedAt.Before(since) {
+	search := func() *syncError {
 		query := "repo:" + owner + "/" + name + " is:pr is:merged base:" + branch + " head:" + distillPrefix +
 			" merged:>=" + since.UTC().Format(time.RFC3339)
 		var found struct {
@@ -154,22 +157,32 @@ func listDistillMerges(ctx context.Context, gh *graphClient, owner, name, branch
 			} `json:"items"`
 		}
 		if fail := getPulls(ctx, gh, "/search/issues?per_page="+strconv.Itoa(listPage)+"&q="+url.QueryEscape(query), &found); fail != nil {
-			return nil, fail
-		}
-		if found.Incomplete {
-			return nil, errGitHub
+			return fail
 		}
 		// Search gives no merge commit, so each one found only there is read.
 		for _, item := range found.Items {
+			if listed[item.Number] {
+				continue
+			}
 			var p pullRequest
 			if fail := getPulls(ctx, gh, repoPath(owner, name)+"/pulls/"+strconv.Itoa(item.Number), &p); fail != nil {
-				return nil, fail
+				return fail
 			}
 			if fail := add(p); fail != nil {
-				return nil, fail
+				return fail
 			}
+		}
+		if found.Incomplete {
+			return errGitHub
+		}
+		return nil
+	}
+	if len(pulls) == listPage && !pulls[listPage-1].UpdatedAt.Before(since) {
+		searchFail = search()
+		if searchFail == errPullAccess {
+			return nil, nil, errPullAccess
 		}
 	}
 	slices.SortStableFunc(out, func(a, b distillMerge) int { return b.MergedAt.Compare(a.MergedAt) })
-	return out, nil
+	return out, searchFail, nil
 }

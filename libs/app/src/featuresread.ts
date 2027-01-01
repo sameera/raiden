@@ -1,6 +1,7 @@
-// The read of a repository's feature graph (epic #444, story #447). The page asks Raiden's backend
-// for the kept graph, and asks a second time, to build one, when the backend says a build is due
-// (D4). The graph is held only by the page that asked for it.
+// The read of a repository's feature graph (epic #444, stories #447 and #449). The page asks
+// Raiden's backend for the kept graph, and asks a second time, to build one, when the backend says
+// a build is due. While another build runs it asks for the state again (D4). The graph is held only
+// by the page that asked for it (D17).
 import type { GitHubResult } from "@raiden/shared";
 import type { GitHubGateway } from "./gateway.ts";
 import { isRecord } from "./backlogload.ts";
@@ -8,20 +9,23 @@ import type { GraphData, GraphEdge, GraphNode } from "./graphlayout.ts";
 import type { Repo } from "./repo.tsx";
 
 export const FEATURES_PATH: string = "/features/graph";
+// How long the page waits before it asks again while a build runs.
+export const ASK_AGAIN_MS: number = 3000;
 
 export interface FeatureGraph extends GraphData {
     commit: string;
     builtAt: string;
 }
 
-export type FeaturesState = "current" | "building" | "nothing-to-show" | "missing-file-access" | "missing-pull-request-access";
+export type FeaturesState = "current" | "building" | "check-failed" | "nothing-to-show" | "missing-file-access" | "missing-pull-request-access";
 
 export type FeaturesAnswer =
-    | { state: FeaturesState; graph?: FeatureGraph; alsoMissingPullAccess?: boolean }
+    // `during` names the request that gave the answer: a check for newer merges, or a build.
+    | { state: FeaturesState; graph?: FeatureGraph; alsoMissingPullAccess?: boolean; during?: "check" | "build" }
     | { state: "failed"; graph?: FeatureGraph };
 
 const FAILED: FeaturesAnswer = { state: "failed" };
-const STATES: readonly string[] = ["current", "build-due", "building", "nothing-to-show", "missing-file-access", "missing-pull-request-access"];
+const STATES: readonly string[] = ["current", "build-due", "building", "check-failed", "nothing-to-show", "missing-file-access", "missing-pull-request-access"];
 
 function isNode(value: unknown): value is GraphNode {
     return isRecord(value) && typeof value.id === "string" && typeof value.title === "string" && (value.type === "feature" || value.type === "concept");
@@ -66,29 +70,59 @@ async function ask(gateway: GitHubGateway, repo: Repo, build: boolean): Promise<
     return { state, graph: read ?? undefined, alsoMissingPullAccess: alsoMissing === "pull-request-access" };
 }
 
-const answerOf = (reply: Reply, graph: FeatureGraph | undefined): FeaturesAnswer => ({
-    state: reply.state as FeaturesState,
-    graph,
-    alsoMissingPullAccess: reply.alsoMissingPullAccess,
-});
+// Opens the repository's graph. `show` gets each answer as it comes. The page waits and asks again
+// while a build runs, for as long as `active` says it is still open.
+export async function loadFeatures(gateway: GitHubGateway, repo: Repo, show: (answer: FeaturesAnswer) => void, active: () => boolean = () => true): Promise<void> {
+    let held: FeatureGraph | undefined;
+    // The same graph stays the same object, so the picture is not placed again.
+    const keep = (graph: FeatureGraph | undefined): FeatureGraph | undefined => {
+        if (graph && (graph.commit !== held?.commit || graph.builtAt !== held.builtAt)) {
+            held = graph;
+        }
+        return held;
+    };
+    const answer = (reply: Reply, during: "check" | "build"): void =>
+        show({ state: reply.state as FeaturesState, graph: keep(reply.graph), alsoMissingPullAccess: reply.alsoMissingPullAccess, during });
 
-// Opens the repository's graph. `show` gets each answer as it comes: when a build is due, first
-// that one is being built, then what the build answered.
-export async function loadFeatures(gateway: GitHubGateway, repo: Repo, show: (answer: FeaturesAnswer) => void): Promise<void> {
-    const opened: Reply | null = await ask(gateway, repo, false);
-    if (!opened) {
-        show(FAILED);
-        return;
+    let reply: Reply | null = await ask(gateway, repo, false);
+    let waited: boolean = false;
+    for (;;) {
+        if (!reply) {
+            show(held ? { state: "check-failed", graph: held } : FAILED);
+            return;
+        }
+        const before: FeatureGraph | undefined = held;
+        const graph: FeatureGraph | undefined = keep(reply.graph);
+        if (reply.state === "building") {
+            show({ state: "building", graph });
+            await new Promise<void>((done) => setTimeout(done, ASK_AGAIN_MS));
+            if (!active()) {
+                return;
+            }
+            waited = true;
+            reply = await ask(gateway, repo, false);
+            continue;
+        }
+        if (reply.state !== "build-due") {
+            answer(reply, "check");
+            return;
+        }
+        // A build still due after a wait, with nothing new kept, means that build failed. The
+        // page starts none by itself.
+        if (waited && graph === before) {
+            show({ state: "failed", graph });
+            return;
+        }
+        show({ state: "building", graph });
+        const built: Reply | null = await ask(gateway, repo, true);
+        if (!built || built.state === "build-due") {
+            show({ state: "failed", graph });
+            return;
+        }
+        if (built.state !== "building") {
+            answer(built, "build");
+            return;
+        }
+        reply = built;
     }
-    if (opened.state !== "build-due") {
-        show(answerOf(opened, opened.graph));
-        return;
-    }
-    show({ state: "building", graph: opened.graph });
-    const built: Reply | null = await ask(gateway, repo, true);
-    if (!built || built.state === "build-due") {
-        show({ state: "failed", graph: opened.graph });
-        return;
-    }
-    show(answerOf(built, built.graph ?? opened.graph));
 }
