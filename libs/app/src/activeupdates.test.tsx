@@ -139,7 +139,8 @@ describe("epic groups", () => {
         const many: FakeIssue[] = Array.from({ length: 1100 }, (_, n) => issue(100 + n, { parent: 5 }));
         await open(fakeSprintGitHub(world({ issues: [EPIC, ...many] })));
         expect(rowsOf(5).length).toBe(1100);
-    });
+        // Drawing 1,100 rows takes over 15 seconds on a busy machine.
+    }, 60000);
 });
 
 describe("updates on a row", () => {

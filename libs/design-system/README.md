@@ -45,6 +45,7 @@ Two themes, `light` and `dark`, follow GitHub's color mode. Every token is prefi
 - **Accent:** `rd-accent` for links and the focus ring, as on GitHub.
 - **Status:** `rd-success` done or met, `rd-attention` at risk or `needs-design`, `rd-danger` blocked or missed, `rd-done` closed or approved. Each has a `-muted` ground for pills; status text on its own muted ground meets 4.5:1 in both themes.
 - **Hierarchy:** `rd-epic` magenta, `rd-story` (aliases `rd-accent`), `rd-decision` orange, each with a `-muted` ground for unfilled bar segments.
+- **Feature graph:** `rd-feature` and `rd-concept`. On the Features page a rounded square is a feature and a circle is a concept. Elsewhere a square is a decision record and a circle is a story, so the graph's legend names both.
 
 Compared to GitHub's palette, Raiden's hues are more saturated, and dark-mode neutrals lean slightly blue-black for a cooler, deeper ground.
 
