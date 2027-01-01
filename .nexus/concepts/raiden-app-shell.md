@@ -1,8 +1,8 @@
 ---
 title: Raiden App Shell
 aliases: [raiden app, raiden pages frame]
-touches: [raiden-banner, raiden-page-host, grooming-backlog-view, raiden-web-view, raiden-sidebar, github-client, repository-context, web-view-sign-out, live-backlog, grooming-sprint-bands, framed-web-view, roadmap-timeline, raiden-project-indicator, all-projects-view, picker-excluded-projects, web-view-sign-in-record, issue-sheet-width]
-last_updated_by: "#363"
+touches: [raiden-banner, raiden-page-host, grooming-backlog-view, raiden-web-view, raiden-sidebar, github-client, repository-context, web-view-sign-out, live-backlog, grooming-sprint-bands, framed-web-view, roadmap-timeline, raiden-project-indicator, all-projects-view, picker-excluded-projects, web-view-sign-in-record, issue-sheet-width, features-page]
+last_updated_by: "#444"
 status: active
 verification: verified
 ---
@@ -51,6 +51,7 @@ Reusable controls go into the design system, each with its own guideline page: s
 - [picker-excluded-projects](picker-excluded-projects.md) — the shell reads the exclusions, gives the menu the shortened list, and draws the project list in Settings.
 - [web-view-sign-in-record](web-view-sign-in-record.md) — the shell shows only the sign-in screen until a person is signed in, then the username or, in the web view, the avatar and menu.
 - [issue-sheet-width](issue-sheet-width.md) — the shell holds the Issue View sheet's width and stores it with the other Grooming widths.
+- [features-page](features-page.md) — the shell shows this page to a signed-in person when its sidebar item is selected, and gives it the gateway.
 
 ## Decision Log
 
@@ -109,3 +110,6 @@ The sign-in screen and the signed-in account display moved from github-sign-in t
 
 ### 2026-12-25 — #363 — Reciprocal link from issue-sheet-width
 The shell's link about the sheet's width moved from grooming-issue-sheet to issue-sheet-width, which now holds the width.
+
+### 2027-01-01 — #444 — Reciprocal link from features-page
+The shell now shows the Features page to a signed-in person. Without a live connection, a sign-in note shows in its place.
