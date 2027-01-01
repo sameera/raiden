@@ -278,7 +278,7 @@ func TestMembersRuleLeavesTheRestAsItWas(t *testing.T) {
 				asked = append(asked, strings.NewReplacer("- **", "", ":**", "").Replace(line))
 			}
 		}
-		want := []string{"Issues Read and write", "Projects Read-only", "Metadata Read-only", "Pull requests Read-only",
+		want := []string{"Issues Read and write", "Projects Read-only", "Metadata Read-only", "Pull requests Read-only", "Contents Read-only",
 			"Members Read-only", "Projects Read and write", "Issues Read-only", "Metadata Read-only"}
 		if !slices.Equal(asked, want) {
 			t.Errorf("the Apps ask for %q", asked)

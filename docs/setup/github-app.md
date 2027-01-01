@@ -14,6 +14,13 @@ register the App.
    - **Projects:** Read-only
    - **Metadata:** Read-only
    - **Pull requests:** Read-only
+   - **Contents:** Read-only
+
+   Contents read-only lets Raiden read a repository's concept pages in `.nexus/concepts/` for the feature graph. It
+   lets Raiden change no file. GitHub offers no permission for one folder, so a sign-in through this App can read every
+   file that person can read in the repositories where the App is installed, source code included. Raiden itself reads
+   only the newest commit, the concept pages and comparisons of two commits. A public repository can be read without
+   this permission.
 
    Pull requests read-only lets the Active Sprint page show that an issue is In review. It lets Raiden change no pull
    request.
@@ -81,6 +88,12 @@ A user token reaches only repositories where the App is **installed**. On any ot
 
 When you add a permission to an App that is already installed, GitHub asks each
 organization's owner to approve the new permission. It does not apply to an organization until its owner approves.
+
+**Upgrading a deployment set up before the feature graph.** Add the repository **Contents** entry, set to Read-only, on
+the main App only. Each organization's owner must approve the new permission. After that, every person must sign out and
+sign in again, so their token carries it. While you are there, check that **Pull requests** is Read-only. Nothing else
+in the App changes, and no write permission is added. Until then, Raiden answers a request for a private repository's
+feature graph with missing file access, and every other page works as before.
 
 **Upgrading a deployment set up before Active Sprint showed status badges.** Add the repository **Pull requests**
 entry, set to Read-only. Each organization's owner must approve the new permission. After that, every person must sign
@@ -175,6 +188,10 @@ asks GitHub, as the user, who owns the repository and what role the user has, an
 project in Raiden only for a user-account owner and the maintain or admin role. It writes one record to Raiden's table
 and nothing to GitHub.
 
+A request for a repository's feature graph is `POST /features/graph`. The backend asks GitHub, as the user, for the
+repository and then for the newest commit of its default branch, and says when Raiden may not read the repository's
+files. It writes nothing to Raiden's table and nothing to GitHub.
+
 When a Raiden page opens, the repository changes or someone signs in, the page sends `POST /grooming/choice`. The
 backend asks GitHub, as the user, whether the user can read the repository, and answers only whether the repository is on
 a Raiden Project. The answer decides the Raiden Project indicator beside the repository name. The request writes nothing
@@ -224,7 +241,7 @@ a second partition per repository, which Grooming never reads or writes. See [Sa
 | `dynamodb:DeleteItem` | Deletes a sprint or milestone that GitHub no longer has, or a cleared sprint goal |
 
 **The request header.** The browser sends the signed-in user's GitHub token on the data request, in the
-`authorization` header. The backend answers the cross-origin preflight for `/grooming/sync`, `/grooming/switch`, `/grooming/choice`, `/grooming/records`, `/grooming/goal`, `/grooming/move`, `/grooming/order`, `/grooming/sprint` and `/grooming/milestone` itself, and allows the
+`authorization` header. The backend answers the cross-origin preflight for `/grooming/sync`, `/grooming/switch`, `/grooming/choice`, `/grooming/records`, `/grooming/goal`, `/grooming/move`, `/grooming/order`, `/grooming/sprint`, `/grooming/milestone` and `/features/graph` itself, and allows the
 `content-type` and `authorization` headers for the origins in `RAIDEN_ALLOWED_ORIGINS` only. If API Gateway handles
 CORS for you instead, allow the `authorization` header there too. The backend never stores, logs or returns the token.
 
