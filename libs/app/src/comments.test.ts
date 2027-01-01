@@ -227,4 +227,21 @@ describe("reading the comments (story #439)", () => {
             expect(after.comments.length).toBe(viewer === keptViewer(kept) ? 1 : 0);
         }
     });
+
+    it("replaces a refreshed issue where it stands and drops none (438:G38)", () => {
+        const next: () => number = lcg(38);
+        for (let i = 0; i < 200; i++) {
+            let kept: KeptComments = new Map();
+            const count: number = 1 + Math.floor(next() * KEPT_LIMIT);
+            for (let n = 0; n < count; n++) {
+                kept = keepRead(kept, `I_${n}`, { ...newRead(), status: "done", viewer: "U_ada" });
+            }
+            const order: string[] = [...kept.keys()];
+            const id: string = order[Math.floor(next() * order.length)]!;
+            const read: CommentsRead = { ...newRead(), status: "done", viewer: "U_ada", total: i };
+            const after: KeptComments = keepRead(kept, id, read);
+            expect([...after.keys()]).toEqual(order);
+            expect(after.get(id)).toBe(read);
+        }
+    });
 });

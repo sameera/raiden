@@ -171,7 +171,7 @@ describe("the Comments tab (story #439)", () => {
         expect(text()).not.toContain("No comments yet");
         answers = [pageOf([])];
         await click(button("Try again")!);
-        expect(text()).toBe("No comments yet");
+        expect(text()).toBe("RefreshNo comments yet");
     });
 
     it("shows each answer as it arrives and says above and below that the list is not complete (438:G8, 438:G9, 438:G16)", async () => {

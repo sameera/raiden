@@ -1,14 +1,19 @@
 // The Comments tab of the Issue View sheet (epic #438, story #439). The read starts the first time
 // the lead opens the tab. Names, dates and reasons show as plain text, and each comment's HTML is
 // cleaned on its own, so one comment's markup cannot reach another. A finished read is kept, and shows
-// again with no request (story #440).
+// again with no request (story #440). A refresh reads a finished list again out of sight, and swaps
+// it only when all of it has arrived (story #441).
 import type { VNode } from "preact";
 import { useEffect, useMemo, useRef, useState } from "preact/hooks";
 import { cleanBody } from "./cleanbody.ts";
+import { watchImages } from "./commentimages.ts";
 import { applyAnswer, keepRead, keptViewer, loadCommentPage, newRead, resumeRead, type CommentsFailure, type CommentsRead, type IssueComment, type KeptComments } from "./comments.ts";
 import type { GitHubGateway } from "./gateway.ts";
 import { formatDate } from "./history.ts";
 import { localToday } from "./progress.ts";
+
+// A refresh under way, or why the last one failed.
+type Refresh = "reading" | CommentsFailure | null;
 
 // The time the sheet shows one issue to one person (D3). A tab or layout change keeps it.
 interface Visit {
@@ -17,11 +22,12 @@ interface Visit {
     // The issue the tab was opened for, by its permanent identity.
     issueId: string | null;
     read: CommentsRead | null;
+    refresh: Refresh;
     // False once the signed-in person changed since the read started, also when they come back.
     same: () => boolean;
 }
 
-const startVisit = (of: object | null, person: string | undefined): Visit => ({ of, person, issueId: null, read: null, same: () => true });
+const startVisit = (of: object | null, person: string | undefined): Visit => ({ of, person, issueId: null, read: null, refresh: null, same: () => true });
 
 // The kept list and the person it belongs to.
 interface Kept {
@@ -39,6 +45,9 @@ export interface IssueComments {
     open: (issueId: string | null) => void;
     // Continues a failed read.
     retry: () => void;
+    refresh: Refresh;
+    // Reads a finished list again.
+    reread: () => void;
 }
 
 // `of` stands for the issue the sheet shows: a new one stops the read and drops it, and so does
@@ -69,44 +78,67 @@ export function useIssueComments(gateway: GitHubGateway | undefined, of: object 
         },
         [],
     );
-    const run = async (issueId: string | null, from: CommentsRead): Promise<void> => {
+    // Reads the pages of `issueId` that follow `from`, and keeps the read once it is finished. It
+    // returns null once the visit or the person is no longer the one it was started for. `onPage`
+    // hears of the read after each answer.
+    const readPages = async (issueId: string, from: CommentsRead, onPage: (read: CommentsRead) => void = () => undefined): Promise<CommentsRead | null> => {
         let read: CommentsRead = from;
         // A later read of the same visit has its own watch, which ends this one.
         const same: () => boolean = visit.same;
         const current = (): boolean => held.current === visit && visit.same === same && same();
+        // One page at a time, checked before each request and on each answer.
+        while (read.status === "reading" && current()) {
+            const answer = await loadCommentPage(gateway!, issueId, read.marker);
+            if (!current()) {
+                return null;
+            }
+            read = applyAnswer(read, answer);
+            if (read.why === "person") {
+                visit.read = null;
+                visit.refresh = null;
+                kept.current = null;
+                onPerson();
+                return null;
+            }
+            if (read.status === "done") {
+                // An issue already kept is replaced where it stands.
+                const list: Kept = keptNow();
+                list.reads = keepRead(list.reads, issueId, read);
+            }
+            onPage(read);
+        }
+        return read;
+    };
+    // A first read shows each page as it arrives.
+    const run = async (issueId: string | null, from: CommentsRead): Promise<void> => {
         const show = (next: CommentsRead): void => {
-            read = next;
             visit.read = next;
             redraw();
         };
-        show(read);
+        show(from);
         if (!gateway || issueId === null) {
-            show({ ...read, status: "failed", why: "other" });
+            show({ ...from, status: "failed", why: "other" });
             return;
         }
-        // One page at a time, checked before each request and on each answer.
-        while (read.status === "reading" && current()) {
-            const answer = await loadCommentPage(gateway, issueId, read.marker);
-            if (!current()) {
-                return;
-            }
-            const next: CommentsRead = applyAnswer(read, answer);
-            if (next.why === "person") {
-                visit.read = null;
-                kept.current = null;
-                onPerson();
-                return;
-            }
-            if (next.status === "done") {
-                const list: Kept = keptNow();
-                list.reads = keepRead(list.reads, issueId, next);
-            }
-            show(next);
+        await readPages(issueId, from, show);
+    };
+    // A refresh shows nothing until it is finished, and one that fails changes only the message (D11).
+    const runRefresh = async (issueId: string, viewer: string | null): Promise<void> => {
+        visit.refresh = "reading";
+        redraw();
+        const read: CommentsRead | null = await readPages(issueId, { ...newRead(), viewer });
+        if (read?.status === "done") {
+            visit.read = read;
+            visit.refresh = null;
+        } else if (read?.status === "failed") {
+            visit.refresh = read.why ?? "other";
         }
+        redraw();
     };
     return {
         visit,
         read: visit.same() ? visit.read : null,
+        refresh: visit.same() ? visit.refresh : null,
         open(issueId: string | null): void {
             if (visit.read && visit.same()) {
                 return;
@@ -128,6 +160,11 @@ export function useIssueComments(gateway: GitHubGateway | undefined, of: object 
                 void run(visit.issueId, resumeRead(visit.read));
             }
         },
+        reread(): void {
+            if (visit.read?.status === "done" && visit.refresh !== "reading" && visit.issueId !== null && visit.same()) {
+                void runRefresh(visit.issueId, visit.read.viewer);
+            }
+        },
     };
 }
 
@@ -141,12 +178,16 @@ const WHY: Record<CommentsFailure, string> = {
 };
 
 // The comment's cleaned HTML, or a note when cleaning leaves no text and no image.
-function CommentBody({ html }: { html: string }): VNode {
+// A new answer's comment is drawn again even when its HTML is the same, so a refresh brings a failed
+// image back.
+function CommentBody({ comment }: { comment: IssueComment }): VNode {
     const host = useRef<HTMLDivElement>(null);
-    const cleaned: DocumentFragment = useMemo(() => cleanBody(html, document), [html]);
+    const cleaned: DocumentFragment = useMemo(() => cleanBody(comment.html, document), [comment]);
     const empty: boolean = useMemo(() => (cleaned.textContent ?? "").trim() === "" && !cleaned.querySelector("img"), [cleaned]);
     useEffect(() => {
+        const stop: () => void = watchImages(cleaned, document);
         host.current?.replaceChildren(cleaned);
+        return stop;
     }, [cleaned]);
     return empty ? <p class="rd-comments__empty rd-text-small">Raiden cannot show this comment's content.</p> : <div class="rd-issue-sheet__body rd-comments__body" ref={host} />;
 }
@@ -168,7 +209,7 @@ function Comment({ comment, today }: { comment: IssueComment; today: string }): 
                     </button>
                 </div>
             )}
-            {(!comment.hidden || opened) && <CommentBody html={comment.html} />}
+            {(!comment.hidden || opened) && <CommentBody comment={comment} />}
         </li>
     );
 }
@@ -181,12 +222,38 @@ function Status({ children }: { children: string }): VNode {
     );
 }
 
-export function CommentsPanel({ read, onRetry }: { read: CommentsRead | null; onRetry: () => void }): VNode {
+// Offered on a complete list only: a list that is not complete has Try again.
+function RefreshBar({ refresh, onRefresh }: { refresh: Refresh; onRefresh: () => void }): VNode {
+    const busy: boolean = refresh === "reading";
+    const said: string | null = refresh === "reading" ? "Refreshing the comments." : refresh && `The refresh failed. ${WHY[refresh]}`;
+    return (
+        <div class="rd-comments__bar rd-text-small">
+            <button type="button" class="rd-btn rd-btn--sm" aria-disabled={busy} onClick={onRefresh}>
+                Refresh
+            </button>
+            <span role="status">{said}</span>
+        </div>
+    );
+}
+
+interface CommentsPanelProps {
+    read: CommentsRead | null;
+    refresh: Refresh;
+    onRetry: () => void;
+    onRefresh: () => void;
+}
+
+export function CommentsPanel({ read, refresh, onRetry, onRefresh }: CommentsPanelProps): VNode {
     if (!read || (read.status === "reading" && read.total === null)) {
         return <Status>Loading the comments.</Status>;
     }
     if (read.status === "done" && read.comments.length === 0) {
-        return <p class="rd-issue-sheet__empty">No comments yet</p>;
+        return (
+            <div class="rd-comments">
+                <RefreshBar refresh={refresh} onRefresh={onRefresh} />
+                <p class="rd-issue-sheet__empty">No comments yet</p>
+            </div>
+        );
     }
     const today: string = localToday();
     const shown: boolean = read.comments.length > 0;
@@ -217,6 +284,7 @@ export function CommentsPanel({ read, onRetry }: { read: CommentsRead | null; on
     };
     return (
         <div class="rd-comments">
+            {read.status === "done" && <RefreshBar refresh={refresh} onRefresh={onRefresh} />}
             {note()}
             <ol class="rd-comments__list" aria-label="Comments">
                 {read.comments.map((comment: IssueComment) => (

@@ -22,3 +22,13 @@
 - **Choice:** `SignInController.recheck()` chains a fresh check after any running one; the visit is paused until it resolves, with a change counter so a new visit follows even when the name is unchanged.
 - **Why:** `check()` is ignored while one is running and gives no way to know when its result applied.
 - **Refuted alternative:** Subscribe to the controller and count state changes, which misses a check that changes nothing.
+
+## 2027-01-01 — How a refused image is told from an expired one (D10)
+- **Choice:** Listen for the browser's `securitypolicyviolation` event and match its blocked address to the comment's images, whether it arrives before or after the image's error.
+- **Why:** D10 decides by the page's own rules, and in the extension those are github.com's header, which Raiden cannot read.
+- **Refuted alternative:** Keep a copy of the web view's `img-src` list and match addresses against it.
+
+## 2027-01-01 — A refreshed comment is drawn again
+- **Choice:** Rebuild a comment's body for each new comment object, not only when its HTML changes.
+- **Why:** An unchanged address would otherwise leave the failed-image text after Refresh.
+- **Refuted alternative:** Key the list by a refresh number, which also closes hidden comments the lead opened.

@@ -744,7 +744,7 @@ function IssueSheet({ shown, visit, reads, gateway, onClose, onBack, column, wid
                                 />}
                         </IssueTabPanel>
                         <IssueTabPanel id="comments" selected={tab}>
-                            {tab === "comments" && <CommentsPanel read={comments.read} onRetry={comments.retry} />}
+                            {tab === "comments" && <CommentsPanel read={comments.read} refresh={comments.refresh} onRetry={comments.retry} onRefresh={comments.reread} />}
                         </IssueTabPanel>
                     </>
                 )}
