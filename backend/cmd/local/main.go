@@ -6,6 +6,7 @@ package main
 
 import (
 	"context"
+	"encoding/base64"
 	"io"
 	"log/slog"
 	"net/http"
@@ -62,7 +63,14 @@ func main() {
 			w.Header().Set(k, v)
 		}
 		w.WriteHeader(res.StatusCode)
-		if _, err := io.WriteString(w, res.Body); err != nil {
+		out := []byte(res.Body)
+		if res.IsBase64Encoded {
+			if out, err = base64.StdEncoding.DecodeString(res.Body); err != nil {
+				slog.ErrorContext(r.Context(), "failed to decode local HTTP response")
+				return
+			}
+		}
+		if _, err := w.Write(out); err != nil {
 			slog.DebugContext(r.Context(), "failed to write local HTTP response", "status", res.StatusCode)
 		}
 	})

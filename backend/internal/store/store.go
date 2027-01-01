@@ -54,6 +54,9 @@ type Records interface {
 	// QueryNewest gives the records whose sort key starts with prefix, last key first, until visit
 	// answers false.
 	QueryNewest(ctx context.Context, pk, prefix string, visit func(Item) bool) error
+	// QueryConsistent gives the records whose sort key starts with prefix, with every save made
+	// before it.
+	QueryConsistent(ctx context.Context, pk, prefix string) ([]Item, error)
 	Put(ctx context.Context, pk string, item Item) error
 	Delete(ctx context.Context, pk, sk string) error
 	// PutGuarded saves the item only when the stored record's RevAttr is still `was`, where an
@@ -75,6 +78,33 @@ func (d Dynamo) Query(ctx context.Context, pk string) ([]Item, error) {
 			KeyConditionExpression:    aws.String("pk = :pk"),
 			ExpressionAttributeValues: map[string]types.AttributeValue{":pk": &types.AttributeValueMemberS{Value: pk}},
 			ExclusiveStartKey:         start,
+		})
+		if err != nil {
+			return nil, err
+		}
+		for _, raw := range res.Items {
+			out = append(out, itemOf(raw))
+		}
+		if len(res.LastEvaluatedKey) == 0 {
+			return out, nil
+		}
+		start = res.LastEvaluatedKey
+	}
+}
+
+func (d Dynamo) QueryConsistent(ctx context.Context, pk, prefix string) ([]Item, error) {
+	var out []Item
+	var start map[string]types.AttributeValue
+	for {
+		res, err := d.Client.Query(ctx, &dynamodb.QueryInput{
+			TableName:              aws.String(TableName()),
+			KeyConditionExpression: aws.String("pk = :pk AND begins_with(sk, :prefix)"),
+			ExpressionAttributeValues: map[string]types.AttributeValue{
+				":pk":     &types.AttributeValueMemberS{Value: pk},
+				":prefix": &types.AttributeValueMemberS{Value: prefix},
+			},
+			ConsistentRead:    aws.Bool(true),
+			ExclusiveStartKey: start,
 		})
 		if err != nil {
 			return nil, err

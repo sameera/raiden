@@ -31,6 +31,7 @@ const (
 var (
 	errFileAccess    = &syncError{http.StatusForbidden, "missing-file-access"}
 	errUnknownCommit = &syncError{http.StatusBadGateway, "unknown-commit"}
+	errNoCommit      = &syncError{http.StatusBadGateway, "no-commit"}
 )
 
 // get sends one REST read with the caller's token.
@@ -122,6 +123,9 @@ func readNewestCommit(ctx context.Context, gh *graphClient, owner, name, branch 
 	status, h, body, fail := gh.get(ctx, repoPath(owner, name)+"/commits?per_page=1&sha="+url.QueryEscape(branch))
 	if fail != nil {
 		return "", fail
+	}
+	if status == http.StatusConflict && githubMessage(body) == "Git Repository is empty." {
+		return "", errNoCommit
 	}
 	if status != http.StatusOK {
 		return "", laterRefusal(status, h, body)

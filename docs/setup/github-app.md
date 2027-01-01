@@ -230,6 +230,8 @@ role, creates the milestone in GitHub as that user. It then writes the record th
 It has a string partition key `pk` and a string sort key `sk`, as in `backend/local/table.json`. Each repository's
 planning records share one partition, keyed by GitHub's permanent identity for the repository. Daily updates are held in
 a second partition per repository, which Grooming never reads or writes. See [Save a daily update](daily-updates.md).
+The kept feature graph, built from the repository's concept pages and feature and epic issues, is held in a third
+partition per repository, which no Grooming or daily updates request reads or writes.
 
 **The backend's permission on the table.** Give the Lambda's role these actions on the table, and no others:
 
@@ -237,8 +239,8 @@ a second partition per repository, which Grooming never reads or writes. See [Sa
 |---|---|
 | `dynamodb:DescribeTable` | The `/health` check |
 | `dynamodb:Query` | Reads a repository's records |
-| `dynamodb:PutItem` | Writes a synced sprint or milestone, a sprint made in Raiden, a sprint goal, an issue's sprint assignment, a band order, or a daily update |
-| `dynamodb:DeleteItem` | Deletes a sprint or milestone that GitHub no longer has, or a cleared sprint goal |
+| `dynamodb:PutItem` | Writes a synced sprint or milestone, a sprint made in Raiden, a sprint goal, an issue's sprint assignment, a band order, a daily update, or a kept feature graph |
+| `dynamodb:DeleteItem` | Deletes a sprint or milestone that GitHub no longer has, a cleared sprint goal, or the parts of an old feature graph |
 
 **The request header.** The browser sends the signed-in user's GitHub token on the data request, in the
 `authorization` header. The backend answers the cross-origin preflight for `/grooming/sync`, `/grooming/switch`, `/grooming/choice`, `/grooming/records`, `/grooming/goal`, `/grooming/move`, `/grooming/order`, `/grooming/sprint`, `/grooming/milestone` and `/features/graph` itself, and allows the
