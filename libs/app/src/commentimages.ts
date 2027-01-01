@@ -5,6 +5,19 @@
 
 const LOST: string = "This image could not be loaded. Refresh may bring it back.";
 
+// What an image that no refresh can help shows: its alternative text.
+const altText = (alt: string): string => alt.trim() || "Image not shown";
+
+function standInPlace(text: string, doc: Document): HTMLSpanElement {
+    const place: HTMLSpanElement = doc.createElement("span");
+    place.className = "rd-comments__noimage";
+    place.textContent = text;
+    return place;
+}
+
+// Stands in for an image whose address is relative or missing, which cleaning drops.
+export const noAddress = (alt: string, doc: Document): HTMLSpanElement => standInPlace(altText(alt), doc);
+
 // An address without its fragment, which the browser leaves out of what it reports as refused.
 function address(value: string): string {
     try {
@@ -28,14 +41,15 @@ export function watchImages(body: ParentNode, doc: Document): () => void {
     // What stands in the place of each image that failed.
     const places: Map<HTMLImageElement, HTMLSpanElement> = new Map();
     const replace = (img: HTMLImageElement): void => {
-        let place: HTMLSpanElement | undefined = places.get(img);
-        if (!place) {
-            place = doc.createElement("span");
-            place.className = "rd-comments__noimage";
-            places.set(img, place);
-            img.replaceWith(place);
+        const shown: string = refused.has(address(img.src)) ? altText(img.alt) : LOST;
+        const place: HTMLSpanElement | undefined = places.get(img);
+        if (place) {
+            place.textContent = shown;
+            return;
         }
-        place.textContent = refused.has(address(img.src)) ? img.alt.trim() || "Image not shown" : LOST;
+        const made: HTMLSpanElement = standInPlace(shown, doc);
+        places.set(img, made);
+        img.replaceWith(made);
     };
     for (const img of images) {
         img.addEventListener("error", () => replace(img));

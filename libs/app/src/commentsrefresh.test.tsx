@@ -295,6 +295,21 @@ describe("images in comments that cannot be loaded (story #441)", () => {
         expect(text()).not.toContain("may bring it back");
     });
 
+    it("shows the alternative text of an image with no address Raiden can load (438:G48)", async () => {
+        answers = [
+            pageOf([
+                node(1, '<p>see <a href="https://github.com/o/r"><img src="docs/a.png" alt="&lt;b&gt;diagram&lt;/b&gt;"></a></p>'),
+                node(2, '<img alt="no address">'),
+                node(3, '<img src="/a.png" alt="  ">'),
+            ]),
+        ];
+        await openComments();
+        expect(images()).toEqual([]);
+        expect(panel().querySelector("b")).toBeNull();
+        expect(items().map((i) => i.querySelector(".rd-comments__body")!.textContent)).toEqual(["see <b>diagram</b>", "no address", "Image not shown"]);
+        expect(text()).not.toContain("may bring it back");
+    });
+
     it("ignores a refusal of something else, or one that blocks nothing (438:G48, 438:G39)", async () => {
         answers = [pageOf([node(1, `<img src="${UPLOAD}" alt="shot">`)])];
         await openComments();

@@ -6,7 +6,7 @@
 import type { VNode } from "preact";
 import { useEffect, useMemo, useRef, useState } from "preact/hooks";
 import { cleanBody } from "./cleanbody.ts";
-import { watchImages } from "./commentimages.ts";
+import { noAddress, watchImages } from "./commentimages.ts";
 import { applyAnswer, keepRead, keptViewer, loadCommentPage, newRead, resumeRead, type CommentsFailure, type CommentsRead, type IssueComment, type KeptComments } from "./comments.ts";
 import type { GitHubGateway } from "./gateway.ts";
 import { formatDate } from "./history.ts";
@@ -182,7 +182,7 @@ const WHY: Record<CommentsFailure, string> = {
 // image back.
 function CommentBody({ comment }: { comment: IssueComment }): VNode {
     const host = useRef<HTMLDivElement>(null);
-    const cleaned: DocumentFragment = useMemo(() => cleanBody(comment.html, document), [comment]);
+    const cleaned: DocumentFragment = useMemo(() => cleanBody(comment.html, document, noAddress), [comment]);
     const empty: boolean = useMemo(() => (cleaned.textContent ?? "").trim() === "" && !cleaned.querySelector("img"), [cleaned]);
     useEffect(() => {
         const stop: () => void = watchImages(cleaned, document);
