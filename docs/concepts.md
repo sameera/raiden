@@ -4,7 +4,7 @@
 
 # Concept Atlas
 
-Orientation map of the concept store — 101 active concepts. Each links to its full page
+Orientation map of the concept store — 108 active concepts. Each links to its full page
 (behavior, invariants, decision history); code locations live in the matching
 `.nexus/anchors/<slug>.md` sidecar.
 
@@ -40,6 +40,7 @@ Orientation map of the concept store — 101 active concepts. Each links to its 
 - [Grooming Carry-over Band](../.nexus/concepts/grooming-carry-over-band.md) — Grooming shows the open issues of every sprint that ended before today in one collapsible band at the top of the band view.
 - [Issue View Sheet Parent and Planning Facts](../.nexus/concepts/issue-sheet-relations.md) — The Issue View sheet names the shown issue's parent, and its Planning tab states four facts: Parent, Sprint, Sub-issues and Blocked by.
 - [Raiden Sprints](../.nexus/concepts/raiden-sprints.md) — In a repository with no linked project that supplies sprints, a lead with the maintain or admin role creates sprints in Grooming and edits their name and dates.
+- [Features Page](../.nexus/concepts/features-page.md) — The Features page shows the current repository's feature graph: a picture with a details panel beside it.
 - [Framed Web View](../.nexus/concepts/framed-web-view.md) — A team's web view runs in framed mode when the Raiden tab on github.com frames it.
 - [Grooming Band Order](../.nexus/concepts/grooming-band-order.md) — Raiden saves the order of the rows in Raiden sprint bands and the side sheet.
 - [Grooming Sprint Moves](../.nexus/concepts/grooming-sprint-moves.md) — An editor moves an issue to another sprint in Grooming by dragging its row or with Alt+Shift+Down and Alt+Shift+Up.
@@ -60,6 +61,7 @@ Orientation map of the concept store — 101 active concepts. Each links to its 
 - [Backlog Project](../.nexus/concepts/backlog-project.md) — The backlog project is the linked GitHub project whose open issues the Grooming backlog lists.
 - [Daily Update Access](../.nexus/concepts/daily-update-access.md) — One rule in Raiden's backend decides who may read a repository's saved daily updates.
 - [Daily Update Reading](../.nexus/concepts/daily-update-reading.md) — Raiden's backend returns saved daily updates to Raiden's own pages, for people who may read them.
+- [Feature Graph Build](../.nexus/concepts/feature-graph-build.md) — Raiden's backend builds a repository's feature graph once and keeps it for everyone who can read the repository.
 - [Grooming Backlog View](../.nexus/concepts/grooming-backlog-view.md) — A lead can filter the Grooming backlog by title or issue number and change its width with a divider.
 - [Grooming Move Saves](../.nexus/concepts/grooming-move-saves.md) — Each issue a Grooming move takes along sends its own save in the background, at most four at a time.
 - [Issue View Sheet Child Issues](../.nexus/concepts/issue-sheet-child-issues.md) — The Issue View sheet lists the shown issue's direct sub-issues in its Sub-issues tab, in GitHub's order.
@@ -76,6 +78,9 @@ Orientation map of the concept store — 101 active concepts. Each links to its 
 - [Owner Web View Frame](../.nexus/concepts/owner-web-view-frame.md) — In the Raiden tab, an extension page picks the web view of the repository's owner and frames it.
 - [People and Teams Copy](../.nexus/concepts/people-copy.md) — Raiden keeps a copy of a repository's GitHub people and teams in the lead's browser, so the owner menu opens at once.
 - [Raiden GitHub Writes](../.nexus/concepts/raiden-github-writes.md) — Raiden writes to GitHub in exactly five ways: add a moved issue to the linked project, set its iteration, clear its iteration, create a milestone, and add an iteration to the linked project.
+- [Raiden Repository Records](../.nexus/concepts/raiden-records.md) — Raiden's backend keeps its own records for each repository in one table.
+- [Raiden Sidebar](../.nexus/concepts/raiden-sidebar.md) — The sidebar lists the Raiden pages: Active Sprint under Sprint, then Grooming, Timeline and Features under Planning, then Settings.
+- [Repository File Access](../.nexus/concepts/repository-file-access.md) — Raiden can read a repository's files through the main GitHub App's read-only Contents permission.
 - [Sprint Card Save Queue](../.nexus/concepts/sprint-card-save-queue.md) — Each sprint card in Grooming sends one save at a time, for its sprint goal and its objectives together, in the order the goal editor made the changes.
 - [Terminal Sign-In](../.nexus/concepts/terminal-sign-in.md) — An engineer's terminal tool signs in with GitHub's device flow, through a second GitHub App that the team registers only for terminals.
 - [Timeline Milestone Status](../.nexus/concepts/timeline-milestone-status.md) — On the Timeline, each open milestone with a due date shows exactly one status: Overdue, In progress, Next or Planned, checked in that order.
@@ -85,6 +90,8 @@ Orientation map of the concept store — 101 active concepts. Each links to its 
 - [Active Sprint Update Requests](../.nexus/concepts/active-sprint-update-requests.md) — The Active Sprint page asks for progress once for each epic, on the epic's heading.
 - [Backend Settings Command](../.nexus/concepts/backend-settings-command.md) — A lead runs one command in a terminal to enter the backend's GitHub App settings.
 - [Built-in Web View Addresses](../.nexus/concepts/built-in-web-view-addresses.md) — A team may build web view addresses into the extension, so the Raiden tab shows those web views with no setup.
+- [Feature Graph Details](../.nexus/concepts/feature-graph-details.md) — The details panel explains what is selected in the feature graph and lists the epics behind it.
+- [Feature Graph Freshness](../.nexus/concepts/feature-graph-freshness.md) — A merged distill pull request is what makes Raiden replace a kept feature graph.
 - [Grooming Saved Order Display](../.nexus/concepts/grooming-saved-order-display.md) — Each Raiden sprint band and the side sheet start from their saved order record.
 - [Grooming Sprint Progress](../.nexus/concepts/grooming-sprint-progress.md) — In the Grooming band view, the current sprint's whole band, including its issue rows, carries a glow.
 - [Kept Issue Comments](../.nexus/concepts/issue-comments-kept.md) — Raiden keeps the comments of up to 10 issues in page memory, so a lead who returns to an issue sees its comments at once.
@@ -94,12 +101,12 @@ Orientation map of the concept store — 101 active concepts. Each links to its 
 - [Objective Limit](../.nexus/concepts/objective-limit.md) — Each repository has an objective limit: the most objectives one sprint may hold.
 - [Raiden Host Theme](../.nexus/concepts/raiden-host-theme.md) — Each host decides whether the Raiden pages use light or dark colors.
 - [Raiden Project Indicator](../.nexus/concepts/raiden-project-indicator.md) — Every Raiden page shows its name and the repository in one shared heading line, the eyebrow.
-- [Raiden Repository Records](../.nexus/concepts/raiden-records.md) — Raiden's backend keeps its own records for each repository in one table.
-- [Raiden Sidebar](../.nexus/concepts/raiden-sidebar.md) — The sidebar lists the Raiden pages in groups: Sprint goal, Grooming, Active Sprint, Timeline and Settings.
 - [Raiden Tab Storage](../.nexus/concepts/raiden-tab-storage.md) — On github.com, the extension keeps no preferences, and its content script has no access to extension storage.
 - [Sign-In Code Exchange](../.nexus/concepts/sign-in-exchange.md) — The team backend turns a sign-in code into tokens and renews them.
 - [Sprint Objective Rank](../.nexus/concepts/sprint-objective-rank.md) — A goal editor changes an objective's rank by dragging it within its sprint card, or with Alt+Up and Alt+Down on the focused objective.
 - [Timeline Narrow List](../.nexus/concepts/timeline-narrow-list.md) — In a window narrower than 760 pixels, the Timeline shows a list in place of the axis.
+- [Feature Graph](../.nexus/concepts/feature-graph.md) — The feature graph shows how one repository's features and concepts connect.
+- [Feature Graph Picture](../.nexus/concepts/feature-graph-picture.md) — The picture draws the feature graph.
 - [Framed Popup Sign-In](../.nexus/concepts/framed-popup-sign-in.md) — A person signs in to a framed web view through a popup, so the Raiden tab never navigates.
 - [Grooming Sprint Form](../.nexus/concepts/grooming-sprint-form.md) — The sprint form in Grooming takes a sprint's name, start date and end date.
 - [Issue Comments Tab](../.nexus/concepts/issue-comments-tab.md) — The Comments tab of the Issue View sheet shows every comment on the issue, oldest first, with its author, date and formatted text.
