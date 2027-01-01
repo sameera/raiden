@@ -67,3 +67,21 @@ describe("web view content security policy for issue body images (story #220)", 
         expect(csp.get("object-src")).toEqual(["'none'"]);
     });
 });
+
+describe("web view content security policy with comments from many authors (story #439)", () => {
+    it("keeps the rules for scripts, connections and images as they were (438:G23)", () => {
+        const csp = policy(withBackend(html, ""));
+        expect(csp.get("script-src")).toEqual(["'self'"]);
+        expect(csp.get("connect-src")).toEqual(["'self'", "https://api.github.com"]);
+        expect(csp.get("img-src")).toEqual([
+            "'self'",
+            "data:",
+            "https://avatars.githubusercontent.com",
+            "https://camo.githubusercontent.com",
+            "https://user-images.githubusercontent.com",
+            "https://private-user-images.githubusercontent.com",
+            "https://objects.githubusercontent.com",
+            "https://github.com/user-attachments/",
+        ]);
+    });
+});

@@ -121,7 +121,7 @@ afterEach(() => {
 describe("the History tab (story #395)", () => {
     it("is the fourth tab and the row of tabs wraps at the smallest width (364:G8)", async () => {
         await open();
-        expect($$('[role="tab"]').map((t) => t.textContent!.replace(/\s*\d+$/, ""))).toEqual(["Overview", "Sub-issues", "Planning", "History"]);
+        expect($$('[role="tab"]').map((t) => t.textContent!.replace(/\s*\d+$/, ""))).toEqual(["Overview", "Sub-issues", "Planning", "History", "Comments"]);
         const css: string = readFileSync(fileURLToPath(new NodeURL("../../design-system/components.css", import.meta.url)), "utf8");
         expect(css).toMatch(/\.rd-issue-tabs \{[^}]*flex-wrap: wrap/);
     });

@@ -2,35 +2,13 @@
 // Story #220: the issue body is GitHub's rendered HTML, cleaned again by Raiden (D4, R1).
 import { describe, expect, it } from "vitest";
 import { cleanBody } from "./cleanbody.ts";
+import { HOSTILE } from "./testing/hostile.ts";
 
 function clean(html: string): HTMLElement {
     const host: HTMLElement = document.createElement("div");
     host.append(cleanBody(html, document));
     return host;
 }
-
-const HOSTILE: string[] = [
-    `<script>alert(1)</script><p>text</p>`,
-    `<img src=x onerror="alert(1)">`,
-    `<a href="javascript:alert(1)">x</a>`,
-    `<a href=" JaVaScRiPt:alert(1)">x</a>`,
-    `<a href="data:text/html,<script>alert(1)</script>">x</a>`,
-    `<img src="javascript:alert(1)">`,
-    `<form action="https://evil.example"><input name="q"><button>go</button></form>`,
-    `<iframe src="https://evil.example"></iframe>`,
-    `<svg><script>alert(1)</script><a xlink:href="javascript:alert(1)"><text>x</text></a></svg>`,
-    `<math><mi xlink:href="javascript:alert(1)">x</mi></math>`,
-    `<style>body{display:none}</style><p style="position:fixed">x</p>`,
-    `<object data="x"></object><embed src="x"><link rel="stylesheet" href="x"><meta http-equiv="refresh" content="0;url=x"><base href="https://evil.example/">`,
-    `<p onclick="alert(1)" onmouseover="alert(2)">x</p>`,
-    `<details open ontoggle="alert(1)"><summary>s</summary></details>`,
-    `<noscript><p title="</noscript><img src=x onerror=alert(1)>"></noscript>`,
-    `<template><script>alert(1)</script></template>`,
-    `<table><tr><td><style><img src=x onerror=alert(1)></style></td></tr></table>`,
-    `<input type="text" value="x" autofocus onfocus="alert(1)">`,
-    `<textarea><script>alert(1)</script></textarea>`,
-    `<a href="https://ok.example" target="_self" rel="opener">x</a>`,
-];
 
 // Every element and attribute the cleaned body may carry.
 const ELEMENTS: Set<string> = new Set([

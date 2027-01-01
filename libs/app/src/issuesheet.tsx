@@ -21,6 +21,8 @@ import { IssueDeps, type ShownNode } from "./issuedeps.tsx";
 import { IssueTrail, popTrail, pushTrail, type TrailEntry } from "./issuetrail.tsx";
 import { IssueTabPanel, IssueTabs, planningTabCount, subIssueCount, subIssueProgress, type SubIssueProgress, type TabCount, type TabId } from "./issuetabs.tsx";
 import { HistoryPanel, useIssueHistory, type IssueHistory } from "./historytab.tsx";
+import { CommentsPanel, useIssueComments, type IssueComments } from "./commentstab.tsx";
+import { commentCount } from "./comments.ts";
 import { localToday } from "./progress.ts";
 
 export interface IssueSprintData {
@@ -141,13 +143,15 @@ interface IssueRead {
     parentNamed: boolean;
     // When GitHub says the issue closed, or null.
     closedAt: string | null;
+    // GitHub's count of comments, or null when it gave none.
+    comments: number | null;
 }
 
 function readIssue(result: GitHubResult): IssueRead | null {
     if (!result.ok || typeof result.body !== "object" || result.body === null) {
         return null;
     }
-    const b = result.body as { node_id?: unknown; title?: unknown; state?: unknown; state_reason?: unknown; body_html?: unknown; type?: unknown; labels?: unknown; parent_issue_url?: unknown; closed_at?: unknown };
+    const b = result.body as { node_id?: unknown; title?: unknown; state?: unknown; state_reason?: unknown; body_html?: unknown; type?: unknown; labels?: unknown; parent_issue_url?: unknown; closed_at?: unknown; comments?: unknown };
     if (typeof b.title !== "string" || typeof b.state !== "string") {
         return null;
     }
@@ -161,6 +165,7 @@ function readIssue(result: GitHubResult): IssueRead | null {
         nexus: nexusLabels((Array.isArray(b.labels) ? (b.labels as unknown[]) : []).map((l) => (l as { name?: unknown } | null)?.name).filter((n): n is string => typeof n === "string")),
         parentNamed: typeof b.parent_issue_url === "string",
         closedAt: typeof b.closed_at === "string" ? b.closed_at : null,
+        comments: typeof b.comments === "number" ? b.comments : null,
     };
 }
 
@@ -287,8 +292,102 @@ function useSlot(measure: boolean): { slot: Slot | null; windowWidth: number } {
     return state;
 }
 
+// The time the sheet shows one issue to one person (epic #438, D3). A tab or layout change keeps it.
+interface Visit {
+    shown: Shown;
+    target: SheetTarget;
+    person: string | undefined;
+    // How many changes of person an answer has shown.
+    changes: number;
+    // True while a sign-in check runs after such a change. Nothing is read then (D13).
+    paused: boolean;
+}
+
+interface IssueReads {
+    load: Load;
+    kids: ChildLoad;
+    relations: RelationsRead | null;
+}
+
+const LOADING: Load = { status: "loading" };
+const NO_KIDS: ChildLoad = { status: "none" };
+
+// The reads of the shown issue. They are held above the sheet, so a page that moves the sheet reads
+// nothing again. Each answer is kept with its visit: in any other visit it counts as not there.
+function useIssueReads(gateway: GitHubGateway | undefined, visit: Visit | null): IssueReads {
+    const [heldLoad, setLoad] = useState<{ of: Visit; load: Load } | null>(null);
+    const [heldKids, setKids] = useState<{ of: Visit; kids: ChildLoad } | null>(null);
+    const [heldRelations, setRelations] = useState<{ of: Visit; read: RelationsRead } | null>(null);
+    useEffect(() => {
+        let live: boolean = true;
+        setLoad(null);
+        setKids(null);
+        setRelations(null);
+        if (!gateway || !visit || visit.paused) {
+            return;
+        }
+        const { shown, target } = visit;
+        if (!REPO_NAME.test(target.repo)) {
+            setLoad({ of: visit, load: { status: "failed", message: REASONS.other } });
+            return;
+        }
+        const showKids = (kids: ChildLoad): void => setKids({ of: visit, kids });
+        void loadRelations(gateway, target.repo, target.num).then((read: RelationsRead) => {
+            if (live) {
+                setRelations({ of: visit, read });
+            }
+        });
+        gateway.request({ path: `/repos/${target.repo}/issues/${target.num}`, accept: "html" }).then(
+            (result: GitHubResult) => {
+                if (!live) {
+                    return;
+                }
+                const read: IssueRead | null = readIssue(result);
+                const total: number | null = subIssueTotal(result);
+                if (read) {
+                    shown.read = { title: read.title, kind: read.kind };
+                }
+                setLoad({ of: visit, load: read ? { status: "done", read, subIssues: total } : { status: "failed", message: result.ok ? REASONS.other : REASONS[result.kind] } });
+                // D1: a second, separate read, skipped when GitHub counts no sub-issues. A late
+                // answer for an issue no longer shown is dropped with the issue read's.
+                if (!read || total === 0) {
+                    return;
+                }
+                showKids({ status: "loading" });
+                gateway.request({ path: `/repos/${target.repo}/issues/${target.num}/sub_issues`, query: { per_page: "100" } }).then(
+                    (answer: GitHubResult) => {
+                        if (live) {
+                            const children: Child[] | null = readChildren(answer);
+                            // An empty list says there are none only when GitHub counts none either.
+                            showKids(
+                                children === null
+                                    ? { status: "failed", message: CHILD_REASONS[answer.ok ? "other" : answer.kind] }
+                                    : children.length === 0 && !total
+                                      ? NO_KIDS
+                                      : { status: "done", children },
+                            );
+                        }
+                    },
+                    () => live && showKids({ status: "failed", message: CHILD_REASONS.network }),
+                );
+            },
+            () => live && setLoad({ of: visit, load: { status: "failed", message: REASONS.network } }),
+        );
+        return () => {
+            live = false;
+        };
+    }, [visit, gateway]);
+    return {
+        load: visit && heldLoad?.of === visit ? heldLoad.load : LOADING,
+        kids: visit && heldKids?.of === visit ? heldKids.kids : NO_KIDS,
+        relations: visit && heldRelations?.of === visit ? heldRelations.read : null,
+    };
+}
+
 interface IssueSheetProps {
     shown: Shown;
+    visit: Visit;
+    reads: IssueReads;
     gateway: GitHubGateway;
     onClose: () => void;
     onBack: () => void;
@@ -299,17 +398,15 @@ interface IssueSheetProps {
     tab: TabId;
     onTab: (tab: TabId) => void;
     history: IssueHistory;
+    comments: IssueComments;
 }
 
-function IssueSheet({ shown, gateway, onClose, onBack, column, width, onWidth, sprintData: pageData, tab, onTab, history }: IssueSheetProps): VNode {
+function IssueSheet({ shown, visit, reads, gateway, onClose, onBack, column, width, onWidth, sprintData: pageData, tab, onTab, history, comments }: IssueSheetProps): VNode {
     const { target } = shown;
     const sprintData: IssueSprintData | null = shown.data ?? pageData;
     const shell = useRepo();
     const current: Repo | null = shown.scope ?? shell;
-    const [load, setLoad] = useState<Load>({ status: "loading" });
-    const [kids, setKids] = useState<ChildLoad>({ status: "none" });
-    // Kept with the request it answers, so no render can show another issue's parent.
-    const [relations, setRelations] = useState<{ of: Shown; read: RelationsRead } | null>(null);
+    const { load, kids, relations } = reads;
     const [extraBands, setExtraBands] = useState<Map<string, string | null> | null>(null);
     // No band means the read of the values failed.
     const [extraParent, setExtraParent] = useState<{ id: string; band: string | null | undefined } | null>(null);
@@ -332,69 +429,17 @@ function IssueSheet({ shown, gateway, onClose, onBack, column, width, onWidth, s
           ? { left: `${slot.left + slot.width - shownWidth}px`, top: `${slot.top}px`, width: `${shownWidth}px`, height: `${slot.height}px` }
           : { width: `${shownWidth}px` };
     useEffect(() => {
-        let live: boolean = true;
-        setLoad({ status: "loading" });
-        setKids({ status: "none" });
-        setRelations(null);
         setExtraBands(null);
         setExtraParent(null);
         setSavedBands(new Map());
         setMoveError(null);
         setSavingChildren(false);
-        if (!REPO_NAME.test(target.repo)) {
-            setLoad({ status: "failed", message: REASONS.other });
-            return;
-        }
-        void loadRelations(gateway, target.repo, target.num).then((read: RelationsRead) => {
-            if (live) {
-                setRelations({ of: shown, read });
-            }
-        });
-        gateway.request({ path: `/repos/${target.repo}/issues/${target.num}`, accept: "html" }).then(
-            (result: GitHubResult) => {
-                if (!live) {
-                    return;
-                }
-                const read: IssueRead | null = readIssue(result);
-                const total: number | null = subIssueTotal(result);
-                if (read) {
-                    shown.read = { title: read.title, kind: read.kind };
-                }
-                setLoad(read ? { status: "done", read, subIssues: total } : { status: "failed", message: result.ok ? REASONS.other : REASONS[result.kind] });
-                // D1: a second, separate read, skipped when GitHub counts no sub-issues. A late
-                // answer for an issue no longer shown is dropped with the issue read's.
-                if (!read || total === 0) {
-                    return;
-                }
-                setKids({ status: "loading" });
-                gateway.request({ path: `/repos/${target.repo}/issues/${target.num}/sub_issues`, query: { per_page: "100" } }).then(
-                    (answer: GitHubResult) => {
-                        if (live) {
-                            const children: Child[] | null = readChildren(answer);
-                            // An empty list says there are none only when GitHub counts none either.
-                            setKids(
-                                children === null
-                                    ? { status: "failed", message: CHILD_REASONS[answer.ok ? "other" : answer.kind] }
-                                    : children.length === 0 && !total
-                                      ? { status: "none" }
-                                      : { status: "done", children },
-                            );
-                        }
-                    },
-                    () => live && setKids({ status: "failed", message: CHILD_REASONS.network }),
-                );
-            },
-            () => live && setLoad({ status: "failed", message: REASONS.network }),
-        );
-        return () => {
-            live = false;
-        };
-    }, [shown, gateway]);
+    }, [visit]);
     const parent: LiveIssue | undefined = sprintData?.issues.find((i) => i.repo.toLowerCase() === target.repo.toLowerCase() && i.number === target.num);
     const parentId = parent?.id ?? (load.status === "done" ? load.read.id : null);
     const placed: boolean = parentId !== null && sprintData?.assigned.has(parentId) === true;
     useEffect(() => {
-        if (!sprintData || !parentId || placed) return;
+        if (visit.paused || !sprintData || !parentId || placed) return;
         if (!sprintData.sync.source) {
             setExtraParent({ id: parentId, band: sprintData.sync.assignments.get(parentId) ?? null });
             return;
@@ -411,7 +456,7 @@ function IssueSheet({ shown, gateway, onClose, onBack, column, width, onWidth, s
             setExtraParent({ id: parentId, band: shownBands(github, sprintData.sync.sprints, sprintData.sync.assignments, true).get(parentId) ?? null });
         });
         return () => { live = false; };
-    }, [shown, parentId, placed, sprintData?.sync, gateway]);
+    }, [visit, parentId, placed, sprintData?.sync, gateway]);
     const extraRead: boolean = parentId !== null && extraParent?.id === parentId;
     // A sprint saved on the page is newer than the sync and the read above (epic #373, G10).
     const parentMoved: string | null | undefined = parentId === null ? undefined : sprintData?.moved?.get(parentId);
@@ -485,6 +530,13 @@ function IssueSheet({ shown, gateway, onClose, onBack, column, width, onWidth, s
             setSavingChildren(false);
         }
     };
+    // The comments are read once the tab is open and this issue's own read succeeded (epic #438, D3).
+    const issueId: string | null | undefined = load.status === "done" ? load.read.id : undefined;
+    useEffect(() => {
+        if (tab === "comments" && issueId !== undefined) {
+            comments.open(issueId);
+        }
+    }, [comments.visit, tab, issueId]);
     // A move or Back starts the new issue from the top (epic #296, G10). A layout change keeps the
     // shown issue, so it keeps the scroll.
     useLayoutEffect(() => {
@@ -509,12 +561,13 @@ function IssueSheet({ shown, gateway, onClose, onBack, column, width, onWidth, s
     // The header shows the reference the way every list does: the number, the title and, for another
     // repository, its muted name. The link's name keeps the full reference. It opens the issue on GitHub.
     const head: RefParts = refParts(target.repo, target.num, current);
-    const title: string = load.status === "done" ? load.read.title : target.title;
+    // A title already read stays while the issue is read again for another person.
+    const title: string = load.status === "done" ? load.read.title : (shown.read?.title ?? target.title);
     const listed: number | null = kids.status === "done" ? kids.children.length : kids.status === "none" ? 0 : null;
     const subTotal: number | undefined = load.status === "done" ? subIssueCount(load.subIssues, listed) : undefined;
-    const above: ParentState = parentState(relations?.of === shown ? relations.read : null, load.status === "done" && load.read.parentNamed);
+    const above: ParentState = parentState(relations, load.status === "done" && load.read.parentNamed);
     const aboveReason: string = above.status === "failed" ? (above.kind === "other" ? "GitHub did not return it." : REASONS[above.kind]) : "";
-    const blocked: BlockedByFact = blockedByFact(relations?.of === shown ? relations.read : null);
+    const blocked: BlockedByFact = blockedByFact(relations);
     const blockedReason: string = blocked.status === "failed" ? CHILD_REASONS[blocked.kind] : "";
     const sprint: SprintAnswer = sprintAnswer({
         sprints: sprintData?.sync.sprints,
@@ -522,11 +575,15 @@ function IssueSheet({ shown, gateway, onClose, onBack, column, width, onWidth, s
         own: !current || target.repo.toLowerCase() === `${current.owner}/${current.name}`.toLowerCase(),
         pending: parentId === null ? load.status === "loading" : !!sprintData && !placed && parentMoved === undefined && !extraRead,
     });
-    const dependencies = relations?.of === shown && relations.read.status === "done" ? relations.read.dependencies : undefined;
+    const dependencies = relations?.status === "done" ? relations.dependencies : undefined;
     const counts: Partial<Record<TabId, TabCount>> = {
         subissues: subTotal === undefined ? undefined : { count: subTotal },
         planning: planningTabCount(dependencies && { blockedBy: dependencies.blockedByTotal, blocking: dependencies.blockingTotal, openBlockers: dependencies.openBlockers }),
     };
+    const commentTotal: number | undefined = load.status === "done" ? commentCount(load.read.comments, comments.read) : undefined;
+    if (commentTotal !== undefined) {
+        counts.comments = { count: commentTotal };
+    }
     const progress: SubIssueProgress | null = load.status === "done" && kids.status === "done" ? subIssueProgress(kids.children.map((c) => c.state), load.subIssues) : null;
     const unknownDependencies: string = blocked.status === "failed" ? `The dependencies could not be loaded. ${blockedReason}` : "Loading the dependencies.";
     const self: ShownNode = {
@@ -686,6 +743,9 @@ function IssueSheet({ shown, gateway, onClose, onBack, column, width, onWidth, s
                                     onRetry={history.retry}
                                 />}
                         </IssueTabPanel>
+                        <IssueTabPanel id="comments" selected={tab}>
+                            {tab === "comments" && <CommentsPanel read={comments.read} refresh={comments.refresh} onRetry={comments.retry} onRefresh={comments.reread} />}
+                        </IssueTabPanel>
                     </>
                 )}
             </div>
@@ -700,21 +760,56 @@ export function IssueSheetProvider({
     width,
     onWidth,
     person,
+    watchPerson,
+    recheckPerson,
 }: {
     children: ComponentChildren;
     // The lead's chosen width and where a change goes to be remembered. The final flag marks the end of a drag.
     width?: number;
     onWidth?: (value: number, final: boolean) => void;
-    // Who is signed in. What one person read of an issue's history never shows to another.
+    // Who is signed in. What one person read of an issue's history or comments never shows to another.
     person?: string;
+    // Answers whether the signed-in person has stayed the same since it was called.
+    watchPerson?: () => () => boolean;
+    // Runs a sign-in check that starts after the call. Resolves when its result is applied.
+    recheckPerson?: () => Promise<void>;
 }): VNode {
     const gateway: GitHubGateway | undefined = useGateway();
     const [shown, setShown] = useState<Shown | null>(null);
     const [sprintData, setSprintData] = useState<IssueSprintData | null>(null);
     // Held with the open sheet, not inside it, so a change of layout cannot lose it (epic #296).
     const [tab, setTab] = useState<TabId>("overview");
-    // Held here for the same reason (epic #364, D5).
-    const history: IssueHistory = useIssueHistory(gateway, shown, person, tab === "history");
+    const shownRef = useRef<Shown | null>(null);
+    shownRef.current = shown;
+    // A change of person that an answer showed: how many there were, and the issue that waits for a
+    // sign-in check. Closing or opening another issue ends the wait (epic #438, D13).
+    const [change, setChange] = useState<{ count: number; waiting: Shown | null }>({ count: 0, waiting: null });
+    const paused: boolean = shown !== null && change.waiting === shown;
+    const held = useRef<Visit | null>(null);
+    const was: Visit | null = held.current;
+    if (!shown) {
+        held.current = null;
+    } else if (!was || was.shown !== shown || was.paused !== paused || (!paused && (was.person !== person || was.changes !== change.count))) {
+        held.current = { shown, target: shown.target, person, changes: change.count, paused };
+    }
+    const visit: Visit | null = held.current;
+    const personChanged = (): void => {
+        const waiting: Shown | null = shownRef.current;
+        setChange((now) => ({ count: now.count + 1, waiting }));
+        void (recheckPerson?.() ?? Promise.resolve()).finally(() => setChange((now) => (now.waiting === waiting ? { ...now, waiting: null } : now)));
+    };
+    // Held here for the same reason as the tab (epic #364, D5).
+    const reads: IssueReads = useIssueReads(gateway, visit);
+    const history: IssueHistory = useIssueHistory(gateway, paused ? null : visit, person, tab === "history");
+    // And here, so a change of layout or page neither stops a read nor repeats it (epic #438, D3).
+    const comments: IssueComments = useIssueComments(gateway, visit, person, personChanged, watchPerson);
+    // Opening the tab again continues a failed read (D12). A change of layout is no opening.
+    const selectTab = (next: TabId): void => {
+        if (next === "comments" && tab !== "comments") {
+            comments.retry();
+        }
+        setTab(next);
+    };
     const api = useMemo<IssueSheetApi | undefined>(
         () =>
             gateway
@@ -734,8 +829,6 @@ export function IssueSheetProvider({
                 : undefined,
         [gateway],
     );
-    const shownRef = useRef<Shown | null>(null);
-    shownRef.current = shown;
     const close = useMemo(
         () => (): void => {
             const opener: HTMLElement | undefined = shownRef.current?.opener;
@@ -761,9 +854,9 @@ export function IssueSheetProvider({
     const onWidthRef = useRef(onWidth);
     onWidthRef.current = onWidth;
     const sheet = (column: IssueColumn | null): VNode | null =>
-        shown && gateway ? (
+        shown && visit && gateway ? (
             <WithRepo repo={shown.scope}>
-                <IssueSheet shown={shown} gateway={gateway} onClose={close} onBack={back} column={column} width={width} sprintData={sprintData} tab={tab} onTab={setTab} history={history} onWidth={(v: number, final: boolean) => onWidthRef.current?.(v, final)} />
+                <IssueSheet shown={shown} visit={visit} reads={reads} gateway={gateway} onClose={close} onBack={back} column={column} width={width} sprintData={sprintData} tab={tab} onTab={selectTab} history={history} comments={comments} onWidth={(v: number, final: boolean) => onWidthRef.current?.(v, final)} />
             </WithRepo>
         ) : null;
     const layout: IssueLayout = { open, width, sheet, host: setHosted, sprintData: setSprintData };

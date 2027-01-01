@@ -26,6 +26,9 @@ export interface SignInController {
     get(): SignInState;
     start(): void;
     check(): void;
+    // Runs a check that starts after this call, once any check already running has finished.
+    // Resolves when its result is applied.
+    recheck(): Promise<void>;
     // Present only when the host's port supplies a sign-out step.
     signOut?: () => void;
     subscribe(listener: () => void): () => void;
@@ -38,14 +41,13 @@ export function createSignInController(port: SignInPort, initial: { notice?: boo
         state = next;
         listeners.forEach((l) => l());
     };
-    let checking = false;
-    function check(): void {
-        if (checking || state.busy) {
-            return;
+    let running: Promise<void> | null = null;
+    function run(): Promise<void> {
+        if (running || state.busy) {
+            return running ?? Promise.resolve();
         }
-        checking = true;
         const previous = state;
-        void port.status()
+        running = port.status()
             .then(
                 (login) => {
                     if (state === previous) {
@@ -59,8 +61,15 @@ export function createSignInController(port: SignInPort, initial: { notice?: boo
                 },
             )
             .finally(() => {
-                checking = false;
+                running = null;
             });
+        return running;
+    }
+    function check(): void {
+        void run();
+    }
+    function recheck(): Promise<void> {
+        return (running ?? Promise.resolve()).then(run);
     }
     check();
     function signOut(): void {
@@ -79,6 +88,7 @@ export function createSignInController(port: SignInPort, initial: { notice?: boo
     return {
         get: () => state,
         check,
+        recheck,
         signOut: port.signOut ? signOut : undefined,
         start() {
             if (state.busy || state.login || state.status !== "ready") {

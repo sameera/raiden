@@ -436,6 +436,15 @@ describe("the All Projects sprint bands", () => {
         expect(panel.querySelector("button")).toBeNull();
     });
 
+    it("has the Comments tab in the issue sheet (438:G1)", async () => {
+        await show();
+        await act(() => groups()[0]!.querySelector<HTMLAnchorElement>("a.rd-ref")!.click());
+        for (let i = 0; i < 4; i++) {
+            await flush();
+        }
+        expect(Array.from(root.querySelectorAll("[role=tab]")).some((t) => t.textContent!.startsWith("Comments"))).toBe(true);
+    });
+
     it("offers the band filters Grooming stores and applies them per origin (337:G12)", async () => {
         await show({ bandFilters: { hideCompleted: false, hideEmpty: false } });
         expect(root.querySelector("[aria-label='Sprint filters'], .rd-band-filters")).toBeTruthy();

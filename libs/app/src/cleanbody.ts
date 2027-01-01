@@ -70,7 +70,10 @@ function copyAttributes(from: Element, to: HTMLElement): void {
     }
 }
 
-function copy(from: Node, into: Node, doc: Document): void {
+// Makes what stands in the place of an image with no usable address, from its alternative text.
+export type ImageStandIn = (alt: string, doc: Document) => Node;
+
+function copy(from: Node, into: Node, doc: Document, standIn?: ImageStandIn): void {
     for (const child of Array.from(from.childNodes)) {
         if (child.nodeType === 3) {
             into.appendChild(doc.createTextNode(child.nodeValue ?? ""));
@@ -98,11 +101,14 @@ function copy(from: Node, into: Node, doc: Document): void {
             continue;
         }
         if (tag === "img" && safeAddress(el.getAttribute("src") ?? "", false) === null) {
+            if (standIn) {
+                into.appendChild(standIn(el.getAttribute("alt") ?? "", doc));
+            }
             continue;
         }
         if (!ALLOWED.has(tag)) {
             // An unknown element keeps its content, so a diagram or math block still shows its text.
-            copy(el, into, doc);
+            copy(el, into, doc, standIn);
             continue;
         }
         const made: HTMLElement = doc.createElement(tag);
@@ -126,16 +132,17 @@ function copy(from: Node, into: Node, doc: Document): void {
             continue;
         }
         if (tag !== "img" && tag !== "br" && tag !== "hr") {
-            copy(el, made, doc);
+            copy(el, made, doc, standIn);
         }
         into.appendChild(made);
     }
 }
 
-// The cleaned body as a fragment of `doc`, ready to insert.
-export function cleanBody(html: string, doc: Document): DocumentFragment {
+// The cleaned body as a fragment of `doc`, ready to insert. An image with no usable address leaves
+// nothing, unless the caller gives a stand-in for it.
+export function cleanBody(html: string, doc: Document, standIn?: ImageStandIn): DocumentFragment {
     const parsed: Document = new DOMParser().parseFromString(html, "text/html");
     const out: DocumentFragment = doc.createDocumentFragment();
-    copy(parsed.body, out, doc);
+    copy(parsed.body, out, doc, standIn);
     return out;
 }
