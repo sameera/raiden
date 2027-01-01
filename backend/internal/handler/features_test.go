@@ -31,7 +31,7 @@ type reply struct {
 
 // filesGitHub answers the reads the feature graph makes and records what it was asked.
 type filesGitHub struct {
-	repo, commits, compare, graphql reply
+	repo, pulls, commits, compare, graphql reply
 
 	mu    sync.Mutex
 	paths []string
@@ -42,6 +42,7 @@ type filesGitHub struct {
 func newFilesGitHub() *filesGitHub {
 	return &filesGitHub{
 		repo:    reply{status: 200, body: `{"id":42,"default_branch":"main"}`},
+		pulls:   reply{status: 200, body: `[]`},
 		commits: reply{status: 200, body: `[{"sha":"` + headSHA + `"}]`},
 		compare: reply{status: 200, body: `{"status":"behind"}`},
 		graphql: reply{status: 200, body: `{"data":{"repository":{"object":null}}}`},
@@ -71,6 +72,8 @@ func (g *filesGitHub) server() *httptest.Server {
 		switch {
 		case r.URL.Path == "/graphql":
 			a = g.graphql
+		case strings.HasSuffix(r.URL.Path, "/pulls"):
+			a = g.pulls
 		case strings.HasSuffix(r.URL.Path, "/commits"):
 			a = g.commits
 		case strings.Contains(r.URL.Path, "/compare/"):
@@ -90,12 +93,13 @@ func featuresReq(origin, token, body string) events.APIGatewayV2HTTPRequest {
 	return r
 }
 
-func askGraph(t *testing.T, g *filesGitHub) (int, map[string]string) {
+// askGraph sends an opening, or a build with buildBody.
+func askGraph(t *testing.T, g *filesGitHub, body string) (int, map[string]string) {
 	t.Helper()
 	srv := g.server()
 	t.Cleanup(srv.Close)
 	h := &Handler{DB: fakeDB{}, Store: newMemStore(), Auth: &AuthConfig{AllowedOrigins: []string{webOrigin}, APIURL: srv.URL, HTTP: srv.Client()}}
-	res := answerOf(t, h, featuresReq(webOrigin, secretToken, widgets))
+	res := answerOf(t, h, featuresReq(webOrigin, secretToken, body))
 	var out map[string]string
 	if err := json.Unmarshal([]byte(res.Body), &out); err != nil {
 		t.Fatal(err, res.Body)
@@ -107,7 +111,7 @@ func TestMissingFileAccessAnswer(t *testing.T) {
 	t.Run("a refused newest commit is answered as missing file access (444:G2)", func(t *testing.T) {
 		g := newFilesGitHub()
 		g.commits = refusal("contents=read")
-		status, got := askGraph(t, g)
+		status, got := askGraph(t, g, buildBody)
 		if status != 200 || got["state"] != "missing-file-access" {
 			t.Errorf("%d %v", status, got)
 		}
@@ -133,7 +137,7 @@ func TestMissingFileAccessAnswer(t *testing.T) {
 		} {
 			g := newFilesGitHub()
 			change(g)
-			if _, got := askGraph(t, g); got["state"] == "missing-file-access" || got["error"] == errFileAccess.cause {
+			if _, got := askGraph(t, g, buildBody); got["state"] == "missing-file-access" || got["error"] == errFileAccess.cause {
 				t.Errorf("%s reads as missing file access: %v", name, got)
 			}
 		}
@@ -202,7 +206,7 @@ func TestNoLaterRefusalEndsTheSignIn(t *testing.T) {
 			if status == 404 && compare != errUnknownCommit || status != 404 && compare != errGitHub {
 				t.Errorf("status %d, comparison: %v", status, compare)
 			}
-			code, got := askGraph(t, g)
+			code, got := askGraph(t, g, buildBody)
 			if code == 401 || got["error"] == errCannotRead.cause || got["error"] == errRejected.cause {
 				t.Errorf("status %d answers %d %v", status, code, got)
 			}
@@ -214,8 +218,8 @@ func TestFirstFileRefusalIsTheCommit(t *testing.T) {
 	t.Run("the access read needs no file access, so the commit is refused first (444:G47)", func(t *testing.T) {
 		g := newFilesGitHub()
 		g.commits = refusal("contents=read")
-		askGraph(t, g)
-		if !slices.Equal(g.paths, []string{"GET /repos/acme/widgets", "GET /repos/acme/widgets/commits"}) {
+		askGraph(t, g, buildBody)
+		if !slices.Equal(g.paths, []string{"GET /repos/acme/widgets", "GET /repos/acme/widgets/pulls", "GET /repos/acme/widgets/commits"}) {
 			t.Errorf("GitHub got %v", g.paths)
 		}
 		for _, a := range g.auths {
@@ -340,13 +344,13 @@ func TestOnlyConceptPagesAreRead(t *testing.T) {
 		}
 	})
 
-	t.Run("asking for the graph reads the repository and its newest commit only (444:G6)", func(t *testing.T) {
+	t.Run("an opening with no graph kept reads no file (444:G6)", func(t *testing.T) {
 		g := newFilesGitHub()
-		status, got := askGraph(t, g)
+		status, got := askGraph(t, g, widgets)
 		if status != 200 || got["state"] != "build-due" {
 			t.Errorf("%d %v", status, got)
 		}
-		if !slices.Equal(g.paths, []string{"GET /repos/acme/widgets", "GET /repos/acme/widgets/commits"}) {
+		if !slices.Equal(g.paths, []string{"GET /repos/acme/widgets"}) {
 			t.Errorf("GitHub got %v", g.paths)
 		}
 	})

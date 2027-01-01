@@ -6,6 +6,7 @@ import (
 	"log/slog"
 	"net/http"
 	"strconv"
+	"time"
 
 	"github.com/aws/aws-lambda-go/events"
 )
@@ -132,15 +133,8 @@ func (h *Handler) openGraph(ctx context.Context, gh *graphClient, owner, name st
 	case graph != nil:
 		return b.opened(ctx, record, graph), nil
 	}
-	// With no graph kept, the newest commit is the build's first file read.
-	switch _, fail := readNewestCommit(ctx, gh, owner, name, b.branch); fail {
-	case nil, errNoCommit:
-		return graphAnswer{State: stateBuildDue}, nil
-	case errFileAccess:
-		return accessAnswer(nil, true, false), nil
-	default:
-		return graphAnswer{}, fail
-	}
+	// With no graph kept, the build finds and names every missing access.
+	return graphAnswer{State: stateBuildDue}, nil
 }
 
 // opened answers an opening that has a kept graph, which shows whatever the check gives.
@@ -161,6 +155,7 @@ func (b *graphBuild) opened(ctx context.Context, record currentRecord, graph jso
 }
 
 func (h *Handler) buildGraph(ctx context.Context, gh *graphClient, owner, name string) (graphAnswer, *syncError) {
+	start := time.Now()
 	ctx, cancel := context.WithTimeout(ctx, buildLimit)
 	defer cancel()
 	b, fail := h.graphFor(ctx, gh, owner, name)
@@ -171,5 +166,11 @@ func (h *Handler) buildGraph(ctx context.Context, gh *graphClient, owner, name s
 	if fail != nil && ctx.Err() != nil {
 		fail = errBuildTimeout
 	}
+	outcome := answer.State
+	if fail != nil {
+		outcome = fail.cause
+	}
+	// kept tells a build that kept a new graph from a request that found a current one.
+	slog.InfoContext(ctx, "feature graph build ended", "duration", time.Since(start), "outcome", outcome, "kept", b.kept)
 	return answer, fail
 }

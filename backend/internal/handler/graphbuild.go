@@ -49,6 +49,7 @@ type graphBuild struct {
 	store               graphStore
 	owner, name, branch string
 	id                  string
+	kept                bool // this build's graph was kept
 }
 
 func newGraphBuild(gh *graphClient, s graphStore, owner, name, branch string) *graphBuild {
@@ -302,6 +303,7 @@ func (b *graphBuild) claimed(ctx context.Context, was string, record currentReco
 		}
 		return graphAnswer{}, errStore
 	}
+	b.kept = true
 	// The graph kept until now stays for the readers that hold the earlier record.
 	for build, keys := range noted {
 		if build == record.build || build == b.id {

@@ -9,6 +9,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"log/slog"
 	"math/rand"
 	"net/http"
 	"net/http/httptest"
@@ -559,6 +560,18 @@ func TestGraphAccess(t *testing.T) {
 		}
 	})
 
+	t.Run("with no graph kept, an opening leaves every missing access to the build, which names both (444:G48, 444:G2)", func(t *testing.T) {
+		h, g, _ := graphRig(t)
+		pulls, commits := refusal("pull_requests=read"), refusal("contents=read")
+		g.pulls, g.commits = &pulls, &commits
+		if got := open(t, h); got.status != 200 || got.State != "build-due" || got.Graph != nil || len(g.paths) != 1 {
+			t.Errorf("opening: %s %v", got.text, g.paths)
+		}
+		if got := build(t, h); got.State != "missing-file-access" || got.AlsoMissing != "pull-request-access" {
+			t.Errorf("build: %s", got.text)
+		}
+	})
+
 	t.Run("file access refused after the claim still shows the graph kept meanwhile (444:G16, 444:G22)", func(t *testing.T) {
 		h, g, m := graphRig(t)
 		g.merges = []fakeMerge{{mergeSHA, "distill/x", time.Hour}}
@@ -603,6 +616,40 @@ func TestGraphAccess(t *testing.T) {
 			t.Errorf("%v", m.parts)
 		}
 	})
+}
+
+func TestBuildDurationIsLogged(t *testing.T) {
+	var logs bytes.Buffer
+	prev := slog.Default()
+	// No level is set, so only info and above is written, as on the deployed backend.
+	slog.SetDefault(slog.New(slog.NewTextHandler(&logs, nil)))
+	t.Cleanup(func() { slog.SetDefault(prev) })
+	h, g, _ := graphRig(t)
+	logged := func(ask func(*testing.T, *Handler) graphResult) string {
+		logs.Reset()
+		ask(t, h)
+		return logs.String()
+	}
+	const line = `level=INFO msg="feature graph build ended"`
+
+	if got := logged(open); strings.Contains(got, line) {
+		t.Errorf("an opening logs a build: %s", got)
+	}
+	g.graphql = &reply{status: 500}
+	if got := logged(build); strings.Count(got, line) != 1 || !strings.Contains(got, "duration=") || !strings.Contains(got, "kept=false") {
+		t.Errorf("a failed build: %s", got)
+	}
+	g.graphql = nil
+	got := logged(build)
+	if strings.Count(got, line) != 1 || !strings.Contains(got, "duration=") || !strings.Contains(got, "kept=true") {
+		t.Errorf("a build: %s", got)
+	}
+	if strings.Contains(got, secretToken) || strings.Contains(got, "SECRETFEATURE") {
+		t.Errorf("the log holds a token or a title: %s", got)
+	}
+	if got := logged(build); !strings.Contains(got, "kept=false") {
+		t.Errorf("a build request that finds a current graph: %s", got)
+	}
 }
 
 func TestOneBuildAtATime(t *testing.T) {

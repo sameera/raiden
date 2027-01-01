@@ -77,3 +77,14 @@ func TestFileAccessIsListed(t *testing.T) {
 		}
 	})
 }
+
+func TestGuideSaysWhatAKeptGraphHolds(t *testing.T) {
+	kept := flat(section(t, read(t, appGuide), "**What a kept feature graph holds.**", "**The backend's permission on the table.**"))
+	for _, want := range []string{"private repositories", "removed from GitHub", "until two newer graphs are built",
+		"repository is deleted or the App is removed", "**Delete a kept feature graph by hand.**", "graph#", "aws dynamodb delete-item",
+		"builds a new graph the next time"} {
+		if !strings.Contains(kept, want) {
+			t.Errorf("the guide lacks %q", want)
+		}
+	}
+}

@@ -188,9 +188,12 @@ asks GitHub, as the user, who owns the repository and what role the user has, an
 project in Raiden only for a user-account owner and the maintain or admin role. It writes one record to Raiden's table
 and nothing to GitHub.
 
-A request for a repository's feature graph is `POST /features/graph`. The backend asks GitHub, as the user, for the
-repository and then for the newest commit of its default branch, and says when Raiden may not read the repository's
-files. It writes nothing to Raiden's table and nothing to GitHub.
+A request for a repository's feature graph is `POST /features/graph`. The backend first asks GitHub, as the user, for
+the repository. An opening answers with the kept graph and whether a build is due, and writes nothing. When a build is
+due, the page sends a second request. That one reads the repository's concept pages and its feature and epic issues,
+and keeps the new graph in Raiden's table. It says when Raiden may not read the repository's files or pull requests.
+Neither request writes to GitHub. The backend logs how long each build took, in a line that starts with
+`feature graph build ended`.
 
 When a Raiden page opens, the repository changes or someone signs in, the page sends `POST /grooming/choice`. The
 backend asks GitHub, as the user, whether the user can read the repository, and answers only whether the repository is on
@@ -232,6 +235,54 @@ planning records share one partition, keyed by GitHub's permanent identity for t
 a second partition per repository, which Grooming never reads or writes. See [Save a daily update](daily-updates.md).
 The kept feature graph, built from the repository's concept pages and feature and epic issues, is held in a third
 partition per repository, which no Grooming or daily updates request reads or writes.
+
+**What a kept feature graph holds.** The graph holds text from the repository, also for private repositories:
+
+- the title and the whole description of each feature issue
+- the title of each epic issue, and whether it is open
+- the title, other names, summary and decision history of each concept page
+
+Anyone who can read the repository in GitHub can see this text in Raiden. Anyone who can read the table in AWS can see
+it too. Text removed from GitHub can stay in the table until two newer graphs are built, because Raiden also keeps the
+graph before the current one. A newer graph is normally built only after a distill pull request merges. When the
+repository is deleted or the App is removed from it, no newer graph is built, and the text stays for good unless you
+delete it.
+
+**Delete a kept feature graph by hand.** You need the AWS CLI, with credentials that may query and delete items in the
+table. The graph's partition key is `graph#` followed by GitHub's permanent number for the repository.
+
+1. Get the repository's number:
+
+   ```sh
+   gh api repos/<owner>/<name> --jq .id
+   ```
+
+   For a repository that is deleted, list the numbers of all kept graphs instead. Run `gh api repositories/<number>`
+   for each one. A "Not Found" answer means that the repository is deleted or that your account cannot read it, so make
+   sure which one it is before you delete:
+
+   ```sh
+   aws dynamodb scan --table-name raiden --filter-expression "begins_with(pk, :g) AND sk = :c" \
+       --expression-attribute-values '{":g":{"S":"graph#"},":c":{"S":"current"}}' --query "Items[].pk.S"
+   ```
+
+2. Delete every item of that partition. Use your table's name if it is not `raiden`:
+
+   ```sh
+   table=raiden
+   id=<number>
+   aws dynamodb query --table-name "$table" --consistent-read --key-condition-expression "pk = :pk" \
+       --expression-attribute-values "{\":pk\":{\"S\":\"graph#$id\"}}" --query "Items[].[sk.S]" --output text |
+   while read -r sk; do
+       aws dynamodb delete-item --table-name "$table" --key "{\"pk\":{\"S\":\"graph#$id\"},\"sk\":{\"S\":\"$sk\"}}" </dev/null
+   done
+   ```
+
+3. Run the `aws dynamodb query` command from step 2 alone. It lists nothing when the graph is gone. If someone opened
+   Features meanwhile, it lists the parts of a new graph.
+
+This deletes no planning record and no daily update. Raiden builds a new graph the next time someone opens Features for
+that repository, from what GitHub holds then.
 
 **The backend's permission on the table.** Give the Lambda's role these actions on the table, and no others:
 
