@@ -32,6 +32,7 @@ Raiden is a self-hostable Chrome extension that injects agile views into GitHub 
 
   Every issue field other than the iteration, and every existing milestone and iteration, is edited in GitHub directly ([#149](https://github.com/sameera/raiden/issues/149), [#214](https://github.com/sameera/raiden/issues/214)). Raiden also keeps its own records, such as sprint goals and band order.
 - **No support for projects that do not use Nexus.**
+- **No advanced keyboard navigation.** This applies to every Raiden page. New work adds no keyboard shortcuts, no arrow-key navigation, no moving of focus after an action, and no keyboard versions of pointer actions such as drag, pan and zoom. Ordinary buttons, links and fields keep the keyboard behavior the browser gives them. Keyboard support that already exists stays, but is not extended. Epics, stories and decision records do not add it unless the lead asks for it.
 
 ## Personas
 

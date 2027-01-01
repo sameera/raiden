@@ -15,6 +15,8 @@ Early code. Nx monorepo with a Preact/TypeScript frontend and a Go backend.
 
 Libs must not import from apps. Apps must not import from each other.
 
+Advanced keyboard navigation is out of scope across the project. Do not plan, design or build it. Details: Anti-goals in [docs/product/context.md](docs/product/context.md).
+
 - `pnpm install` — install
 - `pnpm build` — bundle the extension using `.env.extension.local` to `dist/apps/extension/local/` (load unpacked in `chrome://extensions`) and the Lambda zip; `nx run extension:prod` builds `dist/apps/extension/prod/`
 - `pnpm typecheck`, `pnpm test` — tsc, vitest (jsdom), `go test`; all through Nx. `pnpm test` (`scripts/test.ts`) writes one JUnit report per project to `dist/test-reports/` and merges them into `$NEXUS_TEST_REPORT` when `nexus test-run` sets it
