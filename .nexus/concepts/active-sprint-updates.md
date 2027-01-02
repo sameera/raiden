@@ -2,14 +2,14 @@
 title: Active Sprint Updates
 aliases: [latest update, last change, collapsed group update]
 touches: [active-sprint-page, active-sprint-groups, daily-update-reading, daily-update-access, active-sprint-update-requests, all-projects-active-sprint]
-last_updated_by: "#458"
+last_updated_by: "#472"
 status: active
 verification: verified
 ---
 
 # Active Sprint Updates
 
-Each issue and epic heading on the Active Sprint page shows its latest day's saved updates, one for each engineer, in the engineer's own words as plain text. Whether it asks for a missing or late update is a separate rule.
+Each issue and epic on the Active Sprint page shows its latest day's saved updates, one for each engineer, in the engineer's own words as plain text. Whether it asks for a missing or late update is a separate rule.
 
 ## How It Works
 
@@ -17,7 +17,7 @@ Each entry shows the engineer's saved GitHub name, any Blocked mark and the time
 
 When every shown entry is no change, the row also shows the last change, or says none has been reported.
 
-Every epic shows its own updates on its heading, in or out of the sprint. The page reads updates for the listed issues, current and carried over, and for the epics that head them without being listed, in one read. Both follow the same rules when a repository refuses or a read fails.
+Every epic shows its own updates on one heading, in or out of the sprint: among the current issues, if it shows there. The page reads updates for the listed issues, current and carried over, and for the epics that head them without being listed, in one read. Both follow the same rules when a repository refuses or a read fails.
 
 A collapsed group shows one update from its rows: the latest day, then a change before a no change, then the lowest issue number, then the engineer's name. With none to show, the group says nothing about its rows, except that a refused row gives "Updates are not shown".
 
@@ -33,7 +33,7 @@ A collapsed group shows one update from its rows: the latest day, then a change 
 ## Integration Points
 
 - [active-sprint-page](active-sprint-page.md) — updates load after that page's list, and their failure leaves the list in place.
-- [active-sprint-groups](active-sprint-groups.md) — every epic heading carries the epic's updates, and a collapsed group carries the picked one when there is one.
+- [active-sprint-groups](active-sprint-groups.md) — one heading of each epic carries the epic's updates, and a collapsed group carries the picked one when there is one.
 - [daily-update-reading](daily-update-reading.md) — the words, names, marks and save times come from this read.
 - [daily-update-access](daily-update-access.md) — this rule can refuse one repository of the sprint's issues or their epics while the others answer.
 - [active-sprint-update-requests](active-sprint-update-requests.md) — those rules decide when a missing or late message shows beside these updates.
@@ -68,3 +68,6 @@ The page now lists open issues from ended sprints, and their updates come in the
 
 ### 2027-01-02 — #458 — Reciprocal link from all-projects-active-sprint
 The new all-projects-active-sprint page names this page as a neighbour, so this page names it back.
+
+### 2027-01-02 — #472 — An epic with two headings shows its updates once
+An epic with current and carried-over issues now has a heading in each place. Its updates show with the heading among the current issues. When the epic shows only in the carry-over section, they show there. Initiatives follow the same rule. Refuted alternative: show the updates on both headings, which repeats the same words on one page and was a reason #414 refused the section.
