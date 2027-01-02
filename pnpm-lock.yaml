@@ -190,8 +190,8 @@ importers:
         version: 11.2.0
     devDependencies:
       '@aws-sdk/client-cloudformation':
-        specifier: ^3.1178.0
-        version: 3.1178.0
+        specifier: ^3.1199.0
+        version: 3.1199.0
       '@aws-sdk/client-cloudfront':
         specifier: ^3.1178.0
         version: 3.1178.0
@@ -254,8 +254,8 @@ packages:
     resolution: {integrity: sha512-J2L1/AdkQOyAEt440r+U4vdh3UcyDk+ybwGd0hWLTNCbS+t2TykGcp3/tNK2H8zHjIzsrsF2B/5YiGCt5tl5yA==}
     engines: {node: '>=20.0.0'}
 
-  '@aws-sdk/client-cloudformation@3.1178.0':
-    resolution: {integrity: sha512-BU18OC/xugfOWtGNz8+9ptaKjJYJqt2RmU6uIIYttaU51dWpKkbykfuDRz9AIGlhjVa/g//amODVp5MHW7bLzg==}
+  '@aws-sdk/client-cloudformation@3.1199.0':
+    resolution: {integrity: sha512-hTWvvwno8D6FLUR3JuWd36rFNjsA+Jy9fglYSn+0Z4P7/30MQHKQn8rZD0FJR3fAnUOy03+ObFi3WEaanxFPQQ==}
     engines: {node: '>=20.0.0'}
 
   '@aws-sdk/client-cloudfront@3.1178.0':
@@ -1711,15 +1711,15 @@ snapshots:
       '@smithy/types': 4.20.0
       tslib: 2.9.1
 
-  '@aws-sdk/client-cloudformation@3.1178.0':
+  '@aws-sdk/client-cloudformation@3.1199.0':
     dependencies:
-      '@aws-sdk/core': 3.981.2
-      '@aws-sdk/credential-provider-node': 3.972.99
-      '@aws-sdk/types': 3.975.1
-      '@smithy/core': 3.41.1
+      '@aws-sdk/core': 3.982.4
+      '@aws-sdk/credential-provider-node': 3.973.4
+      '@aws-sdk/types': 3.975.3
+      '@smithy/core': 3.44.0
       '@smithy/fetch-http-handler': 5.8.1
       '@smithy/node-http-handler': 4.14.2
-      '@smithy/types': 4.20.0
+      '@smithy/types': 4.22.0
       tslib: 2.9.1
 
   '@aws-sdk/client-cloudfront@3.1178.0':
