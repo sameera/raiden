@@ -1,15 +1,15 @@
 ---
 title: Issue View Sheet Parent and Planning Facts
-aliases: [issue parent, top level, planning facts, blocked by fact, relations read, issue dependencies, not visible parent, sprint fact]
-touches: [issue-sheet-tabs, issue-dependency-tree, issue-sheet-child-issues, grooming-sprint-bands, issue-reference-display, grooming-unlisted-children, issue-history-tab, issue-sheet-strip]
-last_updated_by: "#438"
+aliases: [issue parent, top level, planning facts, blocked by fact, relations read, issue dependencies, not visible parent, sprint fact, author fact, assignees]
+touches: [issue-sheet-tabs, issue-dependency-tree, grooming-sprint-bands, issue-reference-display, grooming-unlisted-children, issue-history-tab, issue-sheet-strip]
+last_updated_by: "#477"
 status: active
 verification: verified
 ---
 
 # Issue View Sheet Parent and Planning Facts
 
-The Issue View sheet names the shown issue's parent, and its Planning tab states four facts: Parent, Sprint, Sub-issues and Blocked by. The sheet never states an absence it does not know. Until an answer is known, it says it is loading, why it failed, or what cannot be shown.
+The Issue View sheet names the shown issue's parent, and its Planning tab states four facts: Parent, Sprint, Author and Assignees. The sheet never states an absence it does not know. Until an answer is known, it says it is loading, why it failed, or what cannot be shown.
 
 ## How It Works
 
@@ -19,14 +19,16 @@ GitHub can refuse a parent, or answer none while the issue itself names one. Bot
 
 Sprint shows the sprint whose band holds the issue. An issue of another repository that no sprint holds reads "Not in this repository's sprints", because it may be planned there.
 
-Sub-issues shows how many are done, or the total alone when the list is not complete. Blocked by shows the number of open blockers in red, "None open" in green, or "Nothing".
+Author is the login of the person who opened the issue, or "ghost" for a deleted account. Assignees shows every assignee's login, or "Unassigned". Both are plain text and come from the issue read.
+
+When the issue cannot be loaded, the facts do not show. If the dependencies were read, a Blocked by line then shows the number of open blockers in red, "None open" in green, or "Nothing", and says how many blockers are not shown.
 
 ## Key Invariants
 
 1. The sheet says an issue has no parent only after GitHub has answered that it has none.
 2. Blocked by reads "Nothing" only when GitHub's total is zero, and "None open" only when every counted blocker is listed and closed.
 3. Sprint reads "Unplanned" only when sprint data has loaded and places an issue of this repository in no sprint.
-4. The done count shows only when the list holds every sub-issue GitHub counts. A closed sub-issue is done.
+4. ~~The done count shows only when the list holds every sub-issue GitHub counts. A closed sub-issue is done.~~ Moved to issue-sheet-child-issues.
 5. No fact can be edited.
 6. The query runs as the signed-in lead, needs no added permission, and sends nothing to Raiden's backend.
 
@@ -34,7 +36,6 @@ Sub-issues shows how many are done, or the total alone when the list is not comp
 
 - [issue-sheet-tabs](issue-sheet-tabs.md) — the Planning tab shows the facts and the dependency count.
 - [issue-dependency-tree](issue-dependency-tree.md) — the tree draws the dependencies this query returns.
-- [issue-sheet-child-issues](issue-sheet-child-issues.md) — the Sub-issues fact and the child list's heading use the same done count.
 - [grooming-sprint-bands](grooming-sprint-bands.md) — the Sprint fact names the sprint whose band holds the issue.
 - [issue-reference-display](issue-reference-display.md) — the parent shows its reference by that rule.
 - [grooming-unlisted-children](grooming-unlisted-children.md) — the Sprint fact shows a confirmed move of an issue the backlog did not load at once, before a reload.
@@ -54,3 +55,6 @@ The History tab takes the issue's sprint from the placement behind the Sprint fa
 
 ### 2027-01-01 — #438 — Reciprocal link from issue-sheet-strip
 The strip moved from issue-sheet-tabs to its own page, issue-sheet-strip, which names this page as a neighbour. The strip's half of the issue-sheet-tabs bullet moved to the new one.
+
+### 2027-01-02 — #477 — Author and assignees replace the Sub-issues and Blocked by facts
+A lead had to open GitHub to learn who opened an issue or who is assigned to it. The two removed facts repeated the Sub-issues tab and the Dependencies section. The Blocked by line stays only where the issue cannot be loaded. The done count rule moved to issue-sheet-child-issues, and the link to that page is removed. Refuted alternative: none.

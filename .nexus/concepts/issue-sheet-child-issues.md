@@ -1,8 +1,8 @@
 ---
 title: Issue View Sheet Child Issues
 aliases: [child issues, sub-issues, child-issues list, open a child issue, first opener]
-touches: [grooming-issue-sheet, issue-reference-display, issue-sheet-tabs, issue-sheet-relations, issue-sheet-back-trail]
-last_updated_by: "#296"
+touches: [grooming-issue-sheet, issue-reference-display, issue-sheet-tabs, issue-sheet-back-trail]
+last_updated_by: "#477"
 status: active
 verification: verified
 ---
@@ -13,7 +13,7 @@ The Issue View sheet lists the shown issue's direct sub-issues in its Sub-issues
 
 ## How It Works
 
-GitHub's answer for the shown issue says how many sub-issues it has. When that count is zero, the sheet makes no second read and shows no list. Otherwise the sheet makes a second, separate read of the direct sub-issues. Grandchildren are not listed. Each row shows the child's type glyph, reference, title and open or closed state. A child in another repository shows a short marked number and its repository name after the title, as issue-reference-display describes.
+GitHub's answer for the shown issue says how many sub-issues it has. When that count is zero, the sheet makes no second read and shows no list. Otherwise the sheet makes a second, separate read of the direct sub-issues. Grandchildren are not listed. The list's heading counts done children only when the list is complete. A closed child is done. Each row shows the child's type glyph, reference, title and open or closed state. A child in another repository shows a short marked number and its repository name after the title, as issue-reference-display describes.
 
 Each row is the same issue reference Raiden uses everywhere else, so modified clicks, middle click and the context menu behave as on any reference. A plain click replaces the shown issue at the same width and layout and adds the previous issue to the sheet's Back trail. Back returns to it. An open from outside the sheet, or closing it, empties the trail.
 
@@ -34,7 +34,6 @@ The sheet remembers the page element that first opened it. Closing the sheet ret
 - [grooming-issue-sheet](grooming-issue-sheet.md) — the child list sits in this sheet's Sub-issues tab, and a child click replaces the shown issue there.
 - [issue-reference-display](issue-reference-display.md) — each child row shows its child's reference by that rule.
 - [issue-sheet-tabs](issue-sheet-tabs.md) — the Sub-issues tab holds the list, its count and the reason when the list failed.
-- [issue-sheet-relations](issue-sheet-relations.md) — the list's heading and the Sub-issues fact use the same done count.
 - [issue-sheet-back-trail](issue-sheet-back-trail.md) — a child click adds the parent to the trail, and Back returns to it.
 
 ## Decision Log
@@ -47,3 +46,6 @@ A child in another repository now shows "↗" and its number, with its repositor
 
 ### 2026-12-12 — #296 — The child list moves to the Sub-issues tab, and Back returns to the parent
 The sheet now has tabs, so the child list leaves the place below the body and a lead reads one kind of information at a time. An epic's stories are now one tab away from the first view. Each row gains the type glyph that backlog rows show. A failed child read now says why, because the lead may be able to fix a permission or network cause. A story now asks for a way back, so the sheet keeps a Back trail, which #239 had left out. Invariant 2 is struck and rewritten for the tab. Refuted alternative: none.
+
+### 2027-01-02 — #477 — The done count belongs to the child list alone
+The Planning tab no longer has a Sub-issues fact, so only this list's heading shows the done count. The rule for that count moved here from issue-sheet-relations, and the link to that page is removed. Refuted alternative: none.
