@@ -6,8 +6,9 @@
 import type { VNode } from "preact";
 import { useState } from "preact/hooks";
 import { badgeOf, type Badge, type ClosingPull } from "./activebadges.ts";
-import { groupByEpic, pickUpdate, type EpicGroup, type GroupPick } from "./activegroups.ts";
+import { carriedFrom, groupByEpic, pickUpdate, splitCarried, type EpicGroup, type GroupPick } from "./activegroups.ts";
 import type { LiveIssue } from "./backlogload.ts";
+import type { Sprint } from "./groomingsync.ts";
 import { LiveRef } from "./livebacklog.tsx";
 import type { Repo } from "./repo.tsx";
 import { NOT_SHOWN, type IssueUpdates, type SprintUpdates, type UpdateDay, type UpdateEntry } from "./updatesread.ts";
@@ -143,8 +144,10 @@ function Carried({ sprint }: { sprint: string | undefined }): VNode | null {
 
 // `updates` is null while they load and when they could not be read; nothing is said about them then.
 // `carried` names the sprint of each carried issue. `heading`
-// is the level of an epic's heading: one lower under All Projects, below the project's (epic #458).
-export function ActiveList({ issues, above, carried = new Map(), updates, pulls, current, heading: Heading = "h2" }: { issues: LiveIssue[]; above: LiveIssue[]; carried?: Map<string, string>; updates: SprintUpdates | null; pulls: Pulls; current: Repo | null; heading?: "h2" | "h3" }): VNode {
+// is the level of an epic's heading: one lower under All Projects, below the project's (epic #458),
+// and in the carry-over section. `listed` holds the whole page's listed issues, when `issues` is only a
+// part of them. `elsewhere` holds the headings whose updates another list shows.
+export function ActiveList({ issues, above, carried = new Map(), elsewhere = new Set(), listed, updates, pulls, current, heading: Heading = "h2" }: { issues: LiveIssue[]; above: LiveIssue[]; carried?: Map<string, string>; elsewhere?: Set<string>; listed?: Set<string>; updates: SprintUpdates | null; pulls: Pulls; current: Repo | null; heading?: "h2" | "h3" }): VNode {
     // Groups start open on each visit (D5).
     const [collapsed, setCollapsed] = useState<Set<string>>(new Set());
     const toggle = (id: string): void =>
@@ -156,7 +159,7 @@ export function ActiveList({ issues, above, carried = new Map(), updates, pulls,
             return next;
         });
     const groups = groupByEpic(issues, above, pulls instanceof Map ? pulls : undefined);
-    const pendingUpdates = new Set(issues.map((issue) => issue.id));
+    const pendingUpdates = new Set(listed ?? issues.map((issue) => issue.id));
     return (
         <ul class="rd-lb-list">
             {groups.map((group: EpicGroup, index) => {
@@ -174,7 +177,7 @@ export function ActiveList({ issues, above, carried = new Map(), updates, pulls,
                                     <LiveRef issue={initiative} current={current} closed={initiative.state === "CLOSED"} separateIcon />
                                     <Carried sprint={carried.get(initiative.id)} />
                                 </span>
-                                {updates && pendingUpdates.delete(initiative.id) && (
+                                {updates && !elsewhere.has(initiative.id) && pendingUpdates.delete(initiative.id) && (
                                     <Updates issue={initiative} update={updates.get(initiative.id)} />
                                 )}
                             </div>
@@ -193,7 +196,7 @@ export function ActiveList({ issues, above, carried = new Map(), updates, pulls,
                             {epic && <Carried sprint={carried.get(epic.id)} />}
                             {epic && <Status issue={epic} pulls={pulls} />}
                         </div>
-                        {epic && updates && (
+                        {epic && updates && !elsewhere.has(epic.id) && (
                             <div class="rd-active__own">
                                 <Updates issue={epic} update={updates.get(epic.id)} />
                             </div>
@@ -222,5 +225,29 @@ export function ActiveList({ issues, above, carried = new Map(), updates, pulls,
                 );
             })}
         </ul>
+    );
+}
+
+// The page's list in two places (epic #472, story #473): the carried issues in a section of their own,
+// above the current sprint's. Each place groups its issues by epic, reading the chains through the
+// other's. A heading in both shows its updates among the current issues only.
+export function CarrySplitList({ issues, above, placed, today, updates, pulls, current }: { issues: LiveIssue[]; above: LiveIssue[]; placed: Map<string, Sprint>; today: string; updates: SprintUpdates | null; pulls: Pulls; current: Repo | null }): VNode {
+    const split = splitCarried(issues, placed, today);
+    const carried: Map<string, string> = carriedFrom(issues, placed, today);
+    const listed: Set<string> = new Set(issues.map((issue) => issue.id));
+    const aboveCurrent: LiveIssue[] = [...above, ...split.carried];
+    const headedBelow: Set<string> = new Set(
+        groupByEpic(split.current, aboveCurrent).flatMap((group) => [group.epic, group.initiative].flatMap((heading) => (heading ? [heading.id] : []))),
+    );
+    return (
+        <>
+            {split.carried.length > 0 && (
+                <section class="rd-active__carry" aria-label="Carried over from ended sprints">
+                    <h2 class="rd-active__carry-head rd-text-axis">Carried over</h2>
+                    <ActiveList issues={split.carried} above={[...above, ...split.current]} carried={carried} listed={listed} elsewhere={headedBelow} updates={updates} pulls={pulls} current={current} heading="h3" />
+                </section>
+            )}
+            {split.current.length > 0 && <ActiveList issues={split.current} above={aboveCurrent} carried={carried} listed={listed} updates={updates} pulls={pulls} current={current} />}
+        </>
     );
 }

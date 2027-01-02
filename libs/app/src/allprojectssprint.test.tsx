@@ -456,9 +456,10 @@ describe("a project's section", () => {
         render(null, root);
         await showSections(served(world, SHARED), SHARED);
         expect(sections()).toHaveLength(1);
-        expect(drawn(sections()[0]!)).toEqual(ownDrawn);
         expect(notes(sections()[0]!)).toEqual(ownNotes);
-        expect(ownDrawn).toEqual(["1:14,11:", "none:12:Carried over from Sprint 2"]);
+        // The same groups. The page's own section for carried issues puts theirs first (story #473).
+        expect(ownDrawn).toEqual(["none:12:Carried over from Sprint 2", "1:14,11:"]);
+        expect(drawn(sections()[0]!)).toEqual(["1:14,11:", "none:12:Carried over from Sprint 2"]);
     });
 
     it("is headed by the project's name, then the current sprint's name and dates, with epics below it (459:AC1, 458:G2)", async () => {
@@ -594,10 +595,24 @@ function followWorld(seed: number): FakeWorld {
 }
 
 // Everything drawn about the issues: rows and headings with their badges and updates, then the notes.
-const said = (within: Element): string[] => [
-    ...[...within.querySelectorAll(".rd-active__group")].map((g) => g.textContent!),
-    ...[...within.querySelectorAll(".rd-page__placeholder, .rd-lb-unreadable, .rd-active__missing")].map((e) => e.textContent!),
-];
+// A project's own page puts carried issues in their own section (epic #472, story #473) and a section
+// here does not yet (story #474), so rows and headings are compared whatever their place. The rows of
+// the current sprint are compared in order too. A heading in two places counts where its updates show.
+const said = (within: Element): string[] => {
+    const rows: Element[] = [...within.querySelectorAll(".rd-lb-row")];
+    const groups: HTMLElement[] = [...within.querySelectorAll<HTMLElement>(".rd-active__group")];
+    const below: HTMLElement[] = groups.filter((g) => !g.closest(".rd-active__carry"));
+    const headings: string[] = [...new Set(groups.map((g) => g.dataset.epic))].map((epic) => {
+        const group: HTMLElement = [...below, ...groups].find((g) => g.dataset.epic === epic)!;
+        return [...group.querySelectorAll(":scope > .rd-active__head, :scope > .rd-active__own")].map((e) => e.textContent!.replace(/^[▾▸]/, "")).join("");
+    });
+    return [
+        ...rows.map((r) => r.textContent!).sort(),
+        ...rows.filter((r) => !r.querySelector(".rd-active__carried")).map((r) => r.textContent!),
+        ...headings.sort(),
+        ...[...within.querySelectorAll(".rd-page__placeholder, .rd-lb-unreadable, .rd-active__missing")].map((e) => e.textContent!),
+    ];
+};
 
 async function showOwnPage(gateway: GitHubGateway): Promise<string[]> {
     await act(async () => {

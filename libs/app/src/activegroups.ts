@@ -32,6 +32,16 @@ export function carriedFrom(listed: LiveIssue[], placed: Map<string, Sprint>, to
     );
 }
 
+// The listed issues in the page's two places (epic #472, story #473): those whose own sprint ended
+// before today, latest ended sprint first, and the rest. Otherwise each keeps the list's order.
+export function splitCarried(listed: LiveIssue[], placed: Map<string, Sprint>, today: string): { carried: LiveIssue[]; current: LiveIssue[] } {
+    const end = (issue: LiveIssue): string => placed.get(issue.id)?.end ?? today;
+    return {
+        carried: listed.filter((issue) => end(issue) < today).sort((a, b) => end(b).localeCompare(end(a))),
+        current: listed.filter((issue) => end(issue) >= today),
+    };
+}
+
 const kindOf = (issue: LiveIssue) => workItemKind(issue.issueType ?? null, issue.labels ?? []);
 const byNumber = (a: LiveIssue, b: LiveIssue): number => a.number - b.number || a.repo.localeCompare(b.repo);
 
