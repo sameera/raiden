@@ -21,9 +21,12 @@ export const LOAD_LIMIT: number = 4;
 
 type SyncOk = Extract<SyncLoad, { ok: true }>;
 
-const keyOf = (r: Repo): string => `${r.owner}/${r.name}`;
+// Both All Projects pages find, drop, group, name and order by the rules exported here (epic #458, D2).
+export const keyOf = (r: Repo): string => `${r.owner}/${r.name}`;
 const lower = (r: Repo): string => keyOf(r).toLowerCase();
-const byAddress = (a: Repo, b: Repo): number => a.owner.localeCompare(b.owner) || a.name.localeCompare(b.name);
+export const byAddress = (a: Repo, b: Repo): number => a.owner.localeCompare(b.owner) || a.name.localeCompare(b.name);
+export const byName = (a: { name: string; key: string }, b: { name: string; key: string }): number =>
+    a.name.localeCompare(b.name) || a.key.localeCompare(b.key);
 
 export type Discovery = { ok: true; repos: Repo[] } | { ok: false };
 
@@ -146,16 +149,34 @@ async function syncOne(gateway: GitHubGateway, repo: Repo, reads: Reads): Promis
     } catch {
         return { kind: "failed" };
     }
+    const verdict: SyncVerdict = verdictOf(sync);
+    return sync.ok && verdict === "synced" ? { kind: "synced", value: { repo, sync } } : { kind: verdict === "dropped" ? "dropped" : "failed" };
+}
+
+export type SyncVerdict = "synced" | "dropped" | "failed";
+
+export function verdictOf(sync: SyncLoad): SyncVerdict {
     if (!sync.ok) {
-        return sync.cause === "cannot-read" ? { kind: "dropped" } : { kind: "failed" };
+        return sync.cause === "cannot-read" ? "dropped" : "failed";
     }
-    return sync.sprints.length === 0 ? { kind: "dropped" } : { kind: "synced", value: { repo, sync } };
+    return sync.sprints.length === 0 ? "dropped" : "synced";
+}
+
+export interface ProjectGroup {
+    key: string;
+    project: string | null;
+    members: SyncedRepo[];
+}
+
+// The repository's own address, or the project's title. Null when the title cannot be read.
+export async function projectName(gateway: GitHubGateway, project: string | null, first: Repo, reads: Pick<Reads, "projectTitle">): Promise<string | null> {
+    return project === null ? keyOf(first) : reads.projectTitle(gateway, project);
 }
 
 // Groups the synced repositories into origins. The lead is the first repository, in owner/name
 // order, that names the project (D6).
-export function groupOrigins(synced: SyncedRepo[]): { key: string; project: string | null; members: SyncedRepo[] }[] {
-    const groups: Map<string, { key: string; project: string | null; members: SyncedRepo[] }> = new Map();
+export function groupOrigins(synced: SyncedRepo[]): ProjectGroup[] {
+    const groups: Map<string, ProjectGroup> = new Map();
     for (const s of [...synced].sort((a, b) => byAddress(a.repo, b.repo))) {
         const project: string | null = s.sync.backlogProject;
         const key: string = project !== null ? `project:${project}` : `repo:${lower(s.repo)}`;
@@ -179,7 +200,7 @@ type OriginOutcome = { kind: "built"; origin: Origin } | { kind: "dropped" } | {
 
 async function buildOrigin(
     gateway: GitHubGateway,
-    group: { key: string; project: string | null; members: SyncedRepo[] },
+    group: ProjectGroup,
     reads: Reads,
 ): Promise<OriginOutcome> {
     const lead: SyncedRepo = group.members[0]!;
@@ -195,15 +216,11 @@ async function buildOrigin(
             return backlog.cause === "cannot-read" ? { kind: "dropped" } : { kind: "failed" };
         }
         issues = backlog.issues;
-        if (group.project === null) {
-            name = keyOf(lead.repo);
-        } else {
-            const title: string | null = await reads.projectTitle(gateway, group.project);
-            if (title === null) {
-                return { kind: "failed" };
-            }
-            name = title;
+        const title: string | null = await projectName(gateway, group.project, lead.repo, reads);
+        if (title === null) {
+            return { kind: "failed" };
         }
+        name = title;
     } catch {
         return { kind: "failed" };
     }
@@ -279,7 +296,7 @@ export async function loadRepositories(
             failed.push(...members.map((m) => m.repo));
         }
     });
-    origins.sort((a, b) => a.name.localeCompare(b.name) || a.key.localeCompare(b.key));
+    origins.sort(byName);
     logTiming("all projects", { repositories: total, syncMs, totalMs: loadDone(), origins: origins.length, failed: failed.length });
     return { synced: keptSynced, origins, failed: failed.sort(byAddress) };
 }

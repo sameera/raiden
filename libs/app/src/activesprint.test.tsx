@@ -116,7 +116,7 @@ describe("opening Active Sprint", () => {
         expect(listed()).toEqual([11, 12]);
     });
 
-    it("shows the prompt to pick a repository while All Projects is chosen (363:G47)", async () => {
+    it("shows every project's page, not the prompt to pick a repository, while All Projects is chosen (459:AC1)", async () => {
         const repo = createRepoStore(WIDGETS);
         await mount(fakeSprintGitHub(world()), repo, undefined, true);
         await act(() => repo.setAllProjects());
@@ -124,8 +124,8 @@ describe("opening Active Sprint", () => {
         if (root.querySelector(".rd-mobile-nav")) await click("Navigation");
         await nav("Active Sprint");
         await settle();
-        expect(root.querySelector(".rd-pick-prompt")!.textContent).toBe("Pick a repository to see its work.");
-        expect(page()).toBeNull();
+        expect(root.querySelector(".rd-pick-prompt")).toBeNull();
+        expect(root.querySelector("h1")!.textContent).toBe("All Projects");
     });
 });
 

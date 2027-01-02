@@ -27,7 +27,41 @@ const CAUSES: Record<LoadCause, string> = {
     other: "The sprint's issues could not load.",
 };
 
-type LoadedSprint = Extract<ActiveLoad, { ok: true }>;
+export type LoadedSprint = Extract<ActiveLoad, { ok: true }>;
+
+export const NO_ISSUES: string = "No issues to show in this sprint.";
+
+// The sprint's name and dates, as the page and each All Projects section head it.
+export function sprintTitle(sprint: NonNullable<LoadedSprint["sprint"]>): string {
+    return `${sprint.name} · ${shortDate(sprint.start)} – ${shortDate(sprint.end)}`;
+}
+
+// What is said above the list: that there is no current sprint, and what GitHub did not show.
+export function SprintNotes({ load }: { load: LoadedSprint }): VNode {
+    return (
+        <>
+            {!load.sprint && (
+                <p class="rd-page__placeholder" role="status">
+                    {`There is no current sprint. ${load.next ? `The next sprint, ${load.next.name}, starts ${shortDate(load.next.start)}.` : "No next sprint is planned."}`}
+                </p>
+            )}
+            {load.unreadable > 0 && (
+                <p class="rd-lb-unreadable rd-text-small" role="note">
+                    {load.unreadable === 1
+                        ? "1 issue in this sprint is not shown, because GitHub did not show it to you."
+                        : `${load.unreadable} issues in this sprint are not shown, because GitHub did not show them to you.`}
+                </p>
+            )}
+            {load.unreadableEnded > 0 && (
+                <p class="rd-lb-unreadable rd-text-small" role="note">
+                    {load.unreadableEnded === 1
+                        ? "1 issue from ended sprints is not shown, because GitHub did not show it to you. It may be closed."
+                        : `${load.unreadableEnded} issues from ended sprints are not shown, because GitHub did not show them to you. They may be closed.`}
+                </p>
+            )}
+        </>
+    );
+}
 
 // The load for the current repository, person and attempt. Each change starts a new ticket, and an
 // answer stored under an earlier ticket reads as loading.
@@ -116,7 +150,7 @@ export function ActiveSprintPage({ live }: { live: LiveSource }): VNode {
         return () => layout?.sprintData(null);
     }, [layout?.sprintData, sheetData]);
 
-    const title: string = load?.ok && load.sprint ? `${load.sprint.name} · ${shortDate(load.sprint.start)} – ${shortDate(load.sprint.end)}` : "Active Sprint";
+    const title: string = load?.ok && load.sprint ? sprintTitle(load.sprint) : "Active Sprint";
     return (
         <section class="rd-page rd-active" aria-labelledby="rd-page-active">
             <Eyebrow name="Active Sprint" />
@@ -142,25 +176,7 @@ export function ActiveSprintPage({ live }: { live: LiveSource }): VNode {
                 </>
             ) : (
                 <>
-                    {!load.sprint && (
-                        <p class="rd-page__placeholder" role="status">
-                            {`There is no current sprint. ${load.next ? `The next sprint, ${load.next.name}, starts ${shortDate(load.next.start)}.` : "No next sprint is planned."}`}
-                        </p>
-                    )}
-                    {load.unreadable > 0 && (
-                        <p class="rd-lb-unreadable rd-text-small" role="note">
-                            {load.unreadable === 1
-                                ? "1 issue in this sprint is not shown, because GitHub did not show it to you."
-                                : `${load.unreadable} issues in this sprint are not shown, because GitHub did not show them to you.`}
-                        </p>
-                    )}
-                    {load.unreadableEnded > 0 && (
-                        <p class="rd-lb-unreadable rd-text-small" role="note">
-                            {load.unreadableEnded === 1
-                                ? "1 issue from ended sprints is not shown, because GitHub did not show it to you. It may be closed."
-                                : `${load.unreadableEnded} issues from ended sprints are not shown, because GitHub did not show them to you. They may be closed.`}
-                        </p>
-                    )}
+                    <SprintNotes load={load} />
                     {refused.length > 0 && (
                         <p class="rd-lb-unreadable rd-text-small" role="note">
                             {`Updates from ${new Intl.ListFormat("en").format(refused)} are not shown. ${NOT_A_MEMBER}`}
@@ -189,7 +205,7 @@ export function ActiveSprintPage({ live }: { live: LiveSource }): VNode {
                     {load.issues.length > 0 ? (
                         <ActiveList issues={load.issues} above={load.above} carried={carriedFrom(load.issues, load.placed, load.today)} updates={updates} pulls={unread ? "unread" : pulls} current={repo} />
                     ) : (
-                        load.sprint && <p class="rd-page__placeholder">No issues to show in this sprint.</p>
+                        load.sprint && <p class="rd-page__placeholder">{NO_ISSUES}</p>
                     )}
                 </>
             )}

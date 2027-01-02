@@ -16,6 +16,7 @@ import { TimelinePage } from "./timeline.tsx";
 import { FeaturesPage } from "./features.tsx";
 import { ActiveSprintPage } from "./activesprint.tsx";
 import { AllProjectsPage } from "./allprojectspage.tsx";
+import { AllProjectsSprintPage } from "./allprojectssprint.tsx";
 import { RepoSettings } from "./reposettings.tsx";
 import { CacheSettings } from "./cachesettings.tsx";
 import { RepoContext, useAllProjects, useRepo, useRepoStore, type RepoStore } from "./repo.tsx";
@@ -218,6 +219,8 @@ function Shell({
                             onSheetWidth?.(value);
                         }
                     }} />
+                ) : allProjects && page === "active" ? (
+                    <AllProjectsSprintPage gateway={protectedGateway} login={auth?.login ?? undefined} reachable={list.repos} complete={list.complete} />
                 ) : !current ? (
                     <PickPrompt />
                 ) : page === "settings" && live ? (

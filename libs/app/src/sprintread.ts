@@ -345,6 +345,12 @@ export async function loadActiveSprint(gateway: GitHubGateway, repo: Repo, today
     if (access !== null) {
         return { ok: false, cause: access };
     }
+    return listActiveSprint(gateway, repo, answer, today);
+}
+
+// The list from a sync the caller already has, for a person the access question has already answered
+// yes. All Projects starts here for each project's section (epic #458, D1).
+export async function listActiveSprint(gateway: GitHubGateway, repo: Repo, answer: SyncAnswer, today: string): Promise<ActiveLoad> {
     // A Raiden Project reads no GitHub project, whatever else the answer carries.
     const sync: SyncAnswer = answer.onRaiden ? { ...answer, source: null, backlogProject: null } : answer;
     const sprint: Sprint | null = currentSprint(sync.sprints, today);
