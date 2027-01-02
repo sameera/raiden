@@ -2,14 +2,14 @@
 title: Active Sprint Carried-over Issues
 aliases: [carried over from, carried issues on active sprint, unfinished work from earlier sprints, hidden issues from ended sprints]
 touches: [active-sprint-page, grooming-carry-over-band, active-sprint-groups]
-last_updated_by: "#414"
+last_updated_by: "#472"
 status: active
 verification: verified
 ---
 
 # Active Sprint Carried-over Issues
 
-The Active Sprint page also lists every open issue whose sprint ended before today, so a lead sees all open sprint work in one place. Each such issue says "Carried over from" and its sprint's name. These are the issues in Grooming's carry-over band.
+The Active Sprint page also lists every open issue whose sprint ended before today, so a lead sees all open sprint work in one place. They show in a section headed "Carried over", above the current sprint's issues, and each says "Carried over from" and its sprint's name. These are the issues in Grooming's carry-over band.
 
 ## How It Works
 
@@ -19,7 +19,7 @@ The words "Carried over from" show beside the issue's reference, on a row, an ep
 
 Hidden issues that GitHub reports from ended sprints have their own note, which says that they may be closed. The current sprint's note keeps its own count.
 
-Carried issues also show when no sprint is current or the current sprint is empty.
+The section also shows when no sprint is current or the current sprint is empty. With no carried issue, the page shows no section and no empty heading.
 
 ## Key Invariants
 
@@ -29,12 +29,13 @@ Carried issues also show when no sprint is current or the current sprint is empt
 4. A closed issue from an ended sprint is never listed.
 5. If the carried issues cannot be read, the page shows no issue from any sprint.
 6. The number of carried issues and the age of their sprints have no limit.
+7. The section holds every carried issue and no other issue. The epics and initiatives that head its groups need not be carried over themselves.
 
 ## Integration Points
 
-- [active-sprint-page](active-sprint-page.md) — carried issues are part of that page's one list, and share its access question, failure message and Try again.
+- [active-sprint-page](active-sprint-page.md) — carried issues show above that page's current issues, and share its access question, failure message and Try again.
 - [grooming-carry-over-band](grooming-carry-over-band.md) — both show the same open issues from ended sprints, by the same placement rule.
-- [active-sprint-groups](active-sprint-groups.md) — carried issues go under their epics there, after the current sprint's rows.
+- [active-sprint-groups](active-sprint-groups.md) — the section groups carried issues under their epics by these rules, apart from the current issues.
 
 ## Decision Log
 
@@ -48,3 +49,9 @@ A linked project's ended sprints and their closed issues grow without limit, but
 - **Backlog project without sprints:** the page asks that project only which issues it holds. Reading every sprint value and then dropping it would use much of GitHub's rate limit.
 - **Accepted costs:** the page also reads open project issues that it does not list. Without a linked project, the read grows with every ended Raiden sprint. With no project and more than 1,000 open issues, the page can list a carried issue that Grooming's search leaves out.
 - **Known limits, left open on #419:** an issue in more than 50 GitHub projects can fail the list. In rare cases a hidden issue from an ended sprint is still counted in the current sprint's note.
+
+### 2027-01-02 — #472 — Carried issues get a section of their own at the top
+A lead who wanted only the late work had to look through every epic group. The section puts that work first. This reverses the #414 choice, which refused a section because it splits one epic into two places and repeats its updates. The split is now accepted, and the updates still show once. Refuted alternative: keep carried rows inside the epic groups, after the current rows, which keeps each epic in one place but hides the late work.
+
+- **Shared by both pages:** one list draws the section and the current issues, for one repository and for each All Projects section. Refuted alternative: split inside the existing epic list, which would have changed both pages at once, before the All Projects story was built.
+- **Accepted cost:** an epic or initiative with work in both places has two headings.

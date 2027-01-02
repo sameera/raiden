@@ -1,6 +1,6 @@
 ---
 concept: active-sprint-groups
-source_sha: 4b29317ace3c25f9eff4130ba293bede621b0867
+source_sha: 7f91e8504e0819ff4410b934faff32cceecd5905
 generated: 2027-01-02
 ---
 
@@ -9,16 +9,17 @@ generated: 2027-01-02
 
 # Code Anchors: Active Sprint Epic Groups and Badges
 
-- `libs/app/src/activegroups.ts` — groups listed issues under epics, orders the groups, and keeps the list's row order (#419)
+- `libs/app/src/activegroups.ts` — splits carried from current issues, groups each part under epics, orders the groups, and keeps row order (#475)
 - `libs/app/src/sprintread.ts` — lists current issues first, then carried ones, the latest ended sprint first (#465)
 - `libs/app/src/activebadges.ts` — the badge rules
 - `libs/app/src/pullsread.ts` — reads the open pull requests that will close each issue
-- `libs/app/src/activelist.tsx` — draws groups, collapse, badges and each epic heading's updates (#465)
+- `libs/app/src/activelist.tsx` — draws the groups of each place, collapse, badges, and each epic's updates on one heading (#475)
 - `libs/app/src/activegroups.test.ts` — grouping and row order tests (#419)
 - `libs/app/src/activebadges.test.ts` — badge tests
 - `libs/app/src/activestatus.test.tsx` — badge display and pull request failure tests
 - `libs/design-system/components/Pill.md` — which pill each status uses
-- `libs/app/src/activesprint.tsx` — reads the pull requests for the listed issues and the epics that head them (#465)
+- `libs/app/src/activesprint.tsx` — reads the pull requests for the listed issues and the epics that head them (#475)
 - `libs/app/src/epicupdates.test.tsx` — epic heading tests (#412)
-- `libs/app/src/activecarry.test.tsx` — tests of carried issues in groups (#419)
+- `libs/app/src/activecarry.test.tsx` — tests of carried issues in groups (#475)
 - `libs/app/src/sectionturns.ts` — the turn an All Projects section waits for before it reads pull requests (#465)
+- `libs/app/src/activecarrysection.test.tsx` — tests of epics that head a group in both places, and of row order in the section (#475)
