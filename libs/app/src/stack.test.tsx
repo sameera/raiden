@@ -37,6 +37,7 @@ async function openAt(width: number, banner?: { icon: string }): Promise<void> {
     Object.defineProperty(window, "innerWidth", { configurable: true, value: width });
     await act(async () => {
         unmount = await mountApp(root, {
+            initialPage: "grooming",
             prefs,
             banner,
             signIn: createSignInController({ status: async () => "ada", signIn: async () => ({ login: "ada" }) }),

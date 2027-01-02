@@ -41,6 +41,7 @@ async function open(issues: FakeIssue[], sync: FakeSync = SYNC): Promise<FakeGit
     const gateway = fakeGitHub({ issues, sync });
     await act(async () => {
         unmount = await mountApp(root, {
+            initialPage: "grooming",
             prefs,
             signIn: createSignInController({ status: async () => "ada", signIn: async () => ({ login: "ada" }) }),
             gateway,
@@ -119,6 +120,7 @@ describe("the progress read never holds back the bands", () => {
         const gateway = fakeGitHub({ issues, sync: SYNC, override: (_i, request) => (progressQuery(request) ? answer(request) : undefined) });
         await act(async () => {
             unmount = await mountApp(root, {
+                initialPage: "grooming",
                 prefs,
                 signIn: createSignInController({ status: async () => "ada", signIn: async () => ({ login: "ada" }) }),
                 gateway,

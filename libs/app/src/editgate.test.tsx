@@ -111,6 +111,7 @@ async function visit(gateway: GitHubGateway, saved: SavedCopyStore): Promise<voi
     clearGroomingCache();
     await act(async () => {
         unmount = await mountApp(root, {
+            initialPage: "grooming",
             prefs,
             saved,
             signIn: createSignInController({ status: async () => "ada", signIn: async () => ({ login: "ada" }) }),

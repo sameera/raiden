@@ -115,6 +115,7 @@ async function mount(issues: FakeIssue[] = ISSUES, move?: (request: GitHubReques
     };
     await act(async () => {
         unmount = await mountApp(root, {
+            initialPage: "grooming",
             prefs,
             signIn: createSignInController({ status: async () => "ada", signIn: async () => ({ login: "ada" }) }),
             gateway,

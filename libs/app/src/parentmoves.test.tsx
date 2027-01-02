@@ -63,6 +63,7 @@ async function open(order?: number[]): Promise<FakeGitHub> {
     const gateway = fakeGitHub({ issues: issues(), sync: { source: { project: "P", field: "F" }, sprints: SPRINTS, milestones: [], mayEdit: true, orders } });
     await act(async () => {
         unmount = await mountApp(root, {
+            initialPage: "grooming",
             prefs,
             signIn: createSignInController({ status: async () => "ada", signIn: async () => ({ login: "ada" }) }),
             gateway,

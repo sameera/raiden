@@ -45,6 +45,7 @@ async function open(o: LiveOptions = {}): Promise<FakeGitHub> {
     const gateway: FakeGitHub = fakeGitHub({ issues: [{ n: 1, title: "One" }], sync: { sprints, milestones, source: null, mayEdit: mayEdit ?? true }, ...rest });
     await act(async () => {
         unmount = await mountApp(root, {
+            initialPage: "grooming",
             prefs,
             signIn: createSignInController({ status: async () => "ada", signIn: async () => ({ login: "ada" }) }),
             gateway,

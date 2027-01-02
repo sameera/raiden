@@ -365,12 +365,12 @@ describe("web view shell", () => {
         expect(root.querySelector(".rd-nav__account button")!.textContent).toBe("Sign in with GitHub");
     });
 
-    it("opens on the first page, Grooming, after the return (D4)", async () => {
+    it("opens on the first page, Active Sprint, after the return (D4)", async () => {
         const r = rig(`${RETURN}?code=c1&state=s1`);
         r.session.setItem(PENDING_KEY, pendingFor("s1"));
         const { notice } = await finishReturn(r.deps);
         const root = await open(r, notice);
-        expect(root.querySelector(".rd-nav-item[aria-current=\"page\"]")!.textContent).toContain("Grooming");
+        expect(root.querySelector(".rd-nav-item[aria-current=\"page\"]")!.textContent).toContain("Active Sprint");
     });
 
     it("signs out from the avatar menu: the sign-in screen shows with the warning, and a reload stays signed out (G12, G13, G16)", async () => {

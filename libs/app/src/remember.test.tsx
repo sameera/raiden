@@ -57,6 +57,7 @@ async function open(o: {
     const repo = o.repo ?? createRepoStore(null);
     await act(async () => {
         unmount = await mountApp(root, {
+            initialPage: "grooming",
             signIn: createSignInController(port(o.login)),
             gateway: o.gateway,
             prefs: o.prefs,

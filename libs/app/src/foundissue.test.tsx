@@ -70,6 +70,7 @@ async function open(options: Partial<FakeOptions> = {}): Promise<void> {
     gateway = fakeGitHub({ issues: ISSUES, sync: { source: SOURCE, sprints: SPRINTS, mayEdit: true }, ...options });
     await act(async () => {
         unmount = await mountApp(root, {
+            initialPage: "grooming",
             prefs,
             signIn: createSignInController({ status: async () => "ada", signIn: async () => ({ login: "ada" }) }),
             gateway,

@@ -101,6 +101,7 @@ async function visit(gateway: GitHubGateway, o: { login?: string; repo?: Repo; s
     const login: string = o.login ?? "ada";
     await act(async () => {
         unmount = await mountApp(root, {
+            initialPage: "grooming",
             prefs,
             signIn: o.signIn ?? createSignInController({ status: async () => login, signIn: async () => ({ login }) }),
             gateway,

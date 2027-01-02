@@ -109,6 +109,7 @@ async function open(opts: { login: string | null; gateway?: GitHubGateway; repo?
     const signIn = createSignInController(port(opts.login));
     await act(async () => {
         unmount = await mountApp(root, {
+            initialPage: "grooming",
             signIn,
             gateway: opts.gateway,
             repo: opts.repo ?? createRepoStore(null),

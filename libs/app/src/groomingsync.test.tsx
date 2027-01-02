@@ -33,6 +33,7 @@ afterEach(() => {
 async function open(gateway: FakeGitHub): Promise<void> {
     await act(async () => {
         unmount = await mountApp(root, {
+            initialPage: "grooming",
             prefs,
             signIn: createSignInController({ status: async () => "ada", signIn: async () => ({ login: "ada" }) }),
             gateway,

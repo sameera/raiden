@@ -1,5 +1,6 @@
 import { render } from "preact";
 import { App } from "./app.tsx";
+import type { PageId } from "./sidebar.tsx";
 import type { GitHubGateway } from "./gateway.ts";
 import type { SignInController } from "./signin.ts";
 import { createRepoStore, repoFromUrl, type RepoStore } from "./repo.tsx";
@@ -16,6 +17,7 @@ export interface PreferenceStore {
 }
 
 export interface AppOptions {
+    initialPage?: PageId;
     // Stylesheet text for the isolated boundary: tokens, design-system components, app layout.
     css?: string;
     prefs?: PreferenceStore;
@@ -87,6 +89,7 @@ export async function mountApp(root: ShadowRoot | HTMLElement, options: AppOptio
     render(
         <PeopleStoreContext.Provider value={options.people}>
         <App
+            initialPage={options.initialPage}
             repo={options.repo ?? createRepoStore(repoFromUrl(options.repoUrl))}
             banner={options.banner}
             signInLogo={options.signInLogo}

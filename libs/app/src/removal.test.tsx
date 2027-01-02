@@ -33,7 +33,7 @@ afterEach(() => {
 
 async function open(options: Partial<AppOptions>): Promise<void> {
     await act(async () => {
-        unmount = await mountApp(root, { prefs, repo: createRepoStore(WIDGETS), ...options });
+        unmount = await mountApp(root, { initialPage: "grooming", prefs, repo: createRepoStore(WIDGETS), ...options });
     });
     for (let i = 0; i < 8; i++) {
         await flush();

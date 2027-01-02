@@ -146,6 +146,7 @@ describe("in Grooming", () => {
     it("marks a closed found issue and not an open one (317:AC1, 317:AC2, 317:AC3, 312:G13, 312:G14, 312:G15)", async () => {
         await act(async () => {
             unmount = await mountApp(root, {
+                initialPage: "grooming",
                 prefs: { get: async () => undefined, set: async () => {} },
                 signIn: createSignInController({ status: async () => "ada", signIn: async () => ({ login: "ada" }) }),
                 gateway: fakeGitHub({ issues: ISSUES, sync: { source: null, sprints: [] } }),

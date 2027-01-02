@@ -51,6 +51,7 @@ async function open(issues: FakeIssue[], assignments: Record<string, string | nu
     const gateway = fakeGitHub({ issues, sync: { source: { project: "P", field: "F" }, sprints: SPRINTS, assignments, mayEdit } });
     await act(async () => {
         unmount = await mountApp(root, {
+            initialPage: "grooming",
             prefs,
             signIn: createSignInController({ status: async () => "ada", signIn: async () => ({ login: "ada" }) }),
             gateway,

@@ -49,6 +49,7 @@ async function open(o: { gateway: GitHubGateway; repo?: RepoStore; prefs?: Prefe
     const login: string = o.login ?? "ada";
     await act(async () => {
         unmount = await mountApp(root, {
+            initialPage: "grooming",
             signIn: createSignInController({ status: async () => login, signIn: async () => ({ login }), signOut: async () => undefined }),
             gateway: o.gateway,
             prefs: o.prefs,

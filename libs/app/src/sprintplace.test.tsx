@@ -61,6 +61,7 @@ async function open(gateway: FakeGitHub, login: string = "ada"): Promise<void> {
     clearGroomingCache();
     await act(async () => {
         unmount = await mountApp(root, {
+            initialPage: "grooming",
             prefs,
             signIn: createSignInController({ status: async () => login, signIn: async () => ({ login }) }),
             gateway,
@@ -456,6 +457,7 @@ describe("the edit gate (311:G27)", () => {
             clearGroomingCache();
             await act(async () => {
                 unmount = await mountApp(root, {
+                    initialPage: "grooming",
                     prefs,
                     saved,
                     signIn: createSignInController({ status: async () => "ada", signIn: async () => ({ login: "ada" }) }),

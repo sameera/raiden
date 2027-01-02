@@ -66,6 +66,7 @@ async function open(to: string | null, mayEdit: boolean = true, extra: Partial<P
     const gateway = fakeGitHub({ issues: issues(to), sync: { source: { project: "P", field: "F" }, sprints: SPRINTS, milestones: [], mayEdit }, ...extra });
     await act(async () => {
         unmount = await mountApp(root, {
+            initialPage: "grooming",
             prefs,
             signIn: createSignInController({ status: async () => "ada", signIn: async () => ({ login: "ada" }) }),
             gateway,
