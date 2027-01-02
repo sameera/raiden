@@ -2,7 +2,7 @@
 title: Issue Dependency Tree
 aliases: [dependency tree, blockers, blocked by, blocks, waiting issue, show as a list, dependencies section]
 touches: [issue-sheet-relations, issue-reference-display]
-last_updated_by: "#296"
+last_updated_by: "#477"
 status: active
 verification: verified
 ---
@@ -19,7 +19,7 @@ A state word sits beside each related issue's link, so screen readers hear it. A
 
 An open blocker names what blocks it, one step only. A blocker's link and the links of the issues it names sit side by side.
 
-A Dependencies heading and a summary line sit above the tree. A line legend and a closed "Show as a list" disclosure sit below it. While the dependencies load or after they fail, the section says so and draws no tree.
+A Dependencies heading and a summary line sit above the tree. A line legend and a closed "Show as a list" disclosure sit below it. While the dependencies load or after they fail, the section says so and draws no tree. When the issue has loaded, a screen reader hears the loading message as a status and the failure as an alert. The copy under "Show as a list" is not announced.
 
 ## Key Invariants
 
@@ -38,3 +38,6 @@ A Dependencies heading and a summary line sit above the tree. A line legend and 
 
 ### 2026-12-12 — #296 — Dependencies show as a tree drawn row by row
 A lead could not see from Raiden what must finish before an issue can start. Rows draw their own lines, so the tree needs no measuring at any width. The shown issue has no glow, because the design system allows one glow per view and the current sprint's band already has it. A waiting issue is muted, because red means blocked. A blocker names only open blockers, because a closed issue no longer blocks, and it leaves out the shown issue so a cycle does not name itself. No tree shows before the dependencies are read, because a trunk with empty sides would read as no blockers. Refuted alternative: name every blocker of a blocker, open or closed. It is complete, but it shows finished work as blocking.
+
+### 2027-01-02 — #477 — The summary line announces loading and failure
+The removed Blocked by fact was the only announcement of these two states. The summary line now announces them, and the list copy does not, so a screen reader hears the text once. Refuted alternative: a hidden announcement beside the facts, which would repeat the visible summary.
