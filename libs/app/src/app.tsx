@@ -120,10 +120,11 @@ function Shell({
     }, [gateway, signIn]);
     // Only a host with a banner lets the person pick a repository, and only while signed in (G5, G6).
     const pickable: boolean = banner !== undefined;
-    // Picking All Projects opens Grooming (D2).
+    // Picking All Projects keeps Active Sprint or Grooming open and opens Grooming from any other
+    // page, as restoring the remembered choice does (epic #458, D8).
     useEffect(() => {
         if (allProjects) {
-            setPage("grooming");
+            setPage((now: PageId) => (now === "active" || now === "grooming" ? now : "grooming"));
         }
     }, [allProjects]);
     useRemembered(pickable, auth?.login, prefs, repoStore);

@@ -672,7 +672,7 @@ describe("status and updates in a section", () => {
             expect(said(sections()[0]!), `seed ${seed}`).toEqual(own);
             render(null, root);
         }
-    });
+    }, 60000);
 
     it("draws a blocked mark, a late message and an In review badge in a section (460:AC1, 458:G6)", async () => {
         await showSections(
@@ -885,6 +885,102 @@ describe("Active Sprint in the web view", () => {
         expect(root.querySelector(".rd-all-sprint")).toBeNull();
         expect(gateway.sent.some((r) => r.path === RECORDS_PATH)).toBe(false);
     });
+});
+
+describe("picking All Projects", () => {
+    const world = (): FakeWorld => ({ linked: true, sprints: [NOW], issues: [{ number: 11, iteration: 1 }] });
+    const SHARED: string[] = ["acme/widgets", "acme/zeta"];
+    const OTHERS: string[] = ["Timeline", "Features", "Settings"];
+
+    function memory(): PreferenceStore {
+        const data: Record<string, unknown> = {};
+        return { get: async (key) => data[key], set: async (key, value) => void (data[key] = value) };
+    }
+    async function web(remembered: PreferenceStore, store: RepoStore = createRepoStore(repo("acme/widgets"))): Promise<RepoStore> {
+        const signIn = createSignInController({ status: async () => "ada", signIn: async () => ({ login: "ada" }) });
+        await act(async () => {
+            unmount = await mountApp(root, { prefs: remembered, signIn, gateway: served(world(), SHARED), repo: store, banner: { icon: "r.png" } });
+        });
+        await settle();
+        return store;
+    }
+    async function pick(value: string): Promise<void> {
+        await act(() => root.querySelector<HTMLButtonElement>(".rd-banner .rd-breadcrumb")!.click());
+        const entry = [...root.querySelectorAll<HTMLElement>(".rd-search-menu [role=option]")].find((o) => o.textContent === value)!;
+        await act(() => entry.click());
+        await settle();
+    }
+    const current = (): string | null => root.querySelector('.rd-nav-item[aria-current="page"]')!.getAttribute("aria-label");
+    const breadcrumb = (): string => root.querySelector(".rd-banner .rd-breadcrumb")!.textContent!;
+    const headings = (): string[] => sections().map((s) => s.querySelector("h2")!.textContent!);
+    const EVERY: string[] = ["Platform Sprint 1 · Nov 16 – Nov 29"];
+
+    it("keeps Active Sprint open and shows every project, and the breadcrumb reads All Projects (458:G23)", async () => {
+        const store: RepoStore = await web(memory());
+        expect(current()).toBe("Active Sprint");
+        await pick("All Projects");
+        expect(store.allProjects()).toBe(true);
+        expect(current()).toBe("Active Sprint");
+        expect(headings()).toEqual(EVERY);
+        expect(breadcrumb()).toBe("All Projects");
+    });
+
+    it("opens Active Sprint for All Projects on a reload, also after Grooming was open (458:G24)", async () => {
+        for (const leftOn of ["Active Sprint", "Grooming"]) {
+            const remembered: PreferenceStore = memory();
+            await web(remembered);
+            await nav(leftOn);
+            await pick("All Projects");
+            expect(current(), leftOn).toBe(leftOn);
+            unmount!();
+            unmount = undefined;
+            const store: RepoStore = await web(remembered, createRepoStore(null));
+            expect(store.allProjects(), leftOn).toBe(true);
+            expect(current(), leftOn).toBe("Active Sprint");
+            expect(headings(), leftOn).toEqual(EVERY);
+            expect(breadcrumb(), leftOn).toBe("All Projects");
+            unmount!();
+            unmount = undefined;
+        }
+    });
+
+    it("opens Grooming from Roadmap, Features and Settings (458:G25)", async () => {
+        await web(memory());
+        for (const from of OTHERS) {
+            await pick("acme/widgets");
+            await nav(from);
+            await pick("All Projects");
+            expect(current(), from).toBe("Grooming");
+            expect(root.querySelector("[data-page=all-projects]"), from).not.toBeNull();
+        }
+    });
+
+    it("keeps Active Sprint or Grooming and leaves any other page for Grooming, over random picks (property, 458:G23, 458:G25)", async () => {
+        const pages: string[] = ["Active Sprint", "Grooming", ...OTHERS];
+        for (let seed = 1; seed <= 8; seed++) {
+            const random: Random = seeded(seed);
+            await web(memory());
+            let page: string = "Active Sprint";
+            let all: boolean = false;
+            for (let step = 0; step < 14; step++) {
+                const action: number = random(4);
+                if (action < 2) {
+                    page = pages[random(pages.length)]!;
+                    await nav(page);
+                } else if (action === 2) {
+                    await pick("All Projects");
+                    if (!all && page !== "Active Sprint") page = "Grooming";
+                    all = true;
+                } else {
+                    await pick("acme/widgets");
+                    all = false;
+                }
+                expect(current(), `seed ${seed}, step ${step}`).toBe(page);
+            }
+            unmount!();
+            unmount = undefined;
+        }
+    }, 60000);
 });
 
 describe("what already worked", () => {

@@ -90,8 +90,11 @@ describe("All Projects in the repository selector", () => {
         expect(root.textContent).not.toContain("All Projects");
     });
 
+    // Active Sprint, which Raiden opens first, stays open instead (epic #458, D8).
     it("opens Grooming and the breadcrumb reads All Projects when picked (337:G2)", async () => {
         const repo = await open({});
+        const features = Array.from(root.querySelectorAll<HTMLElement>(".rd-nav-item")).find((n) => /features/i.test(n.textContent ?? ""))!;
+        await act(() => features.click());
         await pick("All Projects");
         expect(repo.allProjects()).toBe(true);
         expect(root.querySelector(".rd-banner .rd-breadcrumb")!.textContent).toBe("All Projects");
