@@ -1,23 +1,24 @@
-// Active Sprint while All Projects is chosen (epic #458, stories #459 and #460): one section for each
+// Active Sprint while All Projects is chosen (epic #458, stories #459, #460 and #462): one section for each
 // project, each holding what the reading repository's own page lists. The sections show together once
 // every project has answered. Their updates and pull requests follow, at most four sections at once
 // from the top, and each can fail and be tried again in its own section. Until the sections show, the
 // page counts the repositories that have loaded. It names the ones that failed, and its Try again adds
 // to the page what they then give (story #461, D6). The page only reads and keeps nothing for the next
-// visit (D5).
+// visit (D5). An issue opens in the issue sheet with its section's repository and sprint data (D7).
 import type { VNode } from "preact";
 import { useEffect, useMemo, useRef, useState } from "preact/hooks";
 import { carriedFrom } from "./activegroups.ts";
 import { ActiveList } from "./activelist.tsx";
-import { FollowUpNotes, NO_ISSUES, SprintNotes, sprintTitle, useFollowUps, type FollowUps, type LoadedSprint } from "./activesprint.tsx";
+import { FollowUpNotes, NO_ISSUES, SprintNotes, sprintSheetData, sprintTitle, useFollowUps, type FollowUps, type LoadedSprint } from "./activesprint.tsx";
 import { activeMemory, defaultActiveReads, loadActiveProjects, type ActiveMemory, type ActiveProjects, type ActiveReads, type ProjectSection } from "./allprojectsactive.ts";
 import { findRepositories, LOAD_LIMIT } from "./allprojectsload.ts";
 import { FailedNote, LoadCount, NO_SPRINTS_MESSAGE, SearchFailed } from "./allprojectspage.tsx";
 import { Eyebrow } from "./eyebrow.tsx";
 import type { GitHubGateway } from "./gateway.ts";
+import { SheetScope, type IssueSprintData } from "./issuesheet.tsx";
 import { NOT_A_MEMBER } from "./notmember.ts";
 import { localToday } from "./progress.ts";
-import type { Repo } from "./repo.tsx";
+import { WithRepo, type Repo } from "./repo.tsx";
 import { sectionTurns, type Turn, type TurnOf } from "./sectionturns.ts";
 
 type State =
@@ -108,16 +109,21 @@ function useSprintSections(gateway: GitHubGateway | undefined, login: string | u
 
 function SectionList({ gateway, repo, load, turn }: { gateway: GitHubGateway; repo: Repo; load: LoadedSprint; turn: Turn }): VNode {
     const follow: FollowUps = useFollowUps(gateway, load, turn);
+    const sheetData: IssueSprintData = useMemo(() => sprintSheetData(load), [load]);
+    // The links, and a sheet opened from them, see the reading repository as the current one and this
+    // section's sprint data (D7).
     return (
-        <>
-            <SprintNotes load={load} />
-            <FollowUpNotes follow={follow} />
-            {load.issues.length > 0 ? (
-                <ActiveList issues={load.issues} above={load.above} carried={carriedFrom(load.issues, load.placed, load.today)} updates={follow.updates} pulls={follow.pulls} current={repo} heading="h3" />
-            ) : (
-                load.sprint && <p class="rd-page__placeholder">{NO_ISSUES}</p>
-            )}
-        </>
+        <WithRepo repo={repo}>
+            <SheetScope repo={repo} sprintData={sheetData}>
+                <SprintNotes load={load} />
+                <FollowUpNotes follow={follow} />
+                {load.issues.length > 0 ? (
+                    <ActiveList issues={load.issues} above={load.above} carried={carriedFrom(load.issues, load.placed, load.today)} updates={follow.updates} pulls={follow.pulls} current={repo} heading="h3" />
+                ) : (
+                    load.sprint && <p class="rd-page__placeholder">{NO_ISSUES}</p>
+                )}
+            </SheetScope>
+        </WithRepo>
     );
 }
 

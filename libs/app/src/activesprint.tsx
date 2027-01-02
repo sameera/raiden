@@ -33,6 +33,17 @@ export type LoadedSprint = Extract<ActiveLoad, { ok: true }>;
 
 export const NO_ISSUES: string = "No issues to show in this sprint.";
 
+// What the issue sheet needs to name an issue's sprint. It never gets the right to edit (D4).
+export function sprintSheetData(load: LoadedSprint): IssueSprintData {
+    return {
+        issues: load.issues,
+        assigned: new Map(load.issues.map((i) => [i.id, load.placed.get(i.id)!.id])),
+        sync: load.sync,
+        mayEdit: false,
+        onMoved: () => undefined,
+    };
+}
+
 // The sprint's name and dates, as the page and each All Projects section head it.
 export function sprintTitle(sprint: NonNullable<LoadedSprint["sprint"]>): string {
     return `${sprint.name} · ${shortDate(sprint.start)} – ${shortDate(sprint.end)}`;
@@ -199,20 +210,7 @@ export function ActiveSprintPage({ live }: { live: LiveSource }): VNode {
     const load: ActiveLoad | null = useActiveLoad(live, repo, attempt);
     const follow: FollowUps = useFollowUps(live.gateway, load);
     const layout = useIssueLayout();
-    // What the issue sheet needs to name an issue's sprint. It never gets the right to edit (D4).
-    const sheetData: IssueSprintData | null = useMemo(
-        () =>
-            load?.ok
-                ? {
-                      issues: load.issues,
-                      assigned: new Map(load.issues.map((i) => [i.id, load.placed.get(i.id)!.id])),
-                      sync: load.sync,
-                      mayEdit: false,
-                      onMoved: () => undefined,
-                  }
-                : null,
-        [load],
-    );
+    const sheetData: IssueSprintData | null = useMemo(() => (load?.ok ? sprintSheetData(load) : null), [load]);
     useEffect(() => {
         layout?.sprintData(sheetData);
         return () => layout?.sprintData(null);
