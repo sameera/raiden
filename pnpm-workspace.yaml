@@ -10,3 +10,8 @@ allowBuilds:
 permissions:
   '@pnpm/pnpr':
     skills: true
+
+overrides:
+    'nx>minimatch@11.0.8': 11.0.25
+    'nx>semver@7.8.5': 7.8.6
+    'nx>@isaacs/nonrecursive-glob-match@1.1.0': 1.1.15
