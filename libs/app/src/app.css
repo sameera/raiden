@@ -644,6 +644,12 @@ ol.rd-band__objectives:not(.rd-band__objectives-edit *) { list-style: decimal in
 .rd-all-group__toggle[aria-expanded=true]::before { transform: translateY(-0.12em) rotate(45deg); }
 .rd-all-group__toggle:hover .rd-all-group__origin { text-decoration: underline; }
 .rd-all-group__sprint { color: var(--rd-fg-muted); font-weight: 400; }
+
+/* Active Sprint under All Projects: one section for each project (epic #458). */
+.rd-all-sprint { padding: var(--rd-space-3) 0; }
+.rd-all-sprint + .rd-all-sprint { border-top: 1px solid var(--rd-border-muted); }
+.rd-all-sprint__head { display: flex; flex-wrap: wrap; gap: var(--rd-space-2); align-items: baseline; margin: 0; font-weight: 600; overflow-wrap: anywhere; }
+.rd-all-sprint__sprint { color: var(--rd-fg-muted); font-weight: 400; }
 .rd-all-backlog { display: flex; flex-direction: column; gap: var(--rd-space-2); }
 
 /* Active Sprint: epic groups, and each issue's saved update under it. */

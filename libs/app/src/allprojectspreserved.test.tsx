@@ -25,10 +25,14 @@ afterEach(() => {
     unmount = undefined;
     root.remove();
     vi.restoreAllMocks();
+    vi.useRealTimers();
 });
 
 describe("single-repository Grooming beside All Projects", () => {
     it("still lets an editor drag a row and edit a sprint goal, with the single-repository bands and backlog (337:G21)", async () => {
+        // Sprint "a" is the current one: an ended sprint's goal is not edited.
+        vi.useFakeTimers({ toFake: ["Date"] });
+        vi.setSystemTime(new Date(2026, 9, 7, 12, 0, 0));
         const stored: Record<string, unknown> = showAllBands();
         const prefs: PreferenceStore = { get: async (k: string) => stored[k], set: async (k: string, v: unknown) => void (stored[k] = v) };
         clearGroomingCache();

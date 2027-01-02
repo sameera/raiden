@@ -16,6 +16,7 @@ import { TimelinePage } from "./timeline.tsx";
 import { FeaturesPage } from "./features.tsx";
 import { ActiveSprintPage } from "./activesprint.tsx";
 import { AllProjectsPage } from "./allprojectspage.tsx";
+import { AllProjectsSprintPage } from "./allprojectssprint.tsx";
 import { RepoSettings } from "./reposettings.tsx";
 import { CacheSettings } from "./cachesettings.tsx";
 import { RepoContext, useAllProjects, useRepo, useRepoStore, type RepoStore } from "./repo.tsx";
@@ -119,10 +120,11 @@ function Shell({
     }, [gateway, signIn]);
     // Only a host with a banner lets the person pick a repository, and only while signed in (G5, G6).
     const pickable: boolean = banner !== undefined;
-    // Picking All Projects opens Grooming (D2).
+    // Picking All Projects keeps Active Sprint or Grooming open and opens Grooming from any other
+    // page, as restoring the remembered choice does (epic #458, D8).
     useEffect(() => {
         if (allProjects) {
-            setPage("grooming");
+            setPage((now: PageId) => (now === "active" || now === "grooming" ? now : "grooming"));
         }
     }, [allProjects]);
     useRemembered(pickable, auth?.login, prefs, repoStore);
@@ -218,6 +220,8 @@ function Shell({
                             onSheetWidth?.(value);
                         }
                     }} />
+                ) : allProjects && page === "active" ? (
+                    <AllProjectsSprintPage gateway={protectedGateway} login={auth?.login ?? undefined} reachable={list.repos} complete={list.complete} />
                 ) : !current ? (
                     <PickPrompt />
                 ) : page === "settings" && live ? (

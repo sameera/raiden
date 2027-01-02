@@ -8,8 +8,9 @@
 import type { VNode } from "preact";
 import { useEffect, useMemo, useState } from "preact/hooks";
 import { carriedFrom, groupByEpic } from "./activegroups.ts";
-import { ActiveList, shortDate } from "./activelist.tsx";
+import { ActiveList, shortDate, type Pulls } from "./activelist.tsx";
 import type { LiveIssue } from "./backlogload.ts";
+import type { GitHubGateway } from "./gateway.ts";
 import { Eyebrow } from "./eyebrow.tsx";
 import { useIssueLayout, type IssueSprintData } from "./issuesheet.tsx";
 import { MESSAGES, type LiveSource, type LoadCause } from "./livebacklog.tsx";
@@ -17,6 +18,7 @@ import { NOT_A_MEMBER } from "./notmember.ts";
 import { localToday } from "./progress.ts";
 import { useRepo, type Repo } from "./repo.tsx";
 import { loadPulls } from "./pullsread.ts";
+import type { Turn } from "./sectionturns.ts";
 import { loadActiveSprint, type ActiveLoad } from "./sprintread.ts";
 import { loadUpdates, NOT_SHOWN, type SprintUpdates } from "./updatesread.ts";
 
@@ -27,7 +29,52 @@ const CAUSES: Record<LoadCause, string> = {
     other: "The sprint's issues could not load.",
 };
 
-type LoadedSprint = Extract<ActiveLoad, { ok: true }>;
+export type LoadedSprint = Extract<ActiveLoad, { ok: true }>;
+
+export const NO_ISSUES: string = "No issues to show in this sprint.";
+
+// What the issue sheet needs to name an issue's sprint. It never gets the right to edit (D4).
+export function sprintSheetData(load: LoadedSprint): IssueSprintData {
+    return {
+        issues: load.issues,
+        assigned: new Map(load.issues.map((i) => [i.id, load.placed.get(i.id)!.id])),
+        sync: load.sync,
+        mayEdit: false,
+        onMoved: () => undefined,
+    };
+}
+
+// The sprint's name and dates, as the page and each All Projects section head it.
+export function sprintTitle(sprint: NonNullable<LoadedSprint["sprint"]>): string {
+    return `${sprint.name} · ${shortDate(sprint.start)} – ${shortDate(sprint.end)}`;
+}
+
+// What is said above the list: that there is no current sprint, and what GitHub did not show.
+export function SprintNotes({ load }: { load: LoadedSprint }): VNode {
+    return (
+        <>
+            {!load.sprint && (
+                <p class="rd-page__placeholder" role="status">
+                    {`There is no current sprint. ${load.next ? `The next sprint, ${load.next.name}, starts ${shortDate(load.next.start)}.` : "No next sprint is planned."}`}
+                </p>
+            )}
+            {load.unreadable > 0 && (
+                <p class="rd-lb-unreadable rd-text-small" role="note">
+                    {load.unreadable === 1
+                        ? "1 issue in this sprint is not shown, because GitHub did not show it to you."
+                        : `${load.unreadable} issues in this sprint are not shown, because GitHub did not show them to you.`}
+                </p>
+            )}
+            {load.unreadableEnded > 0 && (
+                <p class="rd-lb-unreadable rd-text-small" role="note">
+                    {load.unreadableEnded === 1
+                        ? "1 issue from ended sprints is not shown, because GitHub did not show it to you. It may be closed."
+                        : `${load.unreadableEnded} issues from ended sprints are not shown, because GitHub did not show them to you. They may be closed.`}
+                </p>
+            )}
+        </>
+    );
+}
 
 // The load for the current repository, person and attempt. Each change starts a new ticket, and an
 // answer stored under an earlier ticket reads as loading.
@@ -52,8 +99,9 @@ function useActiveLoad(live: LiveSource, repo: Repo | null, attempt: number): Ac
 }
 
 // A read that follows the list. Null while it loads; `failed` when it could not be read. A new load
-// or a new attempt drops the earlier answer.
-function useAfterList<T>(load: ActiveLoad | null, attempt: number, read: (load: LoadedSprint) => Promise<T | null>): { answer: T | null; failed: boolean } {
+// or a new attempt drops the earlier answer. The read waits for its turn, and does not start once
+// the page no longer wants it.
+function useAfterList<T>(load: ActiveLoad | null, attempt: number, turn: Turn, read: (load: LoadedSprint) => Promise<T | null>): { answer: T | null; failed: boolean } {
     const ticket: object = useMemo(() => ({}), [load, attempt]);
     const [state, setState] = useState<{ ticket: object; answer: T | null } | null>(null);
     useEffect(() => {
@@ -61,7 +109,11 @@ function useAfterList<T>(load: ActiveLoad | null, attempt: number, read: (load: 
             return;
         }
         let active = true;
-        void read(load).then((answer: T | null) => {
+        turn(async () => {
+            if (!active) {
+                return;
+            }
+            const answer: T | null = await read(load);
             if (active) {
                 setState({ ticket, answer });
             }
@@ -72,6 +124,71 @@ function useAfterList<T>(load: ActiveLoad | null, attempt: number, read: (load: 
     }, [ticket]);
     const answered: boolean = state !== null && state.ticket === ticket;
     return { answer: answered ? state!.answer : null, failed: answered && state!.answer === null };
+}
+
+const AT_ONCE: Turn = (read) => void read();
+
+export interface FollowUps {
+    updates: SprintUpdates | null;
+    pulls: Pulls;
+    // The repositories whose updates the person may not read.
+    refused: string[];
+    // The updates, or the pull requests, could not be read.
+    missing: boolean;
+    unread: boolean;
+    retryUpdates: () => void;
+    retryPulls: () => void;
+}
+
+// The updates and the pull requests of one list. Each loads, fails and is tried again alone. The
+// single-repository page and each All Projects section read them through here (epic #458, D1).
+export function useFollowUps(gateway: GitHubGateway, load: ActiveLoad | null, turn: Turn = AT_ONCE): FollowUps {
+    const [updateAttempt, setUpdateAttempt] = useState<number>(0);
+    const { answer: updates, failed: missing } = useAfterList(load, updateAttempt, turn, (l) => loadUpdates(gateway, headingsAndIssues(l.issues, l.above), l.today));
+    const [pullAttempt, setPullAttempt] = useState<number>(0);
+    const { answer: pulls, failed: unread } = useAfterList(load, pullAttempt, turn, (l) => loadPulls(gateway, headingsAndIssues(l.issues, l.above)));
+    return {
+        updates,
+        pulls: unread ? "unread" : pulls,
+        refused: load?.ok ? refusedRepos(headingsAndIssues(load.issues, load.above), updates) : [],
+        missing,
+        unread,
+        retryUpdates: () => setUpdateAttempt((n: number) => n + 1),
+        retryPulls: () => setPullAttempt((n: number) => n + 1),
+    };
+}
+
+// What is said above the list about the updates and pull requests.
+export function FollowUpNotes({ follow }: { follow: FollowUps }): VNode {
+    return (
+        <>
+            {follow.refused.length > 0 && (
+                <p class="rd-lb-unreadable rd-text-small" role="note">
+                    {`Updates from ${new Intl.ListFormat("en").format(follow.refused)} are not shown. ${NOT_A_MEMBER}`}
+                </p>
+            )}
+            {follow.missing && (
+                <div class="rd-active__missing">
+                    <p class="rd-text-small" role="status">
+                        The updates are missing, because Raiden could not read them.
+                    </p>
+                    <button type="button" class="rd-btn" onClick={follow.retryUpdates}>
+                        Try again
+                    </button>
+                </div>
+            )}
+            {follow.unread && (
+                <div class="rd-active__missing">
+                    <p class="rd-text-small" role="status">
+                        In review may be missing, because Raiden could not read the pull requests.
+                    </p>
+                    <button type="button" class="rd-btn" onClick={follow.retryPulls}>
+                        Try again
+                    </button>
+                </div>
+            )}
+        </>
+    );
 }
 
 // The issues that carry a badge and updates: the listed ones, and the epics that head them from
@@ -91,32 +208,15 @@ export function ActiveSprintPage({ live }: { live: LiveSource }): VNode {
     const repo: Repo | null = useRepo();
     const [attempt, setAttempt] = useState<number>(0);
     const load: ActiveLoad | null = useActiveLoad(live, repo, attempt);
-    const [updateAttempt, setUpdateAttempt] = useState<number>(0);
-    const { answer: updates, failed: missing } = useAfterList(load, updateAttempt, (l) => loadUpdates(live.gateway, headingsAndIssues(l.issues, l.above), l.today));
-    const refused: string[] = load?.ok ? refusedRepos(headingsAndIssues(load.issues, load.above), updates) : [];
-    const [pullAttempt, setPullAttempt] = useState<number>(0);
-    const { answer: pulls, failed: unread } = useAfterList(load, pullAttempt, (l) => loadPulls(live.gateway, headingsAndIssues(l.issues, l.above)));
+    const follow: FollowUps = useFollowUps(live.gateway, load);
     const layout = useIssueLayout();
-    // What the issue sheet needs to name an issue's sprint. It never gets the right to edit (D4).
-    const sheetData: IssueSprintData | null = useMemo(
-        () =>
-            load?.ok
-                ? {
-                      issues: load.issues,
-                      assigned: new Map(load.issues.map((i) => [i.id, load.placed.get(i.id)!.id])),
-                      sync: load.sync,
-                      mayEdit: false,
-                      onMoved: () => undefined,
-                  }
-                : null,
-        [load],
-    );
+    const sheetData: IssueSprintData | null = useMemo(() => (load?.ok ? sprintSheetData(load) : null), [load]);
     useEffect(() => {
         layout?.sprintData(sheetData);
         return () => layout?.sprintData(null);
     }, [layout?.sprintData, sheetData]);
 
-    const title: string = load?.ok && load.sprint ? `${load.sprint.name} · ${shortDate(load.sprint.start)} – ${shortDate(load.sprint.end)}` : "Active Sprint";
+    const title: string = load?.ok && load.sprint ? sprintTitle(load.sprint) : "Active Sprint";
     return (
         <section class="rd-page rd-active" aria-labelledby="rd-page-active">
             <Eyebrow name="Active Sprint" />
@@ -142,54 +242,12 @@ export function ActiveSprintPage({ live }: { live: LiveSource }): VNode {
                 </>
             ) : (
                 <>
-                    {!load.sprint && (
-                        <p class="rd-page__placeholder" role="status">
-                            {`There is no current sprint. ${load.next ? `The next sprint, ${load.next.name}, starts ${shortDate(load.next.start)}.` : "No next sprint is planned."}`}
-                        </p>
-                    )}
-                    {load.unreadable > 0 && (
-                        <p class="rd-lb-unreadable rd-text-small" role="note">
-                            {load.unreadable === 1
-                                ? "1 issue in this sprint is not shown, because GitHub did not show it to you."
-                                : `${load.unreadable} issues in this sprint are not shown, because GitHub did not show them to you.`}
-                        </p>
-                    )}
-                    {load.unreadableEnded > 0 && (
-                        <p class="rd-lb-unreadable rd-text-small" role="note">
-                            {load.unreadableEnded === 1
-                                ? "1 issue from ended sprints is not shown, because GitHub did not show it to you. It may be closed."
-                                : `${load.unreadableEnded} issues from ended sprints are not shown, because GitHub did not show them to you. They may be closed.`}
-                        </p>
-                    )}
-                    {refused.length > 0 && (
-                        <p class="rd-lb-unreadable rd-text-small" role="note">
-                            {`Updates from ${new Intl.ListFormat("en").format(refused)} are not shown. ${NOT_A_MEMBER}`}
-                        </p>
-                    )}
-                    {missing && (
-                        <div class="rd-active__missing">
-                            <p class="rd-text-small" role="status">
-                                The updates are missing, because Raiden could not read them.
-                            </p>
-                            <button type="button" class="rd-btn" onClick={() => setUpdateAttempt((n: number) => n + 1)}>
-                                Try again
-                            </button>
-                        </div>
-                    )}
-                    {unread && (
-                        <div class="rd-active__missing">
-                            <p class="rd-text-small" role="status">
-                                In review may be missing, because Raiden could not read the pull requests.
-                            </p>
-                            <button type="button" class="rd-btn" onClick={() => setPullAttempt((n: number) => n + 1)}>
-                                Try again
-                            </button>
-                        </div>
-                    )}
+                    <SprintNotes load={load} />
+                    <FollowUpNotes follow={follow} />
                     {load.issues.length > 0 ? (
-                        <ActiveList issues={load.issues} above={load.above} carried={carriedFrom(load.issues, load.placed, load.today)} updates={updates} pulls={unread ? "unread" : pulls} current={repo} />
+                        <ActiveList issues={load.issues} above={load.above} carried={carriedFrom(load.issues, load.placed, load.today)} updates={follow.updates} pulls={follow.pulls} current={repo} />
                     ) : (
-                        load.sprint && <p class="rd-page__placeholder">No issues to show in this sprint.</p>
+                        load.sprint && <p class="rd-page__placeholder">{NO_ISSUES}</p>
                     )}
                 </>
             )}

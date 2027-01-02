@@ -142,8 +142,9 @@ function Carried({ sprint }: { sprint: string | undefined }): VNode | null {
 }
 
 // `updates` is null while they load and when they could not be read; nothing is said about them then.
-// `carried` names the sprint of each carried issue.
-export function ActiveList({ issues, above, carried = new Map(), updates, pulls, current }: { issues: LiveIssue[]; above: LiveIssue[]; carried?: Map<string, string>; updates: SprintUpdates | null; pulls: Pulls; current: Repo | null }): VNode {
+// `carried` names the sprint of each carried issue. `heading`
+// is the level of an epic's heading: one lower under All Projects, below the project's (epic #458).
+export function ActiveList({ issues, above, carried = new Map(), updates, pulls, current, heading: Heading = "h2" }: { issues: LiveIssue[]; above: LiveIssue[]; carried?: Map<string, string>; updates: SprintUpdates | null; pulls: Pulls; current: Repo | null; heading?: "h2" | "h3" }): VNode {
     // Groups start open on each visit (D5).
     const [collapsed, setCollapsed] = useState<Set<string>>(new Set());
     const toggle = (id: string): void =>
@@ -186,9 +187,9 @@ export function ActiveList({ issues, above, carried = new Map(), updates, pulls,
                             ) : (
                                 <span class="rd-lb-toggle-space" aria-hidden="true" />
                             )}
-                            <h2 class="rd-active__name rd-text-body-strong">
+                            <Heading class="rd-active__name rd-text-body-strong">
                                 {epic ? <LiveRef issue={epic} current={current} closed={epic.state === "CLOSED"} /> : "Issues with no epic"}
-                            </h2>
+                            </Heading>
                             {epic && <Carried sprint={carried.get(epic.id)} />}
                             {epic && <Status issue={epic} pulls={pulls} />}
                         </div>
