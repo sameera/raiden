@@ -1,8 +1,8 @@
 ---
 title: Grooming Issue View Sheet
 aliases: [issue view, issue sheet, issue view sheet, fourth column, read an issue]
-touches: [grooming-side-sheet, grooming-sprint-bands, issue-sheet-child-issues, issue-reference-display, issue-sheet-tabs, issue-sheet-back-trail, all-projects-view, issue-sheet-width, active-sprint-page]
-last_updated_by: "#438"
+touches: [grooming-side-sheet, grooming-sprint-bands, issue-sheet-child-issues, issue-reference-display, issue-sheet-tabs, issue-sheet-back-trail, all-projects-view, issue-sheet-width, active-sprint-page, all-projects-active-sprint]
+last_updated_by: "#458"
 status: active
 verification: verified
 ---
@@ -36,6 +36,7 @@ The sheet is a fourth column when the bands would still keep at least 800 pixels
 - [all-projects-view](all-projects-view.md) — an All Projects row opens the sheet in its origin's scope with that origin's sprint data, kept for issues reached inside and on Back.
 - [issue-sheet-width](issue-sheet-width.md) — the lead resizes this sheet, and the width never decides its layout.
 - [active-sprint-page](active-sprint-page.md) — that page opens the sheet over its list, read-only for sprints.
+- [all-projects-active-sprint](all-projects-active-sprint.md) — an issue opens the sheet with its section's repository and sprint, kept for related issues and on Back.
 
 ## Decision Log
 
@@ -65,3 +66,6 @@ The sheet has a fourth tab, History, whose answer is read once for the shown iss
 
 ### 2027-01-01 — #438 — A layout change also keeps the comments already read
 The sheet has a fifth tab, Comments. Its comments are held above the sheet, like the history, because a layout change rebuilds the sheet's contents. A change between column and overlay neither stops a read under way nor sends a new request. Refuted alternative: none.
+
+### 2027-01-02 — #458 — Reciprocal link from all-projects-active-sprint
+The new all-projects-active-sprint page names this page as a neighbour, so this page names it back.

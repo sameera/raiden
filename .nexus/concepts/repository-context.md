@@ -1,8 +1,8 @@
 ---
 title: Repository Context
 aliases: [current repository, repo context, pick prompt]
-touches: [raiden-app-shell, raiden-page-host, raiden-web-view, grooming-github-links, web-repository-picker, repository-menu, live-backlog, all-projects-view, picker-excluded-projects]
-last_updated_by: "#351"
+touches: [raiden-app-shell, raiden-page-host, raiden-web-view, grooming-github-links, web-repository-picker, repository-menu, live-backlog, all-projects-view, picker-excluded-projects, all-projects-active-sprint]
+last_updated_by: "#458"
 status: active
 verification: verified
 ---
@@ -15,11 +15,11 @@ Every Raiden page reads the repository it works on from one shared place. No par
 
 The shared place holds an owner, a name and the github.com address, or "none". Any component reads it directly, in either host and at any depth. The pages do not know which host they run in.
 
-In the Raiden tab, the framed web view fills it from the repository in its address, which the extension writes from the github.com page being viewed. The extension writes the repository when the Raiden tab opens. It writes it again whenever GitHub's in-page navigation moves to a different repository while the tab is showing. The extension never sets "none", shows no breadcrumb or menu and stores nothing for this.
+In the Raiden tab, the framed web view fills it from the repository in its address, which the extension writes from the github.com page being viewed. The extension writes the repository when the Raiden tab opens. It writes it again whenever GitHub's in-page navigation moves to a different repository while the tab is showing. The extension never sets "none".
 
 The web view starts at "none" and fills it from the person's pick or from the remembered repository, or with the All Projects choice. Every reader of the current repository reads that choice as "none". Only the shell, the breadcrumb and the menu see it. A part of a page can set its own repository for everything inside it.
 
-The shell checks for "none" once, above every page. While the repository is "none", the main area shows a prompt in place of the selected page, except All Projects on Grooming. In Settings, the prompt sits below the project list. The prompt asks the person to pick a repository, or to sign in first when signed out. The sidebar and banner stay.
+The shell checks for "none" once, above every page. While the repository is "none", the main area shows a prompt in place of the selected page, except All Projects on Grooming and on Active Sprint. In Settings, the prompt sits below the project list. The prompt asks the person to pick a repository, or to sign in first when signed out. The sidebar and banner stay.
 
 A host that sets a fixed repository address at mount, such as a test, needs no shared holder of its own.
 
@@ -27,7 +27,7 @@ A host that sets a fixed repository address at mount, such as a test, needs no s
 
 1. A component at any depth reads the current repository's owner and name without a parent passing them.
 2. When the repository changes, every component on screen that reads it shows the new one without a page reload.
-3. ~~While the repository is "none", no page renders.~~ While the repository is "none", no page renders except All Projects on Grooming and the project list in the web view's Settings.
+3. ~~While the repository is "none", no page renders.~~ While the repository is "none", no page renders except All Projects on Grooming and on Active Sprint, and the project list in the web view's Settings.
 4. In the Raiden tab, the repository always equals the repository of the github.com page being viewed.
 5. The extension shows no repository breadcrumb or menu and never reads or writes the remembered repository or the kept list.
 
@@ -42,6 +42,7 @@ A host that sets a fixed repository address at mount, such as a test, needs no s
 - [live-backlog](live-backlog.md) — the live backlog starts a new load when the current repository changes, and drops an answer for the previous one.
 - [all-projects-view](all-projects-view.md) — the holder keeps the All Projects choice, and each origin group sets its lead repository as current inside it.
 - [picker-excluded-projects](picker-excluded-projects.md) — Settings shows the project list while the repository is "none", and excluding the current repository does not change it.
+- [all-projects-active-sprint](all-projects-active-sprint.md) — each section sets its reading repository as the current one for everything inside it.
 
 ## Decision Log
 
@@ -62,3 +63,6 @@ The shared holder can now hold a repository, "none" or the All Projects choice, 
 
 ### 2026-12-24 — #351 — Settings shows its project list while no repository is current
 Invariant 3 allowed only All Projects on Grooming while the repository is "none". It now also allows the project list in the web view's Settings, so the person can always choose what the picker shows. The lead accepted this change of the invariant. What the prompt asks for is unchanged and stays under How It Works. The new neighbour picker-excluded-projects is recorded in this entry. Refuted alternative: none.
+
+### 2027-01-02 — #458 — Active Sprint also renders with no current repository
+Active Sprint now shows every project under All Projects, so it joins Grooming as a page that renders while the repository is "none". This ends the #389 promise that Active Sprint asks for a repository while All Projects is chosen. Every reader of the current repository still reads "none", and each project's section sets its own. How It Works no longer repeats that the extension shows no breadcrumb or menu and stores nothing, because invariant 5 says it. The new neighbour all-projects-active-sprint is recorded in this entry. Refuted alternative: none.

@@ -1,8 +1,8 @@
 ---
 title: Daily Update Access
 aliases: [who can read updates, not a member, members only, triage role, access question, public repository updates]
-touches: [daily-update-reading, active-sprint-page, active-sprint-updates, issue-history-tab, aws-deployment]
-last_updated_by: "#408"
+touches: [daily-update-reading, active-sprint-page, active-sprint-updates, issue-history-tab, aws-deployment, all-projects-active-sprint]
+last_updated_by: "#458"
 status: active
 verification: verified
 ---
@@ -34,6 +34,7 @@ The Active Sprint page and the History tab show the same explanation to a person
 - [active-sprint-updates](active-sprint-updates.md) — the rule judges each repository of a sprint's issues and their epics alone, so one can refuse while the others answer.
 - [issue-history-tab](issue-history-tab.md) — the tab shows the explanation when this rule refuses the history.
 - [aws-deployment](aws-deployment.md) — the backend holds the rule, so it is updated before the web view, and rolling it back removes the rule.
+- [all-projects-active-sprint](all-projects-active-sprint.md) — the page asks the access question for every repository, and the answers pick the one each project is read through.
 
 ## Decision Log
 
@@ -51,3 +52,6 @@ This page is split from daily-update-reading, which keeps what each read returns
 
 ### 2026-12-26 — #408 — The rule also judges the repositories of epics outside the sprint
 The Active Sprint page now reads updates of epics that head its issues from outside the sprint, and such an epic can be in another repository. The rule itself does not change. The epic's repository decides who may read its updates, not the story's. Refuted alternative: none.
+
+### 2027-01-02 — #458 — Reciprocal link from all-projects-active-sprint
+The new all-projects-active-sprint page names this page as a neighbour, so this page names it back.

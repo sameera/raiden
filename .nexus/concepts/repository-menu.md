@@ -2,7 +2,7 @@
 title: Repository Menu
 aliases: [repository menu, searchable repository menu, repo menu, repository search]
 touches: [raiden-banner, web-repository-picker, repository-context, all-projects-view, picker-excluded-projects]
-last_updated_by: "#351"
+last_updated_by: "#458"
 status: active
 verification: verified
 ---
@@ -40,7 +40,7 @@ When typed text matches nothing, the menu says "No repository matches". While an
 - [raiden-banner](raiden-banner.md) — the breadcrumb opens the menu, and the avatar menu closes when the menu opens.
 - [web-repository-picker](web-repository-picker.md) — the menu lists the picker's loaded list, and a pick becomes the remembered repository.
 - [repository-context](repository-context.md) — a pick sets the shared current repository, and the menu marks it as selected.
-- [all-projects-view](all-projects-view.md) — picking All Projects from the menu opens the All Projects view on Grooming.
+- [all-projects-view](all-projects-view.md) — picking All Projects from the menu keeps Grooming or Active Sprint open, and opens the All Projects view on Grooming from any other page.
 - [picker-excluded-projects](picker-excluded-projects.md) — the menu lists only the repositories the person has not excluded, and its note points to Settings.
 
 ## Decision Log
@@ -53,3 +53,6 @@ The menu lists All Projects first, and the breadcrumb reads All Projects while i
 
 ### 2026-12-24 — #351 — The menu omits excluded repositories and says so
 The menu receives the loaded list without the repositories the person excluded, so neither the list nor the search finds them. A note below the list says that more projects can be enabled in Settings, because a missing project could be mistaken for lost access. The new neighbour picker-excluded-projects is recorded in this entry. Refuted alternative: none.
+
+### 2027-01-02 — #458 — Picking All Projects can keep Active Sprint open
+Active Sprint now works with All Projects, so a pick from the menu no longer always opens Grooming. The menu itself does not change. Refuted alternative: keep whatever page is open, which would leave Timeline and Features showing only the pick prompt.

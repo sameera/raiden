@@ -1,8 +1,8 @@
 ---
 title: Active Sprint Page
 aliases: [active sprint, current sprint page, what moved]
-touches: [grooming-sync, grooming-sprint-assignments, grooming-issue-sheet, raiden-sidebar, raiden-project, active-sprint-groups, active-sprint-updates, daily-update-access, active-sprint-carry-over]
-last_updated_by: "#414"
+touches: [grooming-sync, grooming-sprint-assignments, grooming-issue-sheet, raiden-sidebar, raiden-project, active-sprint-groups, active-sprint-updates, daily-update-access, active-sprint-carry-over, all-projects-active-sprint]
+last_updated_by: "#458"
 status: active
 verification: verified
 ---
@@ -26,12 +26,12 @@ A plain click opens the issue sheet over the page, without its sprint button. Ct
 ## Key Invariants
 
 1. For a person who may see the page, an open issue is on it exactly when Grooming, loaded at the same moment, places it in the current sprint or in a sprint that ended before today.
-2. For that person, the page lists each issue GitHub shows them exactly once, with no limit on their number. Only an initiative's heading can repeat, when other groups stand between its epics.
+2. For that person, the page for one repository, or each section under All Projects, lists each issue GitHub shows them exactly once, with no limit on their number. Only an initiative's heading can repeat, when other groups stand between its epics.
 3. A failed list read shows no partial list.
 4. The page changes no issue, sprint or update, in GitHub or in Raiden.
 5. An answer for an earlier repository, person or attempt never shows.
 6. On a Raiden Project the page sends no GitHub project request.
-7. No issue or sprint shows until Raiden has answered that the person may read updates on the chosen repository. The "not a member" answer wins over any other failure.
+7. No issue or sprint shows until Raiden has answered that the person may read updates on the chosen repository. The "not a member" answer wins over any other failure for one repository.
 
 ## Integration Points
 
@@ -44,6 +44,7 @@ A plain click opens the issue sheet over the page, without its sprint button. Ct
 - [active-sprint-updates](active-sprint-updates.md) — each listed issue and each epic heading shows its latest saved update, read after the list.
 - [daily-update-access](daily-update-access.md) — each load asks this rule whether the person may see the page.
 - [active-sprint-carry-over](active-sprint-carry-over.md) — open issues from ended sprints join this page's list, and that page says how they are read, counted and marked.
+- [all-projects-active-sprint](all-projects-active-sprint.md) — under All Projects, each section uses this page's reads, list and messages, and that page gives the access rule across a project's repositories.
 
 ## Decision Log
 
@@ -71,3 +72,9 @@ An unfinished issue dropped off the page when its sprint ended, although the tea
 - **No current sprint:** the message about the next sprint stays, and the carried issues show below it. Refuted alternative: use the latest ended sprint until the next one starts, which names a sprint that is over and leaves out older work.
 - **Empty sprint:** the page says that there is nothing to show only when it lists nothing at all.
 - **Repeated initiative heading:** groups sort by badge and number, so an initiative's heading can show again further down. It labels the epics below it, and its updates show once. This was already so for current initiatives, and invariant 2 now says it.
+
+### 2027-01-02 — #458 — The page's parts also serve the sections of All Projects
+All Projects now shows a section for each project, built from this page's reads, list and messages. This page's own behaviour for one repository does not change. Refuted alternative: show this whole page once for each repository, which would repeat a shared project.
+
+- **Listing once:** invariant 2 now covers each section alone, because an issue that two projects list shows in both sections. This narrows the #363 reasoning that the page lists an issue once.
+- **Not a member:** invariant 7 now limits to one repository the #393 reasoning that this answer wins over any other failure. Under All Projects, a yes from another repository of the project, or a failed question, comes before it. The all-projects-active-sprint page holds that order and the rule for which repository must answer, because they would take this page past its word cap.
