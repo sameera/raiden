@@ -23,6 +23,32 @@ import { defaultReads, findRepositories, loadRepositories, NOTHING_LOADED, type 
 
 export const NO_SPRINTS_MESSAGE: string = "No repository has sprints in Raiden yet. Open a repository that has sprints in Grooming first.";
 
+// The count, the failure note and the failed search, as both All Projects pages show them (epic #458, D2).
+export function LoadCount({ loaded, total }: { loaded: number; total: number }): VNode {
+    return (
+        <p class="rd-groom-note" role="status">
+            Loaded {loaded} of {total}
+        </p>
+    );
+}
+
+export function SearchFailed({ onRetry }: { onRetry: () => void }): VNode {
+    return (
+        <p class="rd-groom-note" role="alert">
+            Raiden could not look for your repositories. <button type="button" class="rd-btn" onClick={onRetry}>Try again</button>
+        </p>
+    );
+}
+
+export function FailedNote({ failed, retrying, onRetry }: { failed: Repo[]; retrying: boolean; onRetry: () => void }): VNode | null {
+    return failed.length === 0 ? null : (
+        <p class="rd-groom-note" role="alert">
+            Could not load {failed.map((r) => `${r.owner}/${r.name}`).join(", ")}.{" "}
+            <button type="button" class="rd-btn" disabled={retrying} onClick={onRetry}>Try again</button>
+        </p>
+    );
+}
+
 export type AllState =
     | { status: "waiting" }
     | { status: "failed" }
@@ -341,25 +367,12 @@ export function AllProjectsPage({ gateway, login, watchPerson, reachable = [], c
             <Eyebrow name="Grooming" />
             <h1 class="rd-text-view-title" id="rd-page-all-projects">All Projects</h1>
             {state.status === "waiting" && <p class="rd-groom-note" role="status">Loading repositories</p>}
-            {state.status === "failed" && (
-                <p class="rd-groom-note" role="alert">
-                    Raiden could not look for your repositories. <button type="button" class="rd-btn" onClick={retryAll}>Try again</button>
-                </p>
-            )}
+            {state.status === "failed" && <SearchFailed onRetry={retryAll} />}
             {state.status === "empty" && <p class="rd-groom-note" role="note">{NO_SPRINTS_MESSAGE}</p>}
-            {state.status === "loading" && (
-                <p class="rd-groom-note" role="status">
-                    Loaded {state.loaded} of {state.total}
-                </p>
-            )}
+            {state.status === "loading" && <LoadCount loaded={state.loaded} total={state.total} />}
             {state.status === "ready" && (
                 <>
-                    {state.failed.length > 0 && (
-                        <p class="rd-groom-note" role="alert">
-                            Could not load {state.failed.map((r) => `${r.owner}/${r.name}`).join(", ")}.{" "}
-                            <button type="button" class="rd-btn" disabled={state.retrying} onClick={retryFailed}>Try again</button>
-                        </p>
-                    )}
+                    <FailedNote failed={state.failed} retrying={state.retrying} onRetry={retryFailed} />
                     <ul class="rd-all-origins rd-text-small" aria-label="Origins">
                         {state.origins.map((o) => (
                             <li key={o.key} data-origin={o.key}>{o.name}</li>

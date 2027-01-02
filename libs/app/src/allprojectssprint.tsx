@@ -1,15 +1,18 @@
 // Active Sprint while All Projects is chosen (epic #458, stories #459 and #460): one section for each
 // project, each holding what the reading repository's own page lists. The sections show together once
 // every project has answered. Their updates and pull requests follow, at most four sections at once
-// from the top, and each can fail and be tried again in its own section. The page only reads and keeps
-// nothing for the next visit (D5).
+// from the top, and each can fail and be tried again in its own section. Until the sections show, the
+// page counts the repositories that have loaded. It names the ones that failed, and its Try again adds
+// to the page what they then give (story #461, D6). The page only reads and keeps nothing for the next
+// visit (D5).
 import type { VNode } from "preact";
-import { useEffect, useMemo, useState } from "preact/hooks";
+import { useEffect, useMemo, useRef, useState } from "preact/hooks";
 import { carriedFrom } from "./activegroups.ts";
 import { ActiveList } from "./activelist.tsx";
 import { FollowUpNotes, NO_ISSUES, SprintNotes, sprintTitle, useFollowUps, type FollowUps, type LoadedSprint } from "./activesprint.tsx";
-import { defaultActiveReads, loadActiveProjects, type ActiveReads, type ProjectSection } from "./allprojectsactive.ts";
+import { activeMemory, defaultActiveReads, loadActiveProjects, type ActiveMemory, type ActiveProjects, type ActiveReads, type ProjectSection } from "./allprojectsactive.ts";
 import { findRepositories, LOAD_LIMIT } from "./allprojectsload.ts";
+import { FailedNote, LoadCount, NO_SPRINTS_MESSAGE, SearchFailed } from "./allprojectspage.tsx";
 import { Eyebrow } from "./eyebrow.tsx";
 import type { GitHubGateway } from "./gateway.ts";
 import { NOT_A_MEMBER } from "./notmember.ts";
@@ -17,7 +20,11 @@ import { localToday } from "./progress.ts";
 import type { Repo } from "./repo.tsx";
 import { sectionTurns, type Turn, type TurnOf } from "./sectionturns.ts";
 
-type State = { status: "waiting" } | { status: "failed" } | { status: "ready"; sections: ProjectSection[]; turnOf: TurnOf };
+type State =
+    | { status: "waiting" }
+    | { status: "failed" }
+    | { status: "loading"; loaded: number; total: number }
+    | { status: "ready"; sections: ProjectSection[]; failed: Repo[]; retrying: boolean; turnOf: TurnOf };
 
 const WAITING: State = { status: "waiting" };
 
@@ -30,36 +37,73 @@ interface PageProps {
     reads?: ActiveReads;
 }
 
-// Each person and list of repositories starts a new ticket. An answer stored under an earlier one
-// reads as waiting, and its load starts no further reads (D5).
-function useSprintSections(gateway: GitHubGateway | undefined, login: string | undefined, reachable: Repo[], complete: boolean, reads: ActiveReads): State {
+interface SprintSections {
+    state: State;
+    // Searches again after a failed search.
+    retryAll: () => void;
+    // Reloads only the repositories that failed.
+    retryFailed: () => void;
+}
+
+// Each person, list of repositories and search starts a new ticket. An answer stored under an earlier
+// one reads as waiting, and its load, or its Try again, starts no further reads (D5).
+function useSprintSections(gateway: GitHubGateway | undefined, login: string | undefined, reachable: Repo[], complete: boolean, reads: ActiveReads): SprintSections {
     const listKey: string = JSON.stringify(reachable.map((r) => `${r.owner}/${r.name}`));
-    const ticket: object = useMemo(() => ({}), [gateway, login, complete, listKey]);
+    const [attempt, setAttempt] = useState<number>(0);
+    const ticket: object = useMemo(() => ({}), [gateway, login, complete, listKey, attempt]);
     const [held, setHeld] = useState<{ ticket: object; state: State } | null>(null);
+    // The ticket the page is on, or null once the page is left.
+    const current = useRef<object | null>(null);
+    // Retries the ticket's failed repositories. Set once its first load has answered.
+    const retry = useRef<() => void>(() => {});
     useEffect(() => {
-        if (!gateway || !login || !complete) {
-            return;
+        current.current = ticket;
+        retry.current = () => {};
+        const alive = (): boolean => current.current === ticket;
+        const show = (state: State): void => {
+            if (alive()) {
+                setHeld({ ticket, state });
+            }
+        };
+        if (gateway && login && complete) {
+            void (async () => {
+                const found = await findRepositories(gateway, reachable);
+                if (!alive()) {
+                    return;
+                }
+                if (!found.ok) {
+                    show({ status: "failed" });
+                    return;
+                }
+                const memory: ActiveMemory = activeMemory();
+                const turnOf: TurnOf = sectionTurns(LOAD_LIMIT);
+                const ready = ({ sections, failed }: ActiveProjects, retrying: boolean = false): void =>
+                    show({ status: "ready", sections, failed, retrying, turnOf });
+                const load = async (repos: Repo[], onProgress?: (loaded: number, total: number) => void): Promise<void> => {
+                    const out: ActiveProjects = await loadActiveProjects(gateway, repos, localToday(), reads, alive, memory, onProgress);
+                    let running: boolean = false;
+                    retry.current = () => {
+                        if (running || out.failed.length === 0) {
+                            return;
+                        }
+                        running = true;
+                        ready(out, true);
+                        void load(out.failed);
+                    };
+                    ready(out);
+                };
+                await load(found.repos, (loaded, total) => show({ status: "loading", loaded, total }));
+            })();
         }
-        let active: boolean = true;
-        void (async () => {
-            const found = await findRepositories(gateway, reachable);
-            if (!active) {
-                return;
-            }
-            if (!found.ok) {
-                setHeld({ ticket, state: { status: "failed" } });
-                return;
-            }
-            const { sections } = await loadActiveProjects(gateway, found.repos, localToday(), reads, () => active);
-            if (active) {
-                setHeld({ ticket, state: { status: "ready", sections, turnOf: sectionTurns(LOAD_LIMIT) } });
-            }
-        })();
         return () => {
-            active = false;
+            current.current = null;
         };
     }, [ticket]);
-    return held !== null && held.ticket === ticket ? held.state : WAITING;
+    return {
+        state: held !== null && held.ticket === ticket ? held.state : WAITING,
+        retryAll: () => setAttempt((n: number) => n + 1),
+        retryFailed: () => retry.current(),
+    };
 }
 
 function SectionList({ gateway, repo, load, turn }: { gateway: GitHubGateway; repo: Repo; load: LoadedSprint; turn: Turn }): VNode {
@@ -95,14 +139,21 @@ function Section({ gateway, section, turn }: { gateway: GitHubGateway; section: 
 }
 
 export function AllProjectsSprintPage({ gateway, login, reachable = [], complete = false, reads = defaultActiveReads }: PageProps): VNode {
-    const state: State = useSprintSections(gateway, login, reachable, complete, reads);
+    const { state, retryAll, retryFailed } = useSprintSections(gateway, login, reachable, complete, reads);
     return (
         <section class="rd-page rd-active" data-page="all-projects-sprint" aria-labelledby="rd-page-all-sprint">
             <Eyebrow name="Active Sprint" />
             <h1 class="rd-text-view-title" id="rd-page-all-sprint">All Projects</h1>
             {state.status === "waiting" && <p class="rd-page__placeholder" role="status">Loading the sprints from GitHub…</p>}
-            {state.status === "failed" && <p class="rd-page__placeholder" role="alert">Raiden could not look for your repositories.</p>}
-            {state.status === "ready" && state.sections.map((section: ProjectSection) => <Section key={section.key} gateway={gateway!} section={section} turn={state.turnOf(section.key)} />)}
+            {state.status === "failed" && <SearchFailed onRetry={retryAll} />}
+            {state.status === "loading" && <LoadCount loaded={state.loaded} total={state.total} />}
+            {state.status === "ready" && (
+                <>
+                    <FailedNote failed={state.failed} retrying={state.retrying} onRetry={retryFailed} />
+                    {state.sections.length === 0 && state.failed.length === 0 && <p class="rd-groom-note" role="note">{NO_SPRINTS_MESSAGE}</p>}
+                    {state.sections.map((section: ProjectSection) => <Section key={section.key} gateway={gateway!} section={section} turn={state.turnOf(section.key)} />)}
+                </>
+            )}
         </section>
     );
 }

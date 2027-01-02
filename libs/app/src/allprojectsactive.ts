@@ -40,6 +40,20 @@ export interface ActiveProjects {
     failed: Repo[];
 }
 
+// A synced repository and its answer to the access question.
+interface Answered extends SyncedRepo {
+    access: Access;
+}
+
+// What one page holds between its first load and each Try again: the sections it shows, and what the
+// repositories that synced had answered.
+export interface ActiveMemory {
+    sections: ProjectSection[];
+    synced: Map<string, Answered>;
+}
+
+export const activeMemory = (): ActiveMemory => ({ sections: [], synced: new Map() });
+
 type RepoOutcome =
     | { kind: "synced"; value: SyncedRepo; access: Access }
     // The sync failed and the person is not a member: its project cannot be known.
@@ -73,12 +87,24 @@ interface ProjectOutcome {
     refused?: Repo[];
 }
 
-async function loadProject(gateway: GitHubGateway, group: ProjectGroup, access: Map<string, Access>, today: string, reads: ActiveReads): Promise<ProjectOutcome> {
+async function loadProject(
+    gateway: GitHubGateway,
+    group: ProjectGroup,
+    access: Map<string, Access>,
+    held: ProjectSection | undefined,
+    today: string,
+    reads: ActiveReads,
+): Promise<ProjectOutcome> {
     const members: Repo[] = group.members.map((m) => m.repo);
     const failed: ProjectOutcome = { sections: [], failed: members };
     const reading: SyncedRepo | undefined = group.members.find((m) => access.get(keyOf(m.repo)) === null);
     if (!reading) {
-        if (members.some((repo) => access.get(keyOf(repo)) !== "not-a-member")) {
+        const unanswered: Repo[] = members.filter((repo) => access.get(keyOf(repo)) !== "not-a-member");
+        // An explanation already shown stays until a readable repository of the project loads (D6).
+        if (held) {
+            return { sections: [], failed: unanswered };
+        }
+        if (unanswered.length > 0) {
             return failed;
         }
         const name: string | null = await projectName(gateway, group.project, members[0]!, reads).catch(() => null);
@@ -96,46 +122,79 @@ async function loadProject(gateway: GitHubGateway, group: ProjectGroup, access: 
     }
 }
 
-// `alive` answers false once the load has been left. Nothing is read from then on.
+// `repos` is every found repository on a first load, and only the failed ones on Try again, with the
+// `memory` of the load before. `alive` answers false once the load has been left. Nothing is read from
+// then on. `onProgress` counts the repositories that have answered both questions.
 export async function loadActiveProjects(
     gateway: GitHubGateway,
     repos: Repo[],
     today: string,
     reads: ActiveReads = defaultActiveReads,
     alive: () => boolean = () => true,
+    memory: ActiveMemory = activeMemory(),
+    onProgress: (loaded: number, total: number) => void = () => {},
 ): Promise<ActiveProjects> {
     const gated: GitHubGateway = {
         request: (request) => (alive() ? gateway.request(request) : Promise.reject(new Error("the load was left"))),
     };
-    const outcomes: RepoOutcome[] = await pool(repos, LOAD_LIMIT, async (repo) =>
-        alive() ? loadRepository(gated, repo, today, reads) : { kind: "dropped" },
-    );
-    const synced: SyncedRepo[] = [];
-    const access: Map<string, Access> = new Map();
-    const sections: ProjectSection[] = [];
+    let loaded: number = 0;
+    onProgress(loaded, repos.length);
+    const outcomes: RepoOutcome[] = await pool(repos, LOAD_LIMIT, async (repo) => {
+        if (!alive()) {
+            return { kind: "dropped" };
+        }
+        const outcome: RepoOutcome = await loadRepository(gated, repo, today, reads);
+        onProgress(++loaded, repos.length);
+        return outcome;
+    });
+    const synced: Map<string, Answered> = new Map(memory.synced);
+    const fresh: Set<string> = new Set();
+    // The explanations this attempt adds for repositories whose project could not be read.
+    const added: ProjectSection[] = [];
     const failed: Map<string, Repo> = new Map();
     const fail = (repo: Repo): void => void failed.set(keyOf(repo), repo);
     outcomes.forEach((outcome, at) => {
         const repo: Repo = repos[at]!;
+        synced.delete(keyOf(repo));
         if (outcome.kind === "failed") {
             fail(repo);
         } else if (outcome.kind === "unplaced") {
-            sections.push(explained(repo));
+            added.push(explained(repo));
         } else if (outcome.kind === "synced") {
-            synced.push(outcome.value);
-            access.set(keyOf(repo), outcome.access);
+            fresh.add(keyOf(repo));
+            synced.set(keyOf(repo), { ...outcome.value, access: outcome.access });
             if (outcome.access !== null && outcome.access !== "not-a-member") {
                 fail(repo);
             }
         }
     });
-    const projects: ProjectOutcome[] = await pool(groupOrigins(synced), LOAD_LIMIT, async (group) =>
-        alive() ? loadProject(gated, group, access, today, reads) : { sections: [], failed: [] },
+    const access: Map<string, Access> = new Map([...synced].map(([key, s]) => [key, s.access]));
+    const held: Map<string, ProjectSection> = new Map(memory.sections.map((s) => [s.key, s]));
+    // Only a project with a repository loaded now, and no reading repository yet, is looked at.
+    const groups: ProjectGroup[] = groupOrigins([...synced.values()]).filter(
+        (group) => !held.get(group.key)?.content && group.members.some((m) => fresh.has(keyOf(m.repo))),
     );
-    for (const project of projects) {
-        sections.push(...project.sections);
+    const projects: ProjectOutcome[] = await pool(groups, LOAD_LIMIT, async (group) =>
+        alive() ? loadProject(gated, group, access, held.get(group.key), today, reads) : { sections: [], failed: [] },
+    );
+    // The explanations that a project's section, now readable, takes the place of.
+    const filled: Set<string> = new Set();
+    projects.forEach((project, at) => {
+        added.push(...project.sections);
         project.failed.forEach(fail);
-        project.refused?.forEach((repo) => failed.delete(keyOf(repo)));
-    }
-    return { sections: sections.sort(byName), failed: [...failed.values()].sort(byAddress) };
+        project.refused?.forEach((repo) => {
+            failed.delete(keyOf(repo));
+            synced.delete(keyOf(repo));
+        });
+        if (project.sections.some((s) => s.content)) {
+            groups[at]!.members.forEach((m) => filled.add(repoKey(m.repo)));
+        }
+    });
+    added.forEach((section) => filled.add(section.key));
+    const sections: ProjectSection[] = [...memory.sections.filter((s) => s.content || !filled.has(s.key)), ...added].sort(byName);
+    memory.sections = sections;
+    memory.synced = synced;
+    // A repository this attempt did not load keeps the explanation it has and is not named.
+    const tried: Set<string> = new Set(repos.map(keyOf));
+    return { sections, failed: [...failed.values()].filter((repo) => tried.has(keyOf(repo))).sort(byAddress) };
 }

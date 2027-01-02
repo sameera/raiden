@@ -12,3 +12,13 @@
 - **Choice:** `sectionTurns` counts sections, not requests: a section's updates and pull requests share one turn, and a section's Try again waits for a turn like any other read.
 - **Why:** The limit is on sections, and a retry that skipped the queue could make a fifth one read.
 - **Refuted alternative:** Wait for each group of four sections to finish before starting the next.
+
+## 2027-01-02 — What Try again keeps is a memory object beside the load's answer
+- **Choice:** `loadActiveProjects` updates an `ActiveMemory` (shown sections, synced repositories and their access answers) that the page passes to each Try again; it still answers only sections and failed repositories.
+- **Why:** A retry must group a recovered repository with the ones that already loaded, without reading them again.
+- **Refuted alternative:** Return the synced repositories in the answer and pass the whole previous answer back, as Grooming's `Loaded` does.
+
+## 2027-01-02 — Any section with a reading repository is kept on Try again, also with no issue
+- **Choice:** A retry never re-reads a project whose section has a reading repository.
+- **Why:** The section already shows the project's sprint, and a second read could only lose it.
+- **Refuted alternative:** Hold only sections that list at least one issue.

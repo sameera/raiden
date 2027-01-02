@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-// Active Sprint under All Projects (epic #458, stories #459 and #460): one section for each project,
+// Active Sprint under All Projects (epic #458, stories #459, #460 and #461): one section for each project,
 // loaded by the rules All Projects on Grooming uses, with its own status badges and updates. The property tests build worlds from a fixed seed, so a
 // failure repeats.
 import { act } from "preact/test-utils";
@@ -7,7 +7,8 @@ import { render } from "preact";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { GitHubRequest, GitHubResult } from "@raiden/shared";
 import { ActiveSprintPage } from "./activesprint.tsx";
-import { defaultActiveReads, loadActiveProjects, type ActiveProjects, type ActiveReads, type ProjectSection } from "./allprojectsactive.ts";
+import { activeMemory, defaultActiveReads, loadActiveProjects, type ActiveMemory, type ActiveProjects, type ActiveReads, type ProjectSection } from "./allprojectsactive.ts";
+import { NO_SPRINTS_MESSAGE } from "./allprojectspage.tsx";
 import { AllProjectsSprintPage } from "./allprojectssprint.tsx";
 import { defaultReads, findRepositories, loadRepositories, LOAD_LIMIT, RECORDS_PATH, type Reads } from "./allprojectsload.ts";
 import type { GitHubGateway } from "./gateway.ts";
@@ -939,5 +940,337 @@ describe("what already worked", () => {
         const out = await loadRepositories(gateway, found.ok ? found.repos : [], undefined, undefined, defaultReads);
         expect(out.origins.map((o) => [o.name, full(o.lead)])).toEqual([["Platform", "acme/widgets"]]);
         expect(gateway.sent.some((r) => r.path === "/updates/read")).toBe(false);
+    });
+});
+
+// Failures, the count and Try again (epic #458, story #461).
+
+const names = (world: Case): string[] => world.repos.map((c) => c.name).sort();
+// Refused on the sync, on the access question, or on the list read its project is read through.
+function refusedBy(world: Case): string[] {
+    const sorted: RepoCase[] = [...world.repos].sort((a, b) => a.name.localeCompare(b.name));
+    const readable = (c: RepoCase): boolean => c.sync === "ok" && c.access === "yes";
+    return sorted
+        .filter((c) => {
+            const reading: boolean = readable(c) && sorted.find((o) => readable(o) && (o.project ?? o.name) === (c.project ?? c.name)) === c;
+            return c.sync === "refused" || c.access === "refused" || (reading && world.lists.get(c.name) === "refused");
+        })
+        .map((c) => c.name);
+}
+
+// The repositories the record's rules name as failed, worked out apart from the load.
+function expectedFailed(world: Case): string[] {
+    const left: RepoCase[] = world.repos.filter((c) => c.sync !== "refused" && c.access !== "refused" && c.sync !== "no-sprint");
+    const failed: Set<string> = new Set(left.filter((c) => c.sync === "failed" && c.access !== "not-member").map((c) => c.name));
+    const groups: Map<string, RepoCase[]> = new Map();
+    for (const c of left.filter((c) => c.sync === "ok").sort((a, b) => a.name.localeCompare(b.name))) {
+        const key: string = c.project ?? c.name;
+        groups.set(key, [...(groups.get(key) ?? []), c]);
+    }
+    for (const members of groups.values()) {
+        members.filter((c) => c.access === "failed").forEach((c) => failed.add(c.name));
+        const reading: RepoCase | undefined = members.find((c) => c.access === "yes");
+        const project: string | null = members[0]!.project;
+        if (!reading) {
+            if (members.some((c) => c.access === "failed")) {
+                members.forEach((c) => failed.add(c.name));
+            }
+        } else if (world.lists.get(reading.name) === "refused") {
+            members.forEach((c) => failed.delete(c.name));
+        } else if (world.lists.get(reading.name) === "failed" || (project !== null && world.untitled.has(project))) {
+            members.forEach((c) => failed.add(c.name));
+        }
+    }
+    return [...failed].sort();
+}
+
+// The same repositories on a later attempt: any answer may have changed, but not a repository's project.
+function later(world: Case, seed: number): Case {
+    const next: Case = randomCase(seed);
+    const random: Random = seeded(seed + 7);
+    const pick = <T,>(list: T[]): T => list[random(list.length)]!;
+    return {
+        repos: world.repos.map((c) => ({
+            name: c.name,
+            project: c.project,
+            sync: pick<SyncKind>(["ok", "ok", "ok", "no-sprint", "refused", "failed"]),
+            access: pick<AccessKind>(["yes", "yes", "not-member", "refused", "failed"]),
+        })),
+        untitled: next.untitled,
+        lists: new Map(world.repos.map((c) => [c.name, pick<ListKind>(["ok", "ok", "ok", "refused", "failed"])])),
+    };
+}
+
+describe("repositories that did not load", () => {
+    it("names exactly the repositories that failed and have no explanation of their own (property, 458:G15)", async () => {
+        for (const seed of SEEDS) {
+            const world: Case = randomCase(seed);
+            const out: ActiveProjects = await load(world);
+            expect(out.failed.map(full).sort(), `seed ${seed}`).toEqual(expectedFailed(world));
+            expect(shape(out.sections), `seed ${seed}`).toEqual(expected(world).sections);
+        }
+    });
+
+    it("names a project's repositories as failed, and explains nothing, when a question failed and none may be read (property, 458:G9)", async () => {
+        let seen: number = 0;
+        for (const seed of SEEDS) {
+            const world: Case = randomCase(seed);
+            const out: ActiveProjects = await load(world);
+            for (const project of ["P1", "P2", "P3"]) {
+                const left: RepoCase[] = world.repos.filter((c) => c.project === project && c.sync === "ok" && c.access !== "refused");
+                if (left.some((c) => c.access === "failed") && !left.some((c) => c.access === "yes")) {
+                    seen++;
+                    expect(out.failed.map(full), `seed ${seed}`).toEqual(expect.arrayContaining(left.map((c) => c.name)));
+                    expect(out.sections.map((s) => s.key), `seed ${seed}`).not.toContain(`project:${project}`);
+                }
+            }
+        }
+        expect(seen).toBeGreaterThan(0);
+    });
+
+    it("never names a repository GitHub refused, on any request (property, 461:AC3, 458:G11)", async () => {
+        for (const seed of SEEDS) {
+            const world: Case = randomCase(seed);
+            const out: ActiveProjects = await load(world);
+            const named: string[] = [...out.failed.map(full), ...out.sections.map((s) => s.name), ...out.sections.flatMap((s) => (s.content ? [full(s.content.repo)] : []))];
+            for (const name of refusedBy(world)) {
+                expect(named, `seed ${seed}`).not.toContain(name);
+            }
+        }
+    });
+
+    it("counts each repository once, when both of its answers have arrived (property, 461:AC1, 458:G13)", async () => {
+        for (let seed = 1; seed <= 60; seed++) {
+            const world: Case = randomCase(seed);
+            const reads: ActiveReads = caseReads(world);
+            const answered: Map<string, number> = new Map();
+            const answer = (r: Repo): void => void answered.set(full(r), (answered.get(full(r)) ?? 0) + 1);
+            const seen: [number, number][] = [];
+            await loadActiveProjects(
+                never,
+                names(world).map(repo),
+                TODAY,
+                {
+                    ...reads,
+                    sync: async (g, r) => (answer(r), reads.sync(g, r)),
+                    access: async (g, r, t) => (await new Promise((done) => setTimeout(done, 0)), answer(r), reads.access(g, r, t)),
+                },
+                () => true,
+                undefined,
+                (loaded, total) => {
+                    expect([...answered.values()].filter((n) => n === 2).length, `seed ${seed}`).toBeGreaterThanOrEqual(loaded);
+                    seen.push([loaded, total]);
+                },
+            );
+            expect(seen, `seed ${seed}`).toEqual(Array.from({ length: world.repos.length + 1 }, (_, at) => [at, world.repos.length]));
+        }
+    });
+
+    it("reloads only the failed repositories and never touches a section that shows issues (property, 461:AC2, 458:G15, 458:G16)", async () => {
+        for (const seed of SEEDS) {
+            const world: Case = randomCase(seed);
+            const memory: ActiveMemory = activeMemory();
+            const first: ActiveProjects = await loadActiveProjects(never, names(world).map(repo), TODAY, caseReads(world), () => true, memory);
+            const then: Case = later(world, seed + 1000);
+            const reads: ActiveReads = caseReads(then);
+            const synced: string[] = [];
+            const second: ActiveProjects = await loadActiveProjects(
+                never,
+                first.failed,
+                TODAY,
+                { ...reads, sync: async (g, r) => (synced.push(full(r)), reads.sync(g, r)) },
+                () => true,
+                memory,
+            );
+            const retried: string[] = first.failed.map(full);
+            expect([...synced].sort(), `seed ${seed}`).toEqual([...retried].sort());
+            for (const name of second.failed.map(full)) {
+                expect(retried, `seed ${seed}`).toContain(name);
+            }
+            const after: Map<string, ProjectSection> = new Map(second.sections.map((s) => [s.key, s]));
+            expect(after.size, `seed ${seed}`).toBe(second.sections.length);
+            for (const section of first.sections) {
+                if (section.content) {
+                    expect(after.get(section.key), `seed ${seed} ${section.name}`).toBe(section);
+                } else if (after.get(section.key) !== section) {
+                    // An explained section changes only when a readable repository of its project loaded.
+                    const projects: string[] = then.repos
+                        .filter((c) => section.key === `project:${c.project}` || section.name === c.name)
+                        .map((c) => (c.project ? `project:${c.project}` : `repo:${c.name}`));
+                    expect(second.sections.some((s) => s.content && projects.includes(s.key)), `seed ${seed} ${section.name}`).toBe(true);
+                }
+            }
+            expect(second.sections.map((s) => s.name), `seed ${seed}`).toEqual(second.sections.map((s) => s.name).sort((a, b) => a.localeCompare(b)));
+        }
+    });
+
+    it("keeps an explained section when the repository tried again cannot be read (461:AC2, 458:G16)", async () => {
+        const world: Case = {
+            repos: [{ name: "acme/a", sync: "ok", access: "not-member", project: "P1" }, { name: "acme/b", sync: "failed", access: "failed", project: "P1" }],
+            untitled: new Set(),
+            lists: new Map([["acme/b", "failed"]]),
+        };
+        const memory: ActiveMemory = activeMemory();
+        const first: ActiveProjects = await loadActiveProjects(never, names(world).map(repo), TODAY, caseReads(world), () => true, memory);
+        world.repos[1] = { name: "acme/b", sync: "ok", access: "yes", project: "P1" };
+        const second: ActiveProjects = await loadActiveProjects(never, first.failed, TODAY, caseReads(world), () => true, memory);
+        expect(second.sections).toEqual(first.sections);
+        expect(second.failed.map(full)).toEqual(["acme/b"]);
+        world.lists.set("acme/b", "ok");
+        const third: ActiveProjects = await loadActiveProjects(never, second.failed, TODAY, caseReads(world), () => true, memory);
+        expect(shape(third.sections)).toEqual([{ name: "Zebra", explained: false, reading: "acme/b" }]);
+        expect(third.failed).toEqual([]);
+    });
+
+    it("has nothing to show or to name when every repository is refused or has no sprint (property, 458:G18)", async () => {
+        for (const seed of SEEDS) {
+            const random: Random = seeded(seed);
+            const world: Case = randomCase(seed);
+            for (const c of world.repos) {
+                c.sync = random(2) === 0 ? "refused" : "no-sprint";
+            }
+            expect(await load(world), `seed ${seed}`).toEqual({ sections: [], failed: [] });
+        }
+    });
+});
+
+// Discovery answers with every repository of the case; `reads` answers the rest.
+function records(repos: string[], answers: boolean[] = []): GitHubGateway {
+    return {
+        async request(request) {
+            if (request.path !== RECORDS_PATH || answers.shift() === false) {
+                return { ok: false, kind: "other" };
+            }
+            return { ok: true, status: 200, body: { repositories: repos.map((r) => ({ owner: repo(r).owner, name: repo(r).name })) } };
+        },
+    };
+}
+async function showPage(gateway: GitHubGateway, repos: string[], reads: ActiveReads, login: string = "ada"): Promise<void> {
+    await act(async () => {
+        render(<AllProjectsSprintPage gateway={gateway} login={login} reachable={repos.map(repo)} complete reads={reads} />, root);
+    });
+    await settle();
+}
+const button = (label: string): HTMLButtonElement | undefined => [...root.querySelectorAll("button")].find((b) => b.textContent === label);
+const press = async (): Promise<void> => {
+    await act(async () => button("Try again")!.click());
+    await settle();
+};
+const failureNote = (): string | undefined => [...root.querySelectorAll('[role="alert"]')].map((e) => e.textContent!).find((t) => t.startsWith("Could not load"));
+
+// One repository that loads and one that fails until `heal` is called.
+function oneFailing(): { world: Case; repos: string[]; heal: () => void } {
+    const world: Case = {
+        repos: [{ name: "acme/a", sync: "ok", access: "yes", project: "P1" }, { name: "acme/b", sync: "failed", access: "yes", project: "P2" }],
+        untitled: new Set(),
+        lists: new Map([["acme/a", "ok"], ["acme/b", "ok"]]),
+    };
+    return { world, repos: names(world), heal: () => void (world.repos[1]!.sync = "ok") };
+}
+
+describe("the page when something did not load", () => {
+    it("shows how many repositories have loaded out of the total (461:AC1, 458:G13)", async () => {
+        const { world, repos, heal } = oneFailing();
+        heal();
+        let release: () => void = () => {};
+        const held: Promise<void> = new Promise((r) => (release = r));
+        const reads: ActiveReads = caseReads(world);
+        await showPage(records(repos), repos, { ...reads, sync: async (g, r) => (full(r) === "acme/b" && (await held), reads.sync(g, r)) });
+        expect(root.querySelector('[role="status"]')!.textContent).toBe("Loaded 1 of 2");
+        expect(sections()).toEqual([]);
+        release();
+        await settle();
+        expect(root.textContent).not.toContain("Loaded 2 of 2");
+        expect(sections()).toHaveLength(2);
+    });
+
+    it("shows the other projects, names what failed and adds it on Try again without reading the rest again (461:AC2, 458:G15, 458:G16)", async () => {
+        const { world, repos, heal } = oneFailing();
+        const reads: ActiveReads = caseReads(world);
+        const synced: string[] = [];
+        await showPage(records(repos), repos, { ...reads, sync: async (g, r) => (synced.push(full(r)), reads.sync(g, r)) });
+        expect(sections().map((s) => s.getAttribute("aria-label"))).toEqual(["Zebra"]);
+        expect(failureNote()).toBe("Could not load acme/b. Try again");
+        const kept: HTMLElement = sections()[0]!;
+        const before: string = kept.innerHTML;
+        synced.length = 0;
+        await press();
+        expect(synced).toEqual(["acme/b"]);
+        expect(failureNote()).toBe("Could not load acme/b. Try again");
+        expect(sections()).toEqual([kept]);
+        expect(kept.innerHTML).toBe(before);
+        heal();
+        synced.length = 0;
+        await press();
+        expect(synced).toEqual(["acme/b"]);
+        expect(failureNote()).toBeUndefined();
+        expect(sections().map((s) => s.getAttribute("aria-label"))).toEqual(["Alpha", "Zebra"]);
+        expect(sections()[1]).toBe(kept);
+    });
+
+    it("does not say the lead is not a member when the question failed (458:G9)", async () => {
+        const { world, repos } = oneFailing();
+        world.repos[1] = { name: "acme/b", sync: "ok", access: "failed", project: "P2" };
+        await showPage(records(repos), repos, caseReads(world));
+        expect(failureNote()).toContain("acme/b");
+        expect(root.textContent).not.toContain(NOT_A_MEMBER);
+    });
+
+    it("has no word of a repository GitHub refused (461:AC3, 458:G11)", async () => {
+        const { world, repos } = oneFailing();
+        world.repos[1] = { name: "acme/b", sync: "failed", access: "refused", project: "P2" };
+        await showPage(records(repos), repos, caseReads(world));
+        expect(root.textContent).not.toContain("acme/b");
+        expect(failureNote()).toBeUndefined();
+    });
+
+    it("says that no repository has sprints, as All Projects on Grooming does (461:AC4, 458:G18)", async () => {
+        const reads: ActiveReads = caseReads({ repos: [{ name: "acme/a", sync: "no-sprint", access: "yes", project: null }], untitled: new Set(), lists: new Map() });
+        await showPage(records([]), ["acme/a"], reads);
+        expect(root.querySelector('[role="note"]')!.textContent).toBe(NO_SPRINTS_MESSAGE);
+        render(null, root);
+        await showPage(records(["acme/a"]), ["acme/a"], reads);
+        expect(root.querySelector('[role="note"]')!.textContent).toBe(NO_SPRINTS_MESSAGE);
+    });
+
+    it("offers Try again after a failed search, and never says there are no sprints (461:AC4, 458:G18)", async () => {
+        const { world, repos, heal } = oneFailing();
+        heal();
+        await showPage(records(repos, [false]), repos, caseReads(world));
+        expect(root.querySelector('[role="alert"]')!.textContent).toBe("Raiden could not look for your repositories. Try again");
+        expect(root.textContent).not.toContain(NO_SPRINTS_MESSAGE);
+        await press();
+        expect(sections()).toHaveLength(2);
+    });
+
+    it("drops the answer of a Try again for an earlier person, and starts no further read once left (458:G19)", async () => {
+        for (const leave of ["person", "page"]) {
+            const { world, repos, heal } = oneFailing();
+            const reads: ActiveReads = caseReads(world);
+            let release: () => void = () => {};
+            let held: Promise<void> = Promise.resolve();
+            const listed: string[] = [];
+            const slow: ActiveReads = {
+                ...reads,
+                sync: async (g, r) => (await held, reads.sync(g, r)),
+                list: async (g, r, sync, t) => (listed.push(full(r)), reads.list(g, r, sync, t)),
+            };
+            await showPage(records(repos), repos, slow);
+            held = new Promise((r) => (release = r));
+            heal();
+            await press();
+            expect(button("Try again")!.disabled).toBe(true);
+            listed.length = 0;
+            if (leave === "person") {
+                await showPage(records([]), repos, slow, "bea");
+            } else {
+                await act(async () => render(null, root));
+            }
+            release();
+            await settle();
+            expect(listed, leave).toEqual([]);
+            expect(sections(), leave).toEqual([]);
+            render(null, root);
+        }
     });
 });
