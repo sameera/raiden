@@ -1,15 +1,15 @@
 ---
 title: Raiden Sidebar
 aliases: [sidebar, collapsed sidebar, sidebar rail, sidebar tooltip]
-touches: [raiden-app-shell, roadmap-timeline, active-sprint-page]
-last_updated_by: "#363"
+touches: [raiden-app-shell, roadmap-timeline, active-sprint-page, features-page]
+last_updated_by: "#444"
 status: active
 verification: verified
 ---
 
 # Raiden Sidebar
 
-The sidebar lists the Raiden pages in groups: Sprint goal, Grooming, Active Sprint, Timeline and Settings. Selecting an item shows its page, and every item shows a tooltip with its name. No item shows a count.
+The sidebar lists the Raiden pages: Active Sprint under Sprint, then Grooming, Timeline and Features under Planning, then Settings. Selecting an item shows its page, and every item shows a tooltip with its name. No item shows a count.
 
 ## How It Works
 
@@ -34,6 +34,7 @@ The sidebar item and the tooltip are design-system controls, each with its own g
 - [raiden-app-shell](raiden-app-shell.md) — the shell draws the sidebar, keeps its collapsed choice through the preference store, and tells it which page is current.
 - [roadmap-timeline](roadmap-timeline.md) — the Timeline item now selects a working page, and that page's Open Grooming button selects the Grooming item without changing the address.
 - [active-sprint-page](active-sprint-page.md) — the Active Sprint item selects that page.
+- [features-page](features-page.md) — the Features item, below Timeline, selects that page.
 
 ## Decision Log
 
@@ -54,3 +55,6 @@ The Timeline item now opens the Timeline page, which roadmap-timeline records. I
 
 ### 2026-12-25 — #363 — Active Sprint joins the sidebar
 The running sprint needs its own page, so it sits beside Grooming. Refuted alternative: none.
+
+### 2027-01-01 — #444 — Features joins the Planning group
+The feature graph is a planning view of the whole product, so its item sits below Timeline. The summary also drops Sprint goal, which an earlier change removed from the sidebar. Refuted alternative: none.

@@ -34,6 +34,8 @@ export const color = {
     storyMuted: "var(--rd-story-muted)",
     decision: "var(--rd-decision)",
     decisionMuted: "var(--rd-decision-muted)",
+    feature: "var(--rd-feature)",
+    concept: "var(--rd-concept)",
 } as const;
 
 export const space = {

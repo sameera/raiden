@@ -14,6 +14,13 @@ register the App.
    - **Projects:** Read-only
    - **Metadata:** Read-only
    - **Pull requests:** Read-only
+   - **Contents:** Read-only
+
+   Contents read-only lets Raiden read a repository's concept pages in `.nexus/concepts/` for the feature graph. It
+   lets Raiden change no file. GitHub offers no permission for one folder, so a sign-in through this App can read every
+   file that person can read in the repositories where the App is installed, source code included. Raiden itself reads
+   only the newest commit, the concept pages and comparisons of two commits. A public repository can be read without
+   this permission.
 
    Pull requests read-only lets the Active Sprint page show that an issue is In review. It lets Raiden change no pull
    request.
@@ -81,6 +88,12 @@ A user token reaches only repositories where the App is **installed**. On any ot
 
 When you add a permission to an App that is already installed, GitHub asks each
 organization's owner to approve the new permission. It does not apply to an organization until its owner approves.
+
+**Upgrading a deployment set up before the feature graph.** Add the repository **Contents** entry, set to Read-only, on
+the main App only. Each organization's owner must approve the new permission. After that, every person must sign out and
+sign in again, so their token carries it. While you are there, check that **Pull requests** is Read-only. Nothing else
+in the App changes, and no write permission is added. Until then, Raiden answers a request for a private repository's
+feature graph with missing file access, and every other page works as before.
 
 **Upgrading a deployment set up before Active Sprint showed status badges.** Add the repository **Pull requests**
 entry, set to Read-only. Each organization's owner must approve the new permission. After that, every person must sign
@@ -175,6 +188,13 @@ asks GitHub, as the user, who owns the repository and what role the user has, an
 project in Raiden only for a user-account owner and the maintain or admin role. It writes one record to Raiden's table
 and nothing to GitHub.
 
+A request for a repository's feature graph is `POST /features/graph`. The backend first asks GitHub, as the user, for
+the repository. An opening answers with the kept graph and whether a build is due, and writes nothing. When a build is
+due, the page sends a second request. That one reads the repository's concept pages and its feature and epic issues,
+and keeps the new graph in Raiden's table. It says when Raiden may not read the repository's files or pull requests.
+Neither request writes to GitHub. The backend logs how long each build took, in a line that contains
+`feature graph build ended`.
+
 When a Raiden page opens, the repository changes or someone signs in, the page sends `POST /grooming/choice`. The
 backend asks GitHub, as the user, whether the user can read the repository, and answers only whether the repository is on
 a Raiden Project. The answer decides the Raiden Project indicator beside the repository name. The request writes nothing
@@ -213,6 +233,56 @@ role, creates the milestone in GitHub as that user. It then writes the record th
 It has a string partition key `pk` and a string sort key `sk`, as in `backend/local/table.json`. Each repository's
 planning records share one partition, keyed by GitHub's permanent identity for the repository. Daily updates are held in
 a second partition per repository, which Grooming never reads or writes. See [Save a daily update](daily-updates.md).
+The kept feature graph, built from the repository's concept pages and feature and epic issues, is held in a third
+partition per repository, which no Grooming or daily updates request reads or writes.
+
+**What a kept feature graph holds.** The graph holds text from the repository, also for private repositories:
+
+- the title and the whole description of each feature issue
+- the title of each epic issue, and whether it is open
+- the title, other names, summary and decision history of each concept page
+
+Anyone who can read the repository in GitHub can see this text in Raiden. Anyone who can read the table in AWS can see
+it too. Text removed from GitHub can stay in the table until two newer graphs are built, because Raiden also keeps the
+graph before the current one. A newer graph is normally built only after a distill pull request merges. When the
+repository is deleted or the App is removed from it, no newer graph is built, and the text stays for good unless you
+delete it.
+
+**Delete a kept feature graph by hand.** You need the AWS CLI, with credentials that may query and delete items in the
+table. The graph's partition key is `graph#` followed by GitHub's permanent number for the repository.
+
+1. Get the repository's number:
+
+   ```sh
+   gh api repos/<owner>/<name> --jq .id
+   ```
+
+   For a repository that is deleted, list the numbers of all kept graphs instead. Run `gh api repositories/<number>`
+   for each one. A "Not Found" answer means that the repository is deleted or that your account cannot read it, so make
+   sure which one it is before you delete:
+
+   ```sh
+   aws dynamodb scan --table-name raiden --filter-expression "begins_with(pk, :g) AND sk = :c" \
+       --expression-attribute-values '{":g":{"S":"graph#"},":c":{"S":"current"}}' --query "Items[].pk.S"
+   ```
+
+2. Delete every item of that partition. Use your table's name if it is not `raiden`:
+
+   ```sh
+   table=raiden
+   id=<number>
+   aws dynamodb query --table-name "$table" --consistent-read --key-condition-expression "pk = :pk" \
+       --expression-attribute-values "{\":pk\":{\"S\":\"graph#$id\"}}" --query "Items[].[sk.S]" --output text |
+   while read -r sk; do
+       aws dynamodb delete-item --table-name "$table" --key "{\"pk\":{\"S\":\"graph#$id\"},\"sk\":{\"S\":\"$sk\"}}" </dev/null
+   done
+   ```
+
+3. Run the `aws dynamodb query` command from step 2 alone. It lists nothing when the graph is gone. If someone opened
+   Features meanwhile, it lists the parts of a new graph.
+
+This deletes no planning record and no daily update. Raiden builds a new graph the next time someone opens Features for
+that repository, from what GitHub holds then.
 
 **The backend's permission on the table.** Give the Lambda's role these actions on the table, and no others:
 
@@ -220,11 +290,11 @@ a second partition per repository, which Grooming never reads or writes. See [Sa
 |---|---|
 | `dynamodb:DescribeTable` | The `/health` check |
 | `dynamodb:Query` | Reads a repository's records |
-| `dynamodb:PutItem` | Writes a synced sprint or milestone, a sprint made in Raiden, a sprint goal, an issue's sprint assignment, a band order, or a daily update |
-| `dynamodb:DeleteItem` | Deletes a sprint or milestone that GitHub no longer has, or a cleared sprint goal |
+| `dynamodb:PutItem` | Writes a synced sprint or milestone, a sprint made in Raiden, a sprint goal, an issue's sprint assignment, a band order, a daily update, or a kept feature graph |
+| `dynamodb:DeleteItem` | Deletes a sprint or milestone that GitHub no longer has, a cleared sprint goal, or the parts of an old feature graph |
 
 **The request header.** The browser sends the signed-in user's GitHub token on the data request, in the
-`authorization` header. The backend answers the cross-origin preflight for `/grooming/sync`, `/grooming/switch`, `/grooming/choice`, `/grooming/records`, `/grooming/goal`, `/grooming/move`, `/grooming/order`, `/grooming/sprint` and `/grooming/milestone` itself, and allows the
+`authorization` header. The backend answers the cross-origin preflight for `/grooming/sync`, `/grooming/switch`, `/grooming/choice`, `/grooming/records`, `/grooming/goal`, `/grooming/move`, `/grooming/order`, `/grooming/sprint`, `/grooming/milestone` and `/features/graph` itself, and allows the
 `content-type` and `authorization` headers for the origins in `RAIDEN_ALLOWED_ORIGINS` only. If API Gateway handles
 CORS for you instead, allow the `authorization` header there too. The backend never stores, logs or returns the token.
 

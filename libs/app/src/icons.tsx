@@ -24,6 +24,16 @@ export function TimelineIcon(): VNode {
         </svg>
     );
 }
+export function FeaturesIcon(): VNode {
+    return (
+        <svg {...SVG} stroke-linecap="round" stroke-linejoin="round">
+            <rect x="2" y="2" width="4.5" height="4.5" rx="1" />
+            <circle cx="12" cy="5" r="2" />
+            <circle cx="7" cy="12" r="2" />
+            <path d="M6.5 4.5 10 5M5 6.5l1.5 3.6M11 6.8 8.2 10.4" />
+        </svg>
+    );
+}
 export function SettingsIcon(): VNode {
     return (
         <svg {...SVG} stroke-linecap="round">

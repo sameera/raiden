@@ -43,6 +43,7 @@ describe("sidebar", () => {
             "Planning",
             "Grooming",
             "Timeline",
+            "Features",
             "Settings",
         ]);
     });
@@ -129,7 +130,7 @@ describe("collapsible sidebar", () => {
         expect(toggle().getAttribute("aria-label")).toBe("Expand sidebar");
         await act(() => toggle().click());
         expect(nav().classList.contains("rd-nav--collapsed")).toBe(false);
-        expect(items().map((e) => e.textContent!.trim())).toEqual(["Active Sprint", "Grooming", "Timeline", "Settings"]);
+        expect(items().map((e) => e.textContent!.trim())).toEqual(["Active Sprint", "Grooming", "Timeline", "Features", "Settings"]);
     });
 
     it("keeps each item's accessible name and its name for hover and focus in the rail", async () => {
@@ -139,9 +140,10 @@ describe("collapsible sidebar", () => {
             "Active Sprint",
             "Grooming",
             "Timeline",
+            "Features",
             "Settings",
         ]);
-        expect(items().map((e) => e.getAttribute("data-label"))).toEqual(["Active Sprint", "Grooming", "Timeline", "Settings"]);
+        expect(items().map((e) => e.getAttribute("data-label"))).toEqual(["Active Sprint", "Grooming", "Timeline", "Features", "Settings"]);
     });
 
     it("keeps the choice through the preference store and reads it before the first render", async () => {

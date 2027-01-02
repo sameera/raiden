@@ -1,8 +1,8 @@
 ---
 title: GitHub Sign-In
 aliases: [sign in with github, github sign-in, sign-in flow, main github app]
-touches: [github-client, raiden-page-host, raiden-web-view, web-repository-picker, web-view-sign-out, grooming-sync, project-iteration-write, framed-popup-sign-in, sign-in-exchange, grooming-milestone-create, raiden-github-writes, terminal-sign-in, web-view-sign-in-record, active-sprint-groups]
-last_updated_by: "#363"
+touches: [github-client, raiden-page-host, raiden-web-view, web-repository-picker, web-view-sign-out, grooming-sync, project-iteration-write, framed-popup-sign-in, sign-in-exchange, grooming-milestone-create, raiden-github-writes, terminal-sign-in, web-view-sign-in-record, active-sprint-groups, repository-file-access]
+last_updated_by: "#444"
 status: active
 verification: verified
 ---
@@ -13,7 +13,7 @@ A person signs in with GitHub from the web view, either on its own page or frame
 
 ## How It Works
 
-The web view uses the GitHub App web sign-in flow. It builds GitHub's authorize address with a random state, a one-time verifier and its challenge. The address asks for no scope. The access comes from the App's registration: Issues on the repository, read and write, used only to create milestones; Projects, Metadata and Pull requests on the repository, read only; and Projects on the organization, read and write.
+The web view uses the GitHub App web sign-in flow. It builds GitHub's authorize address with a random state, a one-time verifier and its challenge. The address asks for no scope. The access comes from the App's registration: Issues on the repository, read and write, used only to create milestones; Projects, Metadata, Pull requests and Contents on the repository, read only; and Projects on the organization, read and write.
 
 The code comes back to the web view. The web view checks the state, then sends the code and verifier to the team backend for the tokens. The backend's side has its own page.
 
@@ -45,6 +45,7 @@ The extension does not sign in. Inside the Raiden tab, the framed web view signs
 - [terminal-sign-in](terminal-sign-in.md) — a terminal tool signs in through the second App, and this App keeps device flow off.
 - [web-view-sign-in-record](web-view-sign-in-record.md) — the tokens this flow returns become the web view's sign-in record.
 - [active-sprint-groups](active-sprint-groups.md) — the read-only Pull requests permission lets the badges show In review.
+- [repository-file-access](repository-file-access.md) — the read-only Contents permission lets Raiden read concept pages for the feature graph.
 
 ## Decision Log
 
@@ -83,3 +84,6 @@ Engineers save daily updates from a terminal, so there is now a second way to si
 
 ### 2026-12-25 — #363 — The main App reads pull requests
 GitHub needs the permission to say which pull requests close an issue on a private repository. It is read-only, unlike the read and write access refused in #214. Each organization owner approves it, and each person signs in again. Refuted alternative: no new permission, so no issue could reliably read In review.
+
+### 2027-01-01 — #444 — The main App reads repository files
+The Features page is built from concept pages, which are files in the repository. The permission is read-only, and the two write permissions do not change. GitHub offers no permission for one folder, so a main App sign-in can now read every file its person can read where the App is installed. An organization owner approves the permission, and each person signs in again. Refuted alternative: a separate read-only App for files. It keeps this sign-in as narrow as before, but each person would sign in twice and each team would register another App.
