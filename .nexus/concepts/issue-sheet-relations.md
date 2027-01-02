@@ -21,7 +21,7 @@ Sprint shows the sprint whose band holds the issue. An issue of another reposito
 
 Author is the login of the person who opened the issue, or "ghost" for a deleted account. Assignees shows every assignee's login, or "Unassigned". Both are plain text and come from the issue read.
 
-When the issue cannot be loaded, the facts do not show. A Blocked by line then shows the number of open blockers in red, "None open" in green, or "Nothing".
+When the issue cannot be loaded, the facts do not show. If the dependencies were read, a Blocked by line then shows the number of open blockers in red, "None open" in green, or "Nothing", and says how many blockers are not shown.
 
 ## Key Invariants
 
