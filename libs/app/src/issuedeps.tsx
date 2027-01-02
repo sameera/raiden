@@ -225,17 +225,19 @@ interface IssueDepsProps {
     dependencies: Dependencies | undefined;
     // What the sheet says instead: that they are loading, or why they failed.
     unknown: string;
+    // How a screen reader hears it: a status while loading, an alert after a failure.
+    announce?: "status" | "alert";
     shown: ShownNode;
 }
 
 // The Planning tab's Dependencies section (epic #296, D8, D10). With no dependencies read there is
 // no tree, so nothing reads as an absence.
-export function IssueDeps({ dependencies, unknown, shown }: IssueDepsProps): VNode {
+export function IssueDeps({ dependencies, unknown, announce, shown }: IssueDepsProps): VNode {
     const tree: DepTree | undefined = dependencies && dependencyTree(dependencies, { repo: shown.repo, num: shown.num, open: shown.state?.open });
     return (
         <div class="rd-issue-deps">
             <h3 class="rd-issue-deps__heading">Dependencies</h3>
-            <p class="rd-issue-deps__summary">{dependencies ? emphasised(dependencySummary(dependencies)) : unknown}</p>
+            <p class="rd-issue-deps__summary">{dependencies ? emphasised(dependencySummary(dependencies)) : <span key={announce} role={announce}>{unknown}</span>}</p>
             {tree && <Tree tree={tree} shown={shown} />}
             <div class="rd-issue-deps__legend" aria-hidden="true">
                 <span><i class="rd-issue-deps__legend-line--open" />Open blocker</span>

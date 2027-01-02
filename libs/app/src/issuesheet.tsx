@@ -145,13 +145,21 @@ interface IssueRead {
     closedAt: string | null;
     // GitHub's count of comments, or null when it gave none.
     comments: number | null;
+    // The author's login, or "ghost" for a deleted account, as a comment's author reads.
+    author: string;
+    assignees: string[];
+}
+
+function loginOf(user: unknown): string | null {
+    const login: unknown = (user as { login?: unknown } | null | undefined)?.login;
+    return typeof login === "string" ? login : null;
 }
 
 function readIssue(result: GitHubResult): IssueRead | null {
     if (!result.ok || typeof result.body !== "object" || result.body === null) {
         return null;
     }
-    const b = result.body as { node_id?: unknown; title?: unknown; state?: unknown; state_reason?: unknown; body_html?: unknown; type?: unknown; labels?: unknown; parent_issue_url?: unknown; closed_at?: unknown; comments?: unknown };
+    const b = result.body as { node_id?: unknown; title?: unknown; state?: unknown; state_reason?: unknown; body_html?: unknown; type?: unknown; labels?: unknown; parent_issue_url?: unknown; closed_at?: unknown; comments?: unknown; user?: unknown; assignees?: unknown };
     if (typeof b.title !== "string" || typeof b.state !== "string") {
         return null;
     }
@@ -166,6 +174,8 @@ function readIssue(result: GitHubResult): IssueRead | null {
         parentNamed: typeof b.parent_issue_url === "string",
         closedAt: typeof b.closed_at === "string" ? b.closed_at : null,
         comments: typeof b.comments === "number" ? b.comments : null,
+        author: loginOf(b.user) ?? "ghost",
+        assignees: (Array.isArray(b.assignees) ? (b.assignees as unknown[]) : []).map(loginOf).filter((n): n is string => n !== null),
     };
 }
 
@@ -725,14 +735,10 @@ function IssueSheet({ shown, visit, reads, gateway, onClose, onBack, column, wid
                                 parent={above}
                                 parentReason={aboveReason}
                                 sprint={sprint}
-                                subTotal={subTotal}
-                                progress={progress}
-                                listLoading={kids.status === "loading"}
-                                noSubIssues={kids.status === "none"}
-                                blocked={blocked}
-                                blockedReason={blockedReason}
+                                author={load.read.author}
+                                assignees={load.read.assignees}
                             />
-                            <IssueDeps dependencies={dependencies} unknown={unknownDependencies} shown={self} />
+                            <IssueDeps dependencies={dependencies} unknown={unknownDependencies} announce={blocked.status === "failed" ? "alert" : "status"} shown={self} />
                         </IssueTabPanel>
                         <IssueTabPanel id="history" selected={tab}>
                             {tab === "history" && <HistoryPanel
