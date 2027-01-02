@@ -15,3 +15,10 @@ beforeEach(() => {
     vi.useFakeTimers({ toFake: ["Date"] });
     vi.setSystemTime(new Date(2026, 7, 15, 12, 0, 0));
 });
+
+// jsdom has no active pointers, so its setPointerCapture throws for every synthetic pointer event.
+// A test that checks capture sets its own stub on the element.
+if (typeof Element !== "undefined") {
+    Element.prototype.setPointerCapture = (): void => {};
+    Element.prototype.releasePointerCapture = (): void => {};
+}
