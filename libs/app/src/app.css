@@ -686,6 +686,20 @@ ol.rd-band__objectives:not(.rd-band__objectives-edit *) { list-style: decimal in
 .rd-features { display: flex; flex-direction: column; gap: var(--rd-space-2); min-width: 0; }
 .rd-features h1 { margin-bottom: 0; }
 .rd-features__status { margin: 0; color: var(--rd-fg-muted); max-width: 70ch; }
+.rd-features__spinner {
+    display: inline-block;
+    width: 1em;
+    height: 1em;
+    margin-inline-end: 0.5em;
+    vertical-align: -0.15em;
+    border: 2px solid currentColor;
+    border-right-color: transparent;
+    border-radius: 50%;
+}
+@media (prefers-reduced-motion: no-preference) {
+    .rd-features__spinner { animation: rd-features-spin 800ms linear infinite; }
+}
+@keyframes rd-features-spin { to { transform: rotate(1turn); } }
 .rd-features__stamp { margin: 0; color: var(--rd-fg-muted); }
 .rd-features__stamp a { color: var(--rd-accent); }
 .rd-features__retry { align-self: flex-start; }

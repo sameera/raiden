@@ -100,7 +100,14 @@ export function FeaturesPage({ live }: { live: LiveSource }): VNode {
             </h1>
             {repo && answer?.graph && <GraphStamp repo={repo} graph={answer.graph} />}
             {/* The region stays, so a screen reader hears each new message. */}
-            <div role="status">{message && <p class="rd-features__status">{message}</p>}</div>
+            <div role="status">
+                {message && (
+                    <p class="rd-features__status">
+                        {answer?.state === "building" && <span class="rd-features__spinner" aria-hidden="true" />}
+                        {message}
+                    </p>
+                )}
+            </div>
             {answer?.state === "failed" && !answer.graph && (
                 <button type="button" class="rd-btn rd-features__retry" onClick={() => setAttempt(attempt + 1)}>
                     Try again

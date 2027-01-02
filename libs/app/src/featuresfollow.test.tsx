@@ -183,6 +183,7 @@ describe("waiting for another person's build", () => {
     it("asks for the state every 3 seconds, without building, and shows the new graph (444:G22)", async () => {
         await show(gatewayFor(other(3, ok({ state: "current", graph: NEW }), OLD)));
         expect(message()).toBe(FEATURE_MESSAGES.newerBuilding);
+        expect(q(".rd-features__spinner")).not.toBeNull();
         expect(commit()).toBe("aaaaaaa");
         await advance(2000);
         expect(asked).toHaveLength(1);
@@ -192,6 +193,7 @@ describe("waiting for another person's build", () => {
         await settle();
         expect(asked).toHaveLength(4);
         expect(commit()).toBe("bbbbbbb");
+        expect(q(".rd-features__spinner")).toBeNull();
         await advance(30_000);
         expect(asked).toHaveLength(4);
         expect(builds()).toBe(0);
@@ -201,6 +203,7 @@ describe("waiting for another person's build", () => {
         let opened: number = 0;
         await show(gatewayFor((body) => (body.build ? ok({ state: "building" }) : ok(opened++ ? { state: "current", graph: NEW } : { state: "build-due" }))));
         expect(message()).toBe(FEATURE_MESSAGES.building);
+        expect(q(".rd-features__spinner")).not.toBeNull();
         await advance(3000);
         await settle();
         expect(commit()).toBe("bbbbbbb");
