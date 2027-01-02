@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
-// Active Sprint under All Projects (epic #458, story #459): one section for each project, loaded by
-// the rules All Projects on Grooming uses. The property tests build worlds from a fixed seed, so a
+// Active Sprint under All Projects (epic #458, stories #459 and #460): one section for each project,
+// loaded by the rules All Projects on Grooming uses, with its own status badges and updates. The property tests build worlds from a fixed seed, so a
 // failure repeats.
 import { act } from "preact/test-utils";
 import { render } from "preact";
@@ -14,10 +14,11 @@ import type { GitHubGateway } from "./gateway.ts";
 import type { SyncLoad } from "./groomingsync.ts";
 import { mountApp, type PreferenceStore } from "./mount.tsx";
 import { NOT_A_MEMBER } from "./notmember.ts";
+import { sectionTurns, type TurnOf } from "./sectionturns.ts";
 import { createRepoStore, RepoContext, type Repo, type RepoStore } from "./repo.tsx";
 import { createSignInController } from "./signin.ts";
 import { loadActiveSprint, type ActiveLoad } from "./sprintread.ts";
-import { fakeSprintGitHub, type FakeIssue, type FakeSprint, type FakeSprintGitHub, type FakeWorld } from "./testing/fakesprint.ts";
+import { fakeSprintGitHub, type FakeIssue, type FakeSprint, type FakeSprintGitHub, type FakeUpdates, type FakeWorld } from "./testing/fakesprint.ts";
 
 const TODAY: string = "2026-11-20";
 const NOW: FakeSprint = { number: 1, start: "2026-11-16", end: "2026-11-29" };
@@ -567,6 +568,271 @@ function ActiveSprintPageFor({ gateway }: { gateway: GitHubGateway }) {
         </RepoContext.Provider>
     );
 }
+
+// A world whose issues carry updates and pull requests, some of them in a public repository that
+// refuses its updates.
+function followWorld(seed: number): FakeWorld {
+    const random: Random = seeded(seed + 1000);
+    const world: FakeWorld = randomWorld(seed);
+    const words = (): FakeUpdates["entries"] => [
+        { login: "ada", words: `Words ${random(100)}`, blocked: random(4) === 0, noChange: random(3) === 0, savedAt: `2026-11-${random(2) === 0 ? "17" : "20"}T09:00:00Z` },
+    ];
+    const updates: Record<number, FakeUpdates> = {};
+    for (const issue of world.issues) {
+        if (world.linked && random(5) === 0) {
+            issue.repo = "acme/public";
+        }
+        if (random(3) > 0) {
+            updates[issue.number] = { day: "2026-11-19", entries: words(), ...(random(2) === 0 ? { lastChange: { day: "2026-11-17", entries: words() } } : {}) };
+        }
+        if (random(3) === 0) {
+            issue.pulls = [{ draft: random(3) === 0, state: random(4) === 0 ? "MERGED" : "OPEN" }];
+        }
+    }
+    return { ...world, updates, notMemberOf: ["acme/public"] };
+}
+
+// Everything drawn about the issues: rows and headings with their badges and updates, then the notes.
+const said = (within: Element): string[] => [
+    ...[...within.querySelectorAll(".rd-active__group")].map((g) => g.textContent!),
+    ...[...within.querySelectorAll(".rd-page__placeholder, .rd-lb-unreadable, .rd-active__missing")].map((e) => e.textContent!),
+];
+
+async function showOwnPage(gateway: GitHubGateway): Promise<string[]> {
+    await act(async () => {
+        render(<ActiveSprintPageFor gateway={gateway} />, root);
+    });
+    await settle();
+    const own: string[] = said(root.querySelector(".rd-active")!);
+    render(null, root);
+    return own;
+}
+
+// Repositories that are each their own project, with one saved issue each.
+const apart = (count: number): string[] => Array.from({ length: count }, (_, at) => `acme/r${String(at).padStart(2, "0")}`);
+const apartWorld = (repos: string[]): FakeWorld => ({
+    sprints: [{ ...NOW, origin: "raiden" }],
+    issues: repos.map((r, at) => ({ number: at + 1, repo: r })),
+    assignments: repos.map((_, at): [number, number] => [at + 1, 1]),
+});
+
+const idsOf = (request: GitHubRequest): string[] => (request.body as { variables: { ids: string[] } }).variables.ids;
+const followRead = (request: GitHubRequest): "updates" | "pulls" | null => {
+    if (request.path === "/updates/read") {
+        return (request.body as { issues: string[] }).issues.length > 0 ? "updates" : null;
+    }
+    return (request.body as { query?: string } | undefined)?.query?.includes("query ActiveSprintPulls") ? "pulls" : null;
+};
+// The repository whose section a follow-up read is for, in a world of repositories apart.
+const readFor = (request: GitHubRequest, repos: string[]): string => {
+    if (followRead(request) === "pulls") {
+        return repos[Number(idsOf(request)[0]!.slice(2)) - 1]!;
+    }
+    const body = request.body as { owner: string; name: string };
+    return `${body.owner}/${body.name}`;
+};
+
+// Holds every follow-up read until the test releases it.
+interface Held {
+    gateway: GitHubGateway;
+    sent: { read: "updates" | "pulls"; repo: string; release: () => void; done: boolean }[];
+}
+function held(inner: GitHubGateway, repos: string[]): Held {
+    const sent: Held["sent"] = [];
+    return {
+        sent,
+        gateway: {
+            async request(request: GitHubRequest): Promise<GitHubResult> {
+                const read = followRead(request);
+                if (read) {
+                    await new Promise<void>((resolve) => {
+                        const entry = { read, repo: readFor(request, repos), done: false, release: (): void => { entry.done = true; resolve(); } };
+                        sent.push(entry);
+                    });
+                }
+                return inner.request(request);
+            },
+        },
+    };
+}
+const unanswered = (of: Held): string[] => [...new Set(of.sent.filter((s) => !s.done).map((s) => s.repo))].sort();
+
+describe("status and updates in a section", () => {
+    const SHARED: string[] = ["acme/widgets", "acme/zeta"];
+
+    it("shows each issue's and epic's badge, update words, blocked mark and late message as the project's own page does (property, 460:AC1, 458:G6, 458:G4, 458:G12)", async () => {
+        for (let seed = 1; seed <= 60; seed++) {
+            const world: FakeWorld = followWorld(seed);
+            // Without a linked project each repository is its own project, so only one is set up.
+            const records: string[] = world.linked ? SHARED : ["acme/widgets"];
+            const own: string[] = await showOwnPage(served(world, records));
+            await showSections(served(world, records), records);
+            expect(sections(), `seed ${seed}`).toHaveLength(1);
+            expect(said(sections()[0]!), `seed ${seed}`).toEqual(own);
+            render(null, root);
+        }
+    });
+
+    it("draws a blocked mark, a late message and an In review badge in a section (460:AC1, 458:G6)", async () => {
+        await showSections(
+            served(
+                {
+                    linked: true,
+                    sprints: [NOW],
+                    issues: [{ number: 11, iteration: 1, pulls: [{ draft: false }] }],
+                    updates: { 11: { day: "2026-11-17", entries: [{ login: "ada", words: "Waiting on review", blocked: true, savedAt: "2026-11-17T09:00:00Z" }] } },
+                },
+                SHARED,
+            ),
+            SHARED,
+        );
+        const section: HTMLElement = sections()[0]!;
+        expect(section.querySelector(".rd-active__badge")!.textContent).toBe("In review");
+        expect(section.textContent).toContain("Waiting on review");
+        expect(section.textContent).toContain("Blocked");
+        expect(section.textContent).toContain("No updates since");
+    });
+
+    it("names the public repositories whose updates the lead may not read and shows the others (460:AC3, 458:G12)", async () => {
+        await showSections(
+            served(
+                {
+                    linked: true,
+                    sprints: [NOW],
+                    issues: [{ number: 11, iteration: 1 }, { number: 12, iteration: 1, repo: "acme/public" }, { number: 13, iteration: 1, repo: "acme/docs" }],
+                    updates: { 11: { day: "2026-11-20", entries: [{ login: "ada", words: "Half done" }] } },
+                    notMemberOf: ["acme/public", "acme/docs"],
+                },
+                SHARED,
+            ),
+            SHARED,
+        );
+        expect(sections()[0]!.querySelector(".rd-lb-unreadable")!.textContent).toBe(`Updates from acme/public and acme/docs are not shown. ${NOT_A_MEMBER}`);
+        expect(sections()[0]!.textContent).toContain("Half done");
+    });
+
+    it("names exactly the refusing repositories, for any set of them (property, 458:G12)", async () => {
+        const repos: string[] = ["acme/widgets", "acme/one", "acme/two", "acme/three"];
+        for (let seed = 1; seed <= 30; seed++) {
+            const random: Random = seeded(seed);
+            const issues: FakeIssue[] = Array.from({ length: 1 + random(8) }, (_, at) => ({ number: at + 1, iteration: 1, repo: repos[random(repos.length)]! }));
+            const refusing: string[] = repos.slice(1).filter(() => random(2) === 0);
+            await showSections(served({ linked: true, sprints: [NOW], issues, notMemberOf: refusing }, SHARED), SHARED);
+            const note: string = sections()[0]!.querySelector(".rd-lb-unreadable")?.textContent ?? "";
+            for (const name of repos) {
+                expect(note.includes(name), `seed ${seed} ${name}`).toBe(refusing.includes(name) && issues.some((i) => i.repo === name));
+            }
+            render(null, root);
+        }
+    });
+
+    for (const broken of ["updates", "pulls"] as const) {
+        it(`keeps a section's issues, says the ${broken} are missing and repeats only that read for that section (460:AC2, 458:G17)`, async () => {
+            const repos: string[] = apart(3);
+            let failing: boolean = true;
+            const gateway: Served = served(
+                { ...apartWorld(repos), fail: (request) => (failing && followRead(request) === broken && readFor(request, repos) === repos[1] ? { ok: false, kind: "other" } : undefined) },
+                repos,
+            );
+            await showSections(gateway, repos);
+            const missing = (): string[] => sections().map((s) => s.querySelector(".rd-active__missing p")?.textContent ?? "");
+            const message: string = broken === "updates" ? "The updates are missing, because Raiden could not read them." : "In review may be missing, because Raiden could not read the pull requests.";
+            expect(missing()).toEqual(["", message, ""]);
+            expect(sections().map((s) => s.querySelectorAll(".rd-lb-row").length)).toEqual([1, 1, 1]);
+            const others: string[] = [sections()[0]!.innerHTML, sections()[2]!.innerHTML];
+            const before: number = gateway.sent.length;
+            failing = false;
+            await act(() => void sections()[1]!.querySelector<HTMLButtonElement>(".rd-active__missing button")!.click());
+            await settle();
+            expect(gateway.sent.slice(before).map((r) => [followRead(r), readFor(r, repos)])).toEqual([[broken, repos[1]]]);
+            expect(missing()).toEqual(["", "", ""]);
+            expect([sections()[0]!.innerHTML, sections()[2]!.innerHTML]).toEqual(others);
+        });
+    }
+
+    it("reads the updates and pull requests of at most four sections at once, from the top (458:G14)", async () => {
+        const repos: string[] = apart(10);
+        const holding: Held = held(served(apartWorld(repos), repos), repos);
+        await showSections(holding.gateway, repos);
+        expect(sections()).toHaveLength(10);
+        expect(unanswered(holding)).toEqual(repos.slice(0, 4));
+        expect(holding.sent).toHaveLength(8);
+        // One of a section's two reads does not free its place.
+        await act(async () => holding.sent.find((s) => s.repo === repos[1])!.release());
+        await settle();
+        expect(holding.sent).toHaveLength(8);
+        await act(async () => holding.sent.filter((s) => s.repo === repos[1] && !s.done).forEach((s) => s.release()));
+        await settle();
+        expect(unanswered(holding)).toEqual([repos[0], repos[2], repos[3], repos[4]]);
+    });
+
+    it("never lets more than four sections read at once, in any order of answers (property, 458:G14)", async () => {
+        for (let seed = 1; seed <= 200; seed++) {
+            const random: Random = seeded(seed);
+            const turnOf: TurnOf = sectionTurns(LOAD_LIMIT);
+            const running: { section: string; finish: () => void }[] = [];
+            const firsts: string[] = [];
+            let waiting: number = 0;
+            const ask = (section: string): void => {
+                waiting++;
+                turnOf(section)(
+                    () =>
+                        new Promise<void>((finish) => {
+                            waiting--;
+                            firsts.push(section);
+                            running.push({ section, finish });
+                        }),
+                );
+            };
+            const count: number = 1 + random(12);
+            for (let at = 0; at < count; at++) {
+                ask(`s${at}`);
+                ask(`s${at}`);
+            }
+            const order: string[] = [...new Set(firsts)];
+            expect(order, `seed ${seed}`).toEqual(Array.from({ length: Math.min(count, LOAD_LIMIT) }, (_, at) => `s${at}`));
+            let retries: number = 6;
+            while (running.length > 0) {
+                expect(new Set(running.map((r) => r.section)).size, `seed ${seed}`).toBeLessThanOrEqual(LOAD_LIMIT);
+                running.splice(random(running.length), 1)[0]!.finish();
+                await Promise.resolve();
+                await Promise.resolve();
+                if (retries > 0 && random(3) === 0) {
+                    retries--;
+                    ask(`s${random(count)}`);
+                }
+            }
+            expect(waiting, `seed ${seed}`).toBe(0);
+            expect(new Set(firsts).size, `seed ${seed}`).toBe(count);
+        }
+    });
+
+    it("starts no further read once the lead has left the page (458:G19)", async () => {
+        const repos: string[] = apart(10);
+        const holding: Held = held(served(apartWorld(repos), repos), repos);
+        await showSections(holding.gateway, repos);
+        const started: number = holding.sent.length;
+        await act(async () => render(null, root));
+        holding.sent.forEach((s) => s.release());
+        await settle();
+        expect(holding.sent).toHaveLength(started);
+    });
+
+    it("never shows an earlier person's updates (458:G19)", async () => {
+        const repos: string[] = apart(2);
+        const world = (words: string): FakeWorld => ({ ...apartWorld(repos), updates: { 1: { day: "2026-11-20", entries: [{ login: "ada", words }] } } });
+        const first: Held = held(served(world("Earlier words"), repos), repos);
+        await showSections(first.gateway, repos);
+        await act(async () => {
+            render(<AllProjectsSprintPage gateway={served(world("Later words"), repos)} login="bea" reachable={repos.map(repo)} complete />, root);
+        });
+        await settle();
+        await act(async () => first.sent.forEach((s) => s.release()));
+        await settle();
+        expect(root.textContent).toContain("Later words");
+        expect(root.textContent).not.toContain("Earlier words");
+    });
+});
 
 const prefs: PreferenceStore = { get: async () => undefined, set: async () => undefined };
 async function app(gateway: GitHubGateway, store: RepoStore, banner: boolean = true): Promise<void> {

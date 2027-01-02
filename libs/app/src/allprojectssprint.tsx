@@ -1,20 +1,23 @@
-// Active Sprint while All Projects is chosen (epic #458, story #459): one section for each project,
-// each holding what the reading repository's own page lists. The sections show together once every
-// project has answered. The page only reads and keeps nothing for the next visit (D5).
+// Active Sprint while All Projects is chosen (epic #458, stories #459 and #460): one section for each
+// project, each holding what the reading repository's own page lists. The sections show together once
+// every project has answered. Their updates and pull requests follow, at most four sections at once
+// from the top, and each can fail and be tried again in its own section. The page only reads and keeps
+// nothing for the next visit (D5).
 import type { VNode } from "preact";
 import { useEffect, useMemo, useState } from "preact/hooks";
 import { carriedFrom } from "./activegroups.ts";
 import { ActiveList } from "./activelist.tsx";
-import { NO_ISSUES, SprintNotes, sprintTitle, type LoadedSprint } from "./activesprint.tsx";
+import { FollowUpNotes, NO_ISSUES, SprintNotes, sprintTitle, useFollowUps, type FollowUps, type LoadedSprint } from "./activesprint.tsx";
 import { defaultActiveReads, loadActiveProjects, type ActiveReads, type ProjectSection } from "./allprojectsactive.ts";
-import { findRepositories } from "./allprojectsload.ts";
+import { findRepositories, LOAD_LIMIT } from "./allprojectsload.ts";
 import { Eyebrow } from "./eyebrow.tsx";
 import type { GitHubGateway } from "./gateway.ts";
 import { NOT_A_MEMBER } from "./notmember.ts";
 import { localToday } from "./progress.ts";
 import type { Repo } from "./repo.tsx";
+import { sectionTurns, type Turn, type TurnOf } from "./sectionturns.ts";
 
-type State = { status: "waiting" } | { status: "failed" } | { status: "ready"; sections: ProjectSection[] };
+type State = { status: "waiting" } | { status: "failed" } | { status: "ready"; sections: ProjectSection[]; turnOf: TurnOf };
 
 const WAITING: State = { status: "waiting" };
 
@@ -49,7 +52,7 @@ function useSprintSections(gateway: GitHubGateway | undefined, login: string | u
             }
             const { sections } = await loadActiveProjects(gateway, found.repos, localToday(), reads, () => active);
             if (active) {
-                setHeld({ ticket, state: { status: "ready", sections } });
+                setHeld({ ticket, state: { status: "ready", sections, turnOf: sectionTurns(LOAD_LIMIT) } });
             }
         })();
         return () => {
@@ -59,12 +62,14 @@ function useSprintSections(gateway: GitHubGateway | undefined, login: string | u
     return held !== null && held.ticket === ticket ? held.state : WAITING;
 }
 
-function SectionList({ repo, load }: { repo: Repo; load: LoadedSprint }): VNode {
+function SectionList({ gateway, repo, load, turn }: { gateway: GitHubGateway; repo: Repo; load: LoadedSprint; turn: Turn }): VNode {
+    const follow: FollowUps = useFollowUps(gateway, load, turn);
     return (
         <>
             <SprintNotes load={load} />
+            <FollowUpNotes follow={follow} />
             {load.issues.length > 0 ? (
-                <ActiveList issues={load.issues} above={load.above} carried={carriedFrom(load.issues, load.placed, load.today)} updates={null} current={repo} heading="h3" />
+                <ActiveList issues={load.issues} above={load.above} carried={carriedFrom(load.issues, load.placed, load.today)} updates={follow.updates} pulls={follow.pulls} current={repo} heading="h3" />
             ) : (
                 load.sprint && <p class="rd-page__placeholder">{NO_ISSUES}</p>
             )}
@@ -72,7 +77,7 @@ function SectionList({ repo, load }: { repo: Repo; load: LoadedSprint }): VNode 
     );
 }
 
-function Section({ section }: { section: ProjectSection }): VNode {
+function Section({ gateway, section, turn }: { gateway: GitHubGateway; section: ProjectSection; turn: Turn }): VNode {
     const content = section.content;
     return (
         <section class="rd-all-sprint" aria-label={section.name}>
@@ -81,7 +86,7 @@ function Section({ section }: { section: ProjectSection }): VNode {
                 {content?.load.sprint && <> <span class="rd-all-sprint__sprint">{sprintTitle(content.load.sprint)}</span></>}
             </h2>
             {content ? (
-                <SectionList repo={content.repo} load={content.load} />
+                <SectionList gateway={gateway} repo={content.repo} load={content.load} turn={turn} />
             ) : (
                 <p class="rd-page__placeholder">{NOT_A_MEMBER}</p>
             )}
@@ -97,7 +102,7 @@ export function AllProjectsSprintPage({ gateway, login, reachable = [], complete
             <h1 class="rd-text-view-title" id="rd-page-all-sprint">All Projects</h1>
             {state.status === "waiting" && <p class="rd-page__placeholder" role="status">Loading the sprints from GitHub…</p>}
             {state.status === "failed" && <p class="rd-page__placeholder" role="alert">Raiden could not look for your repositories.</p>}
-            {state.status === "ready" && state.sections.map((section: ProjectSection) => <Section key={section.key} section={section} />)}
+            {state.status === "ready" && state.sections.map((section: ProjectSection) => <Section key={section.key} gateway={gateway!} section={section} turn={state.turnOf(section.key)} />)}
         </section>
     );
 }

@@ -142,9 +142,9 @@ function Carried({ sprint }: { sprint: string | undefined }): VNode | null {
 }
 
 // `updates` is null while they load and when they could not be read; nothing is said about them then.
-// `carried` names the sprint of each carried issue. Without `pulls` no status badge shows. `heading`
+// `carried` names the sprint of each carried issue. `heading`
 // is the level of an epic's heading: one lower under All Projects, below the project's (epic #458).
-export function ActiveList({ issues, above, carried = new Map(), updates, pulls, current, heading: Heading = "h2" }: { issues: LiveIssue[]; above: LiveIssue[]; carried?: Map<string, string>; updates: SprintUpdates | null; pulls?: Pulls; current: Repo | null; heading?: "h2" | "h3" }): VNode {
+export function ActiveList({ issues, above, carried = new Map(), updates, pulls, current, heading: Heading = "h2" }: { issues: LiveIssue[]; above: LiveIssue[]; carried?: Map<string, string>; updates: SprintUpdates | null; pulls: Pulls; current: Repo | null; heading?: "h2" | "h3" }): VNode {
     // Groups start open on each visit (D5).
     const [collapsed, setCollapsed] = useState<Set<string>>(new Set());
     const toggle = (id: string): void =>
@@ -191,7 +191,7 @@ export function ActiveList({ issues, above, carried = new Map(), updates, pulls,
                                 {epic ? <LiveRef issue={epic} current={current} closed={epic.state === "CLOSED"} /> : "Issues with no epic"}
                             </Heading>
                             {epic && <Carried sprint={carried.get(epic.id)} />}
-                            {epic && pulls !== undefined && <Status issue={epic} pulls={pulls} />}
+                            {epic && <Status issue={epic} pulls={pulls} />}
                         </div>
                         {epic && updates && (
                             <div class="rd-active__own">
@@ -207,7 +207,7 @@ export function ActiveList({ issues, above, carried = new Map(), updates, pulls,
                                         <div class="rd-bl-row">
                                             <LiveRef issue={issue} current={current} closed={issue.state === "CLOSED"} />
                                             <Carried sprint={carried.get(issue.id)} />
-                                            {pulls !== undefined && <Status issue={issue} pulls={pulls} />}
+                                            <Status issue={issue} pulls={pulls} />
                                         </div>
                                         {updates && (!epic || updates.has(issue.id)) && (
                                             <div class="rd-active__update">

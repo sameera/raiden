@@ -7,3 +7,8 @@
 - **Choice:** `loadActiveProjects` wraps the gateway so every request after the page is left is rejected unsent.
 - **Why:** This covers reads started deep inside the list read without passing a signal through each one.
 - **Refuted alternative:** Check for a left load only between repositories and projects.
+
+## 2027-01-02 — A section keeps one of the four turns for all its follow-up reads
+- **Choice:** `sectionTurns` counts sections, not requests: a section's updates and pull requests share one turn, and a section's Try again waits for a turn like any other read.
+- **Why:** The limit is on sections, and a retry that skipped the queue could make a fifth one read.
+- **Refuted alternative:** Wait for each group of four sections to finish before starting the next.
