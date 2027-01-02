@@ -17,7 +17,7 @@ The load waits for a complete list of the repositories the person can reach. The
 
 Each answered repository then runs the existing Grooming sync. The origin is the backlog project the sync names, or else the repository. One origin is read once, through one repository. On Grooming it is the lead repository, the first member in owner/name order. On Active Sprint it is the first member in that order whose updates the person may read. Its backlog, sprint values, sprints and row order come from that repository. A repository whose sync shows no sprint is dropped.
 
-At most four repositories load at once. The view shows "loaded N of M" until every sync has answered, then shows everything together. A repository GitHub refuses is dropped silently. A repository that fails for another reason is named in a note, and its Try again reloads only the failed repositories. Active Sprint has an exception, which all-projects-active-sprint gives. The load saves no copy and reads none.
+At most four repositories load at once. The view shows "loaded N of M" until every repository has answered, then shows everything together. A repository GitHub refuses is dropped silently. A repository that fails for another reason is named in a note, and its Try again reloads only the failed repositories. Active Sprint has an exception, which all-projects-active-sprint gives. The load saves no copy and reads none.
 
 ## Key Invariants
 
@@ -34,7 +34,7 @@ At most four repositories load at once. The view shows "loaded N of M" until eve
 - [github-client](github-client.md) — every GitHub read in the load goes through the shared client as the signed-in person.
 - [grooming-sync](grooming-sync.md) — each discovered repository runs the same sync its own Grooming page runs.
 - [backlog-project](backlog-project.md) — the backlog project the sync names decides the origin, and repositories sharing it form one origin.
-- [live-backlog](live-backlog.md) — each origin's backlog and sprint values come from the live backlog's reads, once per origin.
+- [live-backlog](live-backlog.md) — on Grooming, each origin's backlog and sprint values come from the live backlog's reads, once per origin.
 - [picker-excluded-projects](picker-excluded-projects.md) — the load receives the full reachable list, so repositories excluded from the picker still take part.
 - [all-projects-moves](all-projects-moves.md) — moves use the lead repository, sprints and rights the load gave each origin, and a retry keeps the moves already made.
 - [all-projects-active-sprint](all-projects-active-sprint.md) — that page uses this load's rules with its own reads, reading repository and retry, and explains some failed repositories instead of naming them.

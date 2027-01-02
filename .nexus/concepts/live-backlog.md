@@ -2,7 +2,7 @@
 title: Live Backlog
 aliases: [live backlog, backlog query, backlog load, sprint values]
 touches: [grooming-backlog-view, raiden-app-shell, github-client, repository-context, grooming-sprint-bands, live-backlog-rows, backlog-project, grooming-issue-lookup, all-projects-load]
-last_updated_by: "#337"
+last_updated_by: "#458"
 status: active
 verification: verified
 ---
@@ -39,7 +39,7 @@ A load shows a loading state until it ends. A failed load names its cause and of
 - [live-backlog-rows](live-backlog-rows.md) — the rows page shows the issues and parent chains this load returns.
 - [backlog-project](backlog-project.md) — the sync answer names the project whose open issues this load lists, and "none" keeps the repository search.
 - [grooming-issue-lookup](grooming-issue-lookup.md) — a typed number the load did not return is read from GitHub after the load succeeds, and never joins the loaded backlog.
-- [all-projects-load](all-projects-load.md) — All Projects reads each origin's backlog and sprint values with the live backlog's reads, once per origin.
+- [all-projects-load](all-projects-load.md) — All Projects on Grooming reads each origin's backlog and sprint values with the live backlog's reads, once per origin.
 
 ## Decision Log
 
@@ -66,3 +66,6 @@ The new grooming-issue-lookup page names this page as a neighbour, so this page 
 
 ### 2026-12-19 — #337 — Reciprocal link from all-projects-load
 The all-projects-load page names this page as a neighbour, so this page names it back.
+
+### 2027-01-02 — #458 — All Projects uses these reads on Grooming only
+All Projects now also covers Active Sprint, which lists closed issues too and so has its own read of each project. The link to all-projects-load says that only Grooming uses the live backlog reads there. Refuted alternative: none.
