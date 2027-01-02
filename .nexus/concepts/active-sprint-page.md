@@ -41,7 +41,7 @@ Ctrl+Clicking an issue opens GitHub. A signed-out person sees a sign-in note.
 - [raiden-sidebar](raiden-sidebar.md) — the Active Sprint item sits under Grooming and selects this page.
 - [raiden-project](raiden-project.md) — on a Raiden Project the sprint is read from saved assignments, with no GitHub project request.
 - [active-sprint-groups](active-sprint-groups.md) — the listed issues show under their epics with status badges.
-- [active-sprint-updates](active-sprint-updates.md) — each listed issue and each epic heading shows its latest saved update, read after the list.
+- [active-sprint-updates](active-sprint-updates.md) — each listed issue, and each epic that heads a group, shows its latest saved update once, read after the list.
 - [daily-update-access](daily-update-access.md) — each load asks this rule whether the person may see the page.
 - [active-sprint-carry-over](active-sprint-carry-over.md) — open issues from ended sprints show in a section at the top of this page, and that page says how they are read, counted and marked.
 - [all-projects-active-sprint](all-projects-active-sprint.md) — under All Projects, each section uses this page's reads, list and messages, and that page gives the access rule across a project's repositories.

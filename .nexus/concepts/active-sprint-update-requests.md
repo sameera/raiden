@@ -13,7 +13,7 @@ The Active Sprint page asks for progress once for each epic, on the epic's headi
 
 ## How It Works
 
-An issue under an epic with none saved says nothing. An epic heading, or any other issue, with none saved says "No updates yet". An epic is asked in or out of the sprint. An initiative in the current sprint or carried over is asked too, even above an epic that has reported. Any other initiative is not read.
+An issue under an epic with none saved says nothing. An epic, or any other issue, with none saved says "No updates yet". An epic is asked in or out of the sprint. An initiative in the current sprint or carried over is asked too, even above an epic that has reported. Any other initiative is not read.
 
 An open epic, an open initiative in the current sprint or carried over, or an open issue with no epic is flagged when more than 26 weekday hours have passed since the newest save on its latest day. Its updates then sit under "Last update". Weekends in the lead's time zone do not count. An update with no save time counts from the end of its saved date. An old update on an issue under an epic shows its save time and no warning.
 

@@ -29,7 +29,7 @@ Links and the issue sheet use the section's reading repository and sprint data, 
 
 1. The page covers the projects that All Projects on Grooming covers. It adds only explained sections for single repositories.
 2. A section matches its reading repository's own page, loaded at the same moment: issues, epics, order, badges and updates.
-3. An issue shows once in a section. An issue that two projects list shows in both.
+3. A section lists each issue once. An issue that two projects list shows in both.
 4. No issue or sprint of a project shows until Raiden has answered that the person may read updates on the reading repository. A refusal by GitHub comes first, then a yes from another repository of the project, then a failed question, then "not a member". On Try again, a failed question does not replace an explanation.
 5. Nothing on the page names a repository that GitHub refused, or says that a project has such repositories.
 6. The page's Try again never removes, reloads or changes a section that has a reading repository, even one with no issues.

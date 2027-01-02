@@ -17,7 +17,7 @@ Each entry shows the engineer's saved GitHub name, any Blocked mark and the time
 
 When every shown entry is no change, the row also shows the last change, or says none has been reported.
 
-Every epic shows its own updates on one heading, in or out of the sprint: among the current issues, if it shows there. The page reads updates for the listed issues, current and carried over, and for the epics that head them without being listed, in one read. Both follow the same rules when a repository refuses or a read fails.
+Every epic shows its own updates on one heading, in or out of the sprint: among the current issues, if it shows there. A listed initiative does the same. The page reads updates for the listed issues, current and carried over, and for the epics that head them without being listed, in one read. Both follow the same rules when a repository refuses or a read fails.
 
 A collapsed group shows one update from its rows: the latest day, then a change before a no change, then the lowest issue number, then the engineer's name. With none to show, the group says nothing about its rows, except that a refused row gives "Updates are not shown".
 
