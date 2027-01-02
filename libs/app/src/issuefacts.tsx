@@ -1,6 +1,5 @@
 import type { VNode } from "preact";
 import type { GitHubFailureKind } from "@raiden/shared";
-import type { SubIssueProgress } from "./issuetabs.tsx";
 import { ParentValue } from "./issuestrip.tsx";
 import type { ParentState, RelationsRead } from "./relations.ts";
 
@@ -90,32 +89,12 @@ interface IssueFactsProps {
     parent: ParentState;
     parentReason: string;
     sprint: SprintAnswer;
-    subTotal: number | undefined;
-    // The same count the Sub-issues panel heads its list with, or null without a list.
-    progress: SubIssueProgress | null;
-    listLoading: boolean;
-    noSubIssues: boolean;
-    blocked: BlockedByFact;
-    blockedReason: string;
-}
-
-// The done count needs every sub-issue listed, so a partial or unread list gives the total alone.
-function subIssuesText({ subTotal, progress, listLoading, noSubIssues }: IssueFactsProps): string {
-    if (progress && progress.unlisted === 0) {
-        return `${progress.done} of ${progress.total} done`;
-    }
-    if (noSubIssues && subTotal === 0) {
-        return "0 of 0 done";
-    }
-    if (subTotal === undefined) {
-        return listLoading ? "Loading the sub-issues." : "Not known";
-    }
-    return `${subTotal} · ${listLoading ? "loading the done count" : "done count not known"}`;
+    author: string;
+    assignees: string[];
 }
 
 // The Planning tab's four facts. None can be edited.
-export function IssueFacts(props: IssueFactsProps): VNode {
-    const { parent, parentReason, sprint, blocked, blockedReason } = props;
+export function IssueFacts({ parent, parentReason, sprint, author, assignees }: IssueFactsProps): VNode {
     const row = (name: string, value: VNode | string): VNode => (
         <div class="rd-issue-facts__row">
             <dt>{name}</dt>
@@ -126,8 +105,8 @@ export function IssueFacts(props: IssueFactsProps): VNode {
         <dl class="rd-issue-facts">
             {row("Parent", <ParentValue state={parent} reason={parentReason} />)}
             {row("Sprint", sprint.status === "sprint" ? sprint.name : SPRINT_TEXT[sprint.status])}
-            {row("Sub-issues", subIssuesText(props))}
-            {row("Blocked by", <BlockedByValue fact={blocked} reason={blockedReason} />)}
+            {row("Author", author)}
+            {row("Assignees", assignees.length === 0 ? "Unassigned" : assignees.join(", "))}
         </dl>
     );
 }

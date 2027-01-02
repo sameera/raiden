@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
-// Story #300: the Planning tab states the issue's parent, sprint, sub-issues and blockers
-// (epic #296, D3, D7), with the guarantees this story delivers.
+// Story #300: the Planning tab states the issue's parent and sprint (epic #296, D3, D7), with the
+// guarantees this story delivers. Story #478: it states the author and assignees, and leaves the
+// sub-issues to their tab and the blockers to the Dependencies section.
 import { readFileSync } from "node:fs";
 import { URL as NodeURL, fileURLToPath } from "node:url";
 import { act } from "preact/test-utils";
@@ -214,6 +215,11 @@ const planning = (): HTMLElement => $<HTMLElement>("#rd-issue-panel-planning")!;
 const terms = (): string[] => $$(".rd-issue-facts dt").map((e) => e.textContent!);
 const fact = (name: string): HTMLElement => $$<HTMLElement>(".rd-issue-facts dt").find((e) => e.textContent === name)!.nextElementSibling as HTMLElement;
 const text = (name: string): string => fact(name).textContent!;
+const summary = (): HTMLElement => $<HTMLElement>(".rd-issue-deps__summary")!;
+const blockers = (): string => summary().textContent!;
+const subPanel = (): HTMLElement => $<HTMLElement>("#rd-issue-panel-subissues")!;
+const subProgress = (): string | null => subPanel().querySelector(".rd-issue-sheet__subissues-progress")?.textContent ?? null;
+const subCount = (): string | null => tab("Sub-issues").querySelector(".rd-issue-tab__count")?.textContent ?? null;
 const opener = (): HTMLAnchorElement => $<HTMLAnchorElement>(`.rd-lb-row[data-num="4"] a.rd-ref`)!;
 
 async function click(el: Element, init: MouseEventInit = {}): Promise<MouseEvent> {
@@ -248,15 +254,12 @@ function random(seed: number): (n: number) => number {
 }
 
 describe("the planning facts (story #300)", () => {
-    it("lists Parent, Sprint, Sub-issues and Blocked by for the issue", async () => {
+    it("lists Parent, Sprint, Author and Assignees, with no Sub-issues or Blocked by line (#478 AC4)", async () => {
         await openPlanning();
         expect(planning().hidden).toBe(false);
-        expect(terms()).toEqual(["Parent", "Sprint", "Sub-issues", "Blocked by"]);
+        expect(terms()).toEqual(["Parent", "Sprint", "Author", "Assignees"]);
         expect(text("Parent")).toBe("#2The epic");
         expect(text("Sprint")).toBe("Sprint a");
-        expect(text("Sub-issues")).toBe("1 of 2 done");
-        expect(text("Blocked by")).toBe("1 open");
-        expect(fact("Blocked by").querySelector(".rd-issue-facts__value--danger")).not.toBeNull();
     });
 
     it("offers no control in the facts, and leaves add-all as the sheet's only write (296:G14)", async () => {
@@ -387,35 +390,38 @@ describe("the Sprint fact (story #300)", () => {
     });
 });
 
-describe("the Sub-issues fact (story #300)", () => {
-    it("counts closed sub-issues as done, as the panel head does (296:G19)", async () => {
+describe("the sub-issue done count (story #300)", () => {
+    it("counts closed sub-issues as done in the panel head (296:G19)", async () => {
         await openPlanning();
-        expect(text("Sub-issues")).toBe($(".rd-issue-sheet__subissues-progress")!.textContent);
+        expect(subProgress()).toBe("1 of 2 done");
     });
 
-    it("reads 0 of 0 done for an issue with none", async () => {
+    it("says an issue with none has no sub-issues", async () => {
         tree["acme/widgets#4"]!.children = [];
         await openPlanning();
-        expect(text("Sub-issues")).toBe("0 of 0 done");
+        expect(subPanel().textContent).toBe("This issue has no sub-issues.");
+        expect(subCount()).toBe("0");
     });
 
     it("gives no done count while the list is loading or failed", async () => {
         childAnswers["acme/widgets#4"] = () => new Promise<GitHubResult>(() => {});
         await openPlanning();
-        expect(text("Sub-issues")).toBe("2 · loading the done count");
+        expect(subProgress()).toBeNull();
+        expect(subCount()).toBe("2");
         await escape();
         childAnswers["acme/widgets#4"] = () => ({ ok: false, kind: "network" });
         await openPlanning();
-        expect(text("Sub-issues")).toBe("2 · done count not known");
+        expect(subProgress()).toBeNull();
+        expect(subCount()).toBe("2");
     });
 });
 
-describe("the Blocked by fact and Planning count (story #300)", () => {
-    it("reads None open in green when every blocker is closed, with a count that is not red (296:G16)", async () => {
+describe("the dependencies and Planning count (story #300)", () => {
+    it("reads 0 open when every blocker is closed, with a count that is not red (296:G16)", async () => {
         tree["acme/widgets#8"]!.state = "closed";
         await openPlanning();
-        expect(text("Blocked by")).toBe("None open");
-        expect(fact("Blocked by").querySelector(".rd-issue-facts__value--success")).not.toBeNull();
+        expect(blockers()).toBe("Blocked by 2 issues (0 open), blocks 1.");
+        expect($(".rd-deps__group-head--danger")).toBeNull();
         expect(count()).toBe("3");
         expect(red()).toBe(false);
     });
@@ -452,10 +458,10 @@ describe("the Blocked by fact and Planning count (story #300)", () => {
         }
     });
 
-    it("reads Nothing and counts 0 only for a known zero (296:G13)", async () => {
+    it("reads No dependencies recorded and counts 0 only for a known zero (296:G13)", async () => {
         Object.assign(tree["acme/widgets#4"]!, { blockedBy: [], blocking: [] });
         await openPlanning();
-        expect(text("Blocked by")).toBe("Nothing");
+        expect(blockers()).toBe("No dependencies recorded.");
         expect(count()).toBe("0");
         expect(red()).toBe(false);
     });
@@ -463,9 +469,9 @@ describe("the Blocked by fact and Planning count (story #300)", () => {
     it("says it is loading, and shows no count, while the dependencies load (296:G13)", async () => {
         relationAnswers["acme/widgets#4"] = () => new Promise<GitHubResult>(() => {});
         await openPlanning();
-        expect(text("Blocked by")).toBe("Loading the dependencies.");
+        expect(blockers()).toBe("Loading the dependencies.");
         expect(count()).toBeNull();
-        expect(planning().textContent).not.toMatch(/Nothing|None open/);
+        expect(planning().textContent).not.toMatch(/Nothing|No dependencies|0 open/);
     });
 
     it("says why the dependencies could not be read, and never that there are none (296:G13)", async () => {
@@ -480,21 +486,21 @@ describe("the Blocked by fact and Planning count (story #300)", () => {
         for (const [answer, reason] of failures) {
             relationAnswers["acme/widgets#4"] = answer;
             await openPlanning();
-            expect(text("Blocked by")).toMatch(/^The dependencies could not be loaded\./);
-            expect(text("Blocked by")).toMatch(reason);
-            expect(planning().textContent).not.toMatch(/Nothing|None open/);
+            expect(blockers()).toMatch(/^The dependencies could not be loaded\./);
+            expect(blockers()).toMatch(reason);
+            expect(planning().textContent).not.toMatch(/Nothing|No dependencies|0 open/);
             expect(count()).toBeNull();
             await escape();
         }
     });
 
-    it("says how many blockers are not shown, and not None open (296:G13)", async () => {
+    it("says how many blockers are not shown, and not 0 open (296:G13)", async () => {
         tree["acme/widgets#8"]!.state = "closed";
         const body = relationBody("acme/widgets#4") as { blockedBy: { nodes: unknown[] } };
         body.blockedBy.nodes[0] = null;
         relationAnswers["acme/widgets#4"] = () => relationResult(body, [{ type: "FORBIDDEN", path: ["repository", "issue", "blockedBy", "nodes", 0] }]);
         await openPlanning();
-        expect(text("Blocked by")).toBe("1 more not shown");
+        expect(blockers()).toBe("Blocked by 2 issues (1 not shown), blocks 1.");
         expect(count()).toBe("3");
         expect(text("Parent")).toBe("#2The epic");
     });
@@ -534,7 +540,7 @@ describe("the Blocked by fact and Planning count (story #300)", () => {
         relationAnswers["acme/widgets#4"] = () => relationResult(body, [{ type: "FORBIDDEN", path: ["repository", "issue", "parent"] }]);
         await openPlanning();
         expect(text("Parent")).toBe("The parent is not visible to you.");
-        expect(text("Blocked by")).toBe("1 open");
+        expect(blockers()).toBe("Blocked by 2 issues (1 open), blocks 1.");
     });
 
     it("keeps the description and sub-issues when the dependencies fail (296:G9)", async () => {
@@ -547,7 +553,7 @@ describe("the Blocked by fact and Planning count (story #300)", () => {
     it("keeps the blockers when the sub-issues or the issue could not be read (296:G9)", async () => {
         childAnswers["acme/widgets#4"] = () => ({ ok: false, kind: "network" });
         await openPlanning();
-        expect(text("Blocked by")).toBe("1 open");
+        expect(blockers()).toBe("Blocked by 2 issues (1 open), blocks 1.");
         await escape();
         issueAnswers["acme/widgets#4"] = () => ({ ok: false, kind: "network" });
         await openSheet();
@@ -721,5 +727,69 @@ describe("the blocked status badge opens the Planning tab (story #429)", () => {
         expect(control()).toBeNull();
         await click(badge());
         expect(selected()).toBe("rd-issue-tab-overview");
+    });
+});
+
+describe("the author and assignees (story #478)", () => {
+    // Answers the issue read with these people, as GitHub's REST issue carries them.
+    function people(user: { login: string } | null, assignees: { login: string }[]): void {
+        const answer = issueResult("acme/widgets#4") as Extract<GitHubResult, { ok: true }>;
+        issueAnswers["acme/widgets#4"] = () => ({ ...answer, body: { ...(answer.body as Record<string, unknown>), user, assignees } });
+    }
+
+    it("shows the author's login under Author, as plain text (AC1)", async () => {
+        people({ login: "grace" }, []);
+        await openPlanning();
+        expect(text("Author")).toBe("grace");
+        expect(fact("Author").querySelector("a, img")).toBeNull();
+    });
+
+    it("reads ghost for an author whose account was deleted (AC1)", async () => {
+        people(null, []);
+        await openPlanning();
+        expect(text("Author")).toBe("ghost");
+    });
+
+    it.each([
+        [["linus"], "linus"],
+        [["linus", "barbara", "ken"], "linus, barbara, ken"],
+    ])("shows every assignee's login under Assignees: %j (AC2)", async (logins: string[], shown: string) => {
+        people({ login: "grace" }, logins.map((login) => ({ login })));
+        await openPlanning();
+        expect(text("Assignees")).toBe(shown);
+        expect(fact("Assignees").querySelector("a, img")).toBeNull();
+    });
+
+    it("reads Unassigned with no assignee (AC3)", async () => {
+        people({ login: "grace" }, []);
+        await openPlanning();
+        expect(text("Assignees")).toBe("Unassigned");
+    });
+
+    it("takes both from the one issue read the sheet already makes (AC1, AC2)", async () => {
+        people({ login: "grace" }, [{ login: "linus" }]);
+        await openPlanning();
+        expect(all.filter((r) => r.to !== "backend" && r.path === "/repos/acme/widgets/issues/4")).toHaveLength(1);
+        expect(all.filter((r) => r.to !== "backend" && /assignee|\/users/.test(r.path))).toEqual([]);
+    });
+
+    it("tells a screen reader the dependencies are loading (AC5)", async () => {
+        relationAnswers["acme/widgets#4"] = () => new Promise<GitHubResult>(() => {});
+        await openPlanning();
+        const told: HTMLElement[] = Array.from(planning().querySelectorAll<HTMLElement>('.rd-issue-deps [role="status"]'));
+        expect(told.map((e) => e.textContent)).toEqual(["Loading the dependencies."]);
+    });
+
+    it("tells a screen reader the dependencies could not be loaded (AC5)", async () => {
+        relationAnswers["acme/widgets#4"] = () => ({ ok: false, kind: "network" });
+        await openPlanning();
+        const told: HTMLElement[] = Array.from(planning().querySelectorAll<HTMLElement>('.rd-issue-deps [role="alert"]'));
+        expect(told.map((e) => e.textContent)).toEqual(["The dependencies could not be loaded. The network request failed."]);
+        expect(planning().querySelector('.rd-issue-deps [role="status"]')).toBeNull();
+    });
+
+    it("announces nothing once the dependencies are read (AC5)", async () => {
+        await openPlanning();
+        expect(planning().querySelector('.rd-issue-deps [role="status"], .rd-issue-deps [role="alert"]')).toBeNull();
     });
 });
