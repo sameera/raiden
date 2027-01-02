@@ -653,6 +653,8 @@ ol.rd-band__objectives:not(.rd-band__objectives-edit *) { list-style: decimal in
 .rd-all-backlog { display: flex; flex-direction: column; gap: var(--rd-space-2); }
 
 /* Active Sprint: epic groups, and each issue's saved update under it. */
+.rd-active__carry { border-bottom: 1px solid var(--rd-border); padding-bottom: var(--rd-space-2); }
+.rd-active__carry-head { margin: var(--rd-space-2) 0 0; color: var(--rd-fg-muted); }
 .rd-active__group { --toggle-space: calc(16px + var(--rd-space-2)); padding: var(--rd-space-2) 0; }
 .rd-active__group + .rd-active__group { border-top: 1px solid var(--rd-border-muted); }
 .rd-active__name { display: flex; flex: 1; min-width: 0; margin: 0; }
