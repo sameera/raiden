@@ -1,8 +1,8 @@
 ---
 title: Active Sprint Updates
 aliases: [latest update, last change, collapsed group update]
-touches: [active-sprint-page, active-sprint-groups, daily-update-reading, daily-update-access, active-sprint-update-requests]
-last_updated_by: "#414"
+touches: [active-sprint-page, active-sprint-groups, daily-update-reading, daily-update-access, active-sprint-update-requests, all-projects-active-sprint]
+last_updated_by: "#458"
 status: active
 verification: verified
 ---
@@ -37,6 +37,7 @@ A collapsed group shows one update from its rows: the latest day, then a change 
 - [daily-update-reading](daily-update-reading.md) — the words, names, marks and save times come from this read.
 - [daily-update-access](daily-update-access.md) — this rule can refuse one repository of the sprint's issues or their epics while the others answer.
 - [active-sprint-update-requests](active-sprint-update-requests.md) — those rules decide when a missing or late message shows beside these updates.
+- [all-projects-active-sprint](all-projects-active-sprint.md) — each All Projects section shows updates by these rules, and its updates read waits for the section's turn.
 
 ## Decision Log
 
@@ -64,3 +65,6 @@ Engineers now report on the epic, and often only its stories are in the sprint. 
 
 ### 2026-12-26 — #414 — Carried issues show updates by the same rules
 The page now lists open issues from ended sprints, and their updates come in the same read. One set of listed issues keeps badges, updates and headings from drifting apart. Refuted alternative: none.
+
+### 2027-01-02 — #458 — Reciprocal link from all-projects-active-sprint
+The new all-projects-active-sprint page names this page as a neighbour, so this page names it back.

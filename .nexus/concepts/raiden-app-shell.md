@@ -1,8 +1,8 @@
 ---
 title: Raiden App Shell
 aliases: [raiden app, raiden pages frame]
-touches: [raiden-banner, raiden-page-host, grooming-backlog-view, raiden-web-view, raiden-sidebar, github-client, repository-context, web-view-sign-out, live-backlog, grooming-sprint-bands, framed-web-view, roadmap-timeline, raiden-project-indicator, all-projects-view, picker-excluded-projects, web-view-sign-in-record, issue-sheet-width, features-page]
-last_updated_by: "#444"
+touches: [raiden-banner, raiden-page-host, grooming-backlog-view, raiden-web-view, raiden-sidebar, github-client, repository-context, web-view-sign-out, live-backlog, grooming-sprint-bands, framed-web-view, roadmap-timeline, raiden-project-indicator, all-projects-view, picker-excluded-projects, web-view-sign-in-record, issue-sheet-width, features-page, all-projects-active-sprint]
+last_updated_by: "#458"
 status: active
 verification: verified
 ---
@@ -47,11 +47,12 @@ Reusable controls go into the design system, each with its own guideline page: s
 - [framed-web-view](framed-web-view.md) — the framed web view mounts the shell with no banner and supplies a sign-out step, so the sidebar shows Sign out.
 - [roadmap-timeline](roadmap-timeline.md) — the shell shows the Timeline page when its sidebar item is selected and a person is signed in, and gives it the gateway for its requests.
 - [raiden-project-indicator](raiden-project-indicator.md) — the shell sends the choice read and every page's shared eyebrow shows the Raiden Project indicator.
-- [all-projects-view](all-projects-view.md) — the shell opens Grooming when All Projects is picked and shows the All Projects view in place of the single-repository page.
+- [all-projects-view](all-projects-view.md) — when All Projects is picked, the shell keeps Grooming or Active Sprint open and opens Grooming from any other page. Both show every project in place of the single-repository page.
 - [picker-excluded-projects](picker-excluded-projects.md) — the shell reads the exclusions, gives the menu the shortened list, and draws the project list in Settings.
 - [web-view-sign-in-record](web-view-sign-in-record.md) — the shell shows only the sign-in screen until a person is signed in, then the username or, in the web view, the avatar and menu.
 - [issue-sheet-width](issue-sheet-width.md) — the shell holds the Issue View sheet's width and stores it with the other Grooming widths.
 - [features-page](features-page.md) — the shell shows this page to a signed-in person when its sidebar item is selected, and gives it the gateway.
+- [all-projects-active-sprint](all-projects-active-sprint.md) — the shell shows this page when Active Sprint is open and All Projects is chosen.
 
 ## Decision Log
 
@@ -113,3 +114,6 @@ The shell's link about the sheet's width moved from grooming-issue-sheet to issu
 
 ### 2027-01-01 — #444 — Reciprocal link from features-page
 The shell now shows the Features page to a signed-in person. Without a live connection, a sign-in note shows in its place.
+
+### 2027-01-02 — #458 — Picking All Projects keeps Active Sprint or Grooming open
+#337 opened Grooming on every pick, because only Grooming worked with All Projects. Active Sprint now does too, and a lead should not have to go back to it. Restoring the remembered choice follows the same rule. A reload therefore opens Active Sprint, the page Raiden opens first, also when Grooming was open before. The same pick can now lead to different pages. The new neighbour all-projects-active-sprint is recorded in this entry. Refuted alternative: keep whatever page is open. The rule is simpler, but Timeline and Features would then show only the prompt.

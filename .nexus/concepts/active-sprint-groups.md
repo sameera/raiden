@@ -1,8 +1,8 @@
 ---
 title: Active Sprint Epic Groups and Badges
 aliases: [epic groups, status badge, in review, needs design, in progress]
-touches: [active-sprint-page, active-sprint-updates, grooming-saved-order-display, github-sign-in, active-sprint-update-requests, active-sprint-carry-over]
-last_updated_by: "#414"
+touches: [active-sprint-page, active-sprint-updates, grooming-saved-order-display, github-sign-in, active-sprint-update-requests, active-sprint-carry-over, all-projects-active-sprint]
+last_updated_by: "#458"
 status: active
 verification: verified
 ---
@@ -39,6 +39,7 @@ Pull requests load after the list. Until then open issues show a loading status.
 - [github-sign-in](github-sign-in.md) — reading closing pull requests needs the App's read-only Pull requests permission.
 - [active-sprint-update-requests](active-sprint-update-requests.md) — an issue's group decides whether the page asks for an update on it.
 - [active-sprint-carry-over](active-sprint-carry-over.md) — carried issues use these groups and badges, and a carried epic heads its own group.
+- [all-projects-active-sprint](all-projects-active-sprint.md) — each All Projects section groups and badges its issues by these rules, and its pull request read waits for the section's turn.
 
 ## Decision Log
 
@@ -60,3 +61,6 @@ The lead wants one view of open work, and engineers report on the epic whichever
 
 - **Row order:** the latest ended sprint comes first, because its work is the most likely to be active. Refuted alternative: the oldest first, as in Grooming's band, which puts the most neglected issues between the current rows and last sprint's work.
 - **Group order:** it does not change, so an initiative's heading can still repeat above epics that are not next to each other.
+
+### 2027-01-02 — #458 — Reciprocal link from all-projects-active-sprint
+The new all-projects-active-sprint page names this page as a neighbour, so this page names it back.
