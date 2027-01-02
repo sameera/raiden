@@ -17,6 +17,7 @@ let prefs: PreferenceStore;
 async function open(): Promise<void> {
     await act(async () => {
         unmount = await mountApp(root, {
+            initialPage: "grooming",
             prefs,
             repo: createRepoStore({ owner: "acme", name: "widgets", url: "https://github.com/acme/widgets" }),
             gateway: fakeGitHub({

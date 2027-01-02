@@ -112,6 +112,7 @@ async function open(lookup: () => GitHubResult | undefined | Promise<GitHubResul
     });
     await act(async () => {
         unmount = await mountApp(root, {
+            initialPage: "grooming",
             prefs: { get: async () => undefined, set: async () => undefined },
             signIn: createSignInController({ status: async () => "ada", signIn: async () => ({ login: "ada" }) }),
             gateway,

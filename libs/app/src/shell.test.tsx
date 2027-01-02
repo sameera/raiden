@@ -55,10 +55,11 @@ describe("sidebar", () => {
         expect(foot).toContain("Next: Sprint 15, Dec 1 – Dec 12");
     });
 
-    it("opens on Grooming and marks only the selected item as the current page", async () => {
+    it("opens on Active Sprint and marks only the selected item as the current page", async () => {
         await open();
-        expect(current().map((e: HTMLElement) => e.textContent!.trim())).toEqual(["Grooming"]);
-        for (const label of ["Timeline", "Settings"]) {
+        expect(root.querySelector("h1")?.textContent).toBe("Active Sprint");
+        expect(current().map((e: HTMLElement) => e.textContent!.trim())).toEqual(["Active Sprint"]);
+        for (const label of ["Grooming", "Timeline", "Settings"]) {
             await act(() => item(label).click());
             expect(current().length).toBe(1);
             expect(current()[0]).toBe(item(label));

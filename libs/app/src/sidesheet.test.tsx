@@ -56,6 +56,7 @@ async function open(gateway: FakeGitHub, login = "ada"): Promise<void> {
     root.innerHTML = "";
     await act(async () => {
         unmount = await mountApp(root, {
+            initialPage: "grooming",
             prefs,
             signIn: createSignInController({ status: async () => login, signIn: async () => ({ login }) }),
             gateway,

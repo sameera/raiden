@@ -49,13 +49,13 @@ afterEach(() => {
 });
 
 describe("web view content (G1, G2, G3, G4)", () => {
-    it("shows the sidebar and the Grooming page with no extension and no GitHub page", async () => {
+    it("shows the sidebar and the Active Sprint page with no extension and no GitHub page", async () => {
         stubMedia(false);
         expect((globalThis as { chrome?: unknown }).chrome).toBeUndefined();
         await open();
         expect(shadow().querySelector(".rd-nav")).not.toBeNull();
         expect(shadow().querySelector(".rd-nav__word")!.textContent).toBe("Raiden");
-        expect(shadow().querySelector(".rd-nav-item[aria-current=\"page\"]")!.textContent).toContain("Grooming");
+        expect(shadow().querySelector(".rd-nav-item[aria-current=\"page\"]")!.textContent).toContain("Active Sprint");
         expect(document.querySelector("[data-raiden-hidden], [data-raiden-tab], [data-raiden-host]")).toBeNull();
         expect(document.body.children).toHaveLength(1);
     });

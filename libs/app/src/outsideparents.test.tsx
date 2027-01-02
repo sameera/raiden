@@ -22,6 +22,7 @@ async function settle(): Promise<void> {
 async function open(gateway: FakeGitHub): Promise<void> {
     await act(async () => {
         unmount = await mountApp(root, {
+            initialPage: "grooming",
             signIn: createSignInController({ status: async () => "ada", signIn: async () => ({ login: "ada" }) }),
             gateway,
             repo: createRepoStore(WIDGETS),
@@ -183,6 +184,7 @@ describe("parents in another repository (D3)", () => {
         const github = fakeGitHub({ issues: [{ n: 3, repo: "acme/planning" }, { n: 7, parent: "acme/planning#3" }] });
         await act(async () => {
             unmount = await mountApp(root, {
+                initialPage: "grooming",
                 signIn: createSignInController({ status: async () => "ada", signIn: async () => ({ login: "ada" }) }),
                 gateway: github,
                 repo: createRepoStore({ owner: "acme", name: "widgets", url: "https://ghe.example.com/acme/widgets" }),

@@ -53,6 +53,7 @@ async function open(gateway: FakeGitHub, login = "ada", banner?: { icon: string 
     repos = createRepoStore(WIDGETS);
     await act(async () => {
         unmount = await mountApp(root, {
+            initialPage: "grooming",
             prefs,
             signIn: createSignInController({ status: async () => login, signIn: async () => ({ login }) }),
             gateway,

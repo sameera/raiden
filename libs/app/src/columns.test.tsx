@@ -46,6 +46,7 @@ async function open(): Promise<void> {
     Object.defineProperty(window, "innerWidth", { configurable: true, value: 1200 });
     await act(async () => {
         unmount = await mountApp(root, {
+            initialPage: "grooming",
             prefs,
             signIn: createSignInController({ status: async () => "ada", signIn: async () => ({ login: "ada" }) }),
             gateway: fakeGitHub({ issues: [{ n: 1 }], sync: SYNC }),

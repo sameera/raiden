@@ -51,6 +51,7 @@ async function open(): Promise<void> {
     root.innerHTML = "";
     await act(async () => {
         unmount = await mountApp(root, {
+            initialPage: "grooming",
             prefs,
             signIn: createSignInController({ status: async () => "ada", signIn: async () => ({ login: "ada" }) }),
             gateway,
@@ -140,6 +141,7 @@ describe("the lead collapses and expands the carry-over band (story #326)", () =
         stored[BAND_FILTERS] = { hideCompleted: true, hideEmpty: false };
         await act(async () => {
             unmount = await mountApp(root, {
+                initialPage: "grooming",
                 prefs,
                 signIn: createSignInController({ status: async () => "ada", signIn: async () => ({ login: "ada" }) }),
                 gateway,

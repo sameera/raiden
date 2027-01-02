@@ -16,6 +16,7 @@ let fetchSpy: ReturnType<typeof vi.fn>;
 async function open(repoUrl: string | undefined = REPO): Promise<void> {
     await act(async () => {
         unmount = await mountApp(root, {
+            initialPage: "grooming",
             repo: createRepoStore(repoFromUrl(repoUrl)),
             gateway: fakeGitHub({ issues: [{ n: 1, title: "One" }] }),
             signIn: createSignInController({ status: async () => "ada", signIn: async () => ({ login: "ada" }) }),

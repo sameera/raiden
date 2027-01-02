@@ -30,6 +30,7 @@ import { MobileNavigation, Sidebar, type PageId } from "./sidebar.tsx";
 import { ChoiceContext, Eyebrow, useProjectChoice } from "./eyebrow.tsx";
 
 export interface AppProps {
+    initialPage?: PageId;
     // The repository context. The host writes it; every page reads it (D1).
     repo: RepoStore;
     sidebarCollapsed?: boolean;
@@ -54,8 +55,9 @@ export interface AppProps {
 }
 
 // The current page is in-memory state: switching never touches the address, and a reload
-// always opens Grooming.
+// opens Active Sprint by default.
 function Shell({
+    initialPage = "active",
     sidebarCollapsed = false,
     onSidebarCollapsed,
     backlogWidth: initialWidth,
@@ -81,7 +83,7 @@ function Shell({
     const narrow = useNarrow();
     const [collapsed, setCollapsed] = useState<boolean>(sidebarCollapsed);
     const [alertSlot, setAlertSlot] = useState<HTMLDivElement | null>(null);
-    const [page, setPage] = useState<PageId>("grooming");
+    const [page, setPage] = useState<PageId>(initialPage);
     // The one banner menu open, if any: opening one closes the other (G16).
     const [menu, setMenu] = useState<"repo" | "account" | null>(null);
     const current = useRepo();

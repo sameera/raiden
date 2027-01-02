@@ -46,6 +46,7 @@ async function mount(gateway: FakeGitHub): Promise<RepoStore> {
     const repo: RepoStore = createRepoStore(WIDGETS);
     await act(async () => {
         unmount = await mountApp(root, {
+            initialPage: "grooming",
             prefs,
             signIn: createSignInController({ status: async () => "ada", signIn: async () => ({ login: "ada" }) }),
             gateway,

@@ -79,6 +79,7 @@ describe("shell with the repository context (D2, G3)", () => {
         // Story #104: Grooming needs a live connection, so the page opens signed in.
         await act(async () => {
             unmount = await mountApp(root, {
+                initialPage: "grooming",
                 repo: store,
                 gateway: fakeGitHub({ issues: [{ n: 31, title: "One" }] }),
                 signIn: createSignInController({ status: async () => "ada", signIn: async () => ({ login: "ada" }) }),
@@ -97,7 +98,7 @@ describe("shell with the repository context (D2, G3)", () => {
     it("asks the person to pick a repository, above every page, when none is chosen", async () => {
         const store: RepoStore = createRepoStore(null);
         await act(async () => {
-            unmount = await mountApp(root, { repo: store });
+            unmount = await mountApp(root, { initialPage: "grooming", repo: store });
         });
         expect(root.querySelector(".rd-pick-prompt")!.textContent).toContain("Pick a repository");
         expect(root.querySelector(".rd-groom")).toBeNull();

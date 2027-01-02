@@ -41,6 +41,7 @@ async function settle(): Promise<void> {
 async function open(gateway: FakeGitHub, repo: RepoStore = createRepoStore(WIDGETS), login: string | null = "ada"): Promise<RepoStore> {
     await act(async () => {
         unmount = await mountApp(root, {
+            initialPage: "grooming",
             prefs,
             signIn: createSignInController({ status: async () => login, signIn: async () => (login ? { login } : null) }),
             gateway,
