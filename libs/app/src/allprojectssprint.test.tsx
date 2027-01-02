@@ -404,9 +404,10 @@ function randomWorld(seed: number): FakeWorld {
 const pickSprint = (random: Random, sprints: FakeSprint[]): number => sprints[random(sprints.length)]!.number;
 
 // The listed issues and the epics that head them, as one section or page draws them.
+const place = (group: Element): string => (group.closest(".rd-active__carry") ? "carried " : "");
 const drawn = (within: Element): string[] =>
     [...within.querySelectorAll<HTMLElement>(".rd-active__group")].map(
-        (g) => `${g.dataset.epic}:${[...g.querySelectorAll<HTMLElement>(".rd-lb-row")].map((r) => r.dataset.num).join(",")}:${[...g.querySelectorAll(".rd-active__carried")].map((e) => e.textContent).join("|")}`,
+        (g) => `${place(g)}${g.dataset.epic}:${[...g.querySelectorAll<HTMLElement>(".rd-lb-row")].map((r) => r.dataset.num).join(",")}:${[...g.querySelectorAll(".rd-active__carried")].map((e) => e.textContent).join("|")}`,
     );
 const notes = (within: Element): string[] => [...within.querySelectorAll(".rd-page__placeholder, .rd-lb-unreadable")].map((e) => e.textContent!);
 
@@ -457,9 +458,8 @@ describe("a project's section", () => {
         await showSections(served(world, SHARED), SHARED);
         expect(sections()).toHaveLength(1);
         expect(notes(sections()[0]!)).toEqual(ownNotes);
-        // The same groups. The page's own section for carried issues puts theirs first (story #473).
-        expect(ownDrawn).toEqual(["none:12:Carried over from Sprint 2", "1:14,11:"]);
-        expect(drawn(sections()[0]!)).toEqual(["1:14,11:", "none:12:Carried over from Sprint 2"]);
+        expect(drawn(sections()[0]!)).toEqual(ownDrawn);
+        expect(ownDrawn).toEqual(["carried none:12:Carried over from Sprint 2", "1:14,11:"]);
     });
 
     it("is headed by the project's name, then the current sprint's name and dates, with epics below it (459:AC1, 458:G2)", async () => {
@@ -594,25 +594,11 @@ function followWorld(seed: number): FakeWorld {
     return { ...world, updates, notMemberOf: ["acme/public"] };
 }
 
-// Everything drawn about the issues: rows and headings with their badges and updates, then the notes.
-// A project's own page puts carried issues in their own section (epic #472, story #473) and a section
-// here does not yet (story #474), so rows and headings are compared whatever their place. The rows of
-// the current sprint are compared in order too. A heading in two places counts where its updates show.
-const said = (within: Element): string[] => {
-    const rows: Element[] = [...within.querySelectorAll(".rd-lb-row")];
-    const groups: HTMLElement[] = [...within.querySelectorAll<HTMLElement>(".rd-active__group")];
-    const below: HTMLElement[] = groups.filter((g) => !g.closest(".rd-active__carry"));
-    const headings: string[] = [...new Set(groups.map((g) => g.dataset.epic))].map((epic) => {
-        const group: HTMLElement = [...below, ...groups].find((g) => g.dataset.epic === epic)!;
-        return [...group.querySelectorAll(":scope > .rd-active__head, :scope > .rd-active__own")].map((e) => e.textContent!.replace(/^[▾▸]/, "")).join("");
-    });
-    return [
-        ...rows.map((r) => r.textContent!).sort(),
-        ...rows.filter((r) => !r.querySelector(".rd-active__carried")).map((r) => r.textContent!),
-        ...headings.sort(),
-        ...[...within.querySelectorAll(".rd-page__placeholder, .rd-lb-unreadable, .rd-active__missing")].map((e) => e.textContent!),
-    ];
-};
+// Everything drawn about the issues: rows and headings with their place, badges and updates, then the notes.
+const said = (within: Element): string[] => [
+    ...[...within.querySelectorAll(".rd-active__group")].map((g) => `${place(g)}${g.textContent}`),
+    ...[...within.querySelectorAll(".rd-page__placeholder, .rd-lb-unreadable, .rd-active__missing")].map((e) => e.textContent!),
+];
 
 async function showOwnPage(gateway: GitHubGateway): Promise<string[]> {
     await act(async () => {
@@ -676,7 +662,7 @@ const unanswered = (of: Held): string[] => [...new Set(of.sent.filter((s) => !s.
 describe("status and updates in a section", () => {
     const SHARED: string[] = ["acme/widgets", "acme/zeta"];
 
-    it("shows each issue's and epic's badge, update words, blocked mark and late message as the project's own page does (property, 460:AC1, 458:G6, 458:G4, 458:G12)", async () => {
+    it("shows each issue's and epic's badge, update words, blocked mark and late message as the project's own page does (property, 460:AC1, 474:AC3, 458:G6, 458:G4, 458:G12)", async () => {
         for (let seed = 1; seed <= 60; seed++) {
             const world: FakeWorld = followWorld(seed);
             // Without a linked project each repository is its own project, so only one is set up.
@@ -1383,5 +1369,75 @@ describe("the page when something did not load", () => {
             expect(sections(), leave).toEqual([]);
             render(null, root);
         }
+    });
+});
+
+describe("the carry-over section in a project's section", () => {
+    const OLDER: FakeSprint = { number: 4, start: "2026-10-19", end: "2026-11-01" };
+    const REPOS: string[] = ["acme/widgets", "acme/zeta"];
+    // Two projects: each repository is its own, with its issues placed in Raiden's sprints.
+    const twoProjects = (placed: [number: number, repo: string, sprint: FakeSprint][]): FakeWorld => ({
+        sprints: [NOW, PAST].map((s) => ({ ...s, origin: "raiden" })),
+        issues: placed.map(([number, r]) => ({ number, repo: r })),
+        assignments: placed.map(([number, , sprint]): [number, number] => [number, sprint.number]),
+    });
+    const carry = (within: Element): HTMLElement | null => within.querySelector<HTMLElement>(".rd-active__carry");
+    const nums = (within: Element): number[] => [...within.querySelectorAll<HTMLElement>(".rd-lb-row")].map((r) => Number(r.dataset.num));
+
+    it("shows above that project's current issues, headed one level below the project (474:AC1)", async () => {
+        const world: FakeWorld = {
+            linked: true,
+            sprints: [PAST, NOW],
+            issues: [{ number: 5, issueType: "Epic", iteration: 1 }, { number: 11, parent: 5, iteration: 2 }, { number: 12, parent: 5, iteration: 1 }],
+        };
+        await showSections(served(world, REPOS), REPOS);
+        const project: HTMLElement = sections()[0]!;
+        const carried: HTMLElement = carry(project)!;
+        expect(carried.querySelector("h3")!.textContent).toBe("Carried over");
+        expect(nums(carried)).toEqual([11]);
+        const current: HTMLElement = [...project.querySelectorAll<HTMLElement>(".rd-active__group")].find((g) => !carried.contains(g))!;
+        expect(nums(current)).toEqual([12]);
+        expect(carried.compareDocumentPosition(current) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+        expect(project.querySelectorAll("h2")).toHaveLength(1);
+        expect(carried.querySelector("h4.rd-active__name")).not.toBeNull();
+        expect(current.querySelector("h3.rd-active__name")).not.toBeNull();
+    });
+
+    it("shows only in the projects that have carried issues, with no empty heading elsewhere (474:AC1, 474:AC2)", async () => {
+        await showSections(served(twoProjects([[1, "acme/widgets", PAST], [2, "acme/widgets", NOW], [3, "acme/zeta", NOW]]), REPOS), REPOS);
+        expect(sections()).toHaveLength(2);
+        const [late, onTime] = sections() as [HTMLElement, HTMLElement];
+        expect(nums(carry(late)!)).toEqual([1]);
+        expect(carry(onTime)).toBeNull();
+        expect(onTime.textContent).not.toContain("Carried over");
+        expect([...onTime.querySelectorAll("h3")].map((h) => h.textContent)).toEqual(["Issues with no epic"]);
+        expect(nums(onTime)).toEqual([3]);
+    });
+
+    it("holds the same carried issues, in the same order and under the same epics, as the project's own page (474:AC3)", async () => {
+        const world: FakeWorld = {
+            linked: true,
+            sprints: [OLDER, PAST, NOW],
+            issues: [
+                { number: 1, issueType: "Initiative", iteration: null },
+                { number: 5, issueType: "Epic", parent: 1, iteration: null },
+                { number: 6, issueType: "Epic", iteration: 1 },
+                { number: 11, parent: 5, iteration: 4 },
+                { number: 12, parent: 5, iteration: 2 },
+                { number: 13, parent: 6, iteration: 4 },
+                { number: 14, parent: 6, iteration: 1 },
+                { number: 15, iteration: 2 },
+            ],
+        };
+        const carriedOf = (within: Element): string[] => drawn(carry(within)!);
+        await act(async () => {
+            render(<ActiveSprintPageFor gateway={served(world, REPOS)} />, root);
+        });
+        await settle();
+        const own: string[] = carriedOf(root.querySelector(".rd-active")!);
+        render(null, root);
+        await showSections(served(world, REPOS), REPOS);
+        expect(carriedOf(sections()[0]!)).toEqual(own);
+        expect(nums(carry(sections()[0]!)!)).toEqual([12, 11, 13, 15]);
     });
 });
