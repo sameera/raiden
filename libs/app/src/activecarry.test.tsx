@@ -72,10 +72,10 @@ const updateRequests = (gateway: FakeSprintGitHub): GitHubRequest[] => gateway.r
 const failing = (operationName: string, when: () => boolean): FakeWorld["fail"] => (_, operation) => (when() && operation === operationName ? { ok: false, kind: "rate-limit" } : undefined);
 
 describe("a carried issue on the page", () => {
-    it("is listed once under its epic, in one group with the current rows first (414:G9, 414:G3)", async () => {
+    it("is listed once under its epic, carried above current (414:G9, 414:G3, 473:AC1, 473:AC3)", async () => {
         await open(fakeSprintGitHub(world()));
-        expect(root.querySelectorAll(".rd-active__group")).toHaveLength(1);
-        expect(rows()).toEqual([12, 11]);
+        expect([...root.querySelectorAll<HTMLElement>(".rd-active__group")].map((g) => g.dataset.epic)).toEqual(["5", "5"]);
+        expect(rows()).toEqual([11, 12]);
     });
 
     it("gets its badge as a current issue does (414:G10)", async () => {
@@ -158,7 +158,7 @@ describe("the notes and failures with carried issues", () => {
         broken = false;
         await click("Try again");
         await settle();
-        expect(rows()).toEqual([12, 11]);
+        expect(rows()).toEqual([11, 12]);
     });
 
     it("shows no issue and no sprint to a person who is not a member (414:G23)", async () => {
@@ -189,7 +189,7 @@ describe("the notes and failures with carried issues", () => {
         const fail = failing("/updates/read", () => broken);
         const gateway = fakeSprintGitHub(world({ fail: (request, operation) => ((request.body as { issues?: string[] }).issues?.length ? fail!(request, operation) : undefined) }));
         await open(gateway);
-        expect(rows()).toEqual([12, 11]);
+        expect(rows()).toEqual([11, 12]);
         expect(row(11).querySelector(".rd-active__badge")).not.toBeNull();
         const before: number = gateway.requests.length;
         const asked: number = updateRequests(gateway).length;

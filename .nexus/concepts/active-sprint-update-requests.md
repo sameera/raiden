@@ -2,7 +2,7 @@
 title: Active Sprint Update Requests
 aliases: [no updates since, stale update, late update, missing update, report on the epic, which issue to name]
 touches: [active-sprint-updates, active-sprint-groups, daily-updates]
-last_updated_by: "#414"
+last_updated_by: "#472"
 status: active
 verification: verified
 ---
@@ -13,7 +13,7 @@ The Active Sprint page asks for progress once for each epic, on the epic's headi
 
 ## How It Works
 
-An issue under an epic with none saved says nothing. An epic heading, or any other issue, with none saved says "No updates yet". An epic is asked in or out of the sprint. An initiative in the current sprint or carried over is asked too, even above an epic that has reported. Any other initiative is not read.
+An issue under an epic with none saved says nothing. An epic, or any other issue, with none saved says "No updates yet". An epic is asked in or out of the sprint. An initiative in the current sprint or carried over is asked too, even above an epic that has reported. Any other initiative is not read.
 
 An open epic, an open initiative in the current sprint or carried over, or an open issue with no epic is flagged when more than 26 weekday hours have passed since the newest save on its latest day. Its updates then sit under "Last update". Weekends in the lead's time zone do not count. An update with no save time counts from the end of its saved date. An old update on an issue under an epic shows its save time and no warning.
 
@@ -24,6 +24,7 @@ The published daily updates page tells engineers to name the first epic above th
 1. An issue under an epic, open or closed, never says "No updates yet" or "No updates since".
 2. A closed issue or epic is never flagged.
 3. Nothing is flagged or said to have no updates while updates load, after their read failed, or when the person may not read updates of the issue's repository.
+4. An epic or initiative with a heading both in the carry-over section and among the current issues is asked only on the heading among the current issues.
 
 ## Integration Points
 
@@ -45,3 +46,6 @@ This page is split from active-sprint-updates, which keeps what each update show
 
 ### 2026-12-26 — #414 — Carried work is asked for updates like current work
 A carried epic, a carried initiative and a carried issue with no epic are still open work, so each is asked. A carried issue under an epic stays silent, because the epic's heading asks. The accepted cost is that old forgotten issues with no epic also show a missing or late message. Refuted alternative: none.
+
+### 2027-01-02 — #472 — An epic with two headings is asked once
+An epic can now have a heading in the carry-over section and another among the current issues. The missing or late message goes with the updates, so it shows only among the current issues. When the epic shows only in the section, the message shows there. Refuted alternative: show the message on both headings, which asks twice for one report.

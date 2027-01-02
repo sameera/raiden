@@ -1,6 +1,6 @@
 ---
 concept: active-sprint-page
-source_sha: 4b29317ace3c25f9eff4130ba293bede621b0867
+source_sha: 7f91e8504e0819ff4410b934faff32cceecd5905
 generated: 2027-01-02
 ---
 
@@ -9,7 +9,7 @@ generated: 2027-01-02
 
 # Code Anchors: Active Sprint Page
 
-- `libs/app/src/activesprint.tsx` — the page and the parts All Projects sections reuse: notes, follow-up reads and retries, sprint title and sheet data (#465)
+- `libs/app/src/activesprint.tsx` — the page and the parts All Projects sections reuse: notes, follow-up reads and retries, sprint title and sheet data (#475)
 - `libs/app/src/sprintread.ts` — asks about access beside the sync, then reads, joins and places current and carried issues. The list read can start from a sync the caller has (#465)
 - `libs/app/src/backlogload.ts` — the ancestor read, which can end a chain at a hidden issue
 - `libs/app/src/progress.ts` — the sprint filter and the current-sprint rule
@@ -21,4 +21,5 @@ generated: 2027-01-02
 - `libs/app/src/notmember.test.tsx` — not-a-member tests (#406)
 - `libs/app/src/epicupdates.test.tsx` — tests of the page with an epic outside the sprint (#412)
 - `libs/app/src/activebetween.test.tsx` — tests of days without a current sprint and of empty sprints (#419)
-- `libs/app/src/activelist.tsx` — draws the list, with the heading level its caller sets (#465)
+- `libs/app/src/activelist.tsx` — draws the carry-over section and the current issues, with the heading level its caller sets (#475)
+- `libs/app/src/activecarrysection.test.tsx` — tests of the carry-over section on the page (#475)

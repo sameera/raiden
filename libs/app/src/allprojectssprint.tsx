@@ -7,8 +7,7 @@
 // visit (D5). An issue opens in the issue sheet with its section's repository and sprint data (D7).
 import type { VNode } from "preact";
 import { useEffect, useMemo, useRef, useState } from "preact/hooks";
-import { carriedFrom } from "./activegroups.ts";
-import { ActiveList } from "./activelist.tsx";
+import { CarrySplitList } from "./activelist.tsx";
 import { FollowUpNotes, NO_ISSUES, SprintNotes, sprintSheetData, sprintTitle, useFollowUps, type FollowUps, type LoadedSprint } from "./activesprint.tsx";
 import { activeMemory, defaultActiveReads, loadActiveProjects, type ActiveMemory, type ActiveProjects, type ActiveReads, type ProjectSection } from "./allprojectsactive.ts";
 import { findRepositories, LOAD_LIMIT } from "./allprojectsload.ts";
@@ -118,7 +117,7 @@ function SectionList({ gateway, repo, load, turn }: { gateway: GitHubGateway; re
                 <SprintNotes load={load} />
                 <FollowUpNotes follow={follow} />
                 {load.issues.length > 0 ? (
-                    <ActiveList issues={load.issues} above={load.above} carried={carriedFrom(load.issues, load.placed, load.today)} updates={follow.updates} pulls={follow.pulls} current={repo} heading="h3" />
+                    <CarrySplitList issues={load.issues} above={load.above} placed={load.placed} today={load.today} updates={follow.updates} pulls={follow.pulls} current={repo} heading="h3" />
                 ) : (
                     load.sprint && <p class="rd-page__placeholder">{NO_ISSUES}</p>
                 )}

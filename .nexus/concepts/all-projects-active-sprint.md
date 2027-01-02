@@ -2,14 +2,14 @@
 title: All Projects Active Sprint
 aliases: [all projects active sprint, every project's sprint, cross-project sprint, project section, reading repository, explained section]
 touches: [all-projects-load, all-projects-view, active-sprint-page, active-sprint-groups, active-sprint-updates, daily-update-access, repository-context, raiden-app-shell, grooming-issue-sheet]
-last_updated_by: "#458"
+last_updated_by: "#472"
 status: active
 verification: verified
 ---
 
 # All Projects Active Sprint
 
-In the web view, Active Sprint shows one section for each project while All Projects is chosen. A section holds what the project's own Active Sprint page shows: the current sprint, carried-over issues, badges and updates. The page only reads and keeps nothing.
+In the web view, Active Sprint shows one section for each project while All Projects is chosen. A section holds what the project's own Active Sprint page shows: carried-over issues, then the current sprint, badges and updates. The page only reads and keeps nothing.
 
 ## How It Works
 
@@ -29,7 +29,7 @@ Links and the issue sheet use the section's reading repository and sprint data, 
 
 1. The page covers the projects that All Projects on Grooming covers. It adds only explained sections for single repositories.
 2. A section matches its reading repository's own page, loaded at the same moment: issues, epics, order, badges and updates.
-3. An issue shows once in a section. An issue that two projects list shows in both.
+3. A section lists each issue once. An issue that two projects list shows in both.
 4. No issue or sprint of a project shows until Raiden has answered that the person may read updates on the reading repository. A refusal by GitHub comes first, then a yes from another repository of the project, then a failed question, then "not a member". On Try again, a failed question does not replace an explanation.
 5. Nothing on the page names a repository that GitHub refused, or says that a project has such repositories.
 6. The page's Try again never removes, reloads or changes a section that has a reading repository, even one with no issues.
@@ -62,3 +62,8 @@ A lead with several projects had to open them one at a time to learn what moved.
 - **Try again:** a retry should only add to the page. The page remembers which repositories synced and what they answered, so a recovered repository joins its project without reading the others again. A project that loads on Try again can move the sections below it. Refuted alternative: Grooming's retry, which reads a shared project again and loses it from the page if that read fails.
 - **Issue sheet:** an issue that two projects list can show a different sprint, depending on the section it was opened from.
 - **Still to check:** the load needs more GitHub requests than Grooming. A person measures a load of ten repositories after the build. Above about ten seconds, the lead decides whether sections should show as they arrive.
+
+### 2027-01-02 — #472 — Each section starts with its carried-over issues
+A lead with several projects can now see which projects have late work. A section shows its carried-over issues first, in the same order and under the same epics as the project's own page. A project with none shows no carry-over heading. Both pages draw the same list, so they cannot arrange it differently.
+
+- **Heading levels:** "Carried over" sits one level below the project's name, and its epics one level below that, so the heading outline matches the nesting on the page. Refuted alternative: keep the single-repository levels, which puts "Carried over" level with the project's name.

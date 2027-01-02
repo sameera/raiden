@@ -48,7 +48,7 @@ Orientation map of the concept store — 109 active concepts. Each links to its 
 - [Grooming Sprint Moves](../.nexus/concepts/grooming-sprint-moves.md) — An editor moves an issue to another sprint in Grooming by dragging its row or with Alt+Shift+Down and Alt+Shift+Up.
 - [Grooming Unlisted Children](../.nexus/concepts/grooming-unlisted-children.md) — After every move to another band, Grooming asks GitHub for the open children the backlog did not load, and moves those that were in step with their parent.
 - [Project Iteration Write](../.nexus/concepts/project-iteration-write.md) — The iteration write is one of Raiden's GitHub writes, which raiden-github-writes lists.
-- [Active Sprint Updates](../.nexus/concepts/active-sprint-updates.md) — Each issue and epic heading on the Active Sprint page shows its latest day's saved updates, one for each engineer, in the engineer's own words as plain text.
+- [Active Sprint Updates](../.nexus/concepts/active-sprint-updates.md) — Each issue and epic on the Active Sprint page shows its latest day's saved updates, one for each engineer, in the engineer's own words as plain text.
 - [All Projects Moves](../.nexus/concepts/all-projects-moves.md) — In All Projects, an editor drags an issue to another sprint of the same origin, to the Backlog, or to a new place in its own group.
 - [Daily Update Access](../.nexus/concepts/daily-update-access.md) — One rule in Raiden's backend decides who may read a repository's saved daily updates.
 - [Grooming GitHub Links](../.nexus/concepts/grooming-github-links.md) — On the Grooming page, each initiative and epic issue reference opens that issue on GitHub in a new tab.

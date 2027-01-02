@@ -2,18 +2,18 @@
 title: Active Sprint Epic Groups and Badges
 aliases: [epic groups, status badge, in review, needs design, in progress]
 touches: [active-sprint-page, active-sprint-updates, grooming-saved-order-display, github-sign-in, active-sprint-update-requests, active-sprint-carry-over, all-projects-active-sprint]
-last_updated_by: "#458"
+last_updated_by: "#472"
 status: active
 verification: verified
 ---
 
 # Active Sprint Epic Groups and Badges
 
-The Active Sprint page puts each listed issue, current or carried over, under the first epic above it. Every issue and epic carries one badge: To do, Needs design, In progress, In review or Done. Every epic heading shows a badge and the epic's latest updates, in or out of the sprint, because engineers report on the epic.
+The Active Sprint page puts each listed issue, current or carried over, under the first epic above it. Every issue and epic carries one badge: To do, Needs design, In progress, In review or Done. Every epic shows its latest updates on one heading, in or out of the sprint, because engineers report on the epic.
 
 ## How It Works
 
-The listed issues, current and carried over, decide which epics show. The epic may be closed, outside those sprints or in another repository. An epic that is itself listed heads its own group, even with no rows. Issues with no epic sit in one last group. Groups start open, and only an epic group with rows can be collapsed.
+The listed issues, current and carried over, decide which epics show. The epic may be closed, outside those sprints or in another repository. An epic that is itself listed heads its own group, even with no rows. In each place, issues with no epic sit in one last group. Groups start open, and only an epic group with rows can be collapsed.
 
 A closed issue is Done. Otherwise an open, ready pull request that will close it gives In review. Otherwise the in-progress label or a closing draft gives In progress. Otherwise the needs-design label gives Needs design. Otherwise it is To do. Label case does not matter. Epics follow the same rules from their own state.
 
@@ -23,22 +23,22 @@ Pull requests load after the list. Until then open issues show a loading status.
 
 ## Key Invariants
 
-1. An epic in the current sprint or carried over shows once, as a group heading and never as a row.
+1. An epic in the current sprint or carried over shows as a group heading, never as a row, and at most once in the carry-over section and once among the current issues. When it shows in both, its updates show only among the current issues.
 2. A listed issue's epic children are never listed because of it. Such an epic shows only when it is itself listed or heads a listed issue.
 3. An epic's badge comes from its own state, labels and pull requests, never from its stories.
 4. A merged or closed pull request never changes an open issue's badge.
 5. A row's status never changes its order inside a group.
 6. A partial pull request answer is never used for badges.
-7. In a group, the current sprint's rows come first, then carried rows by sprint, the latest first.
+7. Carried issues show in their own section above the current sprint's issues. In a group there, rows go by sprint, the latest ended first.
 
 ## Integration Points
 
 - [active-sprint-page](active-sprint-page.md) — these groups arrange the issues that page loads.
-- [active-sprint-updates](active-sprint-updates.md) — every epic heading shows the epic's updates, and a collapsed group adds one picked update when its rows have any.
+- [active-sprint-updates](active-sprint-updates.md) — one heading of each epic shows the epic's updates, and a collapsed group adds one picked update when its rows have any.
 - [grooming-saved-order-display](grooming-saved-order-display.md) — rows inside a group follow the saved order of the sprint each came from, and the page never changes it.
 - [github-sign-in](github-sign-in.md) — reading closing pull requests needs the App's read-only Pull requests permission.
 - [active-sprint-update-requests](active-sprint-update-requests.md) — an issue's group decides whether the page asks for an update on it.
-- [active-sprint-carry-over](active-sprint-carry-over.md) — carried issues use these groups and badges, and a carried epic heads its own group.
+- [active-sprint-carry-over](active-sprint-carry-over.md) — carried issues use these groups and badges in a section of their own, and a carried epic heads a group there.
 - [all-projects-active-sprint](all-projects-active-sprint.md) — each All Projects section groups and badges its issues by these rules, and its pull request read waits for the section's turn.
 
 ## Decision Log
@@ -64,3 +64,9 @@ The lead wants one view of open work, and engineers report on the epic whichever
 
 ### 2027-01-02 — #458 — Reciprocal link from all-projects-active-sprint
 The new all-projects-active-sprint page names this page as a neighbour, so this page names it back.
+
+### 2027-01-02 — #472 — Carried issues are grouped apart from the current ones
+Carried issues now have their own section above the current sprint's issues, and each place groups its issues by epic. This reverses the #414 choice of one group for each epic with the current rows first. Given up: one place for each epic, and current rows before carried ones. An epic is still never a row. Refuted alternative: keep one group for each epic, which makes the lead look through every group to find late work.
+
+- **Updates:** a heading in both places shows its updates only among the current issues, so they never repeat. An initiative's heading follows the same rule.
+- **Row order:** in the section, the latest ended sprint still comes first under each epic.
